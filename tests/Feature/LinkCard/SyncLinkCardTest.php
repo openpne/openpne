@@ -86,12 +86,12 @@ class SyncLinkCardTest extends TestCase
     public static function bodiesKeepingAnEntity(): array
     {
         return [
-            'op3' => [BodyFormat::Op3, 'https://example.com/watch?feature=x&amp;v=1&amp;t=2', 'https://example.com/watch?feature=x&v=1&t=2'],
-            'plain' => [BodyFormat::Plain, 'https://example.com/watch?feature=x&amp;v=1', 'https://example.com/watch?feature=x&v=1'],
-            'an entity the match cut short' => [BodyFormat::Op3, 'https://example.com/?a=1&amp;を見て', 'https://example.com/?a=1&'],
-            'a field named amp' => [BodyFormat::Plain, 'https://example.com/?a=1&ampere=2', 'https://example.com/?a=1&ampere=2'],
-            'a plain ampersand' => [BodyFormat::Plain, 'https://example.com/?a=1&b=2', 'https://example.com/?a=1&b=2'],
-            'markdown, decoded once by its parser' => [BodyFormat::Markdown, 'https://example.com/?a=1&amp;amp;b=2', 'https://example.com/?a=1&amp;b=2'],
+            'op3' => [BodyFormat::Op3, 'See https://example.com/watch?feature=x&amp;v=1&amp;t=2', 'https://example.com/watch?feature=x&v=1&t=2'],
+            'plain' => [BodyFormat::Plain, 'See https://example.com/watch?feature=x&amp;v=1', 'https://example.com/watch?feature=x&v=1'],
+            'an entity the match cut short' => [BodyFormat::Op3, 'See https://example.com/?a=1&amp;を見て', 'https://example.com/?a=1&'],
+            'a field named amp' => [BodyFormat::Plain, 'See https://example.com/?a=1&ampere=2', 'https://example.com/?a=1&ampere=2'],
+            'a plain ampersand' => [BodyFormat::Plain, 'See https://example.com/?a=1&b=2', 'https://example.com/?a=1&b=2'],
+            'markdown, decoded once by its parser' => [BodyFormat::Markdown, 'See https://example.com/?a=1&amp;amp;b=2', 'https://example.com/?a=1&amp;b=2'],
         ];
     }
 
@@ -150,7 +150,7 @@ class SyncLinkCardTest extends TestCase
         // FetchLinkCard is the one that holds; the pending card is what the read trigger fetches later.
         Queue::fake();
         $this->setSnsSetting(SnsSettingKey::LinkCardEnabled, false);
-        $diary = $this->diary('https://example.com/x');
+        $diary = $this->diary('See https://example.com/x');
 
         (new SyncLinkCard(Diary::class, $diary->id))->handle($this->settings());
 

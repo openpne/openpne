@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Tests\Feature\Home;
 
 use App\Features\Home\Data\HomeIssueDay;
+use App\Features\Member\Actions\AllowMemberLogin;
+use App\Features\Member\Actions\RejectMemberLogin;
 use App\Features\Profile\Queries\BirthdaysOn;
 use App\Models\HomeIssue;
 use App\Models\Member;
@@ -120,6 +122,22 @@ class HomeBirthdaysTest extends TestCase
 
         $this->assertSame([], $this->named($viewer));
         $this->assertSame([$blocker->getKey()], $this->named(Member::factory()->create()));
+    }
+
+    public function test_a_member_whose_login_is_stopped_is_not_named_until_it_is_allowed_again(): void
+    {
+        $viewer = Member::factory()->create();
+        $banned = $this->born('1990-08-28', Visibility::Members);
+        $other = $this->born('1990-08-28', Visibility::Members);
+
+        app(RejectMemberLogin::class)($banned, $viewer);
+        $this->actingAs($viewer)->get('/')->assertInertia(fn (AssertableInertia $page) => $page
+            ->has('birthdays.people', 1)
+            ->where('birthdays.people.0.id', $other->getKey())
+            ->where('birthdays.more', 0));
+
+        app(AllowMemberLogin::class)($banned->refresh(), $viewer);
+        $this->actingAs($viewer)->get('/')->assertInertia(fn (AssertableInertia $page) => $page->has('birthdays.people', 2));
     }
 
     public function test_february_29_is_kept_on_march_1_in_a_common_year_only(): void

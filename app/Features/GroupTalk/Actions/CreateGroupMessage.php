@@ -10,13 +10,15 @@ use App\Features\GroupTalk\GroupTalkRoomNotificationRows;
 use App\Features\GroupTalk\TalkReadCursor;
 use App\Features\Polls\Actions\CreatePoll;
 use App\Features\Polls\PollDraft;
-use App\Features\Stickers\PictureSticker;
+use App\Features\Stickers\SentSticker;
 use App\Features\Stickers\StickerLook;
 use App\Features\Timeline\Actions\ResolveMentions;
 use App\Files\PostImages;
 use App\Jobs\SyncLinkCard;
+use App\Live\LiveHub;
 use App\Models\Group;
 use App\Models\GroupMessage;
+use App\Models\GroupMessageSend;
 use App\Models\Member;
 use App\Models\Sticker;
 use Carbon\CarbonImmutable;
@@ -38,6 +40,8 @@ class CreateGroupMessage
      *
      * @param  list<array{member_id: int, offset: int, length: int}>  $mentions
      * @param  array<int, UploadedFile>  $images
+     * @param  string|null  $sendKey  the page's own key for this message: a second write under it throws
+     *                                UniqueConstraintViolationException and leaves nothing (docs/internals/group-talk.md, "Sent once")
      *
      * @throws GroupTalkActionException
      * @throws ValidationException when the picture sticker was deleted since it was picked
@@ -52,6 +56,7 @@ class CreateGroupMessage
         ?GroupMessage $inReplyTo = null,
         StickerLook|Sticker|null $sticker = null,
         ?PollDraft $poll = null,
+        ?string $sendKey = null,
     ): GroupMessage {
         if (! GroupTalkAccess::canPost($group, $author)) {
             throw new GroupTalkActionException(GroupTalkActionFailure::CannotPost);
@@ -64,19 +69,17 @@ class CreateGroupMessage
         return $this->images->attach(
             'groupMessage',
             $images,
-            persist: function () use ($author, $group, $body, $mentions, $mentionsRequired, $inReplyTo, $sticker, $poll): GroupMessage {
-                if ($sticker instanceof Sticker) {
-                    PictureSticker::hold($sticker);
-                }
-
+            persist: function () use ($author, $group, $body, $mentions, $mentionsRequired, $inReplyTo, $sticker, $poll, $sendKey): GroupMessage {
+                // Ahead of the message, so that a second request under the same key waits here for the first to end.
+                $send = $sendKey === null ? null : GroupMessageSend::create(['member_id' => $author->getKey(), 'send_key' => $sendKey]);
                 $message = GroupMessage::create([
                     'group_id' => $group->getKey(),
                     'member_id' => $author->getKey(),
                     'body' => $body,
-                    'sticker' => $sticker instanceof StickerLook ? $sticker->value : null,
-                    'sticker_id' => $sticker instanceof Sticker ? $sticker->getKey() : null,
+                    ...SentSticker::columns($sticker),
                     'in_reply_to_id' => $inReplyTo?->getKey(),
                 ]);
+                $send?->update(['group_message_id' => $message->getKey()]);
                 CreatePoll::in($message, $poll);
 
                 // Resolved inside the transaction: resolution share-locks the members it matches, so
@@ -104,6 +107,9 @@ class CreateGroupMessage
                 );
 
                 $this->rows->markRead((int) $author->getKey(), (int) $group->getKey());
+
+                // Ahead of the notices, which another server delivers.
+                LiveHub::changed(LiveHub::room((int) $group->getKey()));
 
                 // Dispatched from inside the write so the snapshot is the rows just stored; delivery
                 // waits for the commit (ShouldDispatchAfterCommit).

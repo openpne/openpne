@@ -339,7 +339,7 @@ class LinkCardRenderingTest extends TestCase
         $this->assertNotNull(LinkCardSerializer::card($reply->fresh(), $this->author));
 
         $this->actingAs($this->author)->get("/timeline/{$root->id}")
-            ->assertInertia(fn ($page) => $page->where('replies.0.linkCard.title', 'A title from the page')->etc());
+            ->assertInertia(fn ($page) => $page->where('replies.data.0.linkCard.title', 'A title from the page')->etc());
     }
 
     public function test_the_classic_thread_draws_a_reply_card(): void

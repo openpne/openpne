@@ -128,8 +128,8 @@ class EventToolsTest extends TalkToolsTestCase
             ->where('event.participantCount', 2)
             ->where('event.participating', true)
             ->where('event.participants', [
-                ['memberId' => $this->reader->getKey(), 'name' => $this->reader->name, 'isAi' => false],
-                ['memberId' => $ai->getKey(), 'name' => $ai->name, 'isAi' => true],
+                ['memberId' => $this->reader->getKey(), 'name' => $this->reader->name, 'isAi' => false, 'slotId' => null],
+                ['memberId' => $ai->getKey(), 'name' => $ai->name, 'isAi' => true, 'slotId' => null],
             ])
             ->where('event.poll.question', 'Which way?')
             ->where('event.comments.0.body', 'See you there')

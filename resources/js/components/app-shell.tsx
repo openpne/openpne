@@ -1,5 +1,5 @@
 import { usePage } from '@inertiajs/react';
-import { type CSSProperties, type ReactNode, useEffect, useLayoutEffect, useState } from 'react';
+import { type CSSProperties, type ReactNode, useEffect, useInsertionEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ActionFab } from '@/components/action-fab';
 import { BottomNav } from '@/components/bottom-nav';
 import { ComposeSheetProvider, useComposeExitState } from '@/components/compose/compose-sheet-action';
@@ -10,6 +10,7 @@ import { TopNav } from '@/components/top-nav';
 import { UnreadSync } from '@/components/unread-sync';
 import { carriesFiles, carriesPick, takesText } from '@/lib/file-drop';
 import { type Chrome, chromeRecedes, hasBottomNav, hasPlaceBar, headerOf } from '@/lib/member-chrome';
+import { keepFromBeingPutBack, scrollByKey, tellBoxPlace } from '@/lib/page-box';
 import { useScrollDirection } from '@/lib/use-scroll-direction';
 import { cn } from '@/lib/utils';
 import type { PageProps } from '@/types';
@@ -62,9 +63,33 @@ export function AppShell({ chrome, children }: { chrome: Chrome; children: React
         };
     }, []);
 
-    // The body paints --background, so a wrapper here could not recolor what lies behind the shell;
-    // cleared on unmount so an admin or auth screen visited next keeps its own paper.
+    const conversation = Boolean(chrome.conversation);
+    const box = useRef<HTMLDivElement>(null);
     useLayoutEffect(() => {
+        box.current?.toggleAttribute('scroll-region', conversation);
+    }, [conversation]);
+    useLayoutEffect(() => {
+        if (box.current !== null) {
+            keepFromBeingPutBack(box.current);
+        }
+    }, []);
+    useEffect(() => {
+        if (!conversation) {
+            return;
+        }
+        document.addEventListener('keydown', scrollByKey);
+        window.addEventListener('scroll', tellBoxPlace, { passive: true });
+
+        return () => {
+            document.removeEventListener('keydown', scrollByKey);
+            window.removeEventListener('scroll', tellBoxPlace);
+        };
+    }, [conversation]);
+
+    // The body paints --background, so a wrapper here could not recolor what lies behind the shell;
+    // cleared on unmount so an admin or auth screen visited next keeps its own paper. Before the layout
+    // effects: once one of them has measured the page, this would have its whole style worked out again.
+    useInsertionEffect(() => {
         document.documentElement.classList.add('member-ground');
 
         return () => document.documentElement.classList.remove('member-ground');
@@ -83,63 +108,68 @@ export function AppShell({ chrome, children }: { chrome: Chrome; children: React
 
     return (
         <ComposeSheetProvider exit={exit} onComposerEngaged={setComposerEngaged}>
-            <div
-                className={cn(
-                    'mx-auto flex min-h-dvh',
-                    // The frame is the sidebar plus the content column, so the pair centers as one block.
-                    'max-w-6xl lg:max-w-[61rem]',
-                    // The phone header's height, its 4px site-color line included; at desk width no
-                    // bar stands, and the var answers for the line alone.
-                    '[--modern-top-offset:calc(3rem+4px+env(safe-area-inset-top))] lg:[--modern-top-offset:4px]',
-                    placeBarOffset,
-                    bottomOffset,
-                    // What the floated action covers above that strip: its 56px and the 20px under it.
-                    member && chrome.action && '[--modern-over-foot:4.75rem] lg:[--modern-over-foot:0px]',
-                    'lg:[--modern-bottom-offset:0px]',
-                )}
-            >
-                <SkipLink />
-                <LeftNav />
-                {/* The key remounts the column on every navigation into or within compose, so the
-                    sheet plays its entry each time. */}
-                {/* A validation POST keeps the URL and so the key, which is what keeps the form's state;
-                    a preserveState visit that changed the URL inside compose would break that. */}
+            <div ref={box} data-page-box={conversation || undefined} className={conversation ? 'page-box' : 'contents'}>
                 <div
-                    key={compose ? url : 'chrome'}
-                    // Closed: the column is on its way off the screen, so it stops taking input while
-                    // the navigation it is waiting for is still in flight.
-                    inert={exiting || undefined}
-                    onAnimationEnd={onAnimationEnd}
                     className={cn(
-                        'min-w-0 flex-1',
-                        // A conversation carries its own foot, so reserving the strip here as well
-                        // would hold the bar that much higher.
-                        !chrome.conversation && 'pb-(--modern-bottom-offset)',
-                        compose && (exiting ? 'max-lg:motion-safe:animate-modern-sheet-out' : 'max-lg:motion-safe:animate-modern-sheet'),
+                        'mx-auto flex',
+                        // The box is already where the seen part of the screen is; what is fixed still counts from the screen.
+                        conversation ? 'min-h-full *:data-in-box:[--viewport-pan:0px]' : 'min-h-dvh',
+                        // The frame is the sidebar plus the content column, so the pair centers as one block.
+                        'max-w-6xl lg:max-w-[61rem]',
+                        // The phone header's height, its 4px site-color line included; at desk width no
+                        // bar stands, and the var answers for the line alone.
+                        '[--modern-top-offset:calc(3rem+4px+env(safe-area-inset-top))] lg:[--modern-top-offset:4px]',
+                        placeBarOffset,
+                        bottomOffset,
+                        // What the floated action covers above that strip: its 56px and the 20px under it.
+                        member && chrome.action && '[--modern-over-foot:4.75rem] lg:[--modern-over-foot:0px]',
+                        'lg:[--modern-bottom-offset:0px]',
                     )}
                 >
-                    <TopNav chrome={chrome} hidden={hidden} />
-                    {children}
+                    <SkipLink />
+                    <LeftNav />
+                    {/* The key remounts the column on every navigation into or within compose, so the
+                        sheet plays its entry each time. */}
+                    {/* A validation POST keeps the URL and so the key, which is what keeps the form's state;
+                        a preserveState visit that changed the URL inside compose would break that. */}
+                    <div
+                        key={compose ? url : 'chrome'}
+                        data-in-box
+                        // Closed: the column is on its way off the screen, so it stops taking input while
+                        // the navigation it is waiting for is still in flight.
+                        inert={exiting || undefined}
+                        onAnimationEnd={onAnimationEnd}
+                        className={cn(
+                            'min-w-0 flex-1',
+                            // A conversation carries its own foot, so reserving the strip here as well
+                            // would hold the bar that much higher.
+                            !chrome.conversation && 'pb-(--modern-bottom-offset)',
+                            compose && (exiting ? 'max-lg:motion-safe:animate-modern-sheet-out' : 'max-lg:motion-safe:animate-modern-sheet'),
+                        )}
+                    >
+                        <TopNav chrome={chrome} hidden={hidden} />
+                        {children}
+                    </div>
+                    <ConfirmDialogHost />
+                    <UnreadSync />
+                    <ActionFab chrome={chrome} extended={!hidden} />
+                    {(bottomNav || conversationBar) && <BottomNav hidden={hidden || engaged} />}
+                    {/* Desk width only: the phone's copy of the line lives inside the phone header,
+                        whose height counts it. */}
+                    <div
+                        aria-hidden
+                        data-testid="site-color-line"
+                        data-look="color"
+                        className="fixed inset-x-0 top-screen z-30 hidden h-1 bg-(--site-color) lg:block"
+                        style={{ '--site-color': props.snsLogo.color } as CSSProperties}
+                    />
+                    {/* Zero height in a browser; in a standalone PWA it holds the status-bar area the top bar
+                        draws under, so page content does not run beneath the clock once the bar slides off. */}
+                    <div
+                        aria-hidden
+                        className="pointer-events-none fixed inset-x-0 top-screen z-30 h-[env(safe-area-inset-top)] bg-background lg:hidden"
+                    />
                 </div>
-                <ConfirmDialogHost />
-                <UnreadSync />
-                <ActionFab chrome={chrome} extended={!hidden} />
-                {(bottomNav || conversationBar) && <BottomNav hidden={hidden || engaged} />}
-                {/* Desk width only: the phone's copy of the line lives inside the phone header,
-                    whose height counts it. */}
-                <div
-                    aria-hidden
-                    data-testid="site-color-line"
-                    data-look="color"
-                    className="fixed inset-x-0 top-screen z-30 hidden h-1 bg-(--site-color) lg:block"
-                    style={{ '--site-color': props.snsLogo.color } as CSSProperties}
-                />
-                {/* Zero height in a browser; in a standalone PWA it holds the status-bar area the top bar
-                    draws under, so page content does not run beneath the clock once the bar slides off. */}
-                <div
-                    aria-hidden
-                    className="pointer-events-none fixed inset-x-0 top-screen z-30 h-[env(safe-area-inset-top)] bg-background lg:hidden"
-                />
             </div>
         </ComposeSheetProvider>
     );

@@ -52,6 +52,6 @@ final class FileOwnerPreflight
     public static function sharedFileOwnerMessage(int $files, array $fileIds): string
     {
         return "source `file` has {$files} file(s) referenced by more than one owning row (e.g. file ids ".implode(', ', $fileIds)
-            .') — OpenPNE 4 gives a file one owner, whose audience would then read it from the other place too. Duplicate the file for one of the rows, or drop one reference, then re-run.';
+            .') — OpenPNE gives a file one owner, whose audience would then read it from the other place too. Duplicate the file for one of the rows, or drop one reference, then re-run.';
     }
 }

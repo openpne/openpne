@@ -2,11 +2,13 @@
 
 namespace Tests\Feature\Diary\Queries;
 
-use App\Features\Diary\Queries\DiaryCommentNotificationRecipients;
+use App\Features\Diary\Events\DiaryCommentPosted;
+use App\Listeners\Diary\NotifyDiaryCommentPosted;
 use App\Models\Diary;
 use App\Models\DiaryComment;
 use App\Models\Member;
 use App\Notifications\CommentReason;
+use App\Notifications\Diary\DiaryCommentedNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Concerns\ShapesAudience;
 use Tests\TestCase;
@@ -23,6 +25,14 @@ class DiaryCommentNotificationRecipientsTest extends TestCase
         DiaryComment::factory()->create(['diary_id' => $diary->getKey(), 'member_id' => $by->getKey(), 'number' => ++$this->number]);
     }
 
+    /** @return list<array{0: Member, 1: CommentReason}> */
+    private function told(Diary $diary, Member $commenter): array
+    {
+        app(NotifyDiaryCommentPosted::class)->handle(new DiaryCommentPosted($diary, $diary->comments()->latest('id')->firstOrFail(), $commenter));
+
+        return $this->toldInFeed(DiaryCommentedNotification::class);
+    }
+
     public function test_the_owner_is_told_of_a_reply_and_the_other_commenters_of_a_related_one_once_each(): void
     {
         $owner = Member::factory()->create();
@@ -34,7 +44,7 @@ class DiaryCommentNotificationRecipientsTest extends TestCase
         $this->comment($diary, $owner);
         $this->comment($diary, $commenter);
 
-        $recipients = app(DiaryCommentNotificationRecipients::class)($diary, $commenter);
+        $recipients = $this->told($diary, $commenter);
 
         $this->assertSame(
             [[$owner->getKey(), CommentReason::Reply], [$other->getKey(), CommentReason::Related]],
@@ -49,7 +59,7 @@ class DiaryCommentNotificationRecipientsTest extends TestCase
         $other = Member::factory()->create();
         $this->comment($diary, $other);
 
-        $recipients = app(DiaryCommentNotificationRecipients::class)($diary, $owner);
+        $recipients = $this->told($diary, $owner);
 
         $this->assertSame([[$other->getKey(), CommentReason::Related]], $this->reasonsOf($recipients));
     }
@@ -78,7 +88,7 @@ class DiaryCommentNotificationRecipientsTest extends TestCase
         $this->block($commenter, $shunned);
         $this->block($owner, $commenter);
 
-        $recipients = app(DiaryCommentNotificationRecipients::class)($diary, $commenter);
+        $recipients = $this->told($diary, $commenter);
 
         $this->assertSame([[$friend->getKey(), CommentReason::Related]], $this->reasonsOf($recipients));
     }
@@ -90,11 +100,11 @@ class DiaryCommentNotificationRecipientsTest extends TestCase
         $blocked = Member::factory()->create();
         $ai = Member::factory()->aiAccount($blocked)->create();
         $this->comment($diary, $ai);
-        $this->assertContains((int) $ai->getKey(), $this->idsOf(app(DiaryCommentNotificationRecipients::class)($diary, $commenter)));
+        $this->assertContains((int) $ai->getKey(), $this->idsOf($this->told($diary, $commenter)));
 
         $this->block($commenter, $blocked);
 
-        $this->assertNotContains((int) $ai->getKey(), $this->idsOf(app(DiaryCommentNotificationRecipients::class)($diary, $commenter)));
+        $this->assertNotContains((int) $ai->getKey(), $this->idsOf($this->told($diary, $commenter)));
     }
 
     /** What every member may read takes no look at who is a friend. */
@@ -103,7 +113,7 @@ class DiaryCommentNotificationRecipientsTest extends TestCase
         $diary = Diary::factory()->create();
         $this->comment($diary, Member::factory()->create());
 
-        $queries = $this->applicationQueryCounts(fn () => app(DiaryCommentNotificationRecipients::class)($diary, Member::factory()->create()));
+        $queries = $this->applicationQueryCounts(fn () => $this->told($diary, Member::factory()->create()));
 
         $this->assertSame([], array_filter(array_keys($queries), fn (string $sql): bool => str_contains($sql, 'friendships')));
     }

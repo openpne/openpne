@@ -8,13 +8,12 @@ use App\Features\GroupTalk\TalkCardDelivery;
 use App\Jobs\SyncLinkCard;
 use App\LinkCard\BodyAttachments;
 use App\LinkCard\CardContext;
+use App\Models\Concerns\CarriesLinkCards;
 use App\Models\GroupMessage;
-use App\Models\LinkCard;
 use App\Support\SameOriginReferer;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -42,8 +41,8 @@ class LinkCardVisibilityController extends Controller
         }
 
         // A page drawn before the link was changed is about a card that is no longer here.
-        $card = $found->getRelationValue('linkCard');
-        if (! $card instanceof LinkCard || $card->url !== $link) {
+        $card = ($found->attachedCards()[$link] ?? null)?->card;
+        if ($card === null) {
             abort_if($request->wantsJson(), 409);
 
             return $this->toPage($request)->with('error', __('Could not save. Try again.'));
@@ -55,13 +54,18 @@ class LinkCardVisibilityController extends Controller
                 TalkCardDelivery::attached($found);
             }
 
-            // Past Eloquent, so updated_at keeps still.
-            $found->newQuery()->whereKey($found->getKey())->where('link_card_id', $card->getKey())->toBase()
+            // The first link's card may be a line's too, and then both rows say the same.
+            if ($found instanceof CarriesLinkCards) {
+                $found->linkCards()->newPivotStatementForId($card->getKey())->update(['is_hidden' => $hidden]);
+            }
+
+            // Past Eloquent, so updated_at keeps still. An edit saved meanwhile has cleared link_card_id, and still remembers what is hidden.
+            $found->newQuery()->whereKey($found->getKey())->where($hidden ? 'link_card_id' : 'hidden_link_card_id', $card->getKey())->toBase()
                 ->update(['hidden_link_card_id' => $hidden ? $card->getKey() : null]);
         }, attempts: 3);
 
         if ($request->wantsJson()) {
-            return response()->json(Arr::only(BodyAttachments::for($kind->find($record) ?? abort(404), $viewer), ['linkCard', 'linkCardControl']));
+            return response()->json(BodyAttachments::cardAt($link, $kind->find($record) ?? abort(404), $viewer));
         }
 
         return $this->toPage($request)->with('status', $hidden ? __('Link preview hidden.') : __('Link preview shown.'));

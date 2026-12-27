@@ -6,8 +6,9 @@ test('an administrator changes a setting, is asked before leaving it unsaved, an
     await page.goto('/admin');
     await page.getByRole('link', { name: 'Link preview settings' }).click();
     await expect(page.getByRole('heading', { name: 'Link preview settings', level: 1 })).toBeVisible();
-    const preview = page.getByRole('switch', { name: 'Fetch link previews' });
-    const label = page.getByText('Fetch link previews');
+    // Not the previews themselves, which link-card.spec.ts needs on at any moment.
+    const preview = page.getByRole('switch', { name: 'Play YouTube videos on the page' });
+    const label = page.getByText('Play YouTube videos on the page');
     const before = await preview.isChecked();
     await label.click();
 
@@ -38,8 +39,8 @@ test('a settings screen reached with Back shows what is stored, and a save there
         await menu.getByRole('link', { name }).click();
         await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
     };
-    const age = page.getByRole('switch');
-    const label = page.locator('main label', { has: page.getByRole('switch') });
+    const age = page.getByRole('switch', { name: /their age public/ });
+    const label = page.locator('main label', { hasText: 'their age public' });
 
     await page.goto('/admin/member-privacy-settings');
     await expect(age).not.toBeChecked();
@@ -82,4 +83,19 @@ test('a text setting is stored as it was typed', async ({ newAdministrator }) =>
     await message.fill('');
     await page.getByRole('button', { name: 'Save' }).click();
     await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+});
+
+test('the panel is made dark for this browser, and stays so on the next screen', async ({ newAdministrator }) => {
+    const { page } = await newAdministrator('Dora');
+    const dark = page.locator('html.dark');
+
+    await page.goto('/admin/diary-settings');
+    await expect(dark).toHaveCount(0);
+    await page.getByRole('button', { name: 'Appearance' }).click();
+    await page.getByRole('menuitemradio', { name: 'Dark' }).click();
+    await expect(dark).toHaveCount(1);
+    await page.goto('/admin/members');
+    await expect(dark).toHaveCount(1);
+    await page.getByRole('button', { name: 'Appearance' }).click();
+    await expect(page.getByRole('menuitemradio', { name: 'Dark' })).toBeChecked();
 });

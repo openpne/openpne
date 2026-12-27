@@ -7,24 +7,29 @@ namespace Tests\Feature\Notifications;
 use App\Features\Group\GroupRole;
 use App\Features\GroupTopic\TopicReadAccess;
 use App\Models\Diary;
+use App\Models\DiaryComment;
 use App\Models\DirectMessage;
 use App\Models\DirectMessageRecipient;
 use App\Models\Group;
 use App\Models\GroupEvent;
+use App\Models\GroupEventComment;
 use App\Models\GroupMember;
 use App\Models\GroupTopic;
+use App\Models\GroupTopicComment;
 use App\Models\Member;
 use App\Models\TimelinePost;
+use App\Models\Vendor\DatabaseNotification;
 use App\Notifications\DirectMessage\DirectMessageReceivedNotification;
 use App\Notifications\Friend\FriendRequestedNotification;
+use App\Notifications\Reactions\ReactionReceivedNotification;
 use App\Support\Stream\StreamCursor;
 use App\Support\ViewerRelations;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Testing\AssertableInertia;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\PinsOrderBy;
 use Tests\TestCase;
 
@@ -121,10 +126,12 @@ class NotificationFeedTest extends TestCase
             'group_event_posted' => [['event_id' => 1], 'event'],
             'group_event_arrangements_changed' => [['event_id' => 1], 'event'],
             'group_event_participation' => [['event_id' => 1], 'event'],
+            'group_event_place_given' => [['event_id' => 1], 'event'],
             'group_joined' => [['group_id' => 1], 'group'],
             'group_join_requested' => [['group_id' => 1], 'group'],
             'group_admin_transfer_requested' => [['group_id' => 1], 'group'],
             'group_sub_admin_appointed' => [['group_id' => 1], 'group'],
+            'group_join_approved' => [['group_id' => 1], 'group'],
             'group_talk_mention' => [['message_id' => 1], 'talk'],
             'group_talk_new_message' => [['group_id' => 1], 'talk'],
             'timeline_mentioned' => [['post_id' => 1], 'timeline'],
@@ -259,6 +266,57 @@ class NotificationFeedTest extends TestCase
             ->assertRedirect('/diary/'.$diary->getKey());
     }
 
+    /** @return array<string, array{string}> */
+    public static function threads(): array
+    {
+        return ['diary' => ['diary'], 'topic' => ['topic'], 'event' => ['event']];
+    }
+
+    /** The row of a comment, and the row of a reaction to it. */
+    #[DataProvider('threads')]
+    public function test_open_lands_on_the_comment_a_row_is_about(string $thread): void
+    {
+        [$viewer, $actor] = Member::factory()->count(2)->create()->all();
+        [$parent, $comments, $path, $kind, $reactable] = match ($thread) {
+            'diary' => [Diary::factory()->create(['member_id' => $viewer->getKey()]), DiaryComment::factory(), '/diary/', 'diary_commented', 'diaryComment'],
+            'topic' => [GroupTopic::factory()->create(['member_id' => $viewer->getKey()]), GroupTopicComment::factory(), '/topics/', 'group_topic_commented', 'groupTopicComment'],
+            'event' => [GroupEvent::factory()->create(['member_id' => $viewer->getKey()]), GroupEventComment::factory(), '/events/', 'group_event_commented', 'groupEventComment'],
+        };
+        $made = collect(range(1, 41))->map(fn (int $number) => $comments->create([$parent->getForeignKey() => $parent->getKey(), 'member_id' => $viewer->getKey(), 'number' => $number]));
+        $open = function (int|array $commentId, bool $reaction) use ($viewer, $actor, $thread, $parent, $kind, $reactable) {
+            $ids = ["{$thread}_id" => $parent->getKey(), 'comment_id' => $commentId];
+            $row = $reaction
+                ? $this->seedRow($viewer, ReactionReceivedNotification::KIND, ['reactable_type' => $reactable, 'reactable_id' => $commentId, ...$ids])
+                : $this->seedRow($viewer, $kind, ['commenter_id' => $actor->getKey(), 'reason' => 'reply', ...$ids]);
+
+            return $this->actingAs($viewer)->post("/notifications/{$row->getKey()}/open");
+        };
+        $url = $path.$parent->getKey();
+
+        // Newest first, 20 a page: 41 to 22, 21 to 2, and 1.
+        foreach (['' => [40, 21], '?page=2' => [20, 1], '?page=3' => [0]] as $page => $edges) {
+            $ids = array_map(fn (int $index): int => $made[$index]->getKey(), $edges);
+            foreach (['classic_default', 'modern_default'] as $surface) {
+                config()->set('openpne.surface_mode', $surface);
+                $shown = $this->actingAs($viewer)->get($url.$page)->assertOk();
+                foreach ($ids as $id) {
+                    $open($id, false)->assertRedirect("{$url}{$page}#comment-{$id}");
+                    $open($id, true)->assertRedirect("{$url}{$page}#comment-{$id}");
+                    $surface === 'classic_default'
+                        ? $shown->assertSee('id="comment-'.$id.'"', false)
+                        : $this->assertContains($id, array_column($shown->viewData('page')['props']['thread']['comments'], 'id'));
+                }
+            }
+        }
+
+        $made[0]->delete();
+        foreach ([false, true] as $reaction) {
+            // Gone, or no id at all.
+            $open($made[0]->getKey(), $reaction)->assertRedirect($url);
+            $open([$made[1]->getKey()], $reaction)->assertRedirect($url);
+        }
+    }
+
     public function test_open_redirects_a_diary_post_to_the_diary(): void
     {
         [$viewer, $author] = Member::factory()->count(2)->create()->all();
@@ -283,7 +341,7 @@ class NotificationFeedTest extends TestCase
             ->assertRedirect(route('notifications.index'));
     }
 
-    public function test_open_redirects_a_mention_to_the_thread_root(): void
+    public function test_open_redirects_a_mention_to_the_reply_in_its_thread(): void
     {
         [$viewer, $author] = Member::factory()->count(2)->create()->all();
         $root = TimelinePost::factory()->create(['member_id' => $author->getKey()]);
@@ -291,7 +349,7 @@ class NotificationFeedTest extends TestCase
         $row = $this->seedRow($viewer, 'timeline_mentioned', ['author_id' => $author->getKey(), 'post_id' => $reply->getKey()]);
 
         $this->actingAs($viewer)->post("/notifications/{$row->getKey()}/open")
-            ->assertRedirect('/timeline/'.$root->getKey());
+            ->assertRedirect('/timeline/'.$root->getKey().'?reply='.$reply->getKey().'#timeline-'.$reply->getKey());
     }
 
     public function test_open_redirects_a_new_post_row_to_the_post(): void
@@ -304,7 +362,7 @@ class NotificationFeedTest extends TestCase
             ->assertRedirect('/timeline/'.$post->getKey());
     }
 
-    public function test_open_redirects_a_reply_row_to_the_thread_root(): void
+    public function test_open_redirects_a_reply_row_to_the_reply_in_its_thread(): void
     {
         [$viewer, $replier] = Member::factory()->count(2)->create()->all();
         $root = TimelinePost::factory()->create(['member_id' => $viewer->getKey()]);
@@ -314,7 +372,7 @@ class NotificationFeedTest extends TestCase
         ]);
 
         $this->actingAs($viewer)->post("/notifications/{$row->getKey()}/open")
-            ->assertRedirect('/timeline/'.$root->getKey());
+            ->assertRedirect('/timeline/'.$root->getKey().'?reply='.$reply->getKey().'#timeline-'.$reply->getKey());
     }
 
     public function test_a_reply_row_hydrates_the_replier_as_its_actor(): void

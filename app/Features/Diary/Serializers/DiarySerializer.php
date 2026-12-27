@@ -2,9 +2,12 @@
 
 namespace App\Features\Diary\Serializers;
 
+use App\Database\StoredTime;
+use App\Features\Diary\DiaryAccess;
 use App\Features\Diary\DiaryCommentThread;
 use App\Features\Diary\DiaryTitle;
 use App\Features\Member\Serializers\MemberRefSerializer;
+use App\Features\Stickers\SentSticker;
 use App\Files\AttachmentShape;
 use App\Files\ImageLadder;
 use App\Files\PostAttachments;
@@ -17,7 +20,6 @@ use App\Models\Member;
 use App\Support\BodyFormat;
 use App\Support\BodyRenderer;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
 /**
@@ -60,7 +62,7 @@ class DiarySerializer
      */
     public static function commented(Diary $diary): array
     {
-        return [...self::summary($diary), 'createdAt' => Carbon::parse($diary->last_comment_time)->toIso8601String()];
+        return [...self::summary($diary), 'createdAt' => StoredTime::parse($diary->last_comment_time)->toIso8601String()];
     }
 
     /**
@@ -68,7 +70,7 @@ class DiarySerializer
      * full images plus hasImages, so a caller typed on either shape reads consistent data.
      *
      * @param  list<array{emoji: string, count: int, mine: bool}>  $reactions  the row's chips, passed rather than read off the model so a page costs one grouped read
-     * @return array{id: int, title: string, label: string, excerpt: string, body: string, format: string, bodyHtml: string|null, visibility: string, commentCount: int, hasImages: bool, thumbnails: list<string>, images: list<array{id: int, url: string, thumbnailUrl: string, fitSources: list<array{url: string, box: int}>, cropSources: array{tall?: list<array{url: string, width: int}>, wide?: list<array{url: string, width: int}>}, width: int|null, height: int|null, animatedSources: list<array{url: string, box: int}>}>, author: array{id: int, name: string, imageUrl: string|null, avatarColor: string|null, isAi: bool}, linkCard: array{url: string, title: string, description: string|null, siteName: string|null, domain: string, layout: string, imageUrl: string|null, imageWidth: int|null, imageHeight: int|null, fitSources: list<array{url: string, box: int}>}|null, createdAt: string, reactions: list<array{emoji: string, count: int, mine: bool}>}
+     * @return array{id: int, title: string, label: string, excerpt: string, body: string, format: string, bodyHtml: string|null, visibility: string, commentCount: int, hasImages: bool, thumbnails: list<string>, images: list<array{id: int, url: string, thumbnailUrl: string, fitSources: list<array{url: string, box: int}>, cropSources: array{tall?: list<array{url: string, width: int}>, wide?: list<array{url: string, width: int}>}, width: int|null, height: int|null, animatedSources: list<array{url: string, box: int}>}>, author: array{id: int, name: string, imageUrl: string|null, avatarColor: string|null, isAi: bool}, linkCard: array{url: string, title: string, description: string|null, siteName: string|null, domain: string, layout: string, imageUrl: string|null, imageWidth: int|null, imageHeight: int|null, fitSources: list<array{url: string, box: int}>}|null, createdAt: string, canDelete: bool, reactions: list<array{emoji: string, count: int, mine: bool}>}
      */
     public static function detail(Diary $diary, ?Member $viewer, array $reactions): array
     {
@@ -94,6 +96,7 @@ class DiarySerializer
             'images' => $images,
             'files' => $attachments['files']->map([AttachmentShape::class, 'of'])->all(),
             'author' => MemberRefSerializer::ref($diary->member),
+            'canDelete' => $viewer !== null && DiaryAccess::canDelete($viewer, $diary),
             ...BodyAttachments::for($diary, $viewer),
             'createdAt' => $diary->created_at->toIso8601String(),
             'reactions' => $reactions,
@@ -149,12 +152,13 @@ class DiarySerializer
             'id' => $comment->getKey(),
             'number' => $comment->number,
             'body' => $comment->body,
+            ...SentSticker::of($comment),
             'images' => PostAttachments::partition($comment->images)['images']->map([self::class, 'image'])->all(),
             'files' => PostAttachments::partition($comment->images)['files']->map([AttachmentShape::class, 'of'])->all(),
             ...BodyAttachments::for($comment, $viewer),
             'author' => $comment->member ? MemberRefSerializer::ref($comment->member) : null,
             'createdAt' => $comment->created_at->toIso8601String(),
-            'deletable' => $comment->isDeletableBy($viewer),
+            'deletable' => $comment->offersDeleteTo($viewer),
             'reactions' => $reactions,
         ];
     }

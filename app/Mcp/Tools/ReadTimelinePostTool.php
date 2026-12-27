@@ -8,6 +8,7 @@ use App\Features\Reactions\Queries\ReactionAggregates;
 use App\Features\Timeline\Queries\ShowTimelinePost;
 use App\Features\Timeline\Queries\ThreadReplies;
 use App\Features\Timeline\Serializers\McpTimelineSerializer;
+use App\Mcp\Attributes\AsMember;
 use App\Models\TimelinePost;
 use App\Support\Stream\SettledFeed;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
@@ -24,6 +25,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 #[Title('Read a timeline post')]
 #[Description('One timeline post and one page of the replies to it, oldest first. The id of a reply gives the post it answers, so the timelinePostId of the answer can differ from the one you asked for. While hasMoreReplies is true, read on by handing lastReplyId back as after_reply_id; later the same call gives the replies written since, and may give one you have again.')]
 #[IsReadOnly]
+#[AsMember]
 class ReadTimelinePostTool extends TimelineTool
 {
     public function handle(Request $request, ShowTimelinePost $show, ThreadReplies $replies, ReactionAggregates $reactions): Response|ResponseFactory

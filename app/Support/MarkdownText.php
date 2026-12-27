@@ -235,11 +235,12 @@ final class MarkdownText
             ->withMaxInputLength(-1)
             ->allowLinkSchemes(['http', 'https']);
 
-        foreach (['p', 'br', 'strong', 'em', 'del', 'code', 'pre', 'blockquote', 'ul', 'ol', 'li', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'hr', 'table', 'thead', 'tbody', 'tr', 'th', 'td'] as $element) {
+        foreach (['p', 'br', 'strong', 'em', 'del', 'code', 'pre', 'blockquote', 'ul', 'li', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'hr', 'table', 'thead', 'tbody', 'tr', 'th', 'td'] as $element) {
             $config = $config->allowElement($element);
         }
 
-        $config = $config->allowElement('a', ['href'])
+        $config = $config->allowElement('ol', ['start'])
+            ->allowElement('a', ['href'])
             ->forceAttribute('a', 'rel', 'noopener noreferrer nofollow')
             ->forceAttribute('a', 'target', '_blank');
 

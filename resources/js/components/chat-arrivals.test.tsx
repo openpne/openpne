@@ -38,7 +38,7 @@ test('what others write is said once, and what was there or is the reader\'s own
     rerender(<ChatArrivals messages={[first, own, ...answers]} live generation={0} />);
     expect(said()).toBe('Hana: Hello\nAide (AI): Image');
 
-    act(() => vi.advanceTimersByTime(5_000));
+    act(() => void vi.advanceTimersByTime(5_000));
     expect(said()).toBe('');
 });
 
@@ -73,4 +73,13 @@ test('what a restored page catches up on is not said', () => {
 
     rerender(<ChatArrivals messages={[message(5, 'Held'), message(6, 'Read last time'), message(7, 'New')]} live generation={0} />);
     expect(said()).toBe('Hana: New');
+});
+
+test('a message sent from here is said to have gone out, also when the list is replaced with it', () => {
+    const { rerender } = render(<ChatArrivals messages={[message(1, 'Long ago')]} live={false} generation={0} sent={0} />);
+    rerender(<ChatArrivals messages={[message(5, 'Mine', { isOwn: true })]} live generation={1} sent={1} />);
+    expect(said()).toBe('The message was sent successfully.');
+
+    act(() => void vi.advanceTimersByTime(5_000));
+    expect(said()).toBe('');
 });

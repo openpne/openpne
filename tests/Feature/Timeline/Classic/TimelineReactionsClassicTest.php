@@ -102,7 +102,7 @@ class TimelineReactionsClassicTest extends TestCase
             $this->assertSame([[ReactionVocabulary::LIKE, '1', 'true', "/timeline/{$reacted->getKey()}/reactions/delete"]], $this->chips($this->box($rows, $reacted)), $url);
         }
 
-        $replies = $this->fragment($viewer, route('timeline.replies', $post));
+        $replies = $this->fragment($viewer, route('timeline.replies', ['timelinePost' => $post, 'replies' => 'after-0']));
         $this->assertSame([[ReactionVocabulary::LIKE, '1', 'true', "/timeline/{$reacted->getKey()}/reactions/delete"]], $this->chips($this->box($replies, $reacted)));
 
         $html = (string) $this->actingAs($viewer)->postJson(route('timeline.reply.store', $post), ['body' => 'Answered'])->assertCreated()->json('html');

@@ -7,13 +7,13 @@ import { fakeT } from '@/lib/test-i18n';
 import { renderWithProviders } from '@/lib/test-render';
 import type { ReauthState } from '@/lib/reauth-methods';
 
-const env = vi.hoisted(() => ({ supported: true, verify: null as null | ((options: unknown) => Promise<unknown>), headers: [] as unknown[] }));
+const env = vi.hoisted(() => ({ supported: true, verify: null as null | ((options: unknown) => Promise<unknown>), headers: [] as unknown[], hold: null as unknown }));
 const inertia = vi.hoisted(() => ({ visit: vi.fn(), reload: vi.fn() }));
 
 vi.mock('@/lib/i18n', () => ({ useT: () => fakeT }));
 vi.mock('@inertiajs/react', () => ({
     router: inertia,
-    usePage: () => ({ props: { auth: { user: { email: 'me@example.com' } } } }),
+    usePage: () => ({ props: { auth: { user: { email: 'me@example.com' } }, passwordHelpNotice: env.hold } }),
 }));
 vi.mock('@laravel/passkeys', async (original) => ({
     ...(await original<typeof import('@laravel/passkeys')>()),
@@ -32,6 +32,7 @@ const fetchMock = vi.fn<(url: string, init: RequestInit) => Promise<Response>>()
 beforeEach(() => {
     env.supported = true;
     env.verify = null;
+    env.hold = null;
     inertia.visit.mockReset();
     inertia.reload.mockReset();
     fetchMock.mockReset();
@@ -627,4 +628,12 @@ test('switching method while a passkey is confirming a grant leaves the grant un
 
     expect(onConfirmed).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'Confirm' }).hasAttribute('disabled')).toBe(false);
+});
+
+test("after a helper's reset the check says until when it is refused, and asks for nothing", () => {
+    env.hold = { kind: 'held', heldUntil: '2027-01-08T00:00:00+00:00', refuses: ['email-change'] };
+    open(EVERYTHING);
+    expect(screen.getByText(/this cannot be done until/)).toBeTruthy();
+    expect(screen.queryByLabelText('Password')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Confirm with a passkey' })).toBeNull();
 });

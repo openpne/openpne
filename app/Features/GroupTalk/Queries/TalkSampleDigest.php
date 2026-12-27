@@ -15,6 +15,7 @@ use App\Models\GroupMessageImage;
 use App\Models\Member;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Collection;
@@ -66,16 +67,45 @@ final class TalkSampleDigest
      */
     public function lastBetween(Group $group, CarbonImmutable $since, CarbonImmutable $until, int $limit = self::EXCERPT): Collection
     {
-        return $this->window($group, $since, $until)
-            ->reorder()
-            ->orderByDesc('created_at')
-            ->orderByDesc('id')
-            ->with(['author.avatar.file', 'images.file', 'mentions'])
-            ->limit($limit)
-            ->get()
-            ->each(fn (GroupMessage $message) => $message->setRelation('group', $group))
-            ->reverse()
-            ->values();
+        return $this->tails([[$group, $since, $until]], $limit)[0]['messages'] ?? new Collection;
+    }
+
+    /**
+     * {@see lastBetween} for several rooms, with who wrote the messages and what they carry read once for them all.
+     *
+     * @param  array<int, array{Group, CarbonImmutable, CarbonImmutable}>  $stretches
+     * @return array<int, array{first: GroupMessage, count: int, messages: Collection<int, GroupMessage>}> by the key of the stretch, absent when no message is left
+     */
+    public function tails(array $stretches, int $limit = self::EXCERPT): array
+    {
+        $tails = [];
+
+        foreach ($stretches as $key => [$group, $since, $until]) {
+            $messages = $this->window($group, $since, $until)
+                ->reorder()
+                ->orderByDesc('created_at')
+                ->orderByDesc('id')
+                ->limit($limit)
+                ->get()
+                ->each(fn (GroupMessage $message) => $message->setRelation('group', $group))
+                ->reverse()
+                ->values();
+
+            if ($messages->isNotEmpty()) {
+                // Fewer than asked for is the whole of the stretch.
+                $whole = $messages->count() < $limit;
+                $tails[$key] = [
+                    'first' => $whole ? $messages[0] : $this->firstBetween($group, $since, $until) ?? $messages[0],
+                    'count' => $whole ? $messages->count() : $this->countBetween($group, $since, $until),
+                    'messages' => $messages,
+                ];
+            }
+        }
+
+        EloquentCollection::make(collect($tails)->flatMap(fn (array $tail): Collection => $tail['messages']))
+            ->load(['author.avatar.file', 'images.file', 'mentions']);
+
+        return $tails;
     }
 
     /**

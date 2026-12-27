@@ -5,14 +5,15 @@ declare(strict_types=1);
 namespace App\Notifications;
 
 use App\Database\SingleStatement;
+use App\Database\StoredTime;
 use App\Listeners\Notifications\SendWebPushNudge;
 use App\Models\Member;
+use App\Models\Vendor\DatabaseNotification;
 use App\Notifications\Push\WebPushConfig;
 use App\Queue\JobTable;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
-use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Notifications\Notification;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -91,7 +92,7 @@ final class BroadcastFanout
         $withDevices = $this->withDevices($members);
         $nudges = [];
 
-        $now = now()->toDateTimeString();
+        $now = StoredTime::format(now());
 
         foreach ($members->chunk(self::ROWS_PER_INSERT) as $some) {
             $rows = [];
@@ -111,7 +112,8 @@ final class BroadcastFanout
                 }
             }
             // Two broadcasts of one room delete and insert rows of the same members, and MySQL may refuse one as a deadlock.
-            SingleStatement::redo(DB::connection(), fn (): bool => DB::table('notifications')->insert($rows));
+            // Rows already there stay: the framework sends a statement again when its connection was lost before the answer.
+            SingleStatement::redo(DB::connection(), fn (): int => DB::table('notifications')->upsert($rows, ['id'], ['id']));
         }
 
         return $nudges;

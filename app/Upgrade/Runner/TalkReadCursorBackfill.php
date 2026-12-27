@@ -82,7 +82,7 @@ final class TalkReadCursorBackfill implements Phase
         $silent = DB::update(
             'UPDATE `group_members` SET `talk_read_at` = ?, `talk_read_message_id` = 0'
             .' WHERE NOT EXISTS (SELECT 1 FROM `group_messages` AS `m` WHERE `m`.`group_id` = `group_members`.`group_id`)',
-            [now()->format('Y-m-d H:i:s')],
+            [now()],
         );
 
         return $silent + DB::update(

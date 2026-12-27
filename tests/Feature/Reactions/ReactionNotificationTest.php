@@ -26,6 +26,7 @@ use App\Models\GroupTopic;
 use App\Models\GroupTopicComment;
 use App\Models\Member;
 use App\Models\TimelinePost;
+use App\Models\Vendor\DatabaseNotification;
 use App\Notifications\Diary\DiaryReactedNotification;
 use App\Notifications\GroupEvent\EventReactedNotification;
 use App\Notifications\GroupTalk\GroupTalkReactedNotification;
@@ -40,7 +41,6 @@ use Closure;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Notifications\SendQueuedNotifications;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
@@ -292,6 +292,18 @@ class ReactionNotificationTest extends TestCase
         $this->assertSame(0, $author->notifications()->count());
     }
 
+    public function test_a_commenter_who_can_no_longer_see_the_diary_gets_nothing(): void
+    {
+        $commenter = Member::factory()->create();
+        [$comment] = $this->content('diaryComment', $commenter);
+        $comment->diary->update(['visibility' => Visibility::Private]);
+
+        $this->react($comment->diary->member, $comment);
+
+        $this->assertDatabaseCount('reactions', 1);
+        $this->assertSame(0, $commenter->notifications()->count());
+    }
+
     public function test_a_muted_room_stops_a_talk_reaction(): void
     {
         $author = Member::factory()->create();
@@ -447,6 +459,19 @@ class ReactionNotificationTest extends TestCase
         GroupMember::query()->where('member_id', $author->getKey())->delete();
 
         $this->assertFeedRow($author, fn () => __(':name reacted to :object.', ['name' => $stored->name, 'object' => __('your message in the talk of :group', ['group' => $group->name])]), $stored->name);
+    }
+
+    public function test_a_commenter_who_can_no_longer_see_the_diary_learns_of_no_later_reactor(): void
+    {
+        $commenter = Member::factory()->create();
+        [$comment] = $this->content('diaryComment', $commenter);
+        $stored = Member::factory()->create();
+        $this->react($stored, $comment);
+        $comment->diary->update(['visibility' => Visibility::Private]);
+        $this->react($comment->diary->member, $comment);
+
+        $row = $this->onlyRow($commenter);
+        $this->assertSame(['actorId' => $stored->getKey(), 'others' => 0, 'hidden' => false], ReactionRowActors::resolve(collect([$row]))[$row->getKey()]);
     }
 
     public function test_reading_the_talk_room_leaves_a_reaction_row_unread(): void

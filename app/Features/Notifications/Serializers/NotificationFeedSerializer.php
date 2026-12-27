@@ -4,11 +4,14 @@ namespace App\Features\Notifications\Serializers;
 
 use App\Features\AiAccount\OwnerDisclosure;
 use App\Features\Diary\DiaryAccess;
+use App\Features\Diary\DiaryCommentThread;
 use App\Features\Group\GroupMembership;
 use App\Features\GroupEvent\GroupEventAccess;
+use App\Features\GroupEvent\GroupEventCommentThread;
 use App\Features\GroupEvent\Notifications\EventParticipationNews;
 use App\Features\GroupTalk\GroupTalkAccess;
 use App\Features\GroupTopic\GroupTopicAccess;
+use App\Features\GroupTopic\GroupTopicCommentThread;
 use App\Features\Member\MemberDisplayName;
 use App\Features\Member\Serializers\MemberRefSerializer;
 use App\Features\Notifications\NotificationCenterCategory;
@@ -20,6 +23,9 @@ use App\Features\Notifications\NotificationTarget;
 use App\Features\Notifications\NotificationTargetType;
 use App\Features\Notifications\Queries\ListNotificationCenterRows;
 use App\Features\Notifications\ReactionRowActors;
+use App\Features\PasswordHelp\PasswordHelp;
+use App\Features\PasswordHelp\PasswordHelpers;
+use App\Features\Timeline\ReplyWindow;
 use App\Features\Timeline\TimelineAccess;
 use App\Models\Diary;
 use App\Models\DirectMessageRecipient;
@@ -29,12 +35,15 @@ use App\Models\GroupMessage;
 use App\Models\GroupTopic;
 use App\Models\Member;
 use App\Models\TimelinePost;
+use App\Models\Vendor\DatabaseNotification;
 use App\Notifications\GroupEvent\EventArrangementsChangedNotification;
 use App\Notifications\GroupEvent\EventParticipationNotification;
+use App\Notifications\Member\AdministratorNoticeNotification;
+use App\Notifications\Member\ProfileEditedByAdministratorNotification;
 use App\Support\Stream\StreamCursor;
 use App\Support\Stream\StreamPage;
 use App\Support\Stream\StreamProps;
-use Illuminate\Notifications\DatabaseNotification;
+use Closure;
 use Illuminate\Support\Collection;
 use Inertia\ScrollProp;
 
@@ -50,11 +59,29 @@ class NotificationFeedSerializer
      */
     public static function stream(StreamPage $page, ?StreamCursor $before, Member $viewer): ScrollProp
     {
-        $previews = self::previews($page->rows, $viewer);
-        $reactions = ReactionRowActors::resolve($page->rows);
-        $actors = self::actors($page->rows, $reactions);
+        return StreamProps::scroll($page, self::drawer($page->rows, $viewer), $before);
+    }
 
-        return StreamProps::scroll($page, fn (DatabaseNotification $row): array => self::row($row, $actors, $reactions, $previews[$row->getKey()]), $before);
+    /**
+     * @param  Collection<int, DatabaseNotification>  $rows
+     * @return list<array{id: string, kind: string, contentKind: ?string, reason: ?string, label: string, excerpt: ?string, createdAt: string, read: bool, actor: ?array{id: int, name: string, imageUrl: ?string, avatarColor: ?string, isAi: bool}}>
+     */
+    public static function rows(Collection $rows, Member $viewer): array
+    {
+        return $rows->map(self::drawer($rows, $viewer))->values()->all();
+    }
+
+    /**
+     * @param  Collection<int, DatabaseNotification>  $rows  read together, so that a row costs no query of its own
+     * @return Closure(DatabaseNotification): array<string, mixed>
+     */
+    private static function drawer(Collection $rows, Member $viewer): Closure
+    {
+        $previews = self::previews($rows, $viewer);
+        $reactions = ReactionRowActors::resolve($rows);
+        $actors = self::actors($rows, $reactions);
+
+        return fn (DatabaseNotification $row): array => self::row($row, $actors, $reactions, $previews[$row->getKey()]);
     }
 
     /**
@@ -129,7 +156,8 @@ class NotificationFeedSerializer
             EventArrangementsChangedNotification::KIND => $data['editor_id'] ?? null,
             EventParticipationNotification::KIND => EventParticipationNews::fromRow($data)->newestId(),
             // About the reader's own accounts, so the row wears the reader's own face.
-            OwnerDisclosure::NOTIFICATION => (int) $row->notifiable_id,
+            OwnerDisclosure::NOTIFICATION, 'account_security', AdministratorNoticeNotification::KIND => (int) $row->notifiable_id,
+            ProfileEditedByAdministratorNotification::KIND => (int) ($data['ai_account_id'] ?? $row->notifiable_id),
             default => null,
         };
     }
@@ -163,6 +191,9 @@ class NotificationFeedSerializer
             NotificationTargetType::TalkRoom => self::groupTalkRoomUrl($row, $target->id),
             NotificationTargetType::TimelinePost => self::timelineUrl($row, $target->id),
             NotificationTargetType::AiAccounts => '/member/config/ai',
+            NotificationTargetType::OwnProfileForm => '/member/edit/profile',
+            NotificationTargetType::Settings => PasswordHelpers::isAbout($row->data['reason'] ?? null) ? PasswordHelp::settingsUrl() : '/member/config',
+            NotificationTargetType::AdminPanel => ($row->data['reason'] ?? null) === 'seats_requested' ? '/admin' : '/admin/members',
             null => null,
         };
     }
@@ -217,7 +248,7 @@ class NotificationFeedSerializer
     private static function contentKindOf(DatabaseNotification $row): ?string
     {
         return match (NotificationTarget::of($row)?->type) {
-            NotificationTargetType::FriendRequests, NotificationTargetType::Member, NotificationTargetType::AiAccounts => 'member',
+            NotificationTargetType::FriendRequests, NotificationTargetType::Member, NotificationTargetType::AiAccounts, NotificationTargetType::OwnProfileForm, NotificationTargetType::Settings, NotificationTargetType::AdminPanel => 'member',
             NotificationTargetType::DirectMessage => 'directMessage',
             NotificationTargetType::Diary => 'diary',
             NotificationTargetType::Topic => 'topic',
@@ -249,6 +280,18 @@ class NotificationFeedSerializer
         $data = $row->data;
         if (($data['kind'] ?? null) === OwnerDisclosure::NOTIFICATION && is_string($data['shown_from'] ?? null)) {
             return NotificationKindLabel::aiOwnerShown($data['shown_from']);
+        }
+
+        if (($data['kind'] ?? null) === ProfileEditedByAdministratorNotification::KIND) {
+            return NotificationKindLabel::profileEdited($data, MemberDisplayName::of($actors->get(self::actorId($row))));
+        }
+
+        if (($data['kind'] ?? null) === 'account_security') {
+            return NotificationKindLabel::accountSecurity($data);
+        }
+
+        if (($data['kind'] ?? null) === AdministratorNoticeNotification::KIND) {
+            return NotificationKindLabel::administratorNotice($data);
         }
 
         if (($data['kind'] ?? null) === EventParticipationNotification::KIND) {
@@ -297,7 +340,10 @@ class NotificationFeedSerializer
             : null;
     }
 
-    /** A deleted diary — or one the recipient can no longer view — counts as gone. */
+    /**
+     * A deleted diary — or one the recipient can no longer view — counts as gone. A row about a comment
+     * opens the page of the thread it is on, at the comment; once that is deleted, the diary.
+     */
     private static function diaryUrl(DatabaseNotification $row, int $diaryId): ?string
     {
         $diary = Diary::find($diaryId);
@@ -306,13 +352,14 @@ class NotificationFeedSerializer
         }
 
         $viewer = Member::find($row->notifiable_id);
+        $comment = $diary->comments()->find(NotificationPreview::id($row->data, 'comment_id'));
 
         return $viewer !== null && DiaryAccess::canView($viewer, $diary)
-            ? '/diary/'.$diary->getKey()
+            ? ($comment === null ? '/diary/'.$diary->getKey() : DiaryCommentThread::addressOf($comment))
             : null;
     }
 
-    /** A deleted topic — or one whose board the recipient can no longer read — counts as gone. */
+    /** A deleted topic — or one whose board the recipient can no longer read — counts as gone. Comments as in diaryUrl. */
     private static function topicUrl(DatabaseNotification $row, int $topicId): ?string
     {
         $topic = GroupTopic::find($topicId);
@@ -321,9 +368,10 @@ class NotificationFeedSerializer
         }
 
         $viewer = Member::find($row->notifiable_id);
+        $comment = $topic->comments()->find(NotificationPreview::id($row->data, 'comment_id'));
 
         return $viewer !== null && GroupTopicAccess::canViewTopic($topic, $viewer)
-            ? '/topics/'.$topic->getKey()
+            ? ($comment === null ? '/topics/'.$topic->getKey() : GroupTopicCommentThread::addressOf($comment))
             : null;
     }
 
@@ -335,9 +383,10 @@ class NotificationFeedSerializer
         }
 
         $viewer = Member::find($row->notifiable_id);
+        $comment = $event->comments()->find(NotificationPreview::id($row->data, 'comment_id'));
 
         return $viewer !== null && GroupEventAccess::canViewEvent($event, $viewer)
-            ? '/events/'.$event->getKey()
+            ? ($comment === null ? '/events/'.$event->getKey() : GroupEventCommentThread::addressOf($comment))
             : null;
     }
 
@@ -379,9 +428,9 @@ class NotificationFeedSerializer
     }
 
     /**
-     * A deleted post — or a thread the recipient can no longer view — counts as gone. A thread has
-     * one address, so a row about a reply opens the root; the whole thread is one audience, which
-     * is also what the clearance is read against.
+     * A deleted post — or a thread the recipient can no longer view — counts as gone. A row
+     * about a reply opens its thread at that reply; the whole thread is one audience, which is also
+     * what the clearance is read against.
      */
     private static function timelineUrl(DatabaseNotification $row, int $postId): ?string
     {
@@ -394,7 +443,7 @@ class NotificationFeedSerializer
         $viewer = Member::find($row->notifiable_id);
 
         return $viewer !== null && TimelineAccess::canView($viewer, $root)
-            ? '/timeline/'.$root->getKey()
+            ? ReplyWindow::address($post, absolute: false)
             : null;
     }
 

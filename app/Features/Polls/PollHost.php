@@ -15,10 +15,12 @@ use App\Features\GroupTalk\TalkReactionSurface;
 use App\Features\GroupTopic\GroupTopicAccess;
 use App\Features\GroupTopic\GroupTopicCommentThread;
 use App\Features\Reactions\ReactionSurface;
+use App\Features\Timeline\ReplyWindow;
 use App\Features\Timeline\TimelineReactionSurface;
 use App\LinkCard\CardContext;
 use App\Models\Diary;
 use App\Models\DiaryComment;
+use App\Models\Group;
 use App\Models\GroupEvent;
 use App\Models\GroupEventComment;
 use App\Models\GroupMessage;
@@ -78,10 +80,17 @@ final class PollHost
         };
     }
 
-    /** Its author's alone; someone who moderates the place deletes the post. */
+    /** Its author's alone, or the owner's of the AI account that made it, which has no screen; someone who moderates the place deletes the post. */
     public static function canManage(Poll $poll, ?Member $viewer): bool
     {
-        return $viewer !== null && $poll->pollable?->member_id === $viewer->getKey() && self::canVote($poll, $viewer);
+        if ($viewer === null || $poll->pollable === null) {
+            return false;
+        }
+
+        return $poll->pollable->member_id === $viewer->getKey()
+            ? self::canVote($poll, $viewer)
+            // Not asked to be in the group themselves, where they have only the account take part.
+            : $viewer->isOwnerOf(self::author($poll)) && self::canView($poll, $viewer);
     }
 
     public static function author(Poll $poll): ?Member
@@ -114,6 +123,17 @@ final class PollHost
         };
     }
 
+    /** The group a post of a group is in; null for a diary, the timeline and their comments. */
+    public static function group(Model $host): ?Group
+    {
+        return match ($host::class) {
+            GroupMessage::class, GroupTopic::class, GroupEvent::class => $host->group,
+            GroupTopicComment::class => $host->topic->group,
+            GroupEventComment::class => $host->event->group,
+            default => null,
+        };
+    }
+
     /** The page the poll is read on, at the poll itself: a comment has no address of its own. */
     public static function url(Poll $poll): string
     {
@@ -123,28 +143,13 @@ final class PollHost
             GroupMessage::class => route('group.talk.show', ['group' => $host->group_id, 'm' => $host->getKey()]),
             GroupTopic::class => route('group.topics.show', $host->getKey()),
             GroupEvent::class => route('group.events.show', $host->getKey()),
-            GroupTopicComment::class => route('group.topics.show', ['topic' => $host->group_topic_id, ...self::page($host, GroupTopicCommentThread::SIZE)]),
-            GroupEventComment::class => route('group.events.show', ['event' => $host->group_event_id, ...self::page($host, GroupEventCommentThread::SIZE)]),
+            GroupTopicComment::class => route('group.topics.show', ['topic' => $host->group_topic_id, ...GroupTopicCommentThread::pageOf($host)]),
+            GroupEventComment::class => route('group.events.show', ['event' => $host->group_event_id, ...GroupEventCommentThread::pageOf($host)]),
             Diary::class => route('diary.show', $host->getKey()),
-            DiaryComment::class => route('diary.show', ['diary' => $host->diary_id, ...self::page($host, DiaryCommentThread::SIZES[0], 'number')]),
-            default => route('timeline.show', $host->in_reply_to_id ?? $host->getKey()),
+            DiaryComment::class => route('diary.show', ['diary' => $host->diary_id, ...DiaryCommentThread::pageOf($host)]),
+            default => ReplyWindow::page($host),
         };
 
         return $host instanceof GroupMessage ? $url : $url.'#poll-'.$poll->getKey();
-    }
-
-    /**
-     * The page of its thread, newest first, that a comment is on; none for the first.
-     *
-     * @return array{page?: int}
-     */
-    private static function page(Model $comment, int $size, string $order = 'id'): array
-    {
-        $thread = $comment instanceof DiaryComment ? $comment->diary : ($comment instanceof GroupTopicComment ? $comment->topic : $comment->event);
-        $newer = $thread->comments()->where(fn ($newer) => $newer
-            ->where($order, '>', $comment->getAttribute($order))
-            ->orWhere(fn ($tied) => $tied->where($order, $comment->getAttribute($order))->where('id', '>', $comment->getKey())))->count();
-
-        return $newer < $size ? [] : ['page' => intdiv($newer, $size) + 1];
     }
 }

@@ -43,8 +43,8 @@ browser will really stay here. The path does not decide: the same host is this
 site's server. [`link-target.ts`](../../resources/js/lib/link-target.ts) decides on the client.
 [`BodyLink`](../../resources/js/components/body-link.tsx) is the Modern component, and `RichBody`
 applies the same rule on click to the bare anchors the server left in `bodyHtml`; a page of ours that
-answers without an Inertia page (the admin) is loaded outright rather than shown as the router's error
-overlay, and a link under `BYTES_SEGMENTS` is left to the browser.
+answers without an Inertia page is loaded outright rather than shown as the router's error
+overlay, a refusal is said in the error dialog, and a link under `BYTES_SEGMENTS` is left to the browser.
 In the compose preview every link opens a new tab and says so (`OwnLinksOpen`),
 so a click there cannot take the draft with it. The rule covers every body
 format, link cards and operator banners;
@@ -190,12 +190,24 @@ render. Resolution and the transitions are
 [`editor-mode.ts`](../../resources/js/components/compose/editor-mode.ts); the shared block is
 [`BodyField`](../../resources/js/components/compose/body-field.tsx).
 
+The toolbar's paperclip opens the file input of the same form (`attachmentsId`). A picture goes with
+the entry as an attachment and never into the text, whatever button it was picked with.
+
 An untouched body submits its form value unchanged — mounting the rich editor parses the stored
 body but fires no change signal, and switching input methods never rewrites the value either —
 and after an edit the serializer's canonical Markdown normalization is accepted. A fileless save
 posts JSON, so it is byte-stable end to end; only a save with an image attached uses
 `multipart/form-data`, whose browser encoding normalizes bare LF to CRLF (one byte per line break,
 once; the renderer treats both identically).
+
+The page has to show what the editor showed, so the editor writes Markdown for the server's reader and
+not for its own. Where the vendor's serializers do otherwise, `withServerBlocks()` in
+[`editor-extensions.ts`](../../resources/js/components/compose/editor-extensions.ts) replaces them: a
+typed line that starts like a list, a heading or a rule is escaped, spaces at its start are dropped, a
+line break in a table cell becomes a space, and a list right after another of its kind takes the other
+marker (`*`, `1)`), as the two would read as one. The table
+[`block-saves.json`](../../resources/js/components/compose/block-saves.json) is pinned on both sides, and
+`round-trip.test.ts` saves documents of random text twice, which has to keep the text and then the bytes.
 
 ## Operator text
 

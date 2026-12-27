@@ -5,8 +5,9 @@ declare(strict_types=1);
 namespace App\Features\Notifications;
 
 use App\Models\Member;
+use App\Models\Vendor\DatabaseNotification;
+use App\Support\ReadOnlySite;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Collection;
 
 /**
@@ -107,7 +108,7 @@ class ConsumeNotificationRows
 
         $now = now();
         foreach (array_chunk($ids, self::CHUNK) as $chunk) {
-            DatabaseNotification::query()->whereKey($chunk)->update(['read_at' => $now]);
+            ReadOnlySite::skip(fn () => DatabaseNotification::query()->whereKey($chunk)->update(['read_at' => $now]));
         }
     }
 }

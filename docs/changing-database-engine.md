@@ -1,6 +1,6 @@
 # Changing the database engine
 
-OpenPNE 4 runs on MySQL, MariaDB or SQLite. A fresh install starts on SQLite because it needs no
+OpenPNE runs on MySQL, MariaDB or SQLite. A fresh install starts on SQLite because it needs no
 server to set up; [the OpenPNE 3 upgrade](upgrading-from-openpne3.md) requires MySQL.
 `openpne:copy-database` moves an existing site's data between any two of them. Every foreign-key column
 is indexed on all three, so a query that read an index on one engine reads one on the other; the
@@ -25,14 +25,13 @@ kana together too, but kanji nearly in code point order. Run the searches
 your members actually run against the copy before you let anyone else near it
 ([how each engine compares](internals/text-comparison.md)).
 
-**Email addresses and usernames.** A member's email address and an administrator's username compare
-without case on every engine. MySQL and MariaDB also treat as one what differs in the case of any letter, not
-only ASCII, in width, in hiragana and katakana, in small and full-size kana, in compatibility forms
-(`①` and `1`) or in the kind of space inside the value, where SQLite folds only the case of ASCII
-letters: a copy from SQLite to MySQL or MariaDB stops on two addresses or usernames that differ only
-that way, and one between MySQL and MariaDB could stop only on rare letters, most of them newer than
-Unicode 9, which the two treat differently. Every other value compares
-exactly on every engine: two groups whose names differ only in case are two groups.
+**Email addresses.** A member's email address compares without case on every engine. MySQL and MariaDB
+also treat as one what differs in the case of any letter, not only ASCII, in width, in hiragana and
+katakana, in small and full-size kana, in compatibility forms (`①` and `1`) or in the kind of space
+inside the value, where SQLite folds only the case of ASCII letters: a copy from SQLite to MySQL or
+MariaDB stops on two addresses that differ only that way, and one between MySQL and MariaDB could stop
+only on rare letters, most of them newer than Unicode 9, which the two treat differently. Every other
+value compares exactly on every engine: two groups whose names differ only in case are two groups.
 
 **What one file costs and buys.** Sessions, the cache and the queue are all database-backed by
 default, so on SQLite they share the site's single file with its content. Under SQLite's default
@@ -49,7 +48,7 @@ back only from the variable. A typo does not announce itself the same way: depen
 either leaves the previous mode in place or fails every connection outright. Confirm it took.
 
 ```console
-$ php artisan tinker --execute="echo DB::selectOne('pragma journal_mode')->journal_mode;"
+$ php -r 'require "vendor/autoload.php"; (require "bootstrap/app.php")->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap(); echo DB::scalar("pragma journal_mode"), "\n";'
 wal
 ```
 
@@ -70,7 +69,10 @@ in WAL.
 **How much fsync to pay for that.** `DB_SYNCHRONOUS` is the other half of the WAL decision, and takes
 `OFF`, `NORMAL`, `FULL` or `EXTRA`. Unset leaves SQLite's own `FULL`, which flushes to disk on every
 commit. `NORMAL` is the usual companion to WAL: it stops paying for that on each commit, at the price
-of a power cut being able to take the most recent ones with it. This one is a property of the
+of a power cut being able to take the most recent ones with it: those the operating system had not written by itself yet,
+which on Linux is about the last 30 seconds. What is left is whole, up to an earlier moment, and a process that is killed
+or crashes loses nothing. The last connection to close writes everything out, so a quiet site served by requests alone
+has little to lose, while a queue worker, whose connection stays open, keeps that from happening. This one is a property of the
 connection rather than of the database, so unlike a journal mode it has to be set wherever the site
 runs, and there is nothing in the file to inherit it from.
 
@@ -81,7 +83,7 @@ by making the database less durable than the default it replaced. It still means
 default rather than what you asked for, so confirm this one too:
 
 ```console
-$ php artisan tinker --execute="echo DB::selectOne('pragma synchronous')->synchronous;"
+$ php -r 'require "vendor/autoload.php"; (require "bootstrap/app.php")->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap(); echo DB::scalar("pragma synchronous"), "\n";'
 1
 ```
 
@@ -95,7 +97,24 @@ which SQLite reads as literal characters, and `--hex-blob` writes `0x…` blob l
 moves rows through PDO, which leaves escaping and BLOB binding to the driver.
 
 Run it with nothing writing to the site: the copy is one snapshot per table, not a single instant
-across all of them.
+across all of them. Take the site down, stop its worker and cron, and send what still waits in the queue first,
+since a waiting notification names the connection it was written on and fails on the other one:
+
+```console
+$ php artisan down
+$ php artisan queue:work database --stop-when-empty --force --tries=3 \
+    --queue=default,deferred-ai-call,deferred-1-single,deferred-2-push,deferred-3-mail,deferred-link-card
+```
+
+The names after `default` hold what a site without a worker (`QUEUE_CONNECTION=deferred`) still has to send. Without
+`--force` the command does nothing while the site is down. A job that failed once waits a minute for its next try:
+run the command again until this shows `[0]` for each name.
+
+```console
+$ php artisan queue:monitor database:default,database:deferred-ai-call,database:deferred-1-single,database:deferred-2-push,database:deferred-3-mail,database:deferred-link-card
+```
+
+Then copy:
 
 ```console
 $ touch /path/to/database.sqlite
@@ -119,6 +138,9 @@ DB_CONNECTION=sqlite
 DB_DATABASE=/path/to/database.sqlite
 ```
 
+Run `php artisan config:clear`, in case the settings are cached, then `php artisan up`, and start the worker and
+cron again.
+
 Swapping the options runs it the other way, which is how a site that outgrows SQLite goes back. Both
 overrides are needed there, for the same reason: on a site serving from SQLite, `DB_DATABASE` holds
 the SQLite path, and without `--to-database` the MySQL connection would take that path for a database
@@ -128,7 +150,7 @@ the command creates the schema in it, not the database itself.
 ```console
 $ php artisan openpne:copy-database \
     --from=sqlite --from-database=/path/to/database.sqlite \
-    --to=mysql --to-database=openpne4
+    --to=mysql --to-database=openpne_mysql
 ```
 
 Files larger than the server's `max_allowed_packet` (16 MB on MariaDB and 64 MB on MySQL by default)
@@ -141,7 +163,7 @@ server and run it again.
 The `mysql` and `mariadb` connections read the same `DB_HOST`, `DB_PORT` and login, so one run cannot
 reach two servers. Go through an SQLite file, which loses nothing on the way:
 
-1. With `.env` still on the old server, copy to an empty SQLite file as above (`--to=sqlite`).
+1. With `.env` still on the old server, empty the queue and copy to an empty SQLite file as above (`--to=sqlite`).
 2. Create the empty database on the new server, and change `DB_CONNECTION` (`mysql` or `mariadb`),
    `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME` and `DB_PASSWORD` to it. If `.env` has
    `DB_SOCKET` or `DB_URL`, which win over those, change it too or take it out. Take out `DB_COLLATION`:
@@ -178,5 +200,5 @@ before any row is written:
   schema is created and before any row is written, so running it again needs no cleanup.
 
 Extra *tables on the source* are the one exception — after an OpenPNE 3 upgrade the OpenPNE 3 tables
-are still there, and they are no part of the OpenPNE 4 schema. The command names each one it leaves
+are still there, and they are not OpenPNE's own. The command names each one it leaves
 behind rather than copying it or passing over it in silence.

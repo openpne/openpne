@@ -169,9 +169,7 @@ first. `warm` makes every missing canonical, so a site that prunes them does not
 ## Upload size
 
 Every image upload is held to one per-file cap, [`UploadLimit`](../../app/Files/UploadLimit.php)
-(`OPENPNE_IMAGE_MAX_UPLOAD_KB`). The admin forms upload through Livewire's temporary endpoint before
-Filament validates, so `FilesServiceProvider` sets that endpoint's rule to the same cap. That rule
-is global to Livewire uploads, which is fine while every one of them is an image.
+(`OPENPNE_IMAGE_MAX_UPLOAD_KB`). The admin forms are held to it by the same rule as the member forms.
 
 A stored image has a second pair of caps, [`ImageSourceLimit`](../../app/Files/ImageSourceLimit.php),
 on what the processor will read and decode, whatever the upload rules were when the bytes arrived — a
@@ -260,6 +258,8 @@ the browser cannot decode skip the frame and take the shrink path above; the ser
 still frames them, as it frames every one of these pictures whatever ratio arrives.
 From the pick until a framed picture's area is written the form holds no file, and `SingleImageInput` marks its
 input invalid, so the browser's own validation holds the submit of whatever form is around it.
+A form that holds the picture alone (the avatars and the header images) is sent as the area is confirmed;
+its upload button is for a picture that skipped the frame, and for another try.
 
 ### Dropping and pasting
 
@@ -349,6 +349,13 @@ full size, and the contract test pins what both read and what both refuse. An ou
 path is shown to the member as a temporary failure; on a read it is a 503 with `Retry-After: 30`
 ([`bootstrap/app.php`](../../bootstrap/app.php)), and every canonical already made keeps being served.
 
+**A sidecar that does not answer** holds the PHP process that asked for `OPENPNE_IMGPROXY_TIMEOUT`
+(20 seconds), and a page asks for many pictures at once: with five processes, twelve pictures kept the
+login page waiting for 40 seconds. So once a request has run into the time limit, only two processes of this
+server ask at a time ([`SidecarPatience`](../../app/Files/Imgproxy/SidecarPatience.php)), until one is answered,
+whatever the answer, or ten minutes have passed. Another waits half a second for its turn and is then the
+outage above. A connection refused at once costs nothing and does not count.
+
 ## Drawing once
 
 A request that misses a canonical or a variant takes the cache key's lock before drawing it, or waits
@@ -381,6 +388,25 @@ The lock holds only where the web server, the queue worker and the CLI open the 
 as the same user, and do not delete or replace `storage/framework/image-locks/` while the site runs.
 When a lock file cannot be made or opened (one another user made), or `flock` fails other than by
 being taken, the call draws without the lock and the failure is reported.
+
+## A picture that did not come
+
+Every picture is a request to PHP, and a page of a list asks for dozens at once. Many shared hosts
+let a site have a few PHP processes and refuse what comes beyond them at once, with a 503 or 508
+of their own, so some pictures of such a page fail while the page itself is fine. The browser does not
+ask again. [`installRetryImages()`](../../resources/js/lib/retry-images.ts) does, on Modern, Classic
+and the admin panel: a second later, one picture after another, and once more five seconds after a
+second failure. A picture that is really gone costs those two requests. Pictures of other sites are left
+alone. A component that shows something else in place of a failed picture asks `isLoadedAgain()` first.
+
+## What a power cut leaves
+
+A derived file is written beside its place and renamed into it, without an `fsync`, as it can be drawn again. A file
+system such as ext4 can then keep the rename and lose the bytes, and the file is there and empty. An empty file is
+therefore a miss everywhere the cache is read, the fast path included, and the next view draws it anew. Taken for a hit,
+the pictures posted in the last seconds before the cut stayed blank for good, though their stored bytes were safe.
+The generated icon is drawn by an administrator's browser and not here, so an empty one is asked for again
+(`GeneratedIconRaster::lost()`).
 
 ## Cache keys and browser caching
 

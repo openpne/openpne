@@ -85,15 +85,24 @@ export function instantOf(createdAt: string): number {
     return Number.isNaN(at) ? 0 : at;
 }
 
-function orderOf(message: ChatStreamRow): [number, number] {
-    return [instantOf(message.createdAt), message.id];
+/** Read once for each row, as every merge sorts the whole list. */
+const instants = new WeakMap<ChatStreamRow, number>();
+
+function instantOfRow(row: ChatStreamRow): number {
+    let at = instants.get(row);
+    if (at === undefined) {
+        at = instantOf(row.createdAt);
+        instants.set(row, at);
+    }
+
+    return at;
 }
 
 function byTuple(a: ChatStreamRow, b: ChatStreamRow): number {
-    const [aAt, aId] = orderOf(a);
-    const [bAt, bId] = orderOf(b);
+    const aAt = instantOfRow(a);
+    const bAt = instantOfRow(b);
 
-    return aAt === bAt ? aId - bId : aAt - bAt;
+    return aAt === bAt ? a.id - b.id : aAt - bAt;
 }
 
 function sameWindow(a: ChatWindow, b: ChatWindow): boolean {
@@ -281,6 +290,11 @@ export function mergeTouched<M extends ChatStreamRow>(
     rows: readonly M[],
     reactionsVersion?: number,
 ): ChatStreamState<M> {
+    // Polls may be answered out of order: every change up to the held version is on screen already.
+    if (reactionsVersion !== undefined && state.reactionsVersion !== undefined && reactionsVersion < state.reactionsVersion) {
+        return state;
+    }
+
     const held = new Set(state.messages.map((message) => message.id));
     const applicable = rows.filter((row) => held.has(row.id));
     const merged = applicable.length === 0 ? state : merge(state, applicable, state.hasOlder, state.window, state.generation, false);

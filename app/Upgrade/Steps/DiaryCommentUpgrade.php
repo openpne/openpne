@@ -2,11 +2,12 @@
 
 namespace App\Upgrade\Steps;
 
+use App\Upgrade\ActiveMember;
 use App\Upgrade\Column;
 use App\Upgrade\UpgradeStep;
 
 /**
- * OpenPNE 3 `diary_comment` (opDiaryPlugin) → OpenPNE 4 `diary_comments`, ids and timestamps
+ * OpenPNE 3 `diary_comment` (opDiaryPlugin) → OpenPNE `diary_comments`, ids and timestamps
  * verbatim. member_id stays nullable: OpenPNE 3 sets it NULL when the author withdraws and keeps
  * the comment.
  */
@@ -21,7 +22,7 @@ class DiaryCommentUpgrade extends UpgradeStep
         return [
             'id' => Column::source('id'),
             'diary_id' => Column::source('diary_id'),
-            'member_id' => Column::source('member_id'),
+            'member_id' => Column::expr(ActiveMember::knownMember('diary_comment', 'member_id'), uses: ['member_id']),
             'number' => Column::source('number'),
             'body' => Column::source('body'),
             'created_at' => Column::source('created_at'),
@@ -35,13 +36,13 @@ class DiaryCommentUpgrade extends UpgradeStep
      */
     public function targetDefaults(): array
     {
-        return ['link_card_id', 'link_card_synced_at', 'hidden_link_card_id'];
+        return ['link_card_id', 'link_card_synced_at', 'hidden_link_card_id', 'sticker', 'sticker_id'];
     }
 
     public function gaps(): array
     {
         return [
-            'has_images' => 'Denormalized flag for the diary_comment_image table; OpenPNE 4 derives it from the relation, so this step migrates the comment record only.',
+            'has_images' => 'Denormalized flag for the diary_comment_image table; OpenPNE derives it from the relation, so this step migrates the comment record only.',
             'diary_comment_image' => 'Comment image attachments — migrated by DiaryCommentImageUpgrade (its own join-row step), not this record step.',
             'diary_comment_unread' => 'The diary owner\'s per-diary unread-comment flag — not migrated (StepRegistry::unsteppedSourceTables()).',
             'diary_comment_update' => 'The marker of each diary a member commented on — not migrated (StepRegistry::unsteppedSourceTables()).',

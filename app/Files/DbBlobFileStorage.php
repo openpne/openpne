@@ -2,6 +2,7 @@
 
 namespace App\Files;
 
+use App\Database\StoredTime;
 use App\Models\File;
 use Illuminate\Support\Facades\DB;
 use PDO;
@@ -29,7 +30,7 @@ class DbBlobFileStorage implements FileStorage
         }
 
         $connection = DB::connection($file->getConnectionName());
-        $now = now()->toDateTimeString();
+        $now = StoredTime::format(now());
 
         // Take the connection's own PDO so the write joins any transaction open on it.
         $pdo = $connection->getPdo();
@@ -62,7 +63,7 @@ class DbBlobFileStorage implements FileStorage
         $row = $part(0, self::PART_BYTES);
 
         if ($row === null) {
-            throw new RuntimeException("No stored bytes for file [{$file->id}].");
+            throw new StoredBytesMissingException("No stored bytes for file [{$file->id}].");
         }
 
         $total = (int) $row->total;

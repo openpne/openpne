@@ -18,7 +18,14 @@
     <main>
         <span class="code">@yield('code') · {{ config('app.name') }}</span>
         <h1>@yield('title')</h1>
-        <p>@yield('message')</p>
+        {{-- The framework's pages say the same in both. --}}
+        @if (trim($__env->yieldContent('message')) !== trim($__env->yieldContent('title')))
+            <p>@yield('message')</p>
+        @endif
+        {{-- An installed app has no reload button. The empty address is the page's own, also in what `down --render` stores. --}}
+        @if ($__env->hasSection('retry') && request()->isMethod('GET'))
+            <p><a href="">{{ __('Reload') }}</a></p>
+        @endif
         {{-- A request refused for its host name has none to build a URL from. --}}
         <a href="{{ request()->getHost() === '' ? config('app.url') : url('/') }}">{{ __('Back to the top page') }}</a>
     </main>

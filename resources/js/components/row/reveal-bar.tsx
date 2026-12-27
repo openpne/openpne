@@ -1,4 +1,6 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, useDeferredValue, useRef } from 'react';
+import { useT } from '@/lib/i18n';
+import { useOneTabStop } from '@/lib/use-one-tab-stop';
 import { cn } from '@/lib/utils';
 
 /**
@@ -20,9 +22,30 @@ export const REVEAL_ROW = 'group relative hover:z-10 has-[:focus-visible]:z-10 h
 export const SHEET_TARGET = 'data-sheet-target';
 
 /** What a press must not start (the lens and the image menu a held finger raises would land on the sheet). */
-export const PRESS_ROW = 'pointer-coarse:select-none pointer-coarse:[-webkit-touch-callout:none] data-sheet-target:bg-selected/12';
+export const PRESS_ROW = 'pointer-coarse:select-none pointer-coarse:[-webkit-touch-callout:none] data-sheet-target:bg-tint/12';
 
-/** The caller decides whether there is a bar at all: an empty frame over a row with no power over itself is the caller's mistake to avoid. */
+/**
+ * The caller decides whether there is a bar at all: an empty frame over a row with no power over itself is the caller's mistake to avoid.
+ * It comes right after the row is on the screen: it is most of what a conversation draws, and nothing of it shows until asked for.
+ * One stop of the Tab key, or a list would take as many presses as it has rows times controls.
+ */
 export function RevealBar({ children, className }: { children: ReactNode; className?: string }) {
-    return <div className={cn(REVEAL_BAR, className)}>{children}</div>;
+    const rowIsDrawn = useDeferredValue(true, false);
+    if (!rowIsDrawn) {
+        return null;
+    }
+
+    return <Controls className={className}>{children}</Controls>;
+}
+
+function Controls({ children, className }: { children: ReactNode; className?: string }) {
+    const t = useT();
+    const bar = useRef<HTMLDivElement>(null);
+    useOneTabStop(bar);
+
+    return (
+        <div ref={bar} role="toolbar" aria-label={t('Operations')} className={cn(REVEAL_BAR, className)}>
+            {children}
+        </div>
+    );
 }

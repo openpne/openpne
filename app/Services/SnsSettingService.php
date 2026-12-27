@@ -8,6 +8,7 @@ use App\Support\OperatorContent;
 use App\Support\OperatorCss;
 use App\Support\SettingGroup;
 use App\Support\SnsSettingKey;
+use App\Support\StoredRows;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -137,7 +138,7 @@ class SnsSettingService
      */
     private function coreOverrides(): array
     {
-        return Cache::memo()->remember(self::CORE_CACHE_KEY, self::CACHE_TTL, function (): array {
+        return StoredRows::remember(self::CORE_CACHE_KEY, self::CACHE_TTL, function (): array {
             if (! Schema::hasTable('sns_settings')) {
                 return [];
             }
@@ -157,7 +158,7 @@ class SnsSettingService
      */
     private function designOverrides(): array
     {
-        return Cache::memo()->remember(self::DESIGN_CACHE_KEY, self::CACHE_TTL, function (): array {
+        return StoredRows::remember(self::DESIGN_CACHE_KEY, self::CACHE_TTL, function (): array {
             if (! Schema::hasTable('sns_settings')) {
                 return [];
             }
@@ -176,7 +177,7 @@ class SnsSettingService
      */
     private function groupOverrides(string $cacheKey, SettingGroup $group): array
     {
-        return Cache::memo()->remember($cacheKey, self::CACHE_TTL, function () use ($group): array {
+        return StoredRows::remember($cacheKey, self::CACHE_TTL, function () use ($group): array {
             if (! Schema::hasTable('sns_settings')) {
                 return [];
             }
@@ -199,7 +200,7 @@ class SnsSettingService
 
     private function homeNotice(): string
     {
-        return Cache::memo()->remember(self::HOME_NOTICE_CACHE_KEY, self::CACHE_TTL, function (): string {
+        return StoredRows::remember(self::HOME_NOTICE_CACHE_KEY, self::CACHE_TTL, function (): string {
             if (! Schema::hasTable('sns_settings')) {
                 return '';
             }

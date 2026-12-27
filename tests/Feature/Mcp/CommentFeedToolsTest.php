@@ -281,7 +281,7 @@ class CommentFeedToolsTest extends McpTestCase
         $this->assertSame([$before->getKey(), $after->getKey()], $this->ids(ListDiaryCommentsTool::class));
     }
 
-    /** PHP reads a repeated wall-clock hour at its earlier offset, so instants would make a fresh comment look an hour old. */
+    /** Ordered by the wall clock, a comment of the hour's second pass would look an hour old. */
     public function test_a_clock_set_back_holds_comments_back_rather_than_releasing_them(): void
     {
         $zone = date_default_timezone_get();
@@ -293,8 +293,8 @@ class CommentFeedToolsTest extends McpTestCase
             $this->beingSaved();
             $fresh = $this->onDiary($diary);
             // Now is 02:00:05 EST, just past the repeated hour; the comment was stamped ten seconds ago, in its second pass.
-            DB::table('diary_comments')->where('id', $before->getKey())->update(['created_at' => '2026-11-01 00:30:00']);
-            DB::table('diary_comments')->where('id', $fresh->getKey())->update(['created_at' => '2026-11-01 01:59:55']);
+            DB::table('diary_comments')->where('id', $before->getKey())->update(['created_at' => '2026-11-01 04:30:00']);
+            DB::table('diary_comments')->where('id', $fresh->getKey())->update(['created_at' => '2026-11-01 06:59:55']);
 
             $this->assertSame([$before->getKey()], $this->ids(ListDiaryCommentsTool::class, ['after_diary_comment_id' => 0]));
             $this->assertSame([$before->getKey()], $this->ids(ListDiaryCommentsTool::class));

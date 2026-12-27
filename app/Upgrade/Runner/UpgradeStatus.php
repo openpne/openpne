@@ -55,7 +55,7 @@ final class UpgradeStatus implements JsonSerializable
             $reason = match (true) {
                 $missing !== [] => 'a phase of this build has no completed checkpoint: '.implode(', ', $missing),
                 ! ($meta['verified'] ?? false) => 'completed under an unknown set of steps (state written before manifests)',
-                ($meta['manifest_hash'] ?? null) !== $manifest->hash() => 'completed under a different set of steps than this build',
+                ($meta['manifest_hash'] ?? null) !== $manifest->hash() => 'completed under a different set of steps than this build'.UpgradeRunner::zoneAdvice($meta),
                 default => null,
             };
 

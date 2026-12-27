@@ -3,7 +3,8 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Heading } from '@/components/ui/heading';
 import { lookUp } from '@/lib/dictionary';
-import { dismissHttpFailure, useHttpFailure } from '@/lib/http-exception';
+import { dismissHttpFailure, raiseHttpFailure, useHttpFailure } from '@/lib/http-exception';
+import { returnFocus } from '@/lib/return-focus';
 
 type Action = 'close' | 'reload' | 'sign-in';
 
@@ -13,13 +14,16 @@ interface Copy {
     action: Action;
 }
 
-export function copyFor(status: number): Copy {
+export function copyFor(status: number, readOnly = false): Copy {
+    if (readOnly) {
+        return { title: 'Nothing can be written just now', body: 'What you wrote is still on this page. Keep it open and send it again in a while.', action: 'close' };
+    }
     switch (status) {
         case 0:
             return { title: 'Could not connect', body: 'Check your connection and try again.', action: 'close' };
         case 401:
         case 419:
-            return { title: 'Your session has expired', body: 'Sign in again to continue.', action: 'sign-in' };
+            return { title: 'Your session has expired', body: 'Sign in again to continue. If you have written something here, close this and copy it first, as it will be lost.', action: 'sign-in' };
         case 403:
             return { title: 'You cannot do that', body: 'This action is not allowed for your account.', action: 'close' };
         case 404:
@@ -29,10 +33,23 @@ export function copyFor(status: number): Copy {
         case 429:
             return { title: 'Too Many Requests', body: 'Wait a moment and try again.', action: 'close' };
         case 503:
-            return { title: 'Under maintenance', body: 'The site is being worked on. Try again in a few minutes.', action: 'reload' };
+            return { title: 'Under maintenance', body: 'The site is being worked on. Try again in a few minutes.', action: 'close' };
         default:
             return { title: 'Something went wrong', body: 'The request did not go through. Try again, and if it keeps failing, reload the page.', action: 'reload' };
     }
+}
+
+/** Asking for this page as the guest one is now has the server keep it as where the login leads. A page guests can read keeps nothing, and the login then leads home. */
+async function signIn(): Promise<void> {
+    try {
+        await fetch(window.location.href, { credentials: 'same-origin' });
+    } catch {
+        // Leaving now would only trade the page for the browser's own error.
+        raiseHttpFailure(0);
+
+        return;
+    }
+    window.location.assign('/login');
 }
 
 /**
@@ -43,7 +60,7 @@ export function copyFor(status: number): Copy {
 export function HttpErrorDialog() {
     const failure = useHttpFailure();
     const t = (key: string) => lookUp(key);
-    const copy = copyFor(failure?.status ?? 500);
+    const copy = copyFor(failure?.status ?? 500, failure?.readOnly);
     // The failure is already cleared when the dialog hands focus back.
     const returnTo = useRef<HTMLElement | null>(null);
 
@@ -64,9 +81,8 @@ export function HttpErrorDialog() {
                     returnTo.current = failure?.returnTo ?? null;
                 }}
                 onCloseAutoFocus={(event) => {
-                    if (returnTo.current?.isConnected) {
+                    if (returnFocus(returnTo.current)) {
                         event.preventDefault();
-                        returnTo.current.focus({ preventScroll: true });
                     }
                 }}
             >
@@ -83,7 +99,7 @@ export function HttpErrorDialog() {
                         {t('Close')}
                     </Button>
                     {copy.action === 'reload' && <Button onClick={() => window.location.reload()}>{t('Reload')}</Button>}
-                    {copy.action === 'sign-in' && <Button onClick={() => window.location.assign('/login')}>{t('Sign in')}</Button>}
+                    {copy.action === 'sign-in' && <Button onClick={() => void signIn()}>{t('Sign in')}</Button>}
                 </div>
             </DialogContent>
         </Dialog>

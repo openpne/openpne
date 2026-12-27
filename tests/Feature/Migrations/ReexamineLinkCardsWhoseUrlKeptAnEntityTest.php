@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Migrations;
 
+use App\Database\StoredTime;
 use App\Models\Diary;
 use App\Models\GroupMessage;
 use App\Models\LinkCard;
@@ -61,7 +62,7 @@ class ReexamineLinkCardsWhoseUrlKeptAnEntityTest extends TestCase
         foreach ($again as $record) {
             $this->assertNull($row($record)->link_card_synced_at, $record->getTable());
             $this->assertSame($card->id, (int) $row($record)->link_card_id);
-            $this->assertSame($updated->toDateTimeString(), (string) $row($record)->updated_at);
+            $this->assertSame(StoredTime::format($updated), (string) $row($record)->updated_at);
         }
         foreach ([...$kept, $cardless] as $record) {
             $this->assertNotNull($row($record)->link_card_synced_at, (string) $record->body);

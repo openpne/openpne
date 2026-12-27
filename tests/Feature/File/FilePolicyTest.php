@@ -6,7 +6,6 @@ use App\Models\File;
 use App\Models\Member;
 use App\Models\MemberImage;
 use App\Models\TimelinePost;
-use App\Support\SnsSettingKey;
 use App\Support\Visibility;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -132,18 +131,29 @@ class FilePolicyTest extends TestCase
         $this->assertFalse(Gate::forUser($viewer)->allows('view', $this->postImage($post)));
     }
 
-    public function test_open_post_image_is_guest_readable_only_while_the_sns_allows_web_public(): void
+    public function test_a_reply_image_is_seen_by_whoever_may_read_the_thread_less_those_the_replier_blocks(): void
     {
-        // The image is fetched by URL, so the SnsSetting has to gate the policy itself: switching
-        // web-public posting off must stop the bytes, not merely the audience option on the form.
-        $owner = Member::factory()->create();
-        $post = TimelinePost::factory()->create(['member_id' => $owner->getKey(), 'visibility' => Visibility::Open]);
-        $image = $this->postImage($post);
+        [$author, $replier, $friendOfReplier, $blockedByAuthor, $blockedByReplier] = Member::factory()->count(5)->create()->all();
+        DB::table('friendships')->insert(array_map(
+            fn (array $pair): array => ['member_id' => $pair[0]->getKey(), 'friend_id' => $pair[1]->getKey(), 'created_at' => now()],
+            [[$author, $replier], [$replier, $author], [$replier, $friendOfReplier], [$friendOfReplier, $replier]],
+        ));
+        $author->blocksMade()->attach($blockedByAuthor, ['created_at' => now()]);
+        $replier->blocksMade()->attach($blockedByReplier, ['created_at' => now()]);
+        $reply = fn (TimelinePost $root): File => $this->postImage(TimelinePost::factory()->replyTo($root)->create(['member_id' => $replier->getKey()]));
+        $members = $reply(TimelinePost::factory()->create(['member_id' => $author->getKey()]));
+        $friends = $reply(TimelinePost::factory()->friends()->create(['member_id' => $author->getKey()]));
+        $private = $reply(TimelinePost::factory()->create(['member_id' => $author->getKey(), 'visibility' => Visibility::Private]));
 
-        $this->assertFalse(Gate::forUser(null)->allows('view', $image));
+        $readers = fn (File $image): array => array_keys(array_filter(
+            ['author' => $author, 'replier' => $replier, 'friendOfReplier' => $friendOfReplier, 'blockedByAuthor' => $blockedByAuthor, 'blockedByReplier' => $blockedByReplier],
+            fn (Member $viewer): bool => Gate::forUser($viewer)->allows('view', $image),
+        ));
 
-        $this->setSnsSetting(SnsSettingKey::TimelineAllowWebPublic, true);
-        $this->assertTrue(Gate::forUser(null)->allows('view', $image));
+        $this->assertSame(['author', 'replier', 'friendOfReplier'], $readers($members));
+        $this->assertSame(['author', 'replier'], $readers($friends));
+        $this->assertSame(['author'], $readers($private));
+        $this->assertFalse(Gate::forUser(null)->allows('view', $members));
     }
 
     public function test_a_member_avatar_is_guest_readable(): void

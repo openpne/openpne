@@ -2,6 +2,7 @@
 
 namespace App\Features\GroupTalk;
 
+use App\Database\StoredTime;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
@@ -34,7 +35,7 @@ final class TalkReadCursor
         }
 
         return [
-            'talk_read_at' => CarbonImmutable::parse($latest->created_at),
+            'talk_read_at' => StoredTime::parse($latest->created_at),
             'talk_read_message_id' => (int) $latest->id,
         ];
     }

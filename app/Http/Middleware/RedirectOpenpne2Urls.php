@@ -15,7 +15,7 @@ use Symfony\Component\HttpFoundation\Response;
 class RedirectOpenpne2Urls
 {
     /**
-     * OpenPNE 3's own map (apps/pc_frontend/config/op2urls.php), without the pages OpenPNE 4 lacks.
+     * OpenPNE 3's own map (apps/pc_frontend/config/op2urls.php), without the pages OpenPNE lacks.
      * A page whose address holds `{id}` needs its parameter; for the rest it is optional.
      *
      * @var array<string, array{0: string, 1: ?string}>

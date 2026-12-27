@@ -51,14 +51,20 @@ export function createRestoreRevalidator(reload: () => void): RestoreRevalidator
     };
 }
 
-interface RevalidatedPage {
+export interface RevalidatedPage {
     props?: Record<string, unknown>;
     scrollProps?: Record<string, unknown>;
 }
 
+export interface RestoreReload {
+    only: string[];
+    reset: string[];
+    headers?: Record<string, string>;
+}
+
 interface RevalidateRouter {
-    on(type: 'navigate', callback: (event: { detail: { page: RevalidatedPage } }) => void): () => void;
-    reload(options: { only: string[]; reset: string[] }): void;
+    on(type: 'navigate' | 'success', callback: (event: { detail: { page: RevalidatedPage } }) => void): () => void;
+    reload(options: RestoreReload): void;
 }
 
 /**
@@ -74,10 +80,27 @@ export function scrollPropNames(page: RevalidatedPage | undefined): string[] {
  * Inertia makes any reload that names a `reset` partial to the reset props, so the restore names every
  * prop the page holds as well; otherwise the rest stays as history stored it beside the fresh rows.
  */
-export function restoreReloadOptions(page: RevalidatedPage | undefined): { only: string[]; reset: string[] } {
+export function restoreReloadOptions(page: RevalidatedPage | undefined): RestoreReload {
     const reset = scrollPropNames(page);
+    if (reset.length === 0) {
+        return { only: [], reset };
+    }
 
-    return { only: reset.length > 0 ? Object.keys(page?.props ?? {}) : [], reset };
+    return { only: Object.keys(page?.props ?? {}), reset, headers: { 'X-Stream-Held-Rows': String(heldRows(page, reset)) } };
+}
+
+/**
+ * The rows a reader had loaded, which the reset would cut back to the first page: the page would end above
+ * where they were reading. App\Support\Stream\StreamRequest answers with as many.
+ */
+function heldRows(page: RevalidatedPage | undefined, scrollProps: string[]): number {
+    return Math.max(
+        ...scrollProps.map((name) => {
+            const rows = (page?.props?.[name] as { data?: unknown } | undefined)?.data;
+
+            return Array.isArray(rows) ? rows.length : 0;
+        }),
+    );
 }
 
 let installed = false;
@@ -107,5 +130,9 @@ export function installRevalidateOnRestore(router: RevalidateRouter): void {
     router.on('navigate', (event) => {
         page = event.detail.page;
         revalidator.handleNavigate();
+    });
+    // "Load more" adds rows without a navigate, and a browser that kept the page whole restores it without one too.
+    router.on('success', (event) => {
+        page = event.detail.page;
     });
 }

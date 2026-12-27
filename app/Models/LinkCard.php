@@ -6,6 +6,7 @@ namespace App\Models;
 
 use App\LinkCard\CardLayout;
 use App\LinkCard\InternalCardResolver;
+use App\Models\Concerns\StoresTimesInUtc;
 use App\Support\LinkCardStatus;
 use Carbon\CarbonImmutable;
 use Database\Factories\LinkCardFactory;
@@ -47,6 +48,8 @@ class LinkCard extends Model
 {
     /** @use HasFactory<LinkCardFactory> */
     use HasFactory;
+
+    use StoresTimesInUtc;
 
     protected function casts(): array
     {

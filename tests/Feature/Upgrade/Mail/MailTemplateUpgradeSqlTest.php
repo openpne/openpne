@@ -49,7 +49,7 @@ class MailTemplateUpgradeSqlTest extends UpgradeSqlTestCase
     {
         // The OpenPNE 3 notification extension's notifyNewMessage sample uses flat names
         // (member_name/message_subject/…);
-        // the OpenPNE 4 notification context must keep providing them so imported wording renders.
+        // the OpenPNE notification context must keep providing them so imported wording renders.
         $this->seedMail(6, 'pc_notifyNewMessage');
         $this->seedTranslation(6, 'ja_JP', '新着メッセージ「{{ message_subject }}」', "{{ member_name }}>>\n\n{{ message_body }}\n\n{{ url }}");
 
@@ -100,7 +100,7 @@ class MailTemplateUpgradeSqlTest extends UpgradeSqlTestCase
     public function test_drops_mobile_and_unsupported_templates(): void
     {
         $this->seedMail(1, 'pc_requestRegisterURL');
-        $this->seedMail(5, 'pc_reissuedPassword');       // OpenPNE 4 sends a reset link instead
+        $this->seedMail(5, 'pc_reissuedPassword');       // OpenPNE sends a reset link instead
         $this->seedMail(6, 'pc_birthday');                // birthday digest not carried
         $this->seedMail(7, 'mobile_changeMailAddress');   // mobile frontend out of scope
 
@@ -176,7 +176,7 @@ class MailTemplateUpgradeSqlTest extends UpgradeSqlTestCase
 
     public function test_a_migrated_customized_body_renders_through_the_service(): void
     {
-        // An admin customized the OpenPNE 3 friend-accepted body; after the upgrade the OpenPNE 4 service
+        // An admin customized the OpenPNE 3 friend-accepted body; after the upgrade the OpenPNE service
         // must render exactly that wording (the cutover requirement: the member sees the same text).
         $this->seedMail(3, 'pc_friendLinkComplete');
         $this->seedTranslation(3, 'ja_JP', 'フレンド成立のお知らせ', '{{ member.name }}さんとフレンドになりました。');

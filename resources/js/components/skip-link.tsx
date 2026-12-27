@@ -1,4 +1,5 @@
 import type { MouseEvent } from 'react';
+import { focusMain } from '@/lib/focus-main';
 import { useT } from '@/lib/i18n';
 
 /** The first stop of the Tab key, unseen until then: past the navigation, to the page's own content. */
@@ -7,14 +8,7 @@ export function SkipLink() {
     const skip = (event: MouseEvent) => {
         // The hash would be a history step for Inertia to restore, so only the focus moves.
         event.preventDefault();
-        const main = document.querySelector('main');
-        if (main === null) {
-            return;
-        }
-        // Focusable only for this moment: left so, a press on any text of the page would focus it.
-        main.tabIndex = -1;
-        main.addEventListener('blur', () => main.removeAttribute('tabindex'), { once: true });
-        main.focus({ preventScroll: true });
+        focusMain();
     };
 
     return (

@@ -2,6 +2,7 @@
 
 namespace App\Features\GroupTalk\Queries;
 
+use App\Database\StoredTime;
 use App\Models\Group;
 use App\Models\Member;
 use Carbon\CarbonImmutable;
@@ -16,8 +17,11 @@ class TalkUnreadSnapshot
 {
     public function __construct(private readonly UnreadTalkCounts $counts) {}
 
-    /** @return array{count: int, at: CarbonImmutable, id: int}|null */
-    public function __invoke(Group $group, Member $viewer): ?array
+    /**
+     * @param  int|null  $upTo  as {@see UnreadTalkCounts} takes it
+     * @return array{count: int, at: CarbonImmutable, id: int}|null
+     */
+    public function __invoke(Group $group, Member $viewer, ?int $upTo = null): ?array
     {
         $groupId = (int) $group->getKey();
         $viewerId = (int) $viewer->getKey();
@@ -35,8 +39,8 @@ class TalkUnreadSnapshot
         $boundary = ['at' => (string) $row->talk_read_at, 'id' => (int) $row->talk_read_message_id];
 
         return [
-            'count' => ($this->counts)($viewerId, [$groupId => $boundary])[$groupId]['count'],
-            'at' => CarbonImmutable::parse($boundary['at']),
+            'count' => ($this->counts)($viewerId, [$groupId => $boundary], upTo: $upTo)[$groupId]['count'],
+            'at' => StoredTime::parse($boundary['at']),
             'id' => $boundary['id'],
         ];
     }

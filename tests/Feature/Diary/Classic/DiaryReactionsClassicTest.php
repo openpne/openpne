@@ -48,7 +48,7 @@ class DiaryReactionsClassicTest extends TestCase
         $this->assertSame(__('Add a reaction'), trim($summary->textContent));
     }
 
-    public function test_every_button_names_its_own_target_and_the_form_asks_for_the_page_back(): void
+    public function test_the_form_adds_a_held_option_takes_back_and_the_form_asks_for_the_page_back(): void
     {
         $viewer = Member::factory()->create();
         $diary = Diary::factory()->create(['visibility' => Visibility::Members]);
@@ -61,7 +61,7 @@ class DiaryReactionsClassicTest extends TestCase
         $this->assertNotNull($form->querySelector('input[name="_token"]'));
         $picker = [];
         foreach ($form->querySelectorAll('.reactionPicker button') as $button) {
-            $picker[$button->getAttribute('value')] = [$button->getAttribute('aria-pressed'), $this->path($button->getAttribute('formaction'))];
+            $picker[$button->getAttribute('value')] = [$button->getAttribute('aria-pressed'), $this->path($button->getAttribute('formaction') ?? $form->getAttribute('action'))];
         }
         $expected = [];
         foreach (ReactionVocabulary::all() as $emoji) {
@@ -71,9 +71,8 @@ class DiaryReactionsClassicTest extends TestCase
         }
         $this->assertSame($expected, $picker);
         foreach ($form->querySelectorAll('button') as $button) {
-            $this->assertSame('submit', $button->getAttribute('type'));
+            $this->assertContains($button->getAttribute('type'), [null, 'submit']);
             $this->assertSame('emoji', $button->getAttribute('name'));
-            $this->assertNotNull($button->getAttribute('formaction'));
         }
     }
 

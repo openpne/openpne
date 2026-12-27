@@ -109,7 +109,7 @@ final class MemberCapacity
     }
 
     /**
-     * Creates a member under the lock.
+     * Creates a member under the lock, who holds a seat already by the registration link they came with.
      *
      * @template T
      *
@@ -122,6 +122,27 @@ final class MemberCapacity
     {
         return CapacityLock::hold(SnsSettingKey::MemberCapacity, function (?int $limit) use ($write): mixed {
             if ($limit !== null && $this->members() >= $limit) {
+                throw new MemberCapacityReached;
+            }
+
+            return $write();
+        });
+    }
+
+    /**
+     * The same for one who came without a registration link of their own, so the seats of those who hold one are not theirs.
+     *
+     * @template T
+     *
+     * @param  Closure(): T  $write
+     * @return T
+     *
+     * @throws MemberCapacityReached
+     */
+    public function reserveUninvited(Closure $write): mixed
+    {
+        return CapacityLock::hold(SnsSettingKey::MemberCapacity, function (?int $limit) use ($write): mixed {
+            if ($limit !== null && $this->members() + $this->pending() >= $limit) {
                 throw new MemberCapacityReached;
             }
 

@@ -47,7 +47,9 @@ test('a month with a count is a link named by it, and a month without is not a l
 
     expect(september.getAttribute('href')).toBe('/somewhere/2026/9');
     expect(screen.getAllByRole('link')).toHaveLength(1);
-    expect(screen.getByText('August 2026').parentElement?.tagName).toBe('SPAN');
+    // Nor does it say anything.
+    expect(screen.queryByText('August 2026')).toBeNull();
+    expect(screen.getByText('Aug').closest('[aria-hidden]')).not.toBeNull();
 });
 
 /** A plain space collapses to no line at all, and the label of an empty month then sits lower than its neighbours'. */
@@ -56,7 +58,7 @@ test('an empty month still holds the line its count would stand on', () => {
 
     const lines = (cell: Element | null | undefined): (string | null)[] => Array.from(cell?.children ?? []).map((line) => line.textContent);
 
-    expect(lines(screen.getByText('August 2026').nextElementSibling)).toEqual(['Aug', '\u00a0']);
+    expect(lines(screen.getByText('Aug').parentElement)).toEqual(['Aug', '\u00a0']);
     expect(lines(screen.getByRole('link', { name: 'September 2026, 3 things' }))).toEqual(['Sep', '3']);
 });
 
@@ -66,8 +68,8 @@ test('the caller says how heavily a count fills its cell', () => {
         { year: 2026, month: 9, count: 9 },
     ]);
 
-    expect(screen.getByRole('link', { name: 'August 2026, 2 things' }).className).toContain('bg-selected/10');
-    expect(screen.getByRole('link', { name: 'September 2026, 9 things' }).className).toContain('bg-selected/45');
+    expect(screen.getByRole('link', { name: 'August 2026, 2 things' }).className).toContain('bg-tint/10');
+    expect(screen.getByRole('link', { name: 'September 2026, 9 things' }).className).toContain('bg-tint/45');
 });
 
 test('the month the reader is on is marked, linked or not', () => {

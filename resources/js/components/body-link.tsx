@@ -1,5 +1,6 @@
 import { router } from '@inertiajs/react';
 import { createContext, type MouseEvent, type ReactNode, useContext } from 'react';
+import { raiseHttpFailure } from '@/lib/http-exception';
 import { useT } from '@/lib/i18n';
 import { inAppHref, isBytesHref, isPlainClick } from '@/lib/link-target';
 import { safeUrl } from '@/lib/safe-url';
@@ -16,14 +17,21 @@ export const OWN_TAB_REL = 'noopener';
 export const OwnLinksOpen = createContext<'in-app' | 'new-tab'>('in-app');
 
 /**
- * A page of ours that answers without an Inertia page (the admin) is loaded outright, rather than
- * shown in the router's error overlay; an Inertia error page is left to the router. A path served as
+ * A page of ours that answers without an Inertia page is loaded outright, rather than shown in the
+ * router's error overlay; an Inertia error page is left to the router, and a refusal to the error dialog,
+ * which keeps the page the link stands on. A path served as
  * bytes never comes here: the browser follows it, since the router would download the file to find out.
  */
 export function visitInApp(path: string): void {
     router.visit(path, {
         onHttpException: (response) => {
-            if (response.headers['x-inertia']) {
+            // An address for programs, such as /mcp. A page asks for a login by leading to it, never by this status.
+            if (response.status === 401) {
+                raiseHttpFailure(404);
+
+                return false;
+            }
+            if (response.headers['x-inertia'] || response.status >= 400) {
                 return;
             }
             window.location.assign(path);

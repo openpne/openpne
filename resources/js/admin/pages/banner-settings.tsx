@@ -1,6 +1,6 @@
+import { SaveBar } from '@/admin/components/save-bar';
 import { ScreenHead, type ScreenProps } from '@/admin/components/screen-head';
 import { useSettingsForm, type FormValue } from '@/admin/use-settings-form';
-import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Field, RadioCardGroup } from '@/components/ui/field';
 import { Heading } from '@/components/ui/heading';
@@ -112,9 +112,7 @@ export default function BannerSettingsPage({ title, url, note, links, raw, image
                         </Panel>
                     );
                 })}
-                <Button type="submit" loading={form.saving}>
-                    {t('Save')}
-                </Button>
+                <SaveBar unsaved={form.unsaved} saving={form.saving} />
             </form>
         </div>
     );

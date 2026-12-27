@@ -57,7 +57,7 @@ class TimelineRowParityTest extends TestCase
         $member = Member::factory()->create();
         $friendsPost = TimelinePost::factory()->create(['member_id' => $member->getKey(), 'visibility' => Visibility::Friends]);
 
-        // The members-wide default renders the control div empty; friend/private/open get the span.
+        // The members-wide default renders the control div empty; friend/private get the span, and one stored as open is read by the members.
         $this->actingAs($member)->get("/member/{$member->getKey()}/timeline")->assertOk()
             ->assertSee('<span class="public-flag">Visibility:', false);
 
@@ -66,12 +66,13 @@ class TimelineRowParityTest extends TestCase
         $this->actingAs($member)->get("/member/{$member->getKey()}/timeline")->assertOk()
             ->assertDontSee('public-flag', false);
 
-        foreach ([Visibility::Private, Visibility::Open] as $level) {
-            TimelinePost::query()->delete();
-            TimelinePost::factory()->create(['member_id' => $member->getKey(), 'visibility' => $level]);
-            $this->actingAs($member)->get("/member/{$member->getKey()}/timeline")->assertOk()
-                ->assertSee('<span class="public-flag">Visibility:', false);
-        }
+        TimelinePost::query()->update(['visibility' => Visibility::Open]);
+        $this->actingAs($member)->get("/member/{$member->getKey()}/timeline")->assertOk()
+            ->assertDontSee('public-flag', false);
+
+        TimelinePost::query()->update(['visibility' => Visibility::Private]);
+        $this->actingAs($member)->get("/member/{$member->getKey()}/timeline")->assertOk()
+            ->assertSee('<span class="public-flag">Visibility:', false);
     }
 
     public function test_the_comment_link_jumps_to_the_thread_reply_form(): void
@@ -83,12 +84,14 @@ class TimelineRowParityTest extends TestCase
             ->assertSee('href="'.route('timeline.show', $post).'#timeline-reply-form"', false);
 
         // The thread page anchors its reply form, so the jump lands on it — and its own root row
-        // carries the same link as a same-page jump, inside OpenPNE 3's show shell.
+        // carries the same link as a same-page jump, inside OpenPNE 3's show shell. A full address there would
+        // load the page anew once its own names a reply, and a draft would go with it.
         $this->actingAs($member)->get(route('timeline.show', $post))->assertOk()
             ->assertSeeInOrder([
                 '<div class="timeline-large">',
                 '<div id="timeline-list">',
                 '<div class="timeline-post" data-timeline-id="'.$post->getKey().'">',
+                'href="#timeline-reply-form"',
                 'id="timeline-reply-form"',
                 'aria-label="Post comment"', // the OpenPNE 3 skin gave the textarea no label; a name is the floor
             ], false);
@@ -129,13 +132,14 @@ class TimelineRowParityTest extends TestCase
             ->assertDontSee('timeline-comment-loadmore', false);
 
         TimelinePost::factory()->replyTo($short)->create(['member_id' => $member->getKey()]);
+        $before = '?replies=before-'.$short->replies()->pluck('id')[1];
 
         $this->actingAs($member)->get(route('timeline.index'))->assertOk()
             ->assertSee('id="timeline-comment-loadmore-'.$short->getKey().'"', false)
-            ->assertSee('data-replies-url="'.route('timeline.replies', $short).'"', false)
+            ->assertSee('data-replies-url="'.route('timeline.replies', $short).$before.'"', false)
             ->assertSee('id="timeline-comment-loader-'.$short->getKey().'"', false)
-            // OpenPNE 3 left it a bare anchor; ours goes to the thread, which is the same list.
-            ->assertSee('class="timeline-comment-loadmore" href="'.route('timeline.show', $short).'"', false);
+            // OpenPNE 3 left it a bare anchor; ours goes to the thread, at the same replies.
+            ->assertSee('class="timeline-comment-loadmore" href="'.route('timeline.show', $short).$before.'"', false);
     }
 
     public function test_the_thread_row_holds_the_whole_thread_and_no_inline_form(): void
@@ -157,7 +161,7 @@ class TimelineRowParityTest extends TestCase
         $response->assertSee('Answer 1');
         $response->assertDontSee('data-timeline-reply', false);
         $response->assertDontSee('timeline-comment-loadmore', false);
-        // The OpenPNE-4-only list this replaced is gone.
+        // The list OpenPNE 3 lacks that this replaced is gone.
         $response->assertDontSee('<ul class="timeline-comment-list">', false);
     }
 

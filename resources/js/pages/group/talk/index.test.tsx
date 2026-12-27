@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import GroupTalkIndex from './index';
@@ -19,6 +19,7 @@ const message = (id: number): TalkMessage => ({
     images: [],
     files: [],
     reactions: [],
+    calendarEntry: null, keptTopics: [],
     inReplyTo: null,
     linkCard: null, linkCardControl: null, videos: [], poll: null, linkedPoll: null,
     createdAt: '2026-08-16T10:00:00+09:00',
@@ -41,7 +42,6 @@ vi.mock('@inertiajs/react', () => ({
 vi.mock('@/lib/chat/use-chat-stream', () => ({ useChatStream: () => world.stream }));
 vi.mock('@/lib/chat/use-mark-read', () => ({ useMarkRead: () => {} }));
 vi.mock('./composer', () => ({ TalkComposer: ({ replyTo }: { replyTo: TalkMessage | null }) => <p>answering {replyTo?.body ?? 'nobody'}</p> }));
-vi.mock('@/components/talk-notify-menu', () => ({ TalkNotifyMenu: () => null }));
 
 vi.mock('./message-row', () => ({
     TalkMessageRow: ({ message: row, reactions, onReply }: { message: TalkMessage; reactions: TalkRowReactions; onReply: () => void }) => {
@@ -81,8 +81,6 @@ beforeEach(() => {
         anchor: null,
         canPost: true,
         isMember: true,
-        notifyLevel: null,
-        newMessagesNotified: true,
         talkUnreadSnapshot: null,
         reactionsVersion: 0,
         reactionVocabulary: offering('👍'),
@@ -122,7 +120,7 @@ test('a tap on a row that was not drawn again still reaches the page as it now s
 
     // Row 1 still holds the handlers it was first drawn with; the page behind them now knows row
     // 2's tap is out, and a second one on it is refused rather than sent.
-    act(() => fireEvent.click(screen.getByRole('button', { name: 'react to 1' })));
+    fireEvent.click(screen.getByRole('button', { name: 'react to 1' }));
     fireEvent.click(screen.getByRole('button', { name: 'react to 2' }));
     expect(react.mock.calls).toEqual([
         [2, '👍', 'add'],
@@ -142,7 +140,7 @@ test('a row that grows where it stands keeps a reader at the foot there, and lea
     };
 
     redraw(1300);
-    expect(window.scrollTo).toHaveBeenCalledWith({ top: 1300 });
+    expect(window.scrollTo).toHaveBeenCalledWith({ top: 1300 - window.innerHeight });
 
     // Re-sent rows that moved nothing are not worth a scroll.
     redraw(1300);
@@ -155,18 +153,21 @@ test('a row that grows where it stands keeps a reader at the foot there, and lea
 });
 
 test('a poll that lands while older messages are loading does not spend the place held for them', async () => {
-    vi.stubGlobal('scrollBy', vi.fn());
+    vi.spyOn(document.documentElement, 'scrollHeight', 'get').mockReturnValue(5000);
     world.stream = { ...world.stream, hasOlder: true, loadOlder: vi.fn(async () => undefined) };
     const { rerender } = renderWithProviders(<GroupTalkIndex />);
+    // Away from the foot, where nothing but the held place moves the page.
+    fireEvent.scroll(window);
     fireEvent.click(screen.getByRole('button', { name: 'Load older messages' }));
+    vi.mocked(window.scrollTo).mockClear();
 
     world.stream = { ...world.stream, messages: [message(1), message(2), message(3), message(4)] };
     rerender(<GroupTalkIndex />);
-    expect(window.scrollBy).not.toHaveBeenCalled();
+    expect(window.scrollTo).not.toHaveBeenCalled();
 
     world.stream = { ...world.stream, messages: [message(0), message(1), message(2), message(3), message(4)] };
     rerender(<GroupTalkIndex />);
-    expect(window.scrollBy).toHaveBeenCalledTimes(1);
+    expect(window.scrollTo).toHaveBeenCalledTimes(1);
 });
 
 test('a staged reply shows its message as edited since, and as last seen once it is no longer on the page', () => {
@@ -181,4 +182,61 @@ test('a staged reply shows its message as edited since, and as last seen once it
     world.stream = { ...world.stream, messages: [message(8)] };
     rerender(<GroupTalkIndex />);
     expect(screen.getByText('answering reworded')).toBeTruthy();
+});
+
+test('older messages can be reached by their day, and a day on which nothing was said is told so', async () => {
+    const openDay = vi.fn(async (_day: string, onMessage: (id: number) => void) => {
+        onMessage(2);
+
+        return true;
+    });
+    world.stream = { ...world.stream, hasOlder: true, openDay };
+    renderWithProviders(<GroupTalkIndex />);
+    const open = async (day: string) => {
+        fireEvent.click(screen.getByRole('button', { name: 'Open the talk at a day' }));
+        fireEvent.change(screen.getByLabelText('Date'), { target: { value: day } });
+        fireEvent.click(screen.getByRole('button', { name: 'Open' }));
+        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+        expect(openDay).toHaveBeenLastCalledWith(day, expect.anything());
+    };
+
+    await open('2026-08-16');
+    expect(screen.queryByText(/Nothing was said/)).toBeNull();
+    await open('2026-08-10');
+    expect(screen.getByText(/This is what came next/)).toBeTruthy();
+    await open('2026-08-20');
+    // Message 2 is not the newest any more.
+    expect(screen.queryByText(/Nothing was said/)).toBeNull();
+
+    openDay.mockImplementation(async (_day, onMessage) => {
+        onMessage(3);
+
+        return true;
+    });
+    await open('2026-08-21');
+    expect(screen.getByText(/This is the newest message/)).toBeTruthy();
+});
+
+test('a late answer for a day leaves the dialog opened since alone', async () => {
+    let answer = () => {};
+    const openDay = vi.fn(
+        (_day: string, onMessage: (id: number) => void) =>
+            new Promise<boolean>((resolve) => {
+                answer = () => {
+                    onMessage(2);
+                    resolve(true);
+                };
+            }),
+    );
+    world.stream = { ...world.stream, hasOlder: true, openDay };
+    renderWithProviders(<GroupTalkIndex />);
+    fireEvent.click(screen.getByRole('button', { name: 'Open the talk at a day' }));
+    fireEvent.change(screen.getByLabelText('Date'), { target: { value: '2026-08-16' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Open' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    fireEvent.click(screen.getByRole('button', { name: 'Open the talk at a day' }));
+
+    await act(async () => answer());
+    expect(screen.getByRole('dialog')).toBeTruthy();
 });

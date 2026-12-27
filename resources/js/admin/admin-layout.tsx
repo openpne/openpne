@@ -1,32 +1,42 @@
-import { usePage } from '@inertiajs/react';
-import { Globe, LogOut, Menu } from 'lucide-react';
+import { router, usePage } from '@inertiajs/react';
+import { ReadOnlyNotice } from '@/components/read-only-notice';
+import { Check, Globe, LogOut, Menu, Moon, Sun, SunMoon, X, type LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ScreenLink, type ScreenRow } from '@/admin/components/screen-link';
+import { useScrollPadding } from '@/admin/use-scroll-padding';
 import { ConfirmDialogHost } from '@/components/confirm-dialog';
 import { FlashMessage } from '@/components/flash-message';
 import { SkipLink } from '@/components/skip-link';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogTitle, DialogTrigger, SheetContent } from '@/components/ui/dialog';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItemIndicator,
+    DropdownMenuRadioGroup,
+    DropdownMenuRadioItem,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Heading } from '@/components/ui/heading';
+import { useColorMode, type ColorMode } from '@/lib/color-mode';
 import { xsrfHeader } from '@/lib/csrf';
+import { focusMain } from '@/lib/focus-main';
 import { useT } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import type { PageProps } from '@/types';
 
-/** A row of the panel's sidebar; one without an address only heads its children. */
-interface NavigationRow extends Omit<ScreenRow, 'url'> {
-    url: string | null;
-    newTab: boolean;
-    badge: string | null;
-    children: NavigationRow[];
-}
-
 interface NavigationGroup {
     label: string | null;
-    items: NavigationRow[];
+    items: ScreenRow[];
 }
 
 export type AdminPageProps = PageProps & { panelName: string; navigation: NavigationGroup[] };
+
+/** Whether the last visit left the page scrolled where it was: an operation on a row of a list does. */
+let stayed = false;
+router.on('start', ({ detail }) => {
+    stayed = detail.visit.preserveScroll === true;
+});
 
 const lines = (message: string) => <span className="break-words whitespace-pre-line">{message}</span>;
 
@@ -55,6 +65,7 @@ export function AdminLayout({ children }: { children?: ReactNode }) {
                     </SheetContent>
                 </Dialog>
                 <p className="min-w-0 flex-1 truncate">{title}</p>
+                <ColorModeSwitch />
                 <LanguageSwitch />
                 <form method="post" action="/admin/logout">
                     <input type="hidden" name="_token" value={csrfToken()} />
@@ -68,13 +79,54 @@ export function AdminLayout({ children }: { children?: ReactNode }) {
                 <aside className="sticky top-14 h-[calc(100dvh-3.5rem)] w-64 shrink-0 overflow-y-auto border-r border-border p-3 max-lg:hidden">
                     <Navigation />
                 </aside>
-                <main id="main" className="min-w-0 flex-1 space-y-4 px-3 py-5 pb-safe-4 outline-none sm:px-6 lg:px-8">
-                    {flash.status && <FlashMessage>{lines(flash.status)}</FlashMessage>}
-                    {flash.error && <FlashMessage variant="error">{lines(flash.error)}</FlashMessage>}
+                <main id="main" className="group/main min-w-0 flex-1 space-y-4 px-3 py-5 pb-safe-4 outline-none sm:px-6 lg:px-8">
+                    <ReadOnlyNotice />
+                    <Notice flash={flash} />
                     {children}
                 </main>
             </div>
             <ConfirmDialogHost />
+        </div>
+    );
+}
+
+/**
+ * What came of the last request, at the top of the page. Where the page kept its place that top may be out of sight, so
+ * the message comes along under the header until it is closed or the next visit.
+ */
+function Notice({ flash }: { flash: PageProps['flash'] }) {
+    const t = useT();
+    const [shown, setShown] = useState({ flash, pinned: stayed, closed: false });
+    const visible = !shown.closed && Boolean(flash.status || flash.error);
+    const ref = useScrollPadding<HTMLDivElement>('top', visible && shown.pinned);
+    if (shown.flash !== flash) {
+        setShown({ flash, pinned: stayed, closed: false });
+    }
+    const close = () => {
+        setShown({ ...shown, closed: true });
+        // The button goes with the message.
+        focusMain();
+    };
+    if (!visible) {
+        return null;
+    }
+
+    return (
+        <div ref={ref} className={cn(shown.pinned && 'sticky top-offset-2 z-20 flex items-start gap-1 rounded-md border border-border bg-background shadow-md')}>
+            <div className="min-w-0 flex-1 space-y-4">
+                {flash.status && (
+                    // "Saved" is not true of what was changed since. Its place stays, or the form would jump at the first key.
+                    <div className={cn(flash.status === t('Saved') && 'group-has-data-[save-bar=unsaved]/main:invisible')}>
+                        <FlashMessage>{lines(flash.status)}</FlashMessage>
+                    </div>
+                )}
+                {flash.error && <FlashMessage variant="error">{lines(flash.error)}</FlashMessage>}
+            </div>
+            {shown.pinned && (
+                <Button variant="ghost" size="icon" className="size-9" aria-label={t('Close')} onClick={close}>
+                    <X className="size-4" aria-hidden />
+                </Button>
+            )}
         </div>
     );
 }
@@ -103,61 +155,89 @@ function Navigation({ onNavigate }: { onNavigate?: () => void }) {
     );
 }
 
-const pathOf = (row: NavigationRow): string | null => (row.url === null ? null : new URL(row.url, window.location.origin).pathname);
-
-/** On the row's page, or on one under it: a form opened from its list. The dashboard's address stands before every other. */
-const isCurrent = (row: NavigationRow, here: string): boolean => {
-    const path = pathOf(row);
-
-    return path !== null && (path === here || (path !== '/admin' && here.startsWith(`${path}/`)));
+/** Null for an address of a package's row that is none, which then only leads nowhere. */
+const pathOf = (row: ScreenRow): string | null => {
+    try {
+        return new URL(row.url, window.location.origin).pathname;
+    } catch {
+        return null;
+    }
 };
 
-/** As in Filament's sidebar, a row's children show while it or one of them is the page, or while nothing else would lead to them. */
-const isOpen = (row: NavigationRow, here: string): boolean =>
-    row.url === null || isCurrent(row, here) || row.children.some((child) => isCurrent(child, here));
+/** On the row's page, or on one under it: a form opened from its list. The dashboard's address stands before every other. */
+const isCurrent = (row: ScreenRow, here: string): boolean => {
+    const path = pathOf(row);
 
-function Rows({ rows, here, onNavigate }: { rows: NavigationRow[]; here: string; onNavigate?: () => void }) {
+    return path === here || (path !== null && path !== '/admin' && here.startsWith(`${path}/`));
+};
+
+function Rows({ rows, here, onNavigate }: { rows: ScreenRow[]; here: string; onNavigate?: () => void }) {
     const t = useT();
 
     return (
         <ul>
-            {rows.map((row, index) => {
+            {rows.map((row) => {
                 const current = isCurrent(row, here);
-                const content = (
-                    <>
-                        <span className="min-w-0 flex-1">{row.label}</span>
-                        {row.badge && <span className="rounded-full bg-muted px-2 text-xs text-muted-foreground">{row.badge}</span>}
-                        {row.newTab && <span className="sr-only" data-new-tab-notice={t('Opens in a new tab')} />}
-                    </>
-                );
 
                 return (
-                    <li key={row.url ?? index}>
-                        {row.url === null ? (
-                            <p className="flex min-h-10 items-center gap-2 px-3">{content}</p>
-                        ) : (
-                            <ScreenLink
-                                screen={{ ...row, url: row.url }}
-                                className={cn(
-                                    'flex min-h-10 items-center gap-2 rounded-field px-3 transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring',
-                                    current && 'bg-muted text-primary',
-                                )}
-                                aria-current={current ? (pathOf(row) === here ? 'page' : 'true') : undefined}
-                                onClick={onNavigate}
-                                {...(row.newTab && { target: '_blank', rel: 'noopener' })}
-                            >
-                                {content}
-                            </ScreenLink>
-                        )}
-                        {row.children.length > 0 && isOpen(row, here) && (
-                            <div className="pl-4">
-                                <Rows rows={row.children} here={here} onNavigate={onNavigate} />
-                            </div>
-                        )}
+                    <li key={row.url}>
+                        <ScreenLink
+                            screen={row}
+                            className={cn(
+                                'flex min-h-10 items-center rounded-field px-3 transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring',
+                                current && 'bg-muted text-primary',
+                            )}
+                            aria-current={current ? (pathOf(row) === here ? 'page' : 'true') : undefined}
+                            onClick={onNavigate}
+                        >
+                            <span className="min-w-0 flex-1 wrap-anywhere">{row.label}</span>
+                            {row.badge !== undefined && (
+                                <span className="ml-2 shrink-0 rounded-full bg-primary/15 px-2 text-xs text-foreground">
+                                    {row.badge}
+                                    <span className="sr-only"> {t('waiting')}</span>
+                                </span>
+                            )}
+                        </ScreenLink>
                     </li>
                 );
             })}
         </ul>
+    );
+}
+
+const MODES: { value: ColorMode; label: string; icon: LucideIcon }[] = [
+    { value: 'light', label: 'Light', icon: Sun },
+    { value: 'dark', label: 'Dark', icon: Moon },
+    { value: 'system', label: 'Use system setting', icon: SunMoon },
+];
+
+/** The panel's own choice, kept by the browser apart from the member pages'. */
+function ColorModeSwitch() {
+    const t = useT();
+    const { preference, set } = useColorMode();
+    const Current = MODES.find(({ value }) => value === preference)?.icon ?? SunMoon;
+
+    return (
+        <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon" aria-label={t('Appearance')}>
+                    <Current className="size-4" aria-hidden />
+                </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+                <DropdownMenuRadioGroup value={preference} onValueChange={(mode) => set(mode as ColorMode)}>
+                    {MODES.map(({ value, label, icon: Icon }) => (
+                        <DropdownMenuRadioItem key={value} value={value} className="items-center">
+                            <Icon className="size-4" aria-hidden />
+                            <span className="flex-1">{t(label)}</span>
+                            <DropdownMenuItemIndicator>
+                                <Check className="size-4" aria-hidden />
+                            </DropdownMenuItemIndicator>
+                        </DropdownMenuRadioItem>
+                    ))}
+                </DropdownMenuRadioGroup>
+            </DropdownMenuContent>
+        </DropdownMenu>
     );
 }
 
@@ -178,9 +258,16 @@ function LanguageSwitch() {
     };
 
     return (
-        <Button variant="ghost" size="sm" onClick={() => void change()} title={t('Switch to :language', { language })}>
+        <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => void change()}
+            title={t('Switch to :language', { language })}
+            aria-label={t('Switch to :language', { language })}
+        >
             <Globe className="size-4" aria-hidden />
-            {language}
+            {/* A phone's header has the site's name to show. */}
+            <span className="max-sm:hidden">{language}</span>
         </Button>
     );
 }

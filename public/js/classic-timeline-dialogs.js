@@ -35,11 +35,6 @@
         dialog.showModal();
     }
 
-    /** The list a reply row sits in counts its changes; a removal is one, or a list drawn before it lands over the gap. */
-    function bumpGeneration(comments) {
-        comments.setAttribute('data-generation', String(parseInt(comments.getAttribute('data-generation') || '0', 10) + 1));
-    }
-
     /**
      * Where focus goes once a row is gone: the row's own reply box, else its list. Resolved while the
      * row is still in the tree, since a detached row has no ancestors to ask.
@@ -156,11 +151,8 @@
                 var rows = id !== null ? document.querySelectorAll('[data-timeline-id="' + id + '"]') : [];
                 var target = row ? focusTargetAfterRemoval(row) : null;
                 var i;
-                var comments;
                 if (dialog) dialog.returnFocusTo = null; // the link is leaving with the row
                 for (i = 0; i < rows.length; i += 1) {
-                    comments = rows[i].closest('.timeline-post-comments');
-                    if (comments) bumpGeneration(comments);
                     rows[i].parentNode.removeChild(rows[i]);
                 }
                 if (id !== null) {

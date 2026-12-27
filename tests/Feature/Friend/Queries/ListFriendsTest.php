@@ -124,6 +124,8 @@ class ListFriendsTest extends TestCase
         ]);
 
         $this->assertSame([], (new ListFriends)->take($bob, $alice, 9)->modelKeys());
+        $this->assertSame(0, (new ListFriends)->count($bob, $alice));
+        $this->assertSame(1, (new ListFriends)->count($carol, $alice));
     }
 
     private function makeFriends(Member $a, Member $b, ?string $at = null): void

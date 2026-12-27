@@ -9,7 +9,7 @@
 @endsection
 
 @section('content')
-    {{-- Block is OpenPNE 4-native (OpenPNE 3 kept access block as a member-config category), so these
+    {{-- Block is new since OpenPNE 3 (OpenPNE 3 kept access block as a member-config category), so these
          boxes carry no OpenPNE 3 kind or id to restore. --}}
     @if (\App\Support\Feature::Block->enabled())
         <x-classic.parts id="block_add" :title="__('Block a member')">

@@ -39,12 +39,26 @@ final class AtomicCounter
     public static function spend(string $key, int $max, int $seconds): int
     {
         // Read first only so that refusing a flood does not write a row per request.
-        $count = (int) Cache::get($key, 0) < $max ? self::hit($key, $seconds) : PHP_INT_MAX;
+        $spent = (int) Cache::get($key, 0);
 
-        if ($count === 1) {
-            Cache::put($key.':timer', now()->addSeconds($seconds)->getTimestamp(), $seconds);
+        // Before the count, as RateLimiter does, which shares some of these keys: the timer must not outlive the count,
+        // or the next window would start with one about to end.
+        if ($spent === 0) {
+            Cache::add($key.':timer', now()->addSeconds($seconds)->getTimestamp(), $seconds);
         }
+        $count = $spent < $max ? self::hit($key, $seconds) : PHP_INT_MAX;
 
-        return $count <= $max ? 0 : max(1, (int) Cache::get($key.':timer') - now()->getTimestamp());
+        return $count <= $max ? 0 : self::secondsLeft($key);
+    }
+
+    /** What spend() would answer, with nothing spent. */
+    public static function wait(string $key, int $max): int
+    {
+        return (int) Cache::get($key, 0) < $max ? 0 : self::secondsLeft($key);
+    }
+
+    private static function secondsLeft(string $key): int
+    {
+        return max(1, (int) Cache::get($key.':timer') - now()->getTimestamp());
     }
 }

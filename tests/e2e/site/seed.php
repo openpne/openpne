@@ -6,6 +6,11 @@ declare(strict_types=1);
 //   seed.php member <name>             one member, who can sign in
 //   seed.php admin <name>              one who can also open the admin panel
 //   seed.php group <name> <id> [<id>…]  a group, run by the first member and joined by the others
+//   seed.php thread <id> <count>       a member's timeline post with so many replies: [the post, its replies]
+//   seed.php talk <group> <id> <count>  so many messages of a member in a group's talk, numbered from 1
+//   seed.php link-card <url> <title>  the preview of a page elsewhere, as if it had been fetched
+//   seed.php diary <id>                a member's diary
+//   seed.php how-to                    the steps read-how-to gives on this site, for each look
 //   seed.php long-names                a member with long names on every screen, and those screens
 
 use App\Features\Diary\Actions\CreateComment;
@@ -19,6 +24,8 @@ use App\Features\Group\Actions\CreateGroup;
 use App\Features\Group\Actions\JoinGroup;
 use App\Features\Group\Data\GroupFormData;
 use App\Features\Group\JoinPolicy;
+use App\Features\GroupCalendar\Actions\CreateCalendarEntry;
+use App\Features\GroupCalendar\Data\CalendarEntryData;
 use App\Features\GroupEvent\Actions\CreateEvent;
 use App\Features\GroupEvent\Actions\CreateEventComment;
 use App\Features\GroupEvent\Data\GroupEventFormData;
@@ -32,10 +39,19 @@ use App\Features\Member\Actions\GrantAdministrator;
 use App\Features\Timeline\Actions\CreateReply;
 use App\Features\Timeline\Actions\CreateTimelinePost;
 use App\Features\Timeline\Data\TimelinePostFormData;
+use App\LinkCard\LinkUrl;
+use App\Mcp\HowTo\HowToTopic;
+use App\Mcp\HowTo\Step;
 use App\Models\Group;
+use App\Models\LinkCard;
 use App\Models\Member;
+use App\Services\SnsSettingService;
+use App\Support\LinkCardStatus;
+use App\Support\SnsSettingKey;
+use App\Support\Surface;
 use App\Support\Visibility;
 use Illuminate\Contracts\Console\Kernel;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Date;
 
 $root = dirname(__DIR__, 3);
@@ -76,6 +92,57 @@ if (($argv[1] ?? '') === 'group') {
     exit(0);
 }
 
+if (($argv[1] ?? '') === 'thread') {
+    $author = Member::findOrFail($argv[2]);
+    $post = $run(CreateTimelinePost::class, $author, new TimelinePostFormData('A long thread', Visibility::Members));
+    echo json_encode([$post->id, array_map(static fn (int $n): int => $run(CreateReply::class, $author, $post, "Reply no. $n")->id, range(1, (int) $argv[3]))]);
+    exit(0);
+}
+
+if (($argv[1] ?? '') === 'talk') {
+    $group = Group::findOrFail($argv[2]);
+    $author = Member::findOrFail($argv[3]);
+    echo json_encode(array_map(static fn (int $n): int => $run(CreateGroupMessage::class, $author, $group, "Message no. $n".str_repeat(' and what the harbour looked like', $n % 9))->id, range(1, (int) $argv[4])));
+    exit(0);
+}
+
+if (($argv[1] ?? '') === 'how-to') {
+    $app->setLocale('en');
+    echo json_encode(array_merge(...array_map(static fn (Surface $look): array => array_map(static fn (HowToTopic $topic): array => [
+        'topic' => $topic->value,
+        'look' => $look->value,
+        'steps' => array_map(
+            static fn (Step $step): array => ['does' => $step->does, 'url' => $step->url(), 'note' => $step->note, 'word' => $step->shown(), 'choice' => $step->choice === null ? null : __($step->choice)],
+            array_values(array_filter($topic->guide()->steps, static fn (Step $step): bool => $step->isOn($look))),
+        ),
+    ], HowToTopic::cases()), Surface::cases())));
+    exit(0);
+}
+
+if (($argv[1] ?? '') === 'diary') {
+    echo json_encode($run(CreateDiary::class, Member::findOrFail($argv[2]), new DiaryFormData('A day out', 'It rained.', Visibility::Members))->id);
+    exit(0);
+}
+
+// For friends only: a site's other tests share its lists.
+if (($argv[1] ?? '') === 'friends-diaries') {
+    [$reader, $writer] = [Member::findOrFail($argv[2]), Member::findOrFail($argv[3])];
+    $run(SendFriendRequest::class, $writer, $reader);
+    $run(AcceptFriendRequest::class, $reader, $writer);
+    foreach (range(1, (int) $argv[4]) as $_) {
+        $run(CreateDiary::class, $writer, new DiaryFormData('A day out', 'It rained.', Visibility::Friends));
+    }
+    echo json_encode(true);
+    exit(0);
+}
+
+if (($argv[1] ?? '') === 'link-card') {
+    app(SnsSettingService::class)->put(SnsSettingKey::LinkCardEnabled, true);
+    $card = LinkCard::create(['url_hash' => LinkUrl::hash($argv[2]), 'url' => $argv[2], 'title' => $argv[3], 'status' => LinkCardStatus::Ok, 'fetched_at' => now(), 'expires_at' => now()->addWeek()]);
+    echo json_encode($card->id);
+    exit(0);
+}
+
 $reader = $member('山田花子');
 // Without a space to break at, and with a word longer than a phone is wide.
 $friends = array_map($member, [
@@ -90,7 +157,8 @@ foreach ($friends as $friend) {
 $run(SendFriendRequest::class, $member('はじめましてよろしくお願いします田中です'), $reader, 'はじめまして。同じ山の会にいる田中です。');
 
 $long = '写真とカメラと旅の思い出をゆっくり語り合うための大人の集まり';
-$url = 'https://example.com/a/very/long/address/that/has/no/place/to/break/at/all.html';
+// A host that exists nowhere: a site that draws link previews asks for this page.
+$url = 'https://photos.example/a/very/long/address/that/has/no/place/to/break/at/all.html';
 $groups = array_map(static fn (string $name): Group => $group($friends[0], $name), [$long, 'International_Photography_and_Travel_Enthusiasts_Association', '読書会']);
 
 // A date of another year is the longest one a row carries.
@@ -110,9 +178,15 @@ foreach ($groups as $n => $group) {
     }
 }
 
+// An AI account's name keeps room for its mark, so its rows are laid out apart from a person's.
+$assistant = Member::factory()->aiAccount($friends[0])->create(['name' => '集まりの予定と持ち物を毎週まとめてお知らせする案内係']);
+$run(JoinGroup::class, $assistant, $groups[0]);
+$run(CreateTopic::class, $assistant, $groups[0], new GroupTopicFormData('今週の予定と持ち物のまとめ', "まとめました。\n{$url}"));
+$run(CreateEvent::class, $assistant, $groups[0], new GroupEventFormData('来月の下見の集まり', "駅に集合です。\n{$url}", now()->addMonth()->toDateString(), '10時', '高尾山口駅の改札', null, 20));
+
 foreach ([$reader, ...$friends] as $n => $author) {
     Date::setTestNow($n % 2 === 0 ? null : $lastYear);
-    $diary = $run(CreateDiary::class, $author, new DiaryFormData('朝早く起きて山に登り、下りてから温泉に入ってきた長い一日のこと', "よく晴れました。\n{$url}", Visibility::Members));
+    $diary = $run(CreateDiary::class, $author, new DiaryFormData('朝早く起きて山に登り、下りてから温泉に入ってきた長い一日のこと', "よく晴れました。\n{$url}", Visibility::Members), $n === 0 ? [UploadedFile::fake()->image('山頂.png', 320, 240)] : []);
     $post = $run(CreateTimelinePost::class, $author, new TimelinePostFormData("山頂に着きました {$url}", Visibility::Members));
     foreach ($friends as $friend) {
         $run(CreateComment::class, $friend, $diary, "いいですね。{$url}");
@@ -120,6 +194,15 @@ foreach ([$reader, ...$friends] as $n => $author) {
     }
 }
 Date::setTestNow();
+// Days on the site's own clock, as the member's page asks for them.
+$siteDay = static fn (int $ahead): string => now()->addDays($ahead)->format('Y-m-d');
+$run(CreateCalendarEntry::class, $friends[0], $groups[0], new CalendarEntryData('山の上のロッジに泊まって星と朝焼けの写真を撮る週末の合宿', $siteDay(0), $siteDay(3), null, null, '高尾山口駅の改札を出てすぐ右の広場', "寝袋を持ってきてください。\n{$url}"));
+$run(CreateCalendarEntry::class, $friends[1], $groups[1], new CalendarEntryData('International_Photography_and_Travel_Enthusiasts_Meeting', $siteDay(0), $siteDay(0), '19:00', '21:30', $url));
+// More than a phone shows at once, for what floats over the end of a conversation to have something to hide.
+for ($n = 0; $n < 9; $n++) {
+    $run(CreateGroupMessage::class, $friends[$n % 3], $groups[0], "次の写真です。{$url}");
+    $run(SendDirectMessage::class, $friends[0], new DirectMessageComposeData($reader->id, '集まりの下見', "下見の写真です。\n{$url}"), false);
+}
 foreach ($friends as $friend) {
     $message = $run(SendDirectMessage::class, $friend, new DirectMessageComposeData($reader->id, '来月の集まりの場所と時間についての相談です', "都合を教えてください。\n{$url}"), false);
 }
@@ -127,8 +210,8 @@ foreach ($friends as $friend) {
 echo json_encode($signIn($reader) + ['records' => [
     'friend' => $friends[0]->id,
     'group' => $groups[0]->id,
-    'topic' => $groups[0]->topics()->value('id'),
-    'event' => $groups[0]->events()->value('id'),
+    'topic' => $groups[0]->topics()->min('id'),
+    'event' => $groups[0]->events()->min('id'),
     'diary' => $diary->id,
     'post' => $post->id,
     'message' => $message->id,

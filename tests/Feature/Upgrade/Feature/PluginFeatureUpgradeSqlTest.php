@@ -42,7 +42,7 @@ class PluginFeatureUpgradeSqlTest extends UpgradeSqlTestCase
     public function test_an_absent_plugin_row_writes_nothing(): void
     {
         // OpenPNE 3 wrote `plugin` rows lazily: no row is an enabled plugin, and enabled units
-        // have no row in OpenPNE 4 either.
+        // have no row in OpenPNE either.
         $before = DB::table('sns_settings')->count();
 
         $this->runUpgrade();
@@ -73,7 +73,7 @@ class PluginFeatureUpgradeSqlTest extends UpgradeSqlTestCase
 
     public function test_the_topic_plugin_takes_events_down_too(): void
     {
-        // OpenPNE 3 shipped the topic board and events in one plugin; OpenPNE 4 toggles them
+        // OpenPNE 3 shipped the topic board and events in one plugin; OpenPNE toggles them
         // separately, so the one disabled row becomes two rows through two steps.
         $this->seedPlugin('opCommunityTopicPlugin', isEnabled: 0);
 

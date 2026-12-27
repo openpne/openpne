@@ -30,6 +30,8 @@ export function TalkMessageSheet({
     onToggle,
     onShowReactors,
     onReply,
+    onAddToCalendar,
+    keep,
     onEdit,
     onDelete,
     returnFocusTo,
@@ -46,6 +48,8 @@ export function TalkMessageSheet({
     onToggle: (emoji: string, mine: boolean) => void;
     onShowReactors: (returnFocusTo: HTMLElement | null) => void;
     onReply: () => void;
+    onAddToCalendar?: () => void;
+    keep?: { label: string; onKeep: () => void };
     onEdit: (returnFocusTo: HTMLElement | null) => void;
     onDelete: (returnFocusTo: HTMLElement | null) => void;
     returnFocusTo: HTMLElement | null;
@@ -67,6 +71,8 @@ export function TalkMessageSheet({
             onToggle={onToggle}
             onShowReactors={onShowReactors}
             onReply={canReply ? onReply : undefined}
+            onAddToCalendar={onAddToCalendar}
+            keep={keep}
             onEdit={message.canEdit ? onEdit : undefined}
             onDelete={message.canDelete ? onDelete : undefined}
             link={() => messageLink(message.id)}

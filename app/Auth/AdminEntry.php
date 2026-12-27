@@ -48,15 +48,21 @@ final class AdminEntry
 
     /**
      * A set-up is itself a fresh proof with the new factor, and an authenticator app's code cannot be
-     * given twice, so the entry must not ask for another right after it.
+     * given twice, so the entry must not ask for another right after it. Answers the panel's page the
+     * set-up was on the way to, or null when it was not.
      */
-    public static function completeSetup(Session $session, Member $member): void
+    public static function completeSetup(Session $session, Member $member): ?string
     {
+        $intended = $session->get('url.intended');
         if (config('openpne.security.admin_two_factor_required') && self::stampOnTheWay($session, $member)) {
             // Spent, or the next factor added in this login would count as on the way too.
             $session->forget('url.intended');
             SecurityLog::event('admin.entered', ['member_id' => $member->getKey(), 'via' => 'second_factor_setup']);
+
+            return is_string($intended) ? $intended : null;
         }
+
+        return null;
     }
 
     /** Only under the login it was stamped in, until that login ends, so a session saved back after a logout opens nothing. */
@@ -93,13 +99,20 @@ final class AdminEntry
         return $age >= -self::CLOCK_SKEW_SECONDS && $age <= self::PROVEN_SECONDS;
     }
 
-    public static function admit(Session $session, Member $member): bool
+    /**
+     * A request beside the page (StartSession::isBesideThePage()) moves the window only once a tenth of it has passed: with the
+     * mark unchanged it stores no session, and so cannot put the old one back over what a save running with it has flashed.
+     */
+    public static function admit(Session $session, Member $member, bool $besideThePage = false): bool
     {
         if (! self::holds($session, $member)) {
             return false;
         }
 
-        $session->put(self::SESSION_KEY.'.at', now()->getTimestamp());
+        $now = now()->getTimestamp();
+        if (! $besideThePage || $now - $session->get(self::SESSION_KEY.'.at') >= (int) config('session.lifetime') * 6) {
+            $session->put(self::SESSION_KEY.'.at', $now);
+        }
 
         return true;
     }

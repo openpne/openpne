@@ -27,6 +27,9 @@ class RawSqlValueInterpolationTest extends TestCase
         'app/Features/Diary/Queries/MemberDiaryMonthlyCounts.php' => [
             '"{$ym} as ym, count(*) as total")' => 'the month expression is chosen per driver by the code',
         ],
+        'app/Database/StoredTimeConversion.php' => [
+            '"MIN({$held}) AS from_{$i}, MAX({$held}) AS to_{$i}");' => 'quoted column names and constants of the code',
+        ],
         'app/Features/Home/Queries/TalkBurstCandidates.php' => [
             '"{$messageCount} as message_count")' => 'a score term, a literal of the code\'s own written once for the select and the ORDER BY',
             '"{$authorCount} as author_count")' => 'a score term, a literal of the code\'s own written once for the select and the ORDER BY',
@@ -47,7 +50,7 @@ class RawSqlValueInterpolationTest extends TestCase
             '"{$expr} <= ?", [$to]);' => 'the age expression is chosen per driver by the code; the bound is bound',
             '"(({$effAge} <= {$this->clearanceCase()}) AND (({$effAge} <> 0) OR ({$allowWeb})))",' => 'the age visibility expression is composed by the code from enum values and driver-chosen column names; the viewer id is bound',
         ],
-        'app/Filament/Support/CollatedSearch.php' => [
+        'app/Admin/Lists/CollatedSearch.php' => [
             '"/*+ SUBQUERY(MATERIALIZATION) */ {$key}"), $boolean);' => 'the key column is the model\'s own, wrapped by the grammar',
         ],
         'app/Support/Database/SearchCollation.php' => [

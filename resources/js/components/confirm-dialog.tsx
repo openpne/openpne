@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import * as AlertDialog from '@radix-ui/react-alert-dialog';
+import { ClosesOnBack } from '@/components/ui/closes-on-back';
 import { Heading } from '@/components/ui/heading';
 import { setConfirmedFrom } from '@/lib/http-exception';
+import { focused, returnFocus } from '@/lib/return-focus';
 import { useT } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 
@@ -21,6 +23,14 @@ export type ConfirmOptions = {
 
 type ResolvedOptions = ConfirmOptions & { resolve: (ok: boolean) => void; opener: HTMLElement | null };
 
+/** The dialog is gone by the second click of a double click, which would press what stands under it: a link of a list. */
+const dropSecondClick = (event: MouseEvent) => {
+    if (event.detail > 1) {
+        event.preventDefault();
+        event.stopPropagation();
+    }
+};
+
 const EVENT_NAME = 'modern:confirm-request';
 
 /**
@@ -34,7 +44,7 @@ export function useConfirm() {
     return (options: ConfirmOptions): Promise<boolean> =>
         new Promise<boolean>((resolve) => {
             // Asked without a trigger of its own, so the question names its own way back: what holds focus as it is asked.
-            const opener = options.opener ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+            const opener = options.opener ?? focused();
             window.dispatchEvent(new CustomEvent<ResolvedOptions>(EVENT_NAME, { detail: { ...options, resolve, opener } }));
         });
 }
@@ -69,6 +79,8 @@ export function ConfirmDialogHost() {
         }
         opts?.resolve(ok);
         setOpts(null);
+        window.addEventListener('click', dropSecondClick, true);
+        window.setTimeout(() => window.removeEventListener('click', dropSecondClick, true), 500);
     };
 
     return (
@@ -84,12 +96,13 @@ export function ConfirmDialogHost() {
                     onCloseAutoFocus={(event) => {
                         event.preventDefault();
                         setConfirmedFrom(null);
-                        opener.current?.focus({ preventScroll: true });
+                        returnFocus(opener.current);
                     }}
                     className="fixed left-1/2 top-[calc(50%+var(--viewport-pan,0px))] z-50 flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md flex-col -translate-x-1/2 -translate-y-1/2 rounded-xl border border-border bg-card text-card-foreground shadow-xl"
                 >
                     {opts && (
                         <>
+                            <ClosesOnBack />
                             <div className="min-h-0 space-y-2 overflow-y-auto break-words px-5 pb-4 pt-5">
                                 <AlertDialog.Title asChild>
                                     <Heading as="h2" variant="section">
@@ -109,7 +122,14 @@ export function ConfirmDialogHost() {
                                     {opts.cancelLabel ?? t('Cancel')}
                                 </AlertDialog.Cancel>
                                 <AlertDialog.Action
-                                    onClick={() => settle(true)}
+                                    onClick={(event) => {
+                                        // The second click of the double click that asked: nobody has read the question yet.
+                                        if (event.detail > 1) {
+                                            event.preventDefault();
+                                            return;
+                                        }
+                                        settle(true);
+                                    }}
                                     className={`inline-flex min-h-11 items-center justify-center rounded-md px-5 text-sm transition active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background ${
                                         opts.danger
                                             ? 'bg-destructive text-destructive-foreground hover:bg-destructive/90'

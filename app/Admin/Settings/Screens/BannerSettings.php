@@ -13,7 +13,6 @@ use App\Models\BannerImage;
 use App\Models\Member;
 use App\Support\OperatorContent;
 use Closure;
-use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\DB;
 
 /** A text in place of the images is `html` or `markdown`, following {@see OperatorContent::rawHtml()}; the other keeps what is stored. */
@@ -25,8 +24,6 @@ final class BannerSettings extends FormScreen
     private const array PLACEMENTS = ['top_before', 'top_after', 'side_before', 'side_after'];
 
     protected static int $navigationSort = 4;
-
-    protected static Heroicon $navigationIcon = Heroicon::OutlinedMegaphone;
 
     public static function getNavigationLabel(): string
     {

@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace App\Admin\Files;
 
 use App\Admin\Lists\AdminList;
+use App\Admin\Lists\CollatedSearch;
+use App\Admin\Lists\IdSearch;
 use App\Admin\Lists\ListFilter;
 use App\Features\AdminOperations\AdminOperationSubject;
-use App\Filament\Support\CollatedSearch;
-use App\Filament\Support\IdSearch;
 use App\Models\DirectMessage;
 use App\Models\File;
 use App\Models\GroupMessage;
@@ -86,7 +86,7 @@ final class FileList extends AdminList
             'createdAt' => self::time($record->created_at),
             'takes' => match ($record->related_entity_type) {
                 'siteReaction' => __('This is the picture of a reaction. The reaction goes with it, and is also taken away from everything members gave it to.'),
-                'sticker' => __('This is the picture of a sticker. The sticker goes with it, and messages sent as it show its name instead.'),
+                'sticker' => __('This is the picture of a sticker. The sticker goes with it, and what was sent as it shows its name instead.'),
                 default => null,
             },
         ];

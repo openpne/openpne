@@ -8,6 +8,7 @@ use App\Features\DirectMessage\ConversationScope;
 use App\Models\DirectMessage;
 use App\Models\Member;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
 
 /**
@@ -54,16 +55,7 @@ class ConversationMessages
      */
     public function around(Member $viewer, ?Member $counterpart, ConversationCursor $cursor): ConversationPage
     {
-        $read = $this->query($viewer, $counterpart)
-            ->where(fn (Builder $q) => $q
-                ->where('created_at', '<', $cursor->at)
-                ->orWhere(fn (Builder $tie) => $tie
-                    ->where('created_at', '=', $cursor->at)
-                    ->where('id', '<=', $cursor->id)))
-            ->orderByDesc('created_at')
-            ->orderByDesc('id')
-            ->limit(self::CONTEXT + 1)
-            ->get();
+        $read = $this->read($viewer, $counterpart, 'desc', self::CONTEXT + 1, $cursor, '<=');
 
         $after = $this->forwardFrom($viewer, $counterpart, $cursor);
 
@@ -81,16 +73,7 @@ class ConversationMessages
      */
     private function forwardFrom(Member $viewer, ?Member $counterpart, ConversationCursor $cursor): Collection
     {
-        return $this->query($viewer, $counterpart)
-            ->where(fn (Builder $q) => $q
-                ->where('created_at', '>', $cursor->at)
-                ->orWhere(fn (Builder $tie) => $tie
-                    ->where('created_at', '=', $cursor->at)
-                    ->where('id', '>', $cursor->id)))
-            ->orderBy('created_at')
-            ->orderBy('id')
-            ->limit(self::PER_PAGE + 1)
-            ->get();
+        return $this->read($viewer, $counterpart, 'asc', self::PER_PAGE + 1, $cursor, '>');
     }
 
     /**
@@ -99,32 +82,41 @@ class ConversationMessages
      */
     private function backwardsFrom(Member $viewer, ?Member $counterpart, ?ConversationCursor $cursor): ConversationPage
     {
-        $query = $this->query($viewer, $counterpart);
-
-        if ($cursor !== null) {
-            $query->where(fn (Builder $q) => $q
-                ->where('created_at', '<', $cursor->at)
-                ->orWhere(fn (Builder $tie) => $tie
-                    ->where('created_at', '=', $cursor->at)
-                    ->where('id', '<', $cursor->id)));
-        }
-
-        $rows = $query
-            ->orderByDesc('created_at')
-            ->orderByDesc('id')
-            ->limit(self::PER_PAGE + 1)
-            ->get();
+        $rows = $this->read($viewer, $counterpart, 'desc', self::PER_PAGE + 1, $cursor, '<');
 
         return new ConversationPage($rows->take(self::PER_PAGE)->reverse()->values(), $rows->count() > self::PER_PAGE);
     }
 
-    /** @return Builder<DirectMessage> */
-    private function query(Member $viewer, ?Member $counterpart): Builder
+    /**
+     * The first rows of the conversation in the order asked for: as many of each arm, then of the two together.
+     *
+     * @param  'asc'|'desc'  $direction
+     * @param  '<'|'<='|'>'  $beyond  how the rows lie to the cursor
+     * @return Collection<int, DirectMessage>
+     */
+    private function read(Member $viewer, ?Member $counterpart, string $direction, int $limit, ?ConversationCursor $cursor, string $beyond): Collection
     {
-        return ConversationScope::apply(
-            DirectMessage::query()->with('sender.avatar.file', 'files.file', 'pictureSticker.file'),
-            $viewer,
-            $counterpart,
-        );
+        $rows = new EloquentCollection;
+        foreach (ConversationScope::arms(fn () => DirectMessage::query(), $viewer, $counterpart) as $arm) {
+            if ($cursor !== null) {
+                // The first bound adds no condition; it is the one an index range starts from.
+                $arm->where('created_at', $beyond === '>' ? '>=' : '<=', $cursor->at)
+                    ->where(fn (Builder $within) => $within
+                        ->where('created_at', $beyond === '>' ? '>' : '<', $cursor->at)
+                        ->orWhere('id', $beyond, $cursor->id));
+            }
+
+            $rows = $rows->concat($arm->orderBy('created_at', $direction)->orderBy('id', $direction)->limit($limit)->get());
+        }
+
+        return $rows
+            // As stored: parsed, a time inside a daylight-saving gap would come an hour later.
+            ->sortBy([
+                fn (DirectMessage $a, DirectMessage $b): int => ($a->getRawOriginal('created_at') <=> $b->getRawOriginal('created_at')
+                    ?: $a->getKey() <=> $b->getKey()) * ($direction === 'asc' ? 1 : -1),
+            ])
+            ->take($limit)
+            ->values()
+            ->load('sender.avatar.file', 'files.file', 'pictureSticker.file');
     }
 }

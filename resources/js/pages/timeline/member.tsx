@@ -14,7 +14,6 @@ import type { ReactionOption } from '@/lib/reactions/types';
 interface MemberProps extends PageProps {
     owner: TimelinePostAuthor;
     isOwner: boolean;
-    viewerId: number;
     posts: TimelineStream;
     streamGeneration: string;
     headUrl: string | null;
@@ -25,7 +24,7 @@ interface MemberProps extends PageProps {
 
 export default function TimelineMember() {
     const t = useT();
-    const { owner, isOwner, viewerId, posts, streamGeneration, headUrl, pollUrl, reactionVocabulary } = usePage<MemberProps>().props;
+    const { owner, isOwner, posts, streamGeneration, headUrl, pollUrl, reactionVocabulary } = usePage<MemberProps>().props;
     const reactions = useReactions(timelineReactionEndpoints, streamGeneration);
     const title = isOwner ? t('%Activity%') : t(":name's %activity%", { name: owner.name });
 
@@ -39,7 +38,7 @@ export default function TimelineMember() {
                 <>
                     <StreamHead headUrl={headUrl} />
                     <LoadOlder data="posts" generation={streamGeneration}>
-                        <TimelineFeedList posts={posts.data} viewerId={viewerId} reactions={reactions} reactionVocabulary={reactionVocabulary} />
+                        <TimelineFeedList posts={posts.data} reactions={reactions} reactionVocabulary={reactionVocabulary} />
                     </LoadOlder>
                 </>
             )}

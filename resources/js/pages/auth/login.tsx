@@ -9,9 +9,14 @@ import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { AuthLayout } from '@/layouts/auth-layout';
 import { useT } from '@/lib/i18n';
+import { passkeyOptionsAnswered } from '@/lib/passkeys';
 import type { PageProps } from '@/types';
 
 type Props = {
+    /** False on a site that sends no mail. */
+    mail?: boolean;
+    /** Members may sign in with an ID in place of an address. */
+    loginId?: boolean;
     registrationOpen?: boolean;
     captchaRequired?: boolean;
     challengeUrl?: string;
@@ -19,7 +24,7 @@ type Props = {
     loginMessage: { body: string; bodyHtml: string | null } | null;
 };
 
-export default function Login({ registrationOpen = false, captchaRequired = false, challengeUrl, loginMessage }: Props) {
+export default function Login({ mail = true, loginId = false, registrationOpen = false, captchaRequired = false, challengeUrl, loginMessage }: Props) {
     const t = useT();
     // Classic renders these flashes in its layout, so without this a flow that ends at the
     // sign-in screen ends silently on Modern.
@@ -43,8 +48,28 @@ export default function Login({ registrationOpen = false, captchaRequired = fals
         return () => el.removeEventListener('statechange', onState);
     }, [setData, captchaRequired, widgetKey]);
 
-    function submit(e: FormEvent<HTMLFormElement>) {
+    const [waiting, setWaiting] = useState(false);
+    const left = useRef(false);
+    useEffect(() => {
+        left.current = false;
+
+        return () => {
+            left.current = true;
+        };
+    }, []);
+
+    async function submit(e: FormEvent<HTMLFormElement>) {
         e.preventDefault();
+        if (waiting) {
+            return;
+        }
+        // A password manager can be faster than the page's own request.
+        setWaiting(true);
+        await passkeyOptionsAnswered();
+        if (left.current) {
+            return;
+        }
+        setWaiting(false);
         post('/login', {
             // The solved payload is single-use and is spent before the credential check, so a failed
             // attempt must re-solve: drop the stale payload and remount the widget for a fresh challenge.
@@ -65,13 +90,15 @@ export default function Login({ registrationOpen = false, captchaRequired = fals
             {error && <FlashMessage variant="error">{error}</FlashMessage>}
             {status && <FlashMessage>{status}</FlashMessage>}
 
-            <form onSubmit={submit} className="space-y-4">
-                <Field label={t('Email')} htmlFor="email" error={errors.email}>
+            <form onSubmit={(e) => void submit(e)} className="space-y-4">
+                <Field label={loginId ? t('Email or login ID') : t('Email')} htmlFor="email" error={errors.email}>
                     <Input
                         id="email"
-                        type="email"
+                        type={loginId ? 'text' : 'email'}
                         name="email"
-                        autoComplete="email webauthn"
+                        autoComplete={loginId ? 'username webauthn' : 'email webauthn'}
+                        autoCapitalize="none"
+                        spellCheck={false}
                         autoFocus
                         required
                         value={data.email}
@@ -84,7 +111,7 @@ export default function Login({ registrationOpen = false, captchaRequired = fals
                 </Field>
 
                 <div className="flex justify-end">
-                    <Link href="/forgot-password" className="text-sm text-link hover:underline">
+                    <Link href={mail ? '/forgot-password' : '/password-help'} className="text-sm text-link hover:underline">
                         {t('Forgot your password?')}
                     </Link>
                 </div>
@@ -96,11 +123,11 @@ export default function Login({ registrationOpen = false, captchaRequired = fals
                     </div>
                 )}
 
-                <Button type="submit" loading={processing} className="w-full">
+                <Button type="submit" loading={processing || waiting} className="w-full">
                     {signIn}
                 </Button>
 
-                <PasskeySignIn />
+                <PasskeySignIn disabled={processing || waiting} />
 
                 {registrationOpen && (
                     <p className="text-center text-sm text-muted-foreground">

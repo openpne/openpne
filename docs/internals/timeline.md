@@ -6,6 +6,14 @@ reply always attaches to the thread root (a permalink to a reply re-centers ther
 its parent's `visibility` so a thread is gated as one audience. The feeds
 ([`app/Features/Timeline/Queries`](../../app/Features/Timeline/Queries)) list top-level rows only.
 
+## Who may read one
+
+A post is for all members, the author's friends or the author alone. Unlike OpenPNE 3 with
+`op_activity_is_open`, no post is open to the web: every timeline page asks for a login. A row that
+OpenPNE 3 or an earlier release stored as `Visibility::Open` keeps that value and reads as one for all
+members ([`TimelinePost::audience()`](../../app/Models/TimelinePost.php)); a guest gets neither the
+post nor its picture.
+
 ## A mention is a range, not text
 
 A member chosen in the compose form's mention picker becomes a `timeline_post_mentions` row: the
@@ -108,7 +116,7 @@ Five catalog kinds, under their OpenPNE 3 names here, all decided from the two p
 | a top-level post | everyone who can see it | `timelineNewPost`, or `timelineNewPostOnlyFriends` for the author's friends |
 | a reply | the thread root's author | `timelineReplyPost` |
 | a reply | the root's other repliers | `timelineRelatedPost` |
-| either, naming a member | that member | `timeline_mention` (OpenPNE 4 only, so it has no OpenPNE 3 name) |
+| either, naming a member | that member | `timeline_mention` (new, so it has no OpenPNE 3 name) |
 
 The new-post audience follows the post's visibility, exactly as OpenPNE 3's `notifyNewActivity` did:
 Open/Members → every active member, Friends → the author's friends, Private → nobody. The two
@@ -148,11 +156,12 @@ unit, not the unit's own toggle ([feature-toggles](feature-toggles.md)).
 
 ## Who may delete
 
-The author, and an administrator who can read the thread, a reply being judged at its root
-(`TimelineAccess::canDelete`). The role widens no audience: a friends-only or private post, or one
+The author, the owner of the AI account that wrote it and an administrator, the last two only where they can read the thread, a reply being
+judged at its root (`TimelineAccess::canDelete`). The role widens no audience: a friends-only or private post, or one
 whose author blocks the administrator, answers 404 to them as to any member. It asks for no
 [panel entry](administrators.md#the-panels-entry), since what it reaches is what the member pages
-already show, and the author is not told. The confirmation names the author when it is not the viewer.
+already show, and the author is not told. What those do not show an administrator is read and deleted on the panel's
+posts screen, behind its entry, where only the body of a private post is kept back ([administrators](administrators.md#the-admin-panel)). The confirmation names the author when it is not the viewer.
 A list asks `TimelineAccess::offersDelete`, the same rule without the audience, which a row already
 drawn has passed.
 
@@ -168,6 +177,9 @@ visibility and the thread stay as they are.
   "Edited". The earlier words are not kept. An imported body may hold CRLF or outer spaces that no form
   sends back, so losing those alone is not an edit
   ([`EditedBody`](../../app/Support/EditedBody.php), which group talk shares).
+- **A reply sent as a sticker** follows the rule of a talk message
+  ([stickers.md](stickers.md#sending-never-fails-for-the-look)): it stays one while the new words fit, and a
+  picture is not edited.
 - **Nobody is notified**, a member the edit newly mentions included: an edit that could notify would let
   one post call people again and again. A notification still queued for a mention the edit took out is
   not delivered.
@@ -207,9 +219,7 @@ included, before the title goes in, so `%Diary%` in a title stays text. OpenPNE 
 title render through the upgrade's `EmojiMap`, the one table for them, which is why runtime code
 reaches into `App\Upgrade` here. Hashtags in the line are parsed like any other body.
 
-Audience: a diary's line copies the diary's visibility, except that Open falls to Members while
-`TimelineAllowWebPublic` is off (OpenPNE 3 did the same with `op_activity_is_open`); a line stored
-Open stays Open if the diary's own web-public switch is turned off later, as in OpenPNE 3. A topic or
+Audience: a diary's line copies the diary's visibility, except that Open falls to Members. A topic or
 event in a group anyone may read is announced to Members; a members-only group gets no line at
 all, where OpenPNE 3 wrote one only its author could read. `NotifyTimelinePosted` skips an
 announcement: a diary's own notification already reaches the same audience, and a topic's or
@@ -251,6 +261,38 @@ Two things are the timeline's own:
   still taken after the root, by the insert's foreign key: a member replying to their own root on
   one device while withdrawing on another can lose that reply the same way, which is accepted.
 
+## A window of the replies
+
+A thread grows without limit, so its page never draws all of it.
+[`ReplyWindow`](../../app/Features/Timeline/ReplyWindow.php) is what one answer draws: 40 replies, oldest first, and the
+place of the window before and after it.
+
+| address | what it opens |
+|---|---|
+| `/timeline/{root}` | the newest replies |
+| `/timeline/{root}?reply=ID` | that reply with ten before it; near the end of the thread, the newest window |
+| `/timeline/{root}?replies=before-ID`, `after-ID` | the window beside a place |
+| `/timeline/{reply}` | a redirect to the reply in its thread, `#timeline-ID` included |
+
+Whatever sends a reader to one reply takes the address from `ReplyWindow::address()`. An ID is a place and not a live
+reply, so an address outlives the reply it names. A login on the way keeps the address and drops the fragment; both looks
+then go to the reply by the parameter.
+
+Modern reads on both ways in place (`LoadBothWays`). Classic's links go to the
+window's own page and its script inserts the rows instead. Posting a reply shows the newest window; deleting one takes the
+row off the page.
+
+Back and a reload draw one window again, not all that was read in, and the browser's scroll offset belongs to the longer
+page. So once more has been read in, the address names the reply being read, written after each scroll (`useReadingPlace` on
+Modern), and where it stood in the view is kept beside it: in `sessionStorage` on Modern, in the history entry on Classic.
+It is used once. Back at the top the address loses the reply again. A Classic form that returns to its page (a poll's vote)
+needs that address too.
+
+A notification about a reply is spent by the window that draws the reply, the Classic script's fragment included, and not by
+the thread's page at large: a mention further up would otherwise be marked read unseen.
+
+Measured with 10,000 replies: 0.3 s in the browser and 40 rows, where the whole thread took 9.5 s and 41 MB of HTML.
+
 ## Classic inline replies
 
 A Classic feed row carries the **last ten replies by id** and a box to add one, as OpenPNE 3's
@@ -265,7 +307,7 @@ Three contracts, because they fail differently:
 
 | what | how | why |
 |---|---|---|
-| the whole reply list | `GET timeline.replies`, HTML fragment, `private, no-store` | the rows the page would have drawn, so the script inserts server markup rather than assembling any |
+| the replies before or after a place | `GET timeline.replies?replies=before-ID` or `after-ID`, HTML fragment, `private, no-store`, the windows beside it in `Link: <…>; rel="prev"` and `rel="next"` | the rows the page would have drawn, so the script inserts server markup rather than assembling any |
 | posting a reply | `POST timeline.reply.store`, `wantsJson()` → `201 {html}` | 422 / 419 / 429 then arrive as Laravel's own JSON, and the answer is the row to insert |
 | the next page of rows | `GET timeline.{index,friend,member,tag}.rows?before=`, HTML fragment, `private, no-store`, next page in `Link: <…>; rel="next"`; a `?page=` from the OFFSET days is 400 | the もっと読む button appends what the pager's next page would have drawn; the script follows a `Link` only on its own origin |
 
@@ -286,16 +328,12 @@ a fragment never carries one, and what a fragment inserts announces itself with 
 The layer is an enhancement over markup that already works: every control ships as a real link and
 the form as a real POST, so a browser that never runs
 [`classic-timeline-replies.js`](../../public/js/classic-timeline-replies.js) reaches the thread page
-by ordinary navigation. Three things it deliberately does not do:
+by ordinary navigation. Two things it deliberately does not do:
 
 - **No @mention picker in the row's box** — a plain body input, as OpenPNE 3 had it. The picker is
   on the thread page's form.
-- **Reading a reply inline does not mark its notification read.** The thread page is what spends
-  that row, and it still is.
-- **Load-more replaces the whole list** rather than appending a window of it. OpenPNE 3 asked for
-  "what I have plus twenty"; this asks for all of them, as the thread page already shows all of them.
-  A long thread therefore answers with a long fragment, with no cap — an L3 difference, and the same
-  unbounded response the thread page has always served.
+- **A row's last ten replies do not mark their notifications read.** They come with a feed nobody opened
+  for them; the thread page spends those, and so does asking for the earlier ones.
 
 ## The friend feed
 
@@ -384,13 +422,13 @@ new one read alike; a row whose template, parameters or `uri` cannot be read kee
 
 ## The community timeline was replaced by group talk
 
-OpenPNE 4 first kept a community's posts in this table, apart from the site-wide ones by an exclusion
+OpenPNE's Laravel version first kept a community's posts in this table, apart from the site-wide ones by an exclusion
 in every feed. They are talk messages now ([group-talk.md](group-talk.md)), so **the table holds one
 audience again** and no feed carries an exclusion.
 
 What survives is the URL lineage, because members and OpenPNE 3 mail hold these links:
 `/community/{id}/timeline` (the OpenPNE 3 `community_timeline` route), its global-fallback spelling
-`/timeline/community/id/{id}`, and OpenPNE 4's own `/groups/{id}/timeline` all **redirect to
+`/timeline/community/id/{id}`, and this version's own former `/groups/{id}/timeline` all **redirect to
 `group.talk.show`**, query preserved, path id winning over a stray `?group=`. They are gated on
 `groupTalk`, not on `timeline`: the destination is a talk screen, so a site running talk with the
 timeline unit switched off must still honour them. OpenPNE 3's single-post address,
@@ -403,7 +441,7 @@ per-message kind, [`group_talk_new_message`](group-talk.md#what-talk-notifies), 
 successor — it is an administrator-defaulted kind about a room, and an OpenPNE 3 choice about
 community timeline posts is not migrated into it — and the imported rows are kept because a member's
 stored choice is a record rather than a value to discard. OpenPNE 3 registered the kind and never sent
-it, and OpenPNE 4 wired it for the community timeline only, so nothing that ever reached a member is
+it, and OpenPNE wired it for the community timeline only, so nothing that ever reached a member is
 withdrawn by leaving it dormant.
 
 ### Why `linkableTags()` still exists
@@ -442,8 +480,8 @@ differently from then on.
 
 ### Bodies the parser never saw
 
-`openpne:timeline-backfill-hashtags` re-derives every post's rows from its body, dropping and
-rewriting one post's set per transaction. It covers posts written before the feature and posts the
+`openpne:timeline-backfill-hashtags` re-derives each post's rows from its body, dropping and
+rewriting one post's set per transaction. A post with neither a marker in its body nor a stored tag is not opened. It covers posts written before the feature and posts the
 OpenPNE 3 upgrade brings in — run it after an upgrade — and re-running it is how a site adopts a
 parser change.
 

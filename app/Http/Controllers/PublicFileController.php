@@ -22,8 +22,6 @@ class PublicFileController extends Controller
         // Public and immutable (keyed by the opaque name), so it may be cached, unlike authed files.
         $headers = ['Cache-Control' => 'public, max-age=86400'];
 
-        return FileResponse::isRaster($file)
-            ? $responses->inline($request, $file, $headers)
-            : $responses->attachment($request, $file, $headers);
+        return $responses->send($request, $file, $headers);
     }
 }

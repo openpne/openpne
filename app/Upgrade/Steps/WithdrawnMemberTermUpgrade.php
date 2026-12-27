@@ -7,10 +7,10 @@ use App\Upgrade\TermValue;
 use App\Upgrade\UpgradeStep;
 
 /**
- * OpenPNE 3 `sns_config.nickname_of_member_who_does_not_have_credentials` → the OpenPNE 4
+ * OpenPNE 3 `sns_config.nickname_of_member_who_does_not_have_credentials` → the OpenPNE
  * `withdrawn_member` term, one subclass per locale because OpenPNE 3 showed the one value to every
  * reader. The value is carried as the admin page would save it (TermValue), and the OpenPNE 3
- * default `-` is not copied: OpenPNE 4 keeps its own default there.
+ * default `-` is not copied: OpenPNE keeps its own default there.
  */
 abstract class WithdrawnMemberTermUpgrade extends UpgradeStep
 {

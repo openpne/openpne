@@ -58,6 +58,7 @@ export function installLookPreview(): void {
                     square: draft.square,
                     wide: draft.wide,
                 },
+                ...(props.menu ? { menu: draft.menu, menuOpen: draft.menuOpen } : {}),
                 ...(draft.blocks && { blocks: draft.blocks }),
                 ...(draft.notice !== undefined && { notice: draft.notice }),
                 ...(draft.loginMessage !== undefined && {
@@ -67,7 +68,7 @@ export function installLookPreview(): void {
             onFinish: () =>
                 window.setTimeout(() => {
                     // A block that was moved is followed to where it stands now.
-                    const next = JSON.stringify([draft.active, draft.blocks]);
+                    const next = JSON.stringify([draft.active, draft.blocks, draft.menu]);
                     mark(draft.active, next !== place);
                     place = next;
                     tell({
@@ -82,8 +83,12 @@ export function installLookPreview(): void {
     tell({ look: 'ready' });
 }
 
-function paint({ primary, dark }: LookDraft): void {
+function paint({ primary, dark, css }: LookDraft): void {
     const root = document.documentElement;
+    const look = document.getElementById('site-look');
+    if (look && css !== undefined && look.textContent !== css) {
+        look.textContent = css;
+    }
     root.classList.toggle('dark', dark);
     // As app.blade.php prints them.
     if (primary === null) {

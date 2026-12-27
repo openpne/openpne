@@ -1,11 +1,11 @@
 import { router, useForm } from '@inertiajs/react';
-import { CircleX } from 'lucide-react';
+import { CircleX, TriangleAlert } from 'lucide-react';
 import { useRef } from 'react';
 import { DataList, type Column, type ListProps } from '@/admin/components/data-list';
 import { ScreenHead, type ScreenProps } from '@/admin/components/screen-head';
 import { useSaveKey } from '@/admin/use-save-key';
 import { useConfirm, type ConfirmOptions } from '@/components/confirm-dialog';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { Heading } from '@/components/ui/heading';
 import { Panel } from '@/components/ui/surface';
@@ -34,21 +34,54 @@ interface InviteLink {
 
 /** App\Admin\Members\InviteMembers::toProps() */
 interface Props extends ScreenProps {
+    /** Whether the site sends mail; without it an administrator makes a link on the members' side. */
+    mail: boolean;
+    inviteUrl: string;
     full: boolean;
+    /** False where the server only writes mail to a log. */
+    mailIsSent: boolean;
+    /** How long a mailed link works. */
+    linkHours: number;
     list: ListProps<PendingLink>;
     maxSelected: number;
     inviteLinks: InviteLink[];
+    /** The lines of the last send that were not mailed and can be put right. */
+    unsent: string[];
 }
 
-export default function InviteMembersPage({ title, url, note, links, full, list, maxSelected, inviteLinks }: Props) {
+export default function InviteMembersPage({ title, url, note, links, mail, inviteUrl, full, mailIsSent, linkHours, list, maxSelected, inviteLinks, unsent }: Props) {
+    const t = useT();
+
     return (
         <>
             <ScreenHead title={title} note={note} links={links} />
-            {/* The list stays when the form gives way: revoking a link is one way to free a seat. */}
-            {full ? <NoSeatLeft /> : <InviteForm url={url} />}
-            <PendingLinks url={url} list={list} maxSelected={maxSelected} />
+            {!mailIsSent && (
+                <p className="flex items-start gap-3 rounded-card border border-warning/40 bg-warning/10 px-4 py-3 text-sm">
+                    <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+                    {t('This site does not send mail yet, so invitations reach nobody. Ask whoever runs the server to set up the sending of mail.')}
+                </p>
+            )}
+            {/* The list stays when no one can be invited: revoking a link is one way to free a seat. */}
+            {mail ? <InviteForm url={url} full={full} linkHours={linkHours} unsent={unsent} /> : <InviteByLink inviteUrl={inviteUrl} full={full} />}
+            {(mail || list.meta.total > 0) && <PendingLinks url={url} list={list} maxSelected={maxSelected} />}
             {inviteLinks.length > 0 && <InviteLinks url={url} links={inviteLinks} />}
         </>
+    );
+}
+
+function InviteByLink({ inviteUrl, full }: { inviteUrl: string; full: boolean }) {
+    const t = useT();
+    return (
+        <Panel>
+            <div className="max-w-3xl space-y-4 text-sm">
+                {full ? <NoSeatLeft /> : <p>{t('This site sends no mail. Make an invite link and hand it to the person.')}</p>}
+                {!full && (
+                    <a href={inviteUrl} className={buttonVariants()}>
+                        {t('Make an invite link')}
+                    </a>
+                )}
+            </div>
+        </Panel>
     );
 }
 
@@ -56,18 +89,17 @@ function NoSeatLeft() {
     const t = useT();
 
     return (
-        <Panel>
-            <div className="space-y-2 text-sm">
-                <p>{t('The site is at its member capacity, so no one can be invited.')}</p>
-                <p>{t('To invite someone, remove a member, revoke a pending link below or raise the member capacity.')}</p>
-            </div>
-        </Panel>
+        <div className="space-y-2 text-sm">
+            <p>{t('The site is at its member capacity, so no one can be invited.')}</p>
+            <p>{t('To invite someone, remove a member, revoke a pending link below or raise the member capacity.')}</p>
+        </div>
     );
 }
 
-function InviteForm({ url }: { url: string }) {
+/** What is in the box stays while no one can be invited, for when a seat is free again. */
+function InviteForm({ url, full, linkHours, unsent }: { url: string; full: boolean; linkHours: number; unsent: string[] }) {
     const t = useT();
-    const form = useForm({ emails: '' });
+    const form = useForm({ emails: unsent.join('\n') });
     const formRef = useRef<HTMLFormElement>(null);
     useUnsavedGuard(form.data.emails.trim() !== '');
     useSaveKey(formRef);
@@ -80,32 +112,41 @@ function InviteForm({ url }: { url: string }) {
                 className="max-w-3xl space-y-4"
                 onSubmit={(event) => {
                     event.preventDefault();
-                    if (!form.processing) {
+                    if (!form.processing && !full) {
                         form.post(url, {
                             preserveScroll: 'errors',
-                            onSuccess: () => form.setData({ emails: '' }),
+                            onSuccess: ({ props }) => form.setData({ emails: (props as unknown as Props).unsent.join('\n') }),
                         });
                     }
                 }}
             >
-                <Field
-                    label={t('Email addresses')}
-                    help={t('Enter one email address per line. Each receives a registration link.')}
-                    error={form.errors.emails}
-                    required
-                >
-                    <Textarea
-                        rows={6}
-                        inputMode="email"
-                        autoCapitalize="none"
-                        spellCheck={false}
-                        value={form.data.emails}
-                        onChange={(event) => form.setData('emails', event.target.value)}
-                    />
-                </Field>
-                <Button type="submit" loading={form.processing}>
-                    {t('Send invitations')}
-                </Button>
+                {full && <NoSeatLeft />}
+                {(!full || form.data.emails !== '') && (
+                    <Field
+                        label={t('Email addresses')}
+                        help={[
+                            t('Enter one email address per line, or paste a list from a mail program. Each address receives a registration link.'),
+                            // Hours alone: a site that sets minutes knows what it set.
+                            ...(Number.isInteger(linkHours) ? [linkHours === 1 ? t('The link works for 1 hour.') : t('The link works for :hours hours.', { hours: linkHours })] : []),
+                        ].join(' ')}
+                        error={form.errors.emails}
+                        required
+                    >
+                        <Textarea
+                            rows={6}
+                            inputMode="email"
+                            autoCapitalize="none"
+                            spellCheck={false}
+                            value={form.data.emails}
+                            onChange={(event) => form.setData('emails', event.target.value)}
+                        />
+                    </Field>
+                )}
+                {!full && (
+                    <Button type="submit" loading={form.processing}>
+                        {t('Send invitations')}
+                    </Button>
+                )}
             </form>
         </Panel>
     );
@@ -117,7 +158,7 @@ function PendingLinks({ url, list, maxSelected }: { url: string; list: ListProps
     const columns: Column<PendingLink>[] = [
         { key: 'email', label: t('Email address'), phone: 'title', cell: (row) => <span className="wrap-anywhere">{row.email}</span> },
         { key: 'source', label: t('Type'), nowrap: true, cell: (row) => row.source },
-        { key: 'inviter', label: t('Invited by'), cell: (row) => row.inviter },
+        { key: 'inviter', label: t('Invited by'), isName: true, cell: (row) => row.inviter },
         { key: 'created_at', label: t('Issued at'), sortable: true, nowrap: true, cell: (row) => row.createdAt },
         { key: 'expires_at', label: t('Expires at'), nowrap: true, cell: (row) => row.expiresAt },
     ];
@@ -125,8 +166,7 @@ function PendingLinks({ url, list, maxSelected }: { url: string; list: ListProps
     const revoke = async (ids: number[], question: ConfirmOptions, before?: () => void) => {
         if (await confirm({ ...question, danger: true, whole: true })) {
             before?.();
-            // From its top, where the page says what came of it.
-            router.post(`${url}/revoke`, { ids });
+            router.post(`${url}/revoke`, { ids }, { preserveScroll: true, preserveState: true });
         }
     };
 
@@ -218,7 +258,7 @@ function InviteLinks({ url, links }: { url: string; links: InviteLink[] }) {
             whole: true,
         });
         if (sure) {
-            router.post(`${url}/links/${link.id}/stop`);
+            router.post(`${url}/links/${link.id}/stop`, {}, { preserveScroll: true, preserveState: true });
         }
     };
 

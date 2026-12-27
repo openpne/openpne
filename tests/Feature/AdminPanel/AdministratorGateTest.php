@@ -12,13 +12,10 @@ use Illuminate\Contracts\Session\Middleware\AuthenticatesSessions;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Middleware\SubstituteBindings;
-use Illuminate\Routing\Route;
 use Illuminate\Support\Facades\Route as Router;
-use Livewire\Mechanisms\HandleRequests\EndpointResolver;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-/** Over HTTP, because Livewire::test() renders a page without the panel's middleware. */
 class AdministratorGateTest extends TestCase
 {
     use RefreshDatabase;
@@ -68,13 +65,6 @@ class AdministratorGateTest extends TestCase
         $this->actingAsAdmin()->get('/admin/members')->assertOk();
     }
 
-    public function test_the_livewire_endpoints_refuse_a_member_without_the_role(): void
-    {
-        $this->actingAs(Member::factory()->create(), 'member')
-            ->post(EndpointResolver::updatePath(), ['components' => []], ['X-Livewire' => '1'])
-            ->assertForbidden();
-    }
-
     public function test_an_inertia_visit_to_the_panel_is_told_to_load_it_in_full(): void
     {
         $this->actingAsAdmin()
@@ -113,14 +103,14 @@ class AdministratorGateTest extends TestCase
 
     public function test_the_admin_realm_follows_the_panel_language_not_the_member_one(): void
     {
-        Router::middleware('web')->get('/'.ltrim(EndpointResolver::prefix(), '/').'/locale-probe', fn () => app()->getLocale());
+        Router::middleware('web')->get('/admin/locale-probe', fn () => app()->getLocale());
         Router::middleware('web')->get('/locale-probe', fn () => app()->getLocale());
         // No stored choice, so the member realm falls to the session key the panel's must not share.
         $admin = Member::factory()->administrator()->create(['locale' => null]);
 
         $this->actingAsAdmin($admin)->withSession([SetLocale::ADMIN_SESSION_KEY => 'en', 'locale' => 'ja']);
 
-        $this->get('/'.ltrim(EndpointResolver::prefix(), '/').'/locale-probe')->assertOk()->assertContent('en');
+        $this->get('/admin/locale-probe')->assertOk()->assertContent('en');
         $this->get('/locale-probe')->assertOk()->assertContent('ja');
     }
 
@@ -133,8 +123,7 @@ class AdministratorGateTest extends TestCase
 
         foreach ($router->getRoutes() as $route) {
             if (! AdminRealm::matches(Request::create('/'.ltrim((string) preg_replace('/\{[^}]+\}/', 'x', $route->uri()), '/')))
-                || in_array($route->getName(), EnsureAdministrator::EXEMPT, true)
-                || self::isLivewireAsset($route)) {
+                || in_array($route->getName(), EnsureAdministrator::EXEMPT, true)) {
                 continue;
             }
             $checked++;
@@ -153,17 +142,8 @@ class AdministratorGateTest extends TestCase
             }
         }
 
-        $this->assertGreaterThan(20, $checked, 'the admin realm predicate matched too few routes to mean anything');
+        $this->assertGreaterThan(30, $checked, 'the admin realm predicate matched too few routes to mean anything');
         $this->assertSame([], $ungated);
         $this->assertSame([], $twice);
-    }
-
-    /** Livewire's own script and its components' styles carry no middleware at all, so no session to read. */
-    private static function isLivewireAsset(Route $route): bool
-    {
-        return $route->gatherMiddleware() === []
-            && in_array($route->methods(), [['GET', 'HEAD']], true)
-            && str_starts_with($route->uri(), ltrim(EndpointResolver::prefix(), '/').'/')
-            && preg_match('#/(livewire[.\w]*\.js(\.map)?|(css|js)/\{component\}[.\w]*)$#', $route->uri()) === 1;
     }
 }

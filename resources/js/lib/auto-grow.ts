@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
+import { pageScroll } from './page-box.ts';
 
 /**
  * Hold a textarea at the height of its own text, so a chat bar rests one line tall and grows with
@@ -64,8 +65,14 @@ function showCaret(element: HTMLTextAreaElement): void {
 }
 
 function fit(element: HTMLTextAreaElement): void {
+    const page = pageScroll();
+    const y = page.top();
     // Measured from nothing: an already-set height is a floor the content can never shrink under.
     element.style.height = 'auto';
     // The box is border-box, so scrollHeight — the padding box — is short by the two borders.
     element.style.height = `${element.scrollHeight + element.offsetHeight - element.clientHeight}px`;
+    // WebKit takes a page at its foot up by what the box gave way while it was measured, and leaves it there.
+    if (page.top() < y) {
+        page.to(y);
+    }
 }

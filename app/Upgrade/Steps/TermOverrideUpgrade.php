@@ -9,8 +9,8 @@ use App\Upgrade\TermValue;
 use App\Upgrade\UpgradeStep;
 
 /**
- * OpenPNE 3 `sns_term` + `sns_term_translation` → OpenPNE 4 `term_overrides`, name for name and value
- * for value, so a migrated site keeps the wording its members know even where OpenPNE 4 ships a new
+ * OpenPNE 3 `sns_term` + `sns_term_translation` → OpenPNE `term_overrides`, name for name and value
+ * for value, so a migrated site keeps the wording its members know even where OpenPNE ships a new
  * default (docs/internals/upgrade.md, "Terms"). Only the PC application's rows, and only a value the
  * admin page could hold (TermValue).
  */
@@ -21,7 +21,7 @@ class TermOverrideUpgrade extends UpgradeStep
     /**
      * The names stock OpenPNE 3 seeds, each a `lang/{locale}/terms.php` key filling the same slot on
      * both sides (`post_activity` is the posting button's label, a verb); `diary` / `topic` are
-     * OpenPNE 4 additions with no source row.
+     * additions since OpenPNE 3 with no source row.
      */
     public const SOURCE_NAMES = ['friend', 'my_friend', 'community', 'nickname', 'activity', 'post_activity'];
 

@@ -6,6 +6,7 @@ namespace App\Features\Timeline\Serializers;
 
 use App\Features\Polls\Serializers\McpPollSerializer;
 use App\Features\Reactions\Serializers\McpReactionSerializer;
+use App\Features\Stickers\StickerKind;
 use App\Files\PostAttachments;
 use App\Models\Member;
 use App\Models\TimelinePost;
@@ -85,7 +86,7 @@ class McpTimelineSerializer
     {
         return [
             ...self::entry($post, $viewer, $reactions),
-            'visibility' => $post->visibility->slug(),
+            'visibility' => $post->audience()->slug(),
             'replyCount' => (int) $post->replies_count,
         ];
     }
@@ -103,6 +104,7 @@ class McpTimelineSerializer
         return [
             'timelinePostId' => (int) $post->getKey(),
             'body' => $post->body,
+            'sticker' => StickerKind::of($post)?->value,
             'poll' => McpPollSerializer::of($post, $viewer),
             'imageCount' => $attachments['images']->count(),
             'fileCount' => $attachments['files']->count(),
@@ -143,7 +145,7 @@ class McpTimelineSerializer
     {
         return [
             ...self::entryProperties($schema),
-            'visibility' => $schema->string()->enum(array_map(fn (Visibility $tier): string => $tier->slug(), Visibility::cases()))->required(),
+            'visibility' => $schema->string()->enum(array_map(fn (Visibility $tier): string => $tier->slug(), [Visibility::Members, Visibility::Friends, Visibility::Private]))->required(),
             'replyCount' => $schema->integer()->required(),
         ];
     }
@@ -154,6 +156,7 @@ class McpTimelineSerializer
         return [
             'timelinePostId' => $schema->integer()->required(),
             'body' => $schema->string()->required(),
+            'sticker' => StickerKind::schema($schema)->required(),
             'poll' => McpPollSerializer::schema($schema)->nullable()->required(),
             'imageCount' => $schema->integer()->required(),
             'fileCount' => $schema->integer()->required(),

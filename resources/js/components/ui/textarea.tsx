@@ -10,6 +10,8 @@ const textareaVariants = cva(
         variants: {
             variant: {
                 default: 'rounded-field',
+                // For useAutoGrow. The ceiling leaves a send button under the field above a phone's keyboard.
+                growing: 'max-h-56 resize-none rounded-field lg:max-h-96',
                 // The line-height and padding add up to the 44px the buttons beside a chat composer stand at.
                 chat: 'rounded-2xl py-2.25 leading-6 placeholder:overflow-hidden placeholder:text-ellipsis placeholder:whitespace-nowrap',
             },

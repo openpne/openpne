@@ -11,21 +11,65 @@ the rest. Class names leave out the leading `App\`.
 
 ## 4.0.0-alpha.6
 
-- **Coming from 4.0.0-alpha.4**, the merge reports a conflict in `tests/Feature/Design/CustomizingCssEndpointTest.php` also where the
-  site did not touch it. Take the release's file.
+- **The admin panel no longer uses Filament.** `app/Filament`, `AdminPanelProvider`, the views in `resources/views/filament`
+  and the packages `filament/filament` and `livewire/livewire` are gone, and the panel is React: a class in `app/Admin` for
+  what a screen holds and a page in `resources/js/admin/pages`. The addresses of OpenPNE's own screens stay. The items below
+  say where each one went.
+  - **A Filament page or resource of the site's own** has to be made again. A merge keeps its files, which nothing opens any
+    more: delete them, and make the screen as [admin-navigation.md](internals/admin-navigation.md#a-screen-of-the-sites-own)
+    says. For a list of records to add, edit, put in order and delete, that is one class, one form and two lines.
+  - **A composer package that adds screens to the panel** (`Panel::configureUsing()`, a plugin of Filament's) needs a version
+    made for this release ([admin-navigation.md](internals/admin-navigation.md#a-page-of-a-package-or-of-the-sites-own) says how).
+    Remove it until there is one.
+  - **Names a site's code may use**: `Member::canAccessPanel()` is `canAccessAdmin()`; `Filament::getPanel('admin')->getUrl()` is
+    `url('/admin')`; every route named `filament.admin.*` is gone, and logging out is `admin.logout`;
+    `Filament\Support\` `CollatedSearch` and `IdSearch` are in `Admin\Lists`, `PanelActor` and `PanelOperationRecorder` in
+    `Admin\Operations`.
+  - **A Blade view of the site's own with a directive right after `@endif`, `@endforeach` or another one without brackets**:
+    Blade takes an `@` right after a letter as text, and it was Livewire that set the two apart. `@endif@if` stops with a syntax
+    error, but `@endif@csrf` prints `@csrf` on the page and the form loses its token. Search the views for
+    `@[a-z]+@[a-z]` and put a space or a line break between the two.
+  - **What else the packages gave a view of the site's own** is gone with them: the icons (`<x-heroicon-…>`, `@svg`, `svg()`),
+    `@capture`, `sanitizeHtml()` and `layouts::`. `@svg(…)` is then printed on the page as it stands. A view that refuses with
+    `Gate::authorize()` answers 500 instead of 403: ask before the view is drawn, or call `abort(403)`.
+  - **A site that would rather keep Filament for its own screens** can require it in its own `composer.json` and give them a panel of
+    its own at another address, outside `/admin`. OpenPNE does not test this. As of Filament 5.12:
+    - Composer refuses it for an advisory on `openspout/openspout`, which only its table exports use: leave that out with
+      `"openspout/openspout": "4.*"` in the `replace` of `composer.json`.
+    - `Member` has to implement `Filament\Models\Contracts\FilamentUser`, with a `canAccessPanel()` that returns `canAccessAdmin()`.
+      Without it every member gets in where `APP_ENV` is `local`, and nobody elsewhere.
+    - Such a panel does not ask for the password again, as `/admin` does.
+    - `php artisan filament:assets` writes its scripts to `public/`, after each `composer install`.
+    - It asks ui-avatars.com for a picture of the member's initials, unless it is given an avatar provider of the site's own.
+- **The admin screens and the Modern pages run only the scripts they print themselves** (a `Content-Security-Policy` with a nonce;
+  [security.md](internals/security.md#scripts-of-a-page)). With `OPENPNE_OPERATOR_RAW_HTML=true` the Modern pages have no such policy.
+  Classic pages have none either way.
+  - A `<script>` that the site added to `app.blade.php` or `admin.blade.php`, or that a package prints at `ModernHead` or
+    `ModernBodyEnd`, needs `{!! \App\Support\ScriptPolicy::attribute() !!}` in its tag. What that script loads needs nothing.
+  - `onclick="…"` in the HTML of a layout hook, `javascript:` links, `eval` and `document.write` of a script no longer
+    work on these pages.
+  - A server or proxy that puts scripts into the pages, for statistics for example, stops working there. Leave the
+    site out of it and add the script to `app.blade.php`.
+- **The admin panel loads `resources/css/app.css`**, as the Modern pages do. Colors and sizes the site changed there, or in a file it imports, now show in the panel
+  too: put the light colors under `html:root:not([data-admin]):not(.dark)` and the dark ones under `html:root:not([data-admin]).dark` to keep them out.
+- **The borders of fields are darker** (`--input` and `--field-border` in `resources/css/app.css`), so that they stand out from the page at 3:1. A site that set these
+  two itself still has its old, paler ones.
 - **Thirteen admin settings pages are no longer Filament pages**: `Filament\Pages\` `SnsBaseSettings`, `RegistrationSettings`,
   `MemberPrivacySettings`, `SitePolicySettings`, `HtmlInsertionSettings`,
   `FeatureSettings`, `TimelineSettings`, `DiarySettings`, `GroupSettings`, `StickerSettings`, `ImageSettings`,
   `LinkCardSettings` and `AiSettings` are now classes of the same names in `Admin\Settings\Screens`,
-  at the same addresses. A field the site added to one goes in its `sections()` as a `SettingField`. Their parent
-  `Filament\Support\SettingGroupPage` and the trait `Filament\Concerns\HiddenWhenClassicOnly` are gone. Pages and resources of the site's own in `app/Filament` work as
-  before and stand in the sidebar of these screens too.
-- **A broadcast** (a new post, diary, topic, event, comment on a board or talk message, and an event's changed
-  date or place) writes its notification rows itself, through `Notifications\BroadcastFanout`. For these rows
+  at the same addresses. A field the site added to one goes in its `sections()` as a `SettingField`.
+- **A broadcast** (a new post, diary, topic, event, comment on a board or talk message, an event's changed
+  date or place, and what the members who had commented hear of a new comment on a diary, topic, event or timeline post) writes its notification rows itself, through `Notifications\BroadcastFanout`. For these rows
   the framework's `NotificationSending` and `NotificationSent` events no longer fire, and `shouldSend()` and
   `toDatabase()` are not asked; `toArray()` still makes the row. A listener of the site's own that waited for those rows, or a
   condition it added to `shouldSend()`, belongs in the audience query of the broadcast or in its job.
   `Features\Group\GroupNewPostFanout::run()` takes a closure that makes the audience instead of the audience.
+  Of the four `*NotificationRecipients` queries for comments, `__invoke()` is gone: they answer with whose content it is and with the ids
+  of the others, whom `Jobs\BroadcastCommentToCoCommenters` tells.
+- **A timeline post's page draws a window of its replies**, `Features\Timeline\ReplyWindow`, and no longer all of them. The Modern
+  page `timeline/show` gets `replies` as `{ data: [...] }`, and in the Classic views of that page `$post->replies` is the window's.
+  A link to one reply comes from `ReplyWindow::address()`. The script event `classic-reactions:changed` is gone.
 - **`Listeners\GroupTalk\KeepOneGroupTalkRoomRow`** is gone, and
   `Features\GroupTalk\GroupTalkRoomNotificationRows::keepNewest()` takes a list of members.
 - **The admin member list is no longer a Filament resource**: `Filament\Resources\Members` is `Admin\Lists\MemberList`
@@ -60,8 +104,8 @@ the rest. Class names leave out the leading `App\`.
   form. The options of a profile item are saved with its form.
 - **The dashboard and the member invites are no longer Filament pages**: `Filament\Widgets` is gone, and
   what its widgets showed comes from `Admin\Dashboard` (`FirstSteps`, `Statistics`, `Dashboard`) with
-  `resources/js/admin/pages/dashboard.tsx`. A Filament widget of the site's own or of a package has no dashboard to stand on
-  any more: show its figure as a line of `Statistics::toProps()`, or give it a Filament page of its own.
+  `resources/js/admin/pages/dashboard.tsx`. A widget of the site's own or of a package has no dashboard to stand on
+  any more: show its figure as a line of `Statistics::toProps()`, or on a screen of its own.
   `Filament\Pages\InviteMembers` is `Admin\Members\InviteMembers` with `Admin\Http\InvitesController` and
   `resources/js/admin/pages/invite-members.tsx`. The route `filament.admin.pages.dashboard` is `admin.dashboard`.
 - **Mail templates are no longer a Filament page**: `Filament\Pages\MailTemplateSettings` is `Admin\Mail\MailTemplateSettings`, with
@@ -74,10 +118,13 @@ the rest. Class names leave out the leading `App\`.
 - **The blocks of the Modern home** (`resources/js/pages/home/issue.tsx` and `pages/dashboard.tsx`) are drawn through
   `HomeBlocks`, in the order the site chose. A block the site added is listed in `Features\Home\HomeBlocks::SHIPPED` and
   named in `look.tsx`, or stands outside `HomeBlocks` and keeps its place.
-- **A package or a page of the site's own that links to a moved screen by its old name** (that route, or
-  `filament.admin.pages.diary-settings` and the like) stops every admin page with "Route not defined", since the sidebar
-  is on all of them. Link to `/admin/members` or the class's `getUrl()`. Render hooks of the Filament panel are not drawn on
-  the moved screens.
+- **The list of the events a member is going to** is gone from the Modern home, and with it `GroupEvent\Queries\JoinedEventsAhead`,
+  `resources/js/pages/home/joined-events.tsx` and the prop `joinedEvents`. The first steps of a new member (`firstSteps`) are
+  a prop of the "What's new" digest alone, `pages/dashboard.tsx`, whichever page is home.
+- **A link to an admin screen by its old route name** (`filament.admin.pages.diary-settings` and the like) stops the page it is
+  on with "Route not defined". Link to the address, `/admin/diary-settings`, or to the class's `getUrl()`.
+- **`Files\FileResponse::inline()` and `attachment()`** are private: `send()` takes the same arguments and picks one by the
+  file's type, so that no route sends a picture as it was uploaded.
 - **`phpseclib/phpseclib`** is no longer installed: `replace` in `composer.json` leaves it out. OpenPNE used it only
   to make the keys of `passport:keys`, which OpenSSL now makes. A site whose own code or added package uses it
   takes that line out and runs `composer update phpseclib/phpseclib`. In `tests/Feature/Architecture/LeftOutPackagesTest.php`
@@ -103,6 +150,8 @@ the rest. Class names leave out the leading `App\`.
 - **`Outbound\OutboundTimeout::seconds()`** is `Outbound\OutboundLimit::of()`, with the same arguments; it now reads the size limits as well.
 - **`concurrently`** is gone: `composer dev` runs Laravel's `php artisan dev`, which starts the same four processes
   and leaves the others running when one stops. It asks npm for its runner at each start, so it needs the network.
+- **`Files\FileStorage::readStream()`** throws `Files\StoredBytesMissingException`, a `RuntimeException`, for a file it holds nothing of.
+  A storage of the site's own should throw it too: the MCP tools then leave that picture out and answer with the others.
 - **The serializers of the MCP tools** for diaries, topics and events (`McpDiarySerializer`, `McpGroupTopicSerializer`,
   `McpGroupEventSerializer`, `McpBoardSerializer`) take the reactions of the post and of its comments as their last arguments.
   `McpTalkSerializer::reactions()` and `reactionsSchema()` are `chips()` and `schema()` of
@@ -110,6 +159,11 @@ the rest. Class names leave out the leading `App\`.
 - **An author can take a link card off a post**: `LinkCard\BodyAttachments::for()` also returns `linkCardControl`, and the `LinkCard`
   component in `resources/js/components/link-card.tsx` takes it as the prop `control` (null for no button). Code that draws
   `linkCard` relations by itself has to ask `hidesLinkCard()` first.
+- **A diary, a topic and an event can have several link cards**, one at each line that is only a URL. They are in the table
+  `body_link_cards` (`linkCards()`), and `link_card_id` stays the first link's. `attachedCards()` gives them all.
+  The Modern pages draw a body with `resources/js/components/body-with-cards.tsx` and the Classic ones with
+  `<x-classic.body-with-cards>`, in place of `RichBody` or `<x-user-text>` followed by the card, the videos and the polls. A site that changed those lines of
+  the three pages makes its change there. `LinkCardSerializer::card()` no longer takes `evenHidden`: `shape()` gives a card whether or not it is hidden.
 - **On SQLite, a `Schema::table()` that rebuilds a table** (`change()`, a foreign key, an old SQLite's `dropColumn()`) keeps the
   table's triggers. It throws inside a transaction with foreign keys on where rows refer to that table, which used to delete those rows,
   and where it also renames the table or a column of a table with triggers
@@ -117,6 +171,104 @@ the rest. Class names leave out the leading `App\`.
   again after such a change needs a `DROP TRIGGER IF EXISTS` before it.
 - **`group_categories.parent_id`** and `GroupCategory::parent()` are gone. Categories are a flat list, and OpenPNE never wrote or
   read a parent. A site that wrote one itself copies the column elsewhere before it updates.
+- **The database holds times in UTC** instead of the site's clock ([runtime.md](internals/runtime.md#site-timezone)). A
+  migration moves what is stored; screens show what they showed. Code of the site's own:
+  - **A model** of the site's own needs `use App\Models\Concerns\StoresTimesInUtc;`, and its table a line in
+    `App\Database\InstantColumns` (below). **Do both in the same update**: one without the other shows the older times hours off. With
+    neither, the page looks right, but a query that compares its times with `now()` is hours off. The
+    test `tests/Feature/Database/StoredTimesTest.php` names a model that lacks the trait, and asks for it on one without times too. The models of Passport, Sanctum, passkeys, notifications and push are
+    subclasses in `App\Models\Vendor` for the same reason: use those.
+  - **A time read without a model** (`DB::table('diaries')->value('created_at')`, `toBase()`) is a string in UTC: read it with
+    `App\Database\StoredTime::parse()` instead of `Carbon::parse()`. The same `value()` on a model's query gives the site's time as before. A time bound to a query as a Carbon object is right as it
+    was; one formatted to a string first is not: bind the object.
+  - **A day** (`open_date`, `application_deadline`, `issue_date`, a birthday) is compared with the string
+    `App\Casts\CivilDate::format($day)`, since an object bound is taken as an instant. It is also the cast of such a column.
+  - **SQL that takes the day or the month out of a time** has to move it to the site's clock first
+    (`App\Database\ZoneShift::toWall()`, as `MemberDiaryMonthlyCounts` does), and SQL with `NOW()` gets the database server's
+    clock, which may not be UTC: bind `now()`.
+  - **A table or a column of the site's own** that holds times is moved only if it is listed in `App\Database\InstantColumns`: add
+    it there **before the first `migrate` of this release**, and run the test above, which names the ones it finds. For
+    one noticed later, a migration of the site's own moves it, with
+    `new TimesToUtc(DB::connection(), ['our_table' => ['created_at']])->convert()`, but what was written there in between is in
+    UTC already. It needs no `down()`: rolling OpenPNE's migration back returns every column that was moved.
+  - **`cursorPaginate()` ordered by a time** compares with the site's clock and skips or repeats rows: order by the id, or page with
+    `App\Support\Stream\StreamCursor` as the lists of OpenPNE do.
+  - **Another program that reads the database** (a statistics tool, a script) gets UTC from now on.
+- **The timeline rows of Modern's "What's new" home** get only what they draw: `id`, `body`, `replyCount`, `author` and
+  `createdAt` (`TimelinePostSerializer::summary()`, the type `TimelinePostSummary`). A site whose row draws more, such as the
+  pictures, goes back to `TimelinePostSerializer::entry()` in `HomeSerializer::dashboard()`, which no longer takes the viewer,
+  and loads the relations in `HomeFeed::summaries()`, which was `take()`.
+- **A talk and a message conversation on Modern scroll in a box of their own**, not with the window
+  ([modern-frame.md](internals/modern-frame.md)). A script of the site's own that reads or sets `window.scrollY` there, and CSS that
+  counts on it, has to be changed. `resources/js/lib/chat/use-foot-kept.ts` is `use-foot-held.ts`, and the messages are drawn by
+  `stretch.tsx` beside each page.
+- **A page that writes to the database when it is opened** answers 503 while nothing can be written, as on a full disk, where the
+  pages of OpenPNE go on being read. Put a write the page can do without into `App\Support\ReadOnlySite::skip()`
+  ([runtime.md](internals/runtime.md#while-nothing-can-be-written)).
+- **`SiteIcon::faviconUrl()`** and **`GadgetLayout::isSelectable()`**, which nothing used, are gone.
+- **Comments and timeline replies may be stickers** ([stickers.md](internals/stickers.md)).
+  - `Create…Comment`, `SubmitEventComment` and `CreateReply` take a `StickerLook`, a `Models\Sticker` or `null` as
+    their last argument, which a class of the site's own that extends one needs too.
+  - A React page of the site's own that uses `useCommentForm()` gives it the page's `stickers`, or `null`, as the second argument,
+    and one that draws `CommentTools` gives that `stickers` and `held`. One that draws comments itself shows a sticker as its
+    words until it draws `components/stickers/sent-sticker`.
+  - A group's stickers no longer need its talk: their screen stays while `stickers` and `group` are on.
+- **MCP tools of the site's own.** `add-reaction`, `remove-reaction`, `post-comment`, `edit-post`, `read-post-source`,
+  `post-timeline-post`, `post-topic`, `post-event`, `edit-event`, `set-event-participation`, `vote-in-poll`, `search`,
+  `list-calendar-entries`, `read-calendar-entry`, `add-calendar-entry`, `edit-calendar-entry`, `skip-calendar-day`, `delete-calendar-entry`,
+  `list-notifications`, `mark-notifications-read`, `list-stickers`, `send-sticker`, `list-timeline-posts`, `read-timeline-post`,
+  `read-timeline-post-images`, `read-topic-images`, `read-event-images`, `read-direct-message-images`, `list-groups`, `read-group`,
+  `list-members`, `list-member-diaries`, `read-front-page`, `list-polls`, `post-poll`, `set-event-non-member`, `read-how-to`, `list-settings`, `list-proposals`,
+  `propose-post-deletion`, `propose-stopping-login` and `propose-setting-change` are now tools of OpenPNE: rename one of the site's that has such a name.
+  `refuseImages()` moved from `Mcp\Tools\DiaryTool` up to `McpTool`, so a class of the site's that extends `McpTool` and has a `private` method of that name stops with a fatal error:
+  delete the copy. A tool of the site's own needs no `#[AsMember]`, which would hide it from every token made before; add its name to
+  `BEFORE_MEMBER` in `ToolDeclarationTest`. One that reads direct messages and does not extend `DirectMessageTool` has to return
+  `true` from `readsMessages()`, or it reads them for a person who chose, on connecting, that they are not to be read.
+
+- **A tool of the site's own that makes something new each time**, such as a post, writes it twice when a client calls again because the
+  answer was lost. `#[WritesOnce]` keeps it from that; what it makes has to be in `App\Mcp\WrittenOnce::MADE` and written in a
+  transaction ([mcp.md](internals/mcp.md#written-once)).
+- **Posts through the MCP tools and on the screens are counted together**, per member, at the figures of the screens
+  (`OPENPNE_THROTTLE_POSTING`, `_DIRECT_MESSAGE`, `_REACTION`, `_SEARCH`). A bot of the site's that posts more often than that
+  needs a higher figure. A tool of the site's own that posts says so with `#[Spends(MemberBudget::Posting)]`.
+  A site that defines the limiter `posting`, `direct-message-send`, `reaction` or `search` anew gives it a key of its own, or
+  the tools count against that window with the figure of `openpne.throttle`.
+
+- **`AiAccount\Actions\IssueMcpToken`** and **`Notifications\Queries\CountUnreadNotifications`** take one more optional argument,
+  which a class of the site's own that extends one needs too.
+- **A member's settings show how to connect their own AI**: `Mcp\OAuth\ConnectGuide`, the page
+  `resources/js/pages/member/config/connect-ai.tsx` and a box in `resources/views/member/config.blade.php`, whose `$ai` is now null for a
+  member with no AI accounts who is not offered any. `x-member.config-sidemenu` asks `ConnectGuide::categoryOfferedTo()` for the AI category.
+- **A site can have a look made by the administrator's own AI** (`Support\SiteLook`, *Settings → Site look settings*; [site-look.md](internals/site-look.md)).
+  `resources/views/app.blade.php` prints it in `<style id="site-look">` right after the build's stylesheet: a site that changed this view keeps that
+  line. A fill behind text is `bg-tint/…` instead of `bg-selected/…`, which a look keeps readable. Without a saved look nothing changes. With one, its colors win over those of a stylesheet of the site's own under the same selectors.
+- **An administrator arranges the menu and the bottom tabs of Modern** (`Support\ModernMenu`, *Settings → Site look settings*;
+  [look-editor.md](internals/look-editor.md)). A section a site added to `resources/js/lib/member-chrome.ts` needs an `id`; it
+  stands at the end of the menu until `ModernMenu::SECTIONS` names it too. `BOTTOM_NAV_HREFS` is `BOTTOM_NAV_IDS`, and
+  `visibleNavSections()` and `bottomNavSections()` take the site's menu as a third argument.
+- **Several files left the top directory**: `Dockerfile` is in `docker/` and builds from there (its `COPY` paths no longer start with
+  `docker/`, and `.dockerignore` is gone), `eslint.config.js` and `vitest.config.ts` in `tests/js/`, `playwright.config.ts` in
+  `tests/e2e/`, `components.json` in `resources/js/`, `tools/git-hooks/pre-commit` in `bin/` (run `composer install-hooks` again),
+  `RELEASE.md` is `docs/releasing.md`, and `README.ja.md` is in `docs/`. The `npm run` commands are the same; ESLint, Vitest or
+  Playwright called by itself needs the path (`npx eslint -c tests/js/eslint.config.js …`). `CLAUDE.md` is gone, as Claude Code
+  2.1.277 or later reads `AGENTS.md` where there is none: with an older one, or for instructions of the site's own, keep a `CLAUDE.md` that says `@AGENTS.md`.
+  - **An image of the site's own that is built from the top directory** needs a `.dockerignore` of its own: without one, `COPY . …` takes
+    `.env`, the database and the logs into the image. Bring the old one back: `git show v4.0.0-alpha.5:.dockerignore > .dockerignore`.
+  - **The `shadcn` command** looks for `components.json` beside `package.json`. Put it there while you use it:
+    `git show v4.0.0-alpha.5:components.json > components.json`.
+- **A timeline post cannot be made open to the web any more**, as no timeline page ever opened without a login. `SnsSettingKey::TimelineAllowWebPublic`
+  (*Allow members to make activity posts public to the web*) and `TimelineVisibility::allowsWebPublic()` are gone, and `TimelineAccess::canView()` refuses a
+  guest. A post stored that way is read by all members, and `TimelinePost::audience()` says so where a site's own view printed `$post->visibility`.
+- **AI accounts leave a members-only group with their owner** (`Features\Group\SeatRemoval`). A `group/quit.blade.php` or `group/member-action.blade.php` of the site's own
+  can say so with `$leavingAiAccounts` and `$detail`, as the shipped ones do. A site's own code that ends a membership calls `SeatRemoval::of()` under the group row's lock.
+- **More members have no email address**: a person can register with a login ID (`members.login_id`) and leave `members.email` null. Code that
+  mails or names a member by the address has to allow for it; `Member::isReachedByMail()` says whether a mail reaches them. With
+  `OPENPNE_MAIL_ENABLED=false` it is false for everyone, and `Support\SiteMail::enabled()` says so for the site.
+- **`openpne:member:disable-mfa` takes a member**: its argument is `member` (an id, a login ID or an address) and no longer `email`, which
+  matters to code that calls it with `Artisan::call()`. The command line is typed as before.
+- **Classic views**: `member/partials/reauth-method` takes `$loginName` in place of `$email`; `member/invite` is made of
+  `member/partials/invite-links` and `member/partials/invite-link-form`; `partials/login-form` can be given `$loginId`, which makes its
+  field take a login ID as well as an address.
 
 ## 4.0.0-alpha.5
 

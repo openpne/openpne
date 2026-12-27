@@ -6,7 +6,7 @@ use App\Upgrade\Column;
 use App\Upgrade\UpgradeStep;
 
 /**
- * OpenPNE 3 `banner_use_image` → OpenPNE 4 `banner_use_images` (the banner↔image placement pivot).
+ * OpenPNE 3 `banner_use_image` → OpenPNE `banner_use_images` (the banner↔image placement pivot).
  *
  * A verbatim copy; both foreign keys resolve because BannerUpgrade and BannerImageUpgrade keep ids.
  */

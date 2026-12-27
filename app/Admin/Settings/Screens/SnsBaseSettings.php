@@ -10,16 +10,14 @@ use App\Admin\Settings\SettingSection;
 use App\Admin\Settings\SettingsScreen;
 use App\Services\SnsSettingService;
 use App\Support\SettingGroup;
+use App\Support\SiteMail;
 use App\Support\SnsSettingKey;
 use App\Support\SurfaceMode;
-use Filament\Support\Icons\Heroicon;
 
 /** The surface mode stands apart from the form and is switched on its own ({@see SurfaceModeController}), so a save here never writes it. */
 final class SnsBaseSettings extends SettingsScreen
 {
     protected static int $navigationSort = 1;
-
-    protected static Heroicon $navigationIcon = Heroicon::OutlinedIdentification;
 
     public static function getNavigationLabel(): string
     {
@@ -33,6 +31,10 @@ final class SnsBaseSettings extends SettingsScreen
 
     public function note(): string
     {
+        if (! SiteMail::enabled()) {
+            return __('The SNS name and title, and the surface mode: whether the site serves the Classic screens, the Modern screens or both.');
+        }
+
         return __('The SNS name, title and administrator email address, and the surface mode: whether the site serves the Classic screens, the Modern screens or both.');
     }
 
@@ -41,8 +43,9 @@ final class SnsBaseSettings extends SettingsScreen
         return [
             SettingSection::of(
                 SettingField::text(SnsSettingKey::SnsName)->storedByAnySave(),
-                SettingField::text(SnsSettingKey::SnsTitle),
-                SettingField::text(SnsSettingKey::AdminMailAddress),
+                SettingField::text(SnsSettingKey::SnsTitle)->help(__('Shown in the tab of the browser. Left empty, the SNS name is shown.')),
+                ...SiteMail::enabled() ? [SettingField::text(SnsSettingKey::AdminMailAddress)
+                    ->help(__('Receives the notices to the administrator, such as of a withdrawal. The mail of the site is sent from it too, unless the server sets another sender.'))] : [],
             ),
         ];
     }

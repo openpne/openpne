@@ -5,6 +5,11 @@ It is built by the publisher — run by the schedule at 06:00 (later by the host
 or by the first read of the front page after 06:00 ([below](#publish-on-read)) — stored as a numbered row plus a ledger of what it featured, and
 re-resolved from its sources every time it is read.
 
+Its purpose is that **every member meets the same page**, as with the front page of a newspaper: what everybody has
+seen is something to talk about. A block that differs from reader to reader belongs on the "What's new" digest, which is
+each member's own, and not here. What a reader may not see is still left out for them, and a very long list of
+birthdays leads with their friends.
+
 ## An issue is a ledger, never a copy
 
 [`home_issue_items`](../../database/migrations/2026_08_27_000002_create_home_issue_items_table.php)
@@ -36,7 +41,7 @@ members-only and an ordinary one can be open to the whole site. Using it here wo
 
 Newcomers include AI accounts and members an administrator has banned from logging in, matching the
 member lists an issue sits beside — `is_login_rejected` gates logging in and receiving, not being
-seen ([`RandomMembers`](../../app/Features/Member/Queries/RandomMembers.php)). `members.created_at`
+seen ([`SearchMembers`](../../app/Features/Member/Queries/SearchMembers.php)). `members.created_at`
 is nullable, and a null instant is in no window, so a row from before the column was stamped stays
 out on the range alone.
 
@@ -236,7 +241,7 @@ further. The payload is still one ranked list in one shape — the placement is 
 Every story and talk card opens on its kind's mark ([modern-frame.md](modern-frame.md), "Content
 kinds"), which carries a board entry's group as well, so the byline does not repeat it.
 
-**The page opens on a band**: the days' name, the neighbouring days either side of it, and, on the
+**An issue opens on a band**: the days' name, the neighbouring days either side of it, and, on the
 newest issue, when the next one comes (06:00) where the step forward would be. On the front page the
 name is a phrase and the `h1`, and calls a day "yesterday" by the site's calendar, not by the 06:00
 day: before 06:00 the latest issue is two calendar days back. A past day's page is a page of the
@@ -276,9 +281,20 @@ talked in are read over the days the first issue reaches back, up to now.
 The posts are rows with no lead, above the welcome. The band leaves out the 06:00 update, which would
 be untrue of a list that changes with every post.
 
+## Waiting for your answer
+
+The "What's new" digest opens with what waits for the member alone: a group's administration offered to them, requests to
+join their groups, friend requests, and the unanswered polls of their groups. A poll is there only when it has a deadline,
+as one without would stay at the top for good for a member who leaves it, and never to who asked it. A member who will not
+answer puts it away (`poll_passes`), as a request is declined; it goes from here alone, and the poll still takes their vote. The first five to end
+are listed and the rest counted; a diary's or the timeline's are addressed to nobody in particular and are left out. The
+frame is absent when nothing waits. Unread messages stand below in a frame of their own, since they ask for no answer.
+
+None of this is on the front page, which is the same for every member. Classic keeps OpenPNE 3's cautions and has no line for polls.
+
 ## First steps
 
-For 30 days after joining, the page `/` serves opens with what a member has yet to do: a profile
+For 30 days after joining, the "What's new" digest opens with what a member has yet to do: a profile
 image, a self-introduction, a group to join
 ([`FirstSteps`](../../app/Features/Home/Queries/FirstSteps.php)). A line goes once it is done, whichever
 way it was done, and the × puts the whole card away for good. A line is left out where there is nothing to do it
@@ -288,38 +304,71 @@ for an answer counts as done.
 While the card is there the welcome panel, which greets the members of a new site, is not, so that a page has
 one greeting.
 
-## The reader's events
-
-Above the birthdays the page `/` serves, the front page or the digest, lists the events the reader
-is taking part in, soonest first, from today on
-([`JoinedEventsAhead`](../../app/Features/GroupEvent/Queries/JoinedEventsAhead.php)). **It is read live
-and is no part of the issue**, which is one page for everybody and could not hold an event of a
-members-only group. An issue's own calendar may list the same event: that one tells everyone what is
-on, this one what the reader said yes to.
-
-An event stays until its day is over, as a start time says nothing of the end. A roster row outlives
-membership of the group, so an event is listed only while the reader may read its board, which a
-member who left a members-only group may not. An event has no place in the list until its member joins it,
-the organizer included.
-
 ## Today's birthdays
 
-Under the band the front page names the members whose birthday is today. **They are read live and are
-no part of the issue.** The ledger would lose most of them on a small site, where a quiet day
-publishes nothing, and an archive would keep a list of birthdays under each past day. So a past day's
+The front page names the members whose birthday is today, above the band, as the band names a day that is
+over. **They are read live and are no part of the issue.** The ledger would lose most of them on a small
+site, where a quiet day publishes nothing, and an archive would keep a list of birthdays under each past day. So a past day's
 page has none, a front page with no issue yet still has them, and the day is the calendar's, from
 midnight, not the 06:00 day.
 
 [`BirthdaysOn`](../../app/Features/Profile/Queries/BirthdaysOn.php) lists a member whose birthday
 field every member may read, the viewer included. One kept to friends is left out for a friend too,
 who finds it on the profile: a member who chose a narrower audience did not ask to be announced. A
-member who blocks the viewer is left out, the year is never sent, and February 29 is kept on March 1
-in a common year, as in the Classic birthday box. The list is capped with friends of the viewer
+member who blocks the viewer is left out, and so is one whose login an administrator has stopped: a
+newcomer is news of one day, but a birthday would be announced every year for someone who cannot come
+to read the wishes. The year is never sent, and February 29 is kept on March 1 in a common year, as in
+the Classic birthday box. The list is capped with friends of the viewer
 first, and says how many more there are.
 
 It reads `value_datetime` alone, as the Classic birthday box and the member search do, so a birthday
 imported with its year withheld ([member-profile.md](member-profile.md#storage-model)) shows on the
-profile and is not listed.
+profile and is not listed. Every member's birthday is looked at on each visit, in an index that holds
+all the date and the visibility need; the member's own row is read only for those born that day.
+
+## The year in review
+
+`/home/{y}` tells a whole year on one page, January first: up to three posts of each month
+([`YearReview`](../../app/Features/Home/Queries/YearReview.php)), a diary, a topic, an event on the day it was held, or a
+timeline post with a picture or an answer. The page of a year opens on December 26 and stays. The front page leads there
+from that day to January 7, above the band and without a card around it, as it is no standing part of the page. With fewer than
+four pictures it is one row with one of them, since a strip of one would fill half a phone's screen. A year with
+fewer than three posts is not led to. Leaving its block out in the look editor turns the whole of it off: the page is not
+found, its links are drawn as no card, nothing is chosen, and the members' setting is not there.
+
+**The same for everybody.** Which posts they are is chosen once a day, and once a month for a year that is over, and
+kept in the cache. A post with a picture goes first, then the most answered: answers alone would favour the saddest news a
+community has had. Every member's first goes before anybody's second. Any page but the review itself leaves the choice to
+after its answer and does without until then, since a large site takes seconds to go through a year.
+
+**What may be there is less than what may be read.** It is open to every member, as a story of an issue is, and its
+author is still a member, is no AI account, may sign in, and has not turned it off in the settings. A topic kept from talk is not
+there, since it holds what others said and only its author could be asked; the talk itself is. With one of the messages it was kept from deleted, it counts as taken off. It is left out for a
+reader when either of the two blocks the other, on a board too, where a block otherwise hides nothing. All of this is
+asked at every reading, and the next post of the month takes the place: a dozen of each month are kept, picked by the same
+turns, so that they are of as many members as there are.
+
+**Talk is there too, for a community that lives in it.** The rooms are those whose board and talk every member may read, which
+is what the front page asks, so that who has joined one makes no difference; direct messages are never there. A message is
+worth coming back to when it has a picture or at least two others have answered it, by a reply or a reaction
+([`TalkMoments`](../../app/Features/Home/Queries/TalkMoments.php)); a sticker is not. All the rules above hold for it as for
+a post. Within a month, days take turns as members do, since one outing brings many pictures, and one
+conversation gives one entry. Talk fills what the posts of a
+month leave of the three. Where a year has ten times as many messages as posts, two messages have room beside however many posts.
+
+A message without a picture is read with the one it answers and up to two answers, or, where nothing names it, with what was
+said in the half hour after it. Each of those is held to the same as the message, one by one, and goes from around it when its
+author has opted out, is blocked, or has it deleted.
+
+The author and an administrator can take a post off for everyone on the page itself (`look_back_omissions`); the post is
+untouched. It stays in the choice, and the page is sent it for those two alone, to be put back. The counts at the top are of
+what every member may read.
+
+**Thoughts on it are ordinary posts that quote it.** The page and each month lead to writing a diary, a timeline post or a
+talk message that starts with the link, `/home/{y}` or `/home/{y}?month={m}`, passed as `quote` and accepted in that shape
+alone. The link is drawn as an [internal card](link-cards.md#links-to-this-site-are-never-fetched), which has no
+record: `internal_record_id` is `year * 100 + month`, and what it says is the reader's own view of the review. The cards of a
+page read a year once, however many of its months they name.
 
 ## The month page
 

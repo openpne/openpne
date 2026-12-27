@@ -12,10 +12,10 @@ use Illuminate\Support\HtmlString;
 final class Op3Text
 {
     /** OpenPNE 3 master regex, split form: one group capturing a whole <op:*> / &lt;op:*&gt; tag. */
-    private const TAG_SPLIT = '/((?:&lt;|<)\/?op:\w+(?:\s+(?:(?!&lt;|<).)*)?(?:&gt;|>))/i';
+    private const TAG_SPLIT = '/((?:&lt;|<)\/?op:\w+(?:\s++(?:(?!&lt;|<).)*)?(?:&gt;|>))/i';
 
     /** Parses one tag token into slash / tagname / attribute string (mirrors the master regex groups). */
-    private const TAG_PARSE = '/^(?:&lt;|<)(\/?)(op:\w+)(?:\s+((?:(?!&lt;|<).)*))?(?:&gt;|>)$/i';
+    private const TAG_PARSE = '/^(?:&lt;|<)(\/?)(op:\w+)(?:\s++((?:(?!&lt;|<).)*))?(?:&gt;|>)$/i';
 
     /** OpenPNE 3 opColorToHtml / opFontToHtml color validation: only #RRGGBB survives (else dropped). */
     private const COLOR = '/^#[0-9a-fA-F]{6}$/';
@@ -33,19 +33,18 @@ final class Op3Text
 
     public static function render(?string $text): HtmlString
     {
-        $tokens = preg_split(self::TAG_SPLIT, (string) $text, -1, PREG_SPLIT_DELIM_CAPTURE);
+        $tokens = self::tokens((string) $text);
 
         $html = '';
         $open = 0;
         foreach ($tokens as $i => $token) {
-            // preg_split with a captured delimiter puts the tags at the odd indices.
-            if ($i % 2 === 0) {
+            // preg_split with a captured delimiter puts the tags at the odd indices. One it only just takes is too long to parse.
+            if ($i % 2 === 0 || preg_match(self::TAG_PARSE, $token, $m) !== 1) {
                 $html .= self::text($token);
 
                 continue;
             }
 
-            preg_match(self::TAG_PARSE, $token, $m);
             if ($m[1] !== '') {
                 if ($open > 0) {
                     $html .= '</span>';
@@ -69,7 +68,7 @@ final class Op3Text
      */
     public static function urls(?string $text): array
     {
-        $tokens = preg_split(self::TAG_SPLIT, (string) $text, -1, PREG_SPLIT_DELIM_CAPTURE);
+        $tokens = self::tokens((string) $text);
         $urls = [];
 
         foreach ($tokens as $i => $token) {
@@ -79,6 +78,16 @@ final class Op3Text
         }
 
         return $urls;
+    }
+
+    /**
+     * Text at the even indices, tags at the odd ones. A tag too long for PCRE leaves the whole as text.
+     *
+     * @return list<string>
+     */
+    private static function tokens(string $text): array
+    {
+        return preg_split(self::TAG_SPLIT, $text, -1, PREG_SPLIT_DELIM_CAPTURE) ?: [$text];
     }
 
     /** Text between tags: escape, autolink, and line-break via the shared plain renderer. */

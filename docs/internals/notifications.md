@@ -16,7 +16,7 @@ document covers the delivery model around it.
    No notification table, no seen state: acting on the item (accept / reject / read) is what
    makes the count drop. [`App\Features\Home\UnreadCounts`](../../app/Features/Home/UnreadCounts.php).
 2. **Display surfaces over layer 1** — Modern's nav badges, its dashboard notice panel, and the
-   Classic home cautions. The notice panel reads layer 1 alone: "needs action" items only, so the
+   Classic home cautions. The notice panel reads layer 1 alone, and the polls that wait for the member (home-issues.md): "needs action" items only, so the
    layer-3 unread-row count stays with the bell — a panel row would restate that badge without
    adding anything. The Classic header's notification center reads
    layer 3 alone (below).
@@ -93,8 +93,9 @@ and nothing else, then pushes both into the shared props client-side
 layer-3 unread-row count as a `(N) ` prefix, applied through Inertia's title callback because the
 head manager owns that DOM write. A failed refresh keeps what it has, and one
 answered while another page is landing is read again once it has: a client-side prop write in that
-gap cancels the visit ([`page-landing.ts`](../../resources/js/lib/page-landing.ts)). There is no
-websocket at this layer; a closed tab is reached by web push instead (below).
+gap cancels the visit ([`page-landing.ts`](../../resources/js/lib/page-landing.ts)). The
+process that tells an open conversation of something new ([live-updates.md](live-updates.md)) does not
+reach this layer; a closed tab is reached by web push instead (below).
 
 **Read-state separation is the invariant**: layer-1 counts never consume `read_at`, and reading
 the feed never mutates domain state. The other direction is the rule, not a violation of it —
@@ -196,11 +197,26 @@ The group-join notice to admins is no catalog kind either, and is `['mail', 'dat
 is the **per-group** `groups.is_join_notification_enabled`, applied by the recipient query, plus the
 `group-join` template toggle for the mail part. A request to join an approval group notifies the same
 admins the same way, but only the `group-join-request` template toggle stops its mail: the per-group
-switch is for joins, and an admin who chose approval has to hear about requests to answer them.
+switch is for joins, and an admin who chose approval has to hear about requests to answer them. The
+admin who approves one gets no join notice for it, and the applicant is told: a feed row, and a mail
+only the `group-join-approved` template toggle stops. It names no approver, as it is sent across a
+block too. A declined applicant is told nothing.
 
 One row has no notification class: `ai_owner_shown`, which a migration writes to every member who owns
 an AI account ([member-profile.md](member-profile.md#the-owner-of-an-ai-account)). It is no catalog
 kind and belongs to no feature unit, so nothing turns it off, and it is never mailed or pushed.
+
+`profile_edited_by_administrator` is no catalog kind either and is `['database']` alone: a member cannot turn off being told that
+an administrator changed their profile ([member-profile.md](member-profile.md#edits-by-an-administrator)).
+
+A mail about the security of an account (a login from a new browser, a changed password, an added or
+removed second factor) becomes a feed row of the kind `account_security` for a member no mail reaches, and besides the mail for one with a login ID
+([`TellsOnSiteWithoutMail`](../../app/Notifications/Concerns/TellsOnSiteWithoutMail.php)). It carries no
+link that takes the change back, since whoever is signed in reads it. A new password reset code, what happens around a [helper](security.md#a-helper) and a first email address are told
+by such a row whether or not mail reaches the member. An AI that marks every notification as read leaves these rows unread.
+
+On a site that sends no mail, what the administrator's address would have been told (a withdrawal, a request for more member
+seats) is a row of the kind `administrator_notice` for each administrator.
 
 A notification belonging to a feature unit an administrator switched off is dropped by its
 `shouldSend()`, not here — `via()` runs too early for a queued notification to see the change. That
@@ -258,8 +274,12 @@ and never reaches its last (measured when the rows were queued as well). A chunk
 nothing of it was stored. `sync` sends inside the loop, so there no transaction is open; `deferred` stores the
 deliveries by the hundred and sends them afterwards ([runtime.md](runtime.md#queue)).
 
-The members already in a comment thread are read at once too
-([`CoCommenters`](../../app/Notifications/CoCommenters.php)), not in a job: the commenter waits for that.
+The members already in a comment thread are told by a broadcast as well
+([`BroadcastCommentToCoCommenters`](../../app/Jobs/BroadcastCommentToCoCommenters.php), for diaries, topics, events
+and the timeline). Told one by one while the comment was posted, 10,000 of them kept the commenter waiting for
+23 s on MySQL. Only the one whose content it is, told of a reply, is notified in the request. Who has commented is
+read then too and passed to the job; bans, blocks and access are judged when it runs
+([`CoCommenters`](../../app/Notifications/CoCommenters.php)).
 
 New community topic/event postings broadcast the same way ([`GroupNewPostFanout`](../../app/Features/Group/GroupNewPostFanout.php)),
 but to the community's confirmed members (minus the author / banned / blocked) and gated by a single
@@ -267,9 +287,9 @@ new-post kind — no friends-only variant. Their mail leg also needs the shared 
 `group-posting` template to be enabled, resolved once per broadcast rather than per recipient.
 
 A community comment fans out the same way, but its audience additionally **excludes the author and
-every co-commenter** — they get the inline Reply / Related notification instead. That makes the
+every co-commenter** — they get the Reply / Related notification instead. That makes the
 per-comment precedence Reply > Related > Group, with one notification per member; the broadcast and
-the inline notifications share the `group_*_commented` feed kind, distinguished by the reason. The
+those notifications share the `group_*_commented` feed kind, distinguished by the reason. The
 excluded ids are snapshotted when the comment is posted and passed to the async job, not re-derived
 when it runs: a comment deleted in between would otherwise drop its author from the exclusion and
 notify them twice.
@@ -291,7 +311,7 @@ kind and a mail template of its own.
 
 A talk message broadcasts to its room where the site asked for it. The audience
 ([`GroupTalkBroadcastRecipients`](../../app/Features/GroupTalk/Queries/GroupTalkBroadcastRecipients.php))
-is the group's members minus the author / banned / blocked / already mentioned, and minus anyone who
+is the group's members minus the author / banned / blocked / named or replied to by the message, and minus anyone who
 quieted the room. Because the kind's default can be false, the queued
 [`BroadcastGroupMessagePosted`](../../app/Jobs/BroadcastGroupMessagePosted.php) reads each chunk's
 rows in both polarities (`explicit ?? default`) rather than an opted-out set; with both defaults off
@@ -365,14 +385,16 @@ A queued notification decides its channels when it is *enqueued* and delivers th
 kinds that gap is harmless: the recipient already holds the thing being announced. It is not harmless
 where the mail carries content the recipient's access to can lapse — a ban, a new block, a revoked
 friendship on a Friends thread, a member who has left the group, a message the recipient has purged —
-so every timeline notification, the event date-or-place notice, the event participation notice, both group talk notifications (the mention and the per-message
-broadcast, which additionally re-checks whether the room was quieted and whether the message has since been read), the
-direct message and the new-diary broadcast (whose mail quotes a diary the author may since have
-narrowed) re-run their eligibility in `shouldSend()`, the one hook `NotificationSender` consults
+so every timeline notification, every topic, event and board-comment notice, the event date-or-place
+notice, the event participation notice, the notice of a place from a waiting list, both group talk notifications (the mention or reply, and the per-message
+broadcast, which additionally re-checks whether the room was quieted and whether the message has since been read), the direct
+message, the new-diary broadcast and the diary comment (the author may since have narrowed the diary)
+re-run their eligibility in `shouldSend()`, the one hook `NotificationSender` consults
 immediately before each channel send
 ([`TimelineNotificationEligibility`](../../app/Features/Timeline/TimelineNotificationEligibility.php),
 [`GroupTalkNotificationEligibility`](../../app/Features/GroupTalk/GroupTalkNotificationEligibility.php),
-[`DiaryAccess`](../../app/Features/Diary/DiaryAccess.php),
+[`GroupBoardNotificationEligibility`](../../app/Features/Group/GroupBoardNotificationEligibility.php),
+[`DiaryNotificationEligibility`](../../app/Features/Diary/DiaryNotificationEligibility.php),
 and [`DirectMessageReceivedNotification`](../../app/Notifications/DirectMessage/DirectMessageReceivedNotification.php)'s
 own, which re-reads the recipient's opt-out for that channel too). `via()` cannot serve this: it runs
 at enqueue time, and `SendQueuedNotifications` replays the channels decided back then.
@@ -380,7 +402,7 @@ at enqueue time, and `SendQueuedNotifications` replays the channels decided back
 Two of those re-checks are **`database`-only**, and are the delivery-time half of the rule that a read
 target spends its rows: a direct message whose receipt is already read, and a talk mention the
 recipient's cursor has passed, write no feed row — the row would otherwise arrive already spent. Mail
-still goes in both cases, so the branch is on the channel rather than folded into the shared gate.
+still goes in both cases (a talk reply is the exception: once read it is dropped whole), so the branch is on the channel rather than folded into the shared gate.
 
 The three request notices (friend request, join request, admin-transfer request) also send only while
 their request is still pending when the queued job runs — and a join notice only to a member the
@@ -401,7 +423,8 @@ event filtered to `channel === 'database'`
 written is the eligibility, which means every catalog opt-in, fan-out rule and feature gate above has
 already decided, and a notification added later is pushed without being told about push — unless it
 writes its row in a way of its own: reaction rows are never pushed, and event participation rows and
-[broadcasts](#broadcast-fan-out) call the listener's `push()` themselves.
+[broadcasts](#broadcast-fan-out) call the listener's `push()` themselves. A row written in a transaction is pushed once that
+commits.
 [`NotificationChannel`](../../app/Notifications/Settings/NotificationChannel.php) stays closed at
 web + mail, and the **web** opt-in gates both the row and the push. The nudge sends on
 `WebPushChannel`, so it cannot re-enter the filter. The listener's guards are ordered

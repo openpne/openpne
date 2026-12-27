@@ -127,7 +127,7 @@ class AdministratorDeleteTest extends TestCase
         TimelinePost::factory()->replyTo($post)->create();
 
         $sees = fn (Member $viewer, bool $ofPost, bool $ofReply) => $this->actingAs($viewer)->get(route('timeline.show', $post))
-            ->assertInertia(fn ($page) => $page->where('post.canDelete', $ofPost)->where('replies.0.canDelete', $ofReply));
+            ->assertInertia(fn ($page) => $page->where('post.canDelete', $ofPost)->where('replies.data.0.canDelete', $ofReply));
         $sees(Member::factory()->administrator()->create(), true, true);
         $sees($author, true, false);
         $sees(Member::factory()->create(), false, false);

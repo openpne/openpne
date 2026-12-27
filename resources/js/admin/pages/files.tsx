@@ -49,7 +49,7 @@ export default function FilesPage({ title, note, links, url, list, maxChosen, up
         { key: 'type', label: t('Type'), nowrap: true, cell: (row) => row.type },
         { key: 'byte_size', label: t('Filesize'), sortable: true, nowrap: true, cell: (row) => row.size },
         { key: 'created_at', label: t('Created At'), sortable: true, nowrap: true, cell: (row) => row.createdAt },
-        { key: 'key', label: t('Name in the URL'), optional: true, cell: (row) => <span className="[overflow-wrap:anywhere]">{row.key}</span> },
+        { key: 'key', label: t('Name in the URL'), optional: true, cell: (row) => <span className="inline-block min-w-36 [overflow-wrap:anywhere]">{row.key}</span> },
         { key: 'id', label: 'ID', optional: true, cell: (row) => row.id },
     ];
 
@@ -83,8 +83,7 @@ const Thumbnail = ({ url, name }: { url: string; name: string }) => (
     </a>
 );
 
-/** From the top of the list, where the page says what came of it. */
-const remove = (url: string, ids: number[], onSuccess: () => void) => router.post(`${url}/delete`, { ids }, { onSuccess });
+const remove = (url: string, ids: number[], onSuccess: () => void) => router.post(`${url}/delete`, { ids }, { preserveScroll: true, onSuccess });
 
 function RowMenu({ row, url, onDeleted }: { row: FileRow; url: string; onDeleted: () => void }) {
     const t = useT();

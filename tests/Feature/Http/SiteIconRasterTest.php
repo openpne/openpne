@@ -78,6 +78,20 @@ class SiteIconRasterTest extends TestCase
         $this->assertSame($pngs[512], $this->get(app_icon_url(512))->assertOk()->getContent());
     }
 
+    public function test_a_raster_whose_bytes_a_power_cut_took_is_asked_for_again(): void
+    {
+        $this->send()->assertNoContent();
+        $icon = app(GeneratedIcon::class);
+        $this->assertNull($icon->wantedRaster());
+
+        Storage::disk('image_cache')->put('_site-icon/'.$icon->version().'/192.png', '');
+        $this->assertSame($icon->version(), $icon->wantedRaster()['version']);
+
+        $this->send()->assertNoContent();
+        $this->assertNull($icon->wantedRaster());
+        $this->assertSame($this->pngs()[192], $this->get('/site-icon/192.png')->getContent());
+    }
+
     public function test_only_an_administrator_may_send_one(): void
     {
         $this->send(as: null)->assertRedirect(route('login'));
@@ -200,27 +214,35 @@ class SiteIconRasterTest extends TestCase
 
     public function test_the_admin_panel_asks_the_browser_to_draw_only_when_it_is_wanted(): void
     {
+        $icon = app(GeneratedIcon::class);
         $admin = $this->createAdmin();
+        $asked = fn (string $path): ?array => $this->actingAsAdmin($admin)->get($path)->assertOk()->inertiaProps('iconRaster');
 
-        $page = $this->actingAsAdmin($admin)->get('/admin')->assertOk();
-        $page->assertSee('data-site-icon-raster', false)
-            ->assertSee('data-version="'.app(GeneratedIcon::class)->version().'"', false)
-            ->assertSee('data-svg-tab=', false)
-            ->assertSee('data-svg-tile=', false)
-            ->assertSee(route('admin.site_icon.raster'), false);
+        $this->assertSame(['version' => $icon->version(), 'color' => $icon->color(), 'sizes' => GeneratedIconRaster::SIZES, 'tab' => $icon->svg(), 'tile' => $icon->svg(rounded: false), 'url' => '/admin/site-icon/raster'], $asked('/admin'));
 
         $this->setSnsSetting(SnsSettingKey::BrandFaviconFallback, FaviconFallback::None);
-        $this->actingAsAdmin($admin)->get('/admin')->assertOk()->assertSee('data-site-icon-raster', false);
-        $this->get('/admin/files')->assertOk()->assertSee('data-site-icon-raster', false);
+        $this->assertNotNull($asked('/admin'));
+        $this->assertNotNull($asked('/admin/files'));
 
         $this->send(as: $admin)->assertNoContent();
-        $this->actingAsAdmin($admin)->get('/admin')->assertOk()->assertDontSee('data-site-icon-raster', false);
+        $this->assertNull($asked('/admin'));
 
         $file = app(FileUploader::class)->store(UploadedFile::fake()->image('icon.png', 32, 32), explicitVisibility: File::VISIBILITY_PUBLIC);
         $this->setSnsSetting(SnsSettingKey::BrandFaviconFile, $file->name);
         $this->setSnsSetting(SnsSettingKey::SnsName, 'Renamed');
         // The generated icon still answers the sizes an upload cannot fill.
-        $this->actingAsAdmin($admin)->get('/admin')->assertOk()->assertSee('data-site-icon-raster', false);
+        $this->assertNotNull($asked('/admin'));
+    }
+
+    public function test_the_answer_to_a_save_that_changed_the_icon_asks_for_it_again(): void
+    {
+        $admin = $this->createAdmin();
+        $this->send(as: $admin)->assertNoContent();
+
+        $this->actingAsAdmin($admin)->put('/admin/sns-base-settings', ['sns_name' => 'Renamed'])->assertRedirect();
+        $this->freshRequestState();
+
+        $this->assertSame(app(GeneratedIcon::class)->version(), $this->actingAsAdmin($admin)->get('/admin/sns-base-settings')->inertiaProps('iconRaster.version'));
     }
 
     public function test_a_session_whose_password_changed_is_sent_to_log_in_again(): void

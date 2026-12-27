@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { pageScroll } from '../page-box.ts';
 import { rowAtLine } from './scroll-day.ts';
 
 /** How long after the last scroll the indicator stays up. */
@@ -12,16 +13,16 @@ const STRIP_PX = 44;
 
 /**
  * Whether the indicator is drawn is written to the DOM in the frame it is decided, because a decision
- * routed through React state arrives a render later. The index returned indexes the caller's own
- * list, which holds only because the list renders one row per message in order.
+ * routed through React state arrives a render later. What is returned is the message whose day it is, by
+ * the value of the row's attribute.
  */
 export function useScrollDay(
-    rowSelector: string,
+    rowAttribute: string,
     line: { current: HTMLElement | null },
     suppressed: boolean,
     pinned: () => boolean,
-): { index: number | null } {
-    const [index, setIndex] = useState<number | null>(null);
+): { id: number | null } {
+    const [id, setId] = useState<number | null>(null);
     // Refs because none of them is anything to render.
     const frame = useRef<number | null>(null);
     const idle = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -38,6 +39,7 @@ export function useScrollDay(
 
     useEffect(() => {
         const wrapper = line.current;
+        const page = pageScroll();
         const show = (state: 'up' | 'idle' | 'aside') => {
             if (wrapper !== null) {
                 wrapper.dataset.day = state;
@@ -51,27 +53,34 @@ export function useScrollDay(
                 return;
             }
 
-            // Queried per measurement rather than cached: the query walks the document once, while
-            // the rectangles are the cost and rowAtLine reads nine of them.
-            const rows = document.querySelectorAll(rowSelector);
-            const at = rowAtLine(rows.length, (n) => rows[n]?.getBoundingClientRect().bottom ?? 0, top);
-            const owner = at === null ? null : (rows[at]?.getBoundingClientRect() ?? null);
-            const headings = [...document.querySelectorAll('[data-chat-day]')].map((h) => h.getBoundingClientRect());
+            // The part of the list first, then the rows of it: to ask after a row in a part at rest makes the
+            // browser lay that part out (components/chat-list.tsx).
+            const parts = document.querySelectorAll('[data-chat-part]');
+            const footOf = (of: ArrayLike<Element>) => (n: number) => of[n]!.getBoundingClientRect().bottom;
+            const partAt = rowAtLine(parts.length, footOf(parts), top);
+            const rows = partAt === null ? [] : parts[partAt]!.querySelectorAll(`[${rowAttribute}]`);
+            const at = rowAtLine(rows.length, footOf(rows), top);
+            const row = at === null ? undefined : rows[at];
+            const owner = row?.getBoundingClientRect() ?? null;
+            const headings = partAt === null
+                ? []
+                : [parts[partAt - 1], parts[partAt], parts[partAt + 1]].flatMap((part) => [...(part?.querySelectorAll('[data-chat-day]') ?? [])]).map((h) => h.getBoundingClientRect());
 
             // The band is the distance the page moved since the last frame plus the strip, so the lag
             // is measured rather than guessed at.
-            const y = window.scrollY;
+            const y = page.top();
             const reach = Math.abs(y - seen.current) + STRIP_PX;
             seen.current = y;
 
             // Two different questions: whether the heading this copies is still on screen, and
             // whether another is close enough to the strip to be overlapped by it.
+            // One that is not among these is further up, as the list opens with a heading.
             const governing = owner === null ? undefined : headings.filter((h) => h.top <= owner.top).pop();
-            const standingFor = governing !== undefined && !(governing.bottom > top && governing.top < window.innerHeight);
+            const standingFor = owner !== null && !(governing !== undefined && governing.bottom > top && governing.top < window.innerHeight);
             const covering = headings.some((h) => h.bottom > top - reach && h.top < top + reach);
 
             show(!off.current && !foot.current() && standingFor && !covering ? 'up' : 'aside');
-            setIndex(at);
+            setId(row === undefined ? null : Number(row.getAttribute(rowAttribute)));
         };
 
         const onScroll = () => {
@@ -93,12 +102,12 @@ export function useScrollDay(
             armed.current = true;
             // Taken at arming, not at mount: the page scrolls itself to the foot in between, and a
             // distance measured from where it started would read as one enormous frame of travel.
-            seen.current = window.scrollY;
+            seen.current = page.top();
         }, ARM_MS);
-        window.addEventListener('scroll', onScroll, { passive: true });
+        page.source.addEventListener('scroll', onScroll, { passive: true });
 
         return () => {
-            window.removeEventListener('scroll', onScroll);
+            page.source.removeEventListener('scroll', onScroll);
             clearTimeout(arm);
             // Cleared and forgotten: a frame id left behind makes the `=== null` test above false for
             // good, since only `measure` clears it and booking it is what the test guards.
@@ -113,7 +122,7 @@ export function useScrollDay(
         };
         // The list is not closed over — `measure` re-queries the document every time — so nothing about
         // it belongs here, and both suppressions are read through refs for the same reason.
-    }, [rowSelector, line]);
+    }, [rowAttribute, line]);
 
-    return { index };
+    return { id };
 }

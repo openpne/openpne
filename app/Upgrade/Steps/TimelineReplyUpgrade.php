@@ -7,8 +7,8 @@ use App\Upgrade\Column;
 use App\Upgrade\UpgradeStep;
 
 /**
- * OpenPNE 3 `activity_data` replies whose thread starts outside any community → OpenPNE 4
- * `timeline_posts`, attached to the thread root with the root's audience: the OpenPNE 4 thread is
+ * OpenPNE 3 `activity_data` replies whose thread starts outside any community → OpenPNE
+ * `timeline_posts`, attached to the thread root with the root's audience: the OpenPNE thread is
  * flat and gated as one (docs/internals/timeline.md, "OpenPNE 3 activity rows"), and OpenPNE 3 drew a reply under its root's
  * flag too.
  */
@@ -54,7 +54,7 @@ class TimelineReplyUpgrade extends UpgradeStep
 
     public function targetDefaults(): array
     {
-        return ['link_card_id', 'link_card_synced_at', 'hidden_link_card_id', 'edited_at'];
+        return ['link_card_id', 'link_card_synced_at', 'hidden_link_card_id', 'edited_at', 'sticker', 'sticker_id'];
     }
 
     public function gaps(): array

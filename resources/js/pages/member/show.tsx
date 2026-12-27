@@ -1,13 +1,16 @@
 import { Head, Link, usePage } from '@inertiajs/react';
-import { ChevronRight, Clock, IdCard } from 'lucide-react';
+import { IdCard } from 'lucide-react';
 import { UserText } from '@/components/user-text';
 import { CONTENT_KINDS } from '@/lib/content-kinds';
 import { useT } from '@/lib/i18n';
 import type { PersonTile, PageProps } from '@/types';
 import type { DiarySummary } from '../diary/types';
-import { DiaryCards } from '@/components/sections/diary-cards';
+import { DayInWords, DayTile } from '@/components/sections/day-tile';
+import { SectionRow } from '@/components/sections/section-row';
+import { List } from '@/components/ui/surface';
+import { useDateFormat } from '@/lib/use-date-format';
 import { GroupGrid, type HomeGroup } from '@/components/sections/group-grid';
-import { HomeSection, SubSection } from '@/components/sections/home-section';
+import { HomeSection } from '@/components/sections/home-section';
 import { MemberActions, type MemberActionsProfile } from './member-actions';
 import { PeopleGrid } from '@/components/sections/people-grid';
 import { type HomePhoto, PhotoGrid } from '@/components/sections/photo-grid';
@@ -31,10 +34,8 @@ interface MemberShowProps extends PageProps {
 /** Every deep link carries the owner's id, since these lists are theirs and not the viewer's. */
 export default function MemberShow() {
     const t = useT();
+    const date = useDateFormat();
     const { profile, fields, groups, friends, recentPhotos, recentDiaries, enabledFeatures } = usePage<MemberShowProps>().props;
-
-    const diaries = enabledFeatures.diary && recentDiaries.length > 0;
-    const photos = recentPhotos.length > 0;
 
     return (
         <>
@@ -96,29 +97,34 @@ export default function MemberShow() {
                 </HomeSection>
             )}
 
-            {(photos || diaries) && (
-                <HomeSection title={t('Recent moments')} icon={Clock} bodyClassName="space-y-5">
-                    {photos && (
-                        <SubSection title={t('Recent photos')}>
-                            <PhotoGrid photos={recentPhotos} />
-                        </SubSection>
-                    )}
-                    {diaries && (
-                        <SubSection
-                            title={t('Recent %diaries%')}
-                            right={
-                                <Link
-                                    href={`/diary/listMember/${profile.id}`}
-                                    className="flex shrink-0 items-center gap-0.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
-                                >
-                                    {t('More')}
-                                    <ChevronRight className="size-4" aria-hidden />
-                                </Link>
-                            }
-                        >
-                            <DiaryCards diaries={recentDiaries} />
-                        </SubSection>
-                    )}
+            {recentPhotos.length > 0 && (
+                <HomeSection title={t('Recent photos')} icon={CONTENT_KINDS.photo.icon}>
+                    <PhotoGrid photos={recentPhotos} />
+                </HomeSection>
+            )}
+
+            {enabledFeatures.diary && recentDiaries.length > 0 && (
+                <HomeSection title={t('Recent %diaries%')} icon={CONTENT_KINDS.diary.icon} viewAll={{ label: t('View all'), href: `/diary/listMember/${profile.id}` }} flush>
+                    <List>
+                        {recentDiaries.map((diary) => {
+                            const day = date.siteDay(diary.createdAt);
+
+                            return (
+                                <SectionRow
+                                    key={diary.id}
+                                    href={`/diary/${diary.id}`}
+                                    lead={day && <DayTile value={day} />}
+                                    title={diary.label}
+                                    meta={
+                                        <>
+                                            {day && <DayInWords value={day} />}
+                                            {diary.excerpt && <span className="line-clamp-2 text-sm wrap-anywhere">{diary.excerpt}</span>}
+                                        </>
+                                    }
+                                />
+                            );
+                        })}
+                    </List>
                 </HomeSection>
             )}
         </>

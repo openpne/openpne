@@ -20,11 +20,6 @@ class SniffedTypeSeamTest extends TestCase
         $this->assertSame([], $this->linesWhere('/->getMimeType\(\)/', '/SniffedType::readAs\([^;]*->getMimeType\(\)/', ['app/Files/SniffedType.php']));
     }
 
-    public function test_a_filament_fields_accepted_types_carry_the_raw_names(): void
-    {
-        $this->assertSame([], $this->linesWhere('/->acceptedFileTypes\(/', '/->acceptedFileTypes\(SniffedType::withRawNames\(/'));
-    }
-
     /**
      * @param  list<string>  $except
      * @return list<string> file:line of each line matching $needle but not $through

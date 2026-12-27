@@ -6,6 +6,7 @@ use App\Models\DirectMessage;
 use App\Models\Member;
 use App\Upgrade\InsertSelectCompiler;
 use App\Upgrade\Steps\DirectMessageUpgrade;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Tests\Feature\Upgrade\UpgradeSqlTestCase;
 
@@ -50,8 +51,8 @@ class DirectMessageUpgradeSqlTest extends UpgradeSqlTestCase
             'thread_id' => null,
             'sender_deleted_at' => null,
             'sender_purged_at' => null,
-            'created_at' => '2018-03-04 12:34:56',
-            'updated_at' => '2019-06-07 01:02:03',
+            'created_at' => Carbon::parse('2018-03-04 12:34:56'),
+            'updated_at' => Carbon::parse('2019-06-07 01:02:03'),
         ]);
     }
 
@@ -99,7 +100,7 @@ class DirectMessageUpgradeSqlTest extends UpgradeSqlTestCase
     {
         $sender = Member::factory()->create();
         $recipient = Member::factory()->create();
-        // OpenPNE 3 wrote a send-list row for a draft too; OpenPNE 4 holds it on the message instead.
+        // OpenPNE 3 wrote a send-list row for a draft too; OpenPNE holds it on the message instead.
         $this->seedMessage(800, $sender->id, ['is_send' => 0]);
         $this->seedSendList(9000, $recipient->id, 800);
 
@@ -155,7 +156,7 @@ class DirectMessageUpgradeSqlTest extends UpgradeSqlTestCase
 
         $this->assertDatabaseHas('direct_messages', [
             'id' => 1000,
-            'sender_deleted_at' => '2020-02-02 02:02:02',
+            'sender_deleted_at' => Carbon::parse('2020-02-02 02:02:02'),
             'sender_purged_at' => null,
         ]);
     }
@@ -171,8 +172,8 @@ class DirectMessageUpgradeSqlTest extends UpgradeSqlTestCase
 
         $this->assertDatabaseHas('direct_messages', [
             'id' => 1001,
-            'sender_deleted_at' => '2020-03-03 03:03:03',
-            'sender_purged_at' => '2020-04-04 04:04:04',
+            'sender_deleted_at' => Carbon::parse('2020-03-03 03:03:03'),
+            'sender_purged_at' => Carbon::parse('2020-04-04 04:04:04'),
         ]);
     }
 
@@ -187,13 +188,14 @@ class DirectMessageUpgradeSqlTest extends UpgradeSqlTestCase
 
         $this->assertDatabaseHas('direct_messages', [
             'id' => 1002,
-            'sender_deleted_at' => '2021-05-05 05:05:05',
+            'sender_deleted_at' => Carbon::parse('2021-05-05 05:05:05'),
             'sender_purged_at' => null,
         ]);
     }
 
     private function runUpgrade(): void
     {
+        $this->seedReferencedRows();
         DB::statement((new InsertSelectCompiler)->compile(new DirectMessageUpgrade));
     }
 

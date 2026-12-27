@@ -97,6 +97,30 @@ class LoginPreflightTest extends UpgradeSqlTestCase
         $this->assertSame('trailing@example.com ', DB::table('members')->where('id', 2)->value('email'));
     }
 
+    public function test_two_members_who_would_carry_one_address_stop_the_run_before_any_write(): void
+    {
+        $this->seedMember(1, ['pc_address' => 'Taro@example.com']);
+        $this->seedMember(2, ['pc_address' => 'taro@example.com']);
+        $this->seedMember(3, ['pc_address' => 'hanako@example.com']);
+        $this->seedMember(4, ['mobile_address' => 'hanako@example.com']);
+        // Neither takes the address: one signs in with another, one never finished registering.
+        $this->seedMember(5, ['pc_address' => 'jiro@example.com', 'mobile_address' => 'taro@example.com']);
+        $this->seedMember(6, ['pc_address' => 'jiro@example.com'], isActive: 0);
+        // An accent makes another address, and members with none share nothing.
+        $this->seedMember(7, ['pc_address' => 'tarò@example.com']);
+        $this->seedMember(8, []);
+        $this->seedMember(9, []);
+        $lines = [];
+
+        $ok = (new UpgradeRunner(new InsertSelectCompiler, [new MemberUpgrade]))->run(new RunOptions, function (string $line) use (&$lines): void {
+            $lines[] = $line;
+        });
+
+        $this->assertFalse($ok);
+        $this->assertContains('ERROR '.LoginPreflight::sharedAddressMessage(2, ['1, 2', '3, 4']), $lines);
+        $this->assertDatabaseCount('members', 0);
+    }
+
     public function test_it_is_silent_without_padded_logins(): void
     {
         $this->seedMember(1, ['pc_address' => 'plain@example.com']);

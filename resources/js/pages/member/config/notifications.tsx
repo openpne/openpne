@@ -7,6 +7,8 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Heading } from '@/components/ui/heading';
 import { InstantRadioGroup } from '@/components/ui/instant-radio-group';
 import { useT } from '@/lib/i18n';
+import { isIos } from '@/lib/ios';
+import { isStandalone } from '@/lib/standalone';
 import { currentSubscription, isIosNotInstalled, permissionState, PUSH_REPLACED_EVENT, subscribeThisDevice, unsubscribeThisDevice } from '@/lib/push';
 import type { PageProps } from '@/types';
 
@@ -132,7 +134,9 @@ function PushSection() {
                     <p className="text-sm text-muted-foreground">{t('This browser cannot receive push notifications.')}</p>
                 ) : permission === 'denied' ? (
                     <p className="text-sm text-muted-foreground">
-                        {t('Notifications are blocked for this site in your browser settings. Allow them there to subscribe this device.')}
+                        {isIos() && isStandalone()
+                            ? t("This app's notifications are turned off. Turn them on in the Settings app, under Notifications, to subscribe this device.")
+                            : t('Notifications are blocked for this site in your browser settings. Allow them there to subscribe this device.')}
                     </p>
                 ) : subscribed ? (
                     <div className="flex flex-wrap items-center gap-3">
@@ -257,7 +261,7 @@ export default function NotificationSettings() {
                             <Heading as="h2" variant="section" divided>{group.caption}</Heading>
                             {group.key === TALK_GROUP && (
                                 <p className="text-sm text-muted-foreground">
-                                    {t('Applies to every %community% you belong to. A %community%\'s talk screen has a choice for that %community% alone.')}
+                                    {t('Applies to every %community% you belong to. The bell at the top of a %community%\'s talk is for that %community% alone.')}
                                 </p>
                             )}
                             {singles.map((kind) => (
@@ -265,7 +269,7 @@ export default function NotificationSettings() {
                                     <span className="text-sm text-foreground">{kind.caption}</span>
                                     <span className="flex flex-wrap gap-x-5 gap-y-2">
                                         {kind.channels.map((channel) => (
-                                            <label key={channel} className="flex items-center gap-1.5 text-sm text-foreground">
+                                            <label key={channel} className="touch-room-2 flex items-center gap-1.5 text-sm text-foreground">
                                                 <Checkbox
                                                     checked={kind[channel]}
                                                     disabled={saving}
@@ -284,7 +288,7 @@ export default function NotificationSettings() {
                             {broad && narrow && (
                                 <div className="space-y-4">
                                     <p aria-hidden className="text-sm text-foreground">{newPosts}</p>
-                                    {CHANNELS.map((channel) => {
+                                    {CHANNELS.filter((channel) => broad.channels.includes(channel)).map((channel) => {
                                         const state: TriState = broad[channel] ? 'all' : narrow[channel] ? 'friends' : 'off';
                                         const options: { value: TriState; label: string }[] = [
                                             { value: 'all', label: t('All members') },

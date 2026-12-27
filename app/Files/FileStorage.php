@@ -25,6 +25,8 @@ interface FileStorage
      * Open the stored bytes of $file for reading.
      *
      * @return resource
+     *
+     * @throws StoredBytesMissingException when there are none, never for a storage that failed
      */
     public function readStream(File $file);
 

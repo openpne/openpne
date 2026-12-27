@@ -5,6 +5,7 @@ namespace Tests\Feature\Upgrade\Profile;
 use App\Models\MemberProfile;
 use App\Support\Visibility;
 use App\Upgrade\InsertSelectCompiler;
+use App\Upgrade\Runner\ProfileAnswerPreflight;
 use App\Upgrade\Steps\MemberProfileUpgrade;
 use App\Upgrade\Steps\ProfileOptionUpgrade;
 use App\Upgrade\Steps\ProfileUpgrade;
@@ -25,7 +26,7 @@ class MemberProfileUpgradeSqlTest extends UpgradeSqlTestCase
 
     protected function sourceTables(): array
     {
-        return ['member', 'profile', 'profile_option', 'member_profile'];
+        return ['member', 'profile', 'profile_option', 'profile_option_translation', 'member_profile'];
     }
 
     protected function setUp(): void
@@ -96,6 +97,63 @@ class MemberProfileUpgradeSqlTest extends UpgradeSqlTestCase
         $this->assertDatabaseMissing('member_profiles', ['id' => 400]); // a root with choices is dropped
         $this->assertDatabaseHas('member_profiles', ['id' => 401, 'profile_option_id' => 60, 'visibility' => 2]); // friend → Friends, inherited from root
         $this->assertDatabaseHas('member_profiles', ['id' => 402, 'profile_option_id' => 61, 'visibility' => 2]);
+    }
+
+    /** OpenPNE 3 kept the answers of a field whose input type an administrator changed, and went on showing them. */
+    public function test_an_answer_given_before_the_input_type_changed_fits_the_present_one(): void
+    {
+        foreach (['input' => 1, 'textarea' => 2, 'radio' => 3, 'select' => 4, 'checkbox' => 5, 'preset' => 6] as $name => $id) {
+            $this->seedProfile($id, $name === 'preset' ? 'op_preset_sex' : "f_{$name}", $name === 'preset' ? 'select' : $name);
+            foreach (['ja_JP' => ['赤', '青'], 'en' => ['Red', 'Blue']] as $lang => $words) {
+                foreach ($words as $n => $word) {
+                    $lang === 'ja_JP' ? $this->seedProfileOption($id * 10 + $n, $id) : null;
+                    DB::table('profile_option_translation')->insert(['id' => $id * 10 + $n, 'lang' => $lang, 'value' => $word]);
+                }
+            }
+        }
+        $root = fn (int $id, int $profile, array $more) => $this->seedMemberProfile($id, $profile, $more + ['value' => '', 'tree_key' => $id, 'lft' => 1, 'level' => 0, 'public_flag' => 1]);
+        $child = fn (int $id, int $root, int $profile, array $more) => $this->seedMemberProfile($id, $profile, $more + ['value' => '', 'tree_key' => $root, 'lft' => $id, 'level' => 1]);
+        // Now texts: a select, a checkbox.
+        $root(100, 1, ['profile_option_id' => 11]);
+        $root(200, 2, []);
+        $child(201, 200, 2, ['profile_option_id' => 20]);
+        $child(202, 200, 2, ['profile_option_id' => 21]);
+        // Now choices: a text that is an option, a checkbox with two, a radio, and a preset, which is no such case.
+        $root(300, 3, ['value' => 'Blue']);
+        $root(400, 4, []);
+        $child(401, 400, 4, ['profile_option_id' => 41]);
+        $child(402, 400, 4, ['profile_option_id' => 40]);
+        $root(500, 5, ['profile_option_id' => 50]);
+        $root(600, 6, ['value' => '赤']);
+
+        $other = $this->activeMember()->getKey();
+        $root(700, 1, ['member_id' => $other]);
+        $child(701, 700, 1, ['member_id' => $other, 'profile_option_id' => null, 'value' => '2005']);
+        $child(702, 700, 1, ['member_id' => $other, 'profile_option_id' => null, 'value' => '2']);
+        $child(703, 700, 1, ['member_id' => $other, 'profile_option_id' => null, 'value' => '1']);
+        $root(800, 2, ['member_id' => $other, 'value' => 'typed since', 'profile_option_id' => 20]);
+        $root(900, 4, ['member_id' => $other, 'value' => '緑']);
+        $root(1000, 5, ['member_id' => $other, 'value' => '緑']);
+        // One that only a loose collation takes for an option, and choices whose option is gone or another field's.
+        $third = $this->activeMember()->getKey();
+        $root(1100, 3, ['member_id' => $third, 'value' => 'blue']);
+        $root(1200, 4, ['member_id' => $third]);
+        DB::statement('SET FOREIGN_KEY_CHECKS = 0');
+        $child(1201, 1200, 4, ['member_id' => $third, 'profile_option_id' => 9999]);
+        $child(1202, 1200, 4, ['member_id' => $third, 'profile_option_id' => 30]);
+        DB::statement('SET FOREIGN_KEY_CHECKS = 1');
+        DB::statement('ALTER TABLE `profile_option_translation` MODIFY `value` TEXT CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci');
+
+        $this->runUpgrade();
+
+        $this->assertSame([
+            100 => ['青', null], 200 => ['赤, 青', null], 300 => ['Blue', 31], 400 => ['', 41], 500 => [null, 50], 600 => ['赤', null],
+            700 => ['2005-2-1', null], 800 => ['typed since', null], 900 => ['緑', null], 1100 => ['blue', null], 1200 => ['', null],
+        ], DB::table('member_profiles')->orderBy('id')->get()->mapWithKeys(fn (object $row): array => [$row->id => [$row->value, $row->profile_option_id]])->all());
+
+        $warnings = (new ProfileAnswerPreflight)->inspect('', null)->warnings;
+        $this->assertCount(1, $warnings);
+        $this->assertSame(ProfileAnswerPreflight::message(['f_checkbox' => 1, 'f_radio' => 1, 'f_select' => 3]), $warnings[0]->message);
     }
 
     public function test_custom_date_is_composed_from_children(): void
@@ -444,8 +502,6 @@ class MemberProfileUpgradeSqlTest extends UpgradeSqlTestCase
         return [
             // OpenPNE 3's editor read only level-0 rows (MemberProfileTable::getProfileListByMemberId()).
             'outside level 0' => [['level' => null]],
-            // A field whose type changed in OpenPNE 3; moving it would tick a choice OpenPNE 3 did not show.
-            'carrying an option' => [['profile_option_id' => 330]],
         ];
     }
 

@@ -10,10 +10,13 @@ use App\Features\GroupTalk\Exceptions\GroupTalkActionFailure;
 use App\Features\GroupTalk\Serializers\McpTalkSerializer;
 use App\Features\GroupTalk\TalkBody;
 use App\Features\Timeline\Actions\ResolveMentions;
+use App\Mcp\Attributes\Spends;
 use App\Mcp\Attributes\Writes;
+use App\Mcp\Attributes\WritesOnce;
 use App\Models\Group;
 use App\Models\GroupMessage;
 use App\Models\Member;
+use App\Support\MemberBudget;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
 use Illuminate\Support\Facades\Validator;
@@ -27,8 +30,10 @@ use Laravel\Mcp\Server\Attributes\Title;
 
 #[Name('post-talk-message')]
 #[Title('Post a talk message')]
-#[Description('Say something in a group talk room you belong to. The message is posted as you, is visible to the room immediately, and cannot be edited by these tools afterwards. Answering a message by its id records the answer against it — the room sees which message you replied to — and addresses its author, who is then notified.')]
+#[Description('Say something in a group\'s talk, as you. To answer a message, send its id in reply_to_message_id: its author is then notified, unless they chose no notifications for the room.'.self::ONLY_AS_SHOWN)]
 #[Writes]
+#[WritesOnce]
+#[Spends(MemberBudget::Posting)]
 class PostTalkMessageTool extends TalkTool
 {
     public function handle(Request $request, CreateGroupMessage $create, ResolveMentions $mentions): Response|ResponseFactory
@@ -39,10 +44,8 @@ class PostTalkMessageTool extends TalkTool
             return $refused;
         }
 
-        $body = $request->get('body');
-        // This path meets no TrimStrings middleware; a non-string is left as it came for the `string`
-        // rule to refuse rather than coerced.
-        $body = is_string($body) ? trim(TalkBody::normalize($body)) : $body;
+        $body = self::text($request, 'body');
+        $body = is_string($body) ? TalkBody::normalize($body) : $body;
 
         /** @var array{group_id: int, body: string, reply_to_message_id?: int} $validated */
         $validated = Validator::make(
@@ -197,9 +200,9 @@ class PostTalkMessageTool extends TalkTool
             'group_id' => $schema->integer()->min(1)->required()
                 ->description('The room to post in, as list-talk-rooms reports it in groupId.'),
             'body' => $schema->string()->required()->max(TalkBody::MAX)
-                ->description('The message text, at most '.TalkBody::MAX.' characters. Plain text: writing "@name" into it addresses nobody, since only reply_to_message_id does that.'),
+                ->description('The message, in plain text, at most '.TalkBody::MAX.' characters. An "@name" in it addresses nobody.'),
             'reply_to_message_id' => $schema->integer()->min(1)
-                ->description('A message in the same room to answer, as read-talk-messages reports it in id. Your message is recorded as a reply to it, which the room reads on screen and which read-talk-messages reports in inReplyTo. Its author is also addressed at the head of your text and notified. No one is addressed when the message is your own or its author has withdrawn or left the room; the mentions of the posted message say who was.'),
+                ->description('The message of the same room you answer, by its id in read-talk-messages. Its author\'s name is put at the head of your text; mentions in the answer say whether it was.'),
         ];
     }
 

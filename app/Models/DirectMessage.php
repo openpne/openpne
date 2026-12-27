@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use App\Files\PostAttachments;
+use App\Models\Concerns\HasSticker;
+use App\Models\Concerns\StoresTimesInUtc;
 use Database\Factories\DirectMessageFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -20,6 +22,9 @@ class DirectMessage extends Model
 {
     /** @use HasFactory<DirectMessageFactory> */
     use HasFactory;
+
+    use HasSticker;
+    use StoresTimesInUtc;
 
     protected function casts(): array
     {
@@ -88,11 +93,5 @@ class DirectMessage extends Model
     public function scopeSenderTrashed(Builder $query): void
     {
         $query->whereNotNull('sender_deleted_at')->whereNull('sender_purged_at');
-    }
-
-    /** @return BelongsTo<Sticker, $this> The registered picture it was sent as; `sticker` is the look of one made of words. */
-    public function pictureSticker(): BelongsTo
-    {
-        return $this->belongsTo(Sticker::class, 'sticker_id');
     }
 }

@@ -9,14 +9,11 @@ use App\Admin\Settings\SettingSection;
 use App\Admin\Settings\SettingsScreen;
 use App\Support\SettingGroup;
 use App\Support\SnsSettingKey;
-use Filament\Support\Icons\Heroicon;
 
 /** The link-preview switch decides whether the site makes outbound requests at all; the YouTube one never makes the server request anything. */
 final class LinkCardSettings extends SettingsScreen
 {
     protected static int $navigationSort = 21;
-
-    protected static Heroicon $navigationIcon = Heroicon::OutlinedLink;
 
     public static function getNavigationLabel(): string
     {

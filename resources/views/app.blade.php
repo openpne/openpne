@@ -1,4 +1,8 @@
 @php
+    // Raw mode has no policy: there an administrator's HTML may run any script.
+    if (! \App\Support\OperatorContent::rawHtml()) {
+        \App\Support\ScriptPolicy::open();
+    }
     // The per-site brand color overrides --primary / --primary-foreground only, as an inline style so
     // it outranks both the :root and .dark declarations (and Vite's late-injected stylesheet in dev).
     // data-theme-color-light is read by lib/color-mode.ts, which owns the chrome color after hydration.
@@ -7,7 +11,8 @@
     $themeColor = $brandColor ?? \App\Support\BrandColor::DEFAULT;
 @endphp
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" data-theme-color-light="{{ $themeColor }}"@if (request()->is(\App\Admin\Look\LookScreen::PREVIEW_PATH)) data-look-preview @endif @if ($brandColor) style="--primary: {{ $brandColor }}; --primary-foreground: {{ $brandForeground }}"@endif>
+{{-- `member-ground` is AppShell's, there from the first paint: app.tsx draws every page but auth/ in that shell. --}}
+<html{!! str_starts_with($page['component'], 'auth/') ? '' : ' class="member-ground"' !!} lang="{{ str_replace('_', '-', app()->getLocale()) }}" data-theme-color-light="{{ $themeColor }}"@if (request()->is(\App\Admin\Look\LookScreen::PREVIEW_PATH)) data-look-preview @endif @if ($brandColor) style="--primary: {{ $brandColor }}; --primary-foreground: {{ $brandForeground }}"@endif>
 <head>
     <meta charset="utf-8">
     {{-- viewport-fit=cover: without it iOS insets the viewport itself and reports 0 for every
@@ -20,7 +25,7 @@
     @include('partials.site-icons')
     {{-- Apply the saved color mode before first paint so a dark-mode member never sees a light flash.
          lib/color-mode.ts keeps the class in sync after mount. --}}
-    <script>
+    <script {!! \App\Support\ScriptPolicy::attribute() !!}>
         (function () {
             try {
                 var p = localStorage.getItem('openpne-color-mode');
@@ -31,11 +36,29 @@
             } catch (e) {}
         })();
     </script>
+    {{-- Shown when a script of the app could not be fetched, which would leave an empty page: an installed app has no reload button. --}}
+    <style>#did-not-load { padding: 40vh 1.5rem 0; text-align: center; font-family: system-ui, sans-serif } #did-not-load[hidden], #app:not(:empty) ~ #did-not-load { display: none }</style>
+    <script {!! \App\Support\ScriptPolicy::attribute() !!}>
+        window.addEventListener('error', function (event) {
+            var script = event.target;
+            if (script instanceof HTMLScriptElement && script.src.indexOf('/build/') !== -1) {
+                var show = function () {
+                    var shown = document.getElementById('did-not-load');
+                    shown.hidden = false;
+                    // The property, not a listener more: one missing file can fail several scripts.
+                    shown.querySelector('a').onclick = function () { location.reload(); return false; };
+                };
+                document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', show) : show();
+            }
+        }, true);
+    </script>
     <title inertia>{{ sns_title() ?: sns_name() }}</title>
     @viteReactRefresh
     {{-- The page module is an entry of its own so its chunks load in parallel with the app's;
          the app's later import() of the same URL reuses the instance. --}}
     @vite(['resources/css/app.css', 'resources/js/app.tsx', "resources/js/pages/{$page['component']}.tsx"])
+    {{-- After the build's stylesheet; the look editor replaces its content (lib/look-preview.ts). --}}
+    <style id="site-look">{!! \App\Support\SiteLook::css() !!}</style>
     @inertiaHead
     @php($siteHead = \App\Support\OperatorContent::modernHead())
     {!! $siteHead !!}
@@ -53,6 +76,10 @@
 {{-- dvh, not vh: 100vh would keep the document taller than the visible viewport on mobile. --}}
 <body class="min-h-dvh bg-background font-sans text-foreground antialiased">
     @inertia
+    <div id="did-not-load" role="alert" hidden>
+        <p>{{ __('Could not load. Try again.') }}</p>
+        <p><a href="" style="text-decoration: underline">{{ __('Reload') }}</a></p>
+    </div>
     {!! \App\Support\OperatorContent::modernBodyEnd() !!}
     {!! layout_hook(\App\Support\LayoutHook::ModernBodyEnd) !!}
 </body>

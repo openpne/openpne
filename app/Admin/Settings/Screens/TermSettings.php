@@ -9,7 +9,6 @@ use App\Features\AdminOperations\SettingsSnapshot;
 use App\Http\Middleware\SetLocale;
 use App\Models\Member;
 use App\Services\TermService;
-use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -20,8 +19,6 @@ use Illuminate\Support\Str;
 final class TermSettings extends FormScreen
 {
     protected static int $navigationSort = 7;
-
-    protected static Heroicon $navigationIcon = Heroicon::OutlinedTag;
 
     public static function getNavigationLabel(): string
     {

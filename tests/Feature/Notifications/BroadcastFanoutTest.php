@@ -17,6 +17,7 @@ use Illuminate\Notifications\Events\NotificationSent;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class BroadcastFanoutTest extends TestCase
@@ -53,6 +54,24 @@ class BroadcastFanoutTest extends TestCase
         $member->updatePushSubscription('https://push.example/'.$member->getKey(), str_repeat('p', 87), str_repeat('a', 22), 'aes128gcm');
 
         return $member;
+    }
+
+    /** What the framework does when the connection is lost after the rows were stored and before the answer. */
+    public function test_rows_sent_a_second_time_are_stored_once(): void
+    {
+        $member = Member::factory()->create();
+        $id = Str::uuid();
+
+        foreach ([1, 2] as $sent) {
+            Str::createUuidsUsing(fn () => $id);
+            try {
+                $this->fanOut(['database']);
+            } finally {
+                Str::createUuidsNormally();
+            }
+        }
+
+        $this->assertSame([(string) $id], $member->notifications()->pluck('id')->all());
     }
 
     public function test_the_statements_do_not_grow_with_the_audience(): void

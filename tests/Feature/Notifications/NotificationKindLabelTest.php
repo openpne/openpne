@@ -47,6 +47,7 @@ class NotificationKindLabelTest extends TestCase
             'community joined' => ['group_joined', null, 'Alice joined your group.'],
             'join requested' => ['group_join_requested', null, 'Alice asked to join your group.'],
             'admin transfer requested' => ['group_admin_transfer_requested', null, 'Alice asked you to take over a group administration.'],
+            'join approved' => ['group_join_approved', null, 'Your request to join a group was approved.'],
             'sub-admin appointed' => ['group_sub_admin_appointed', null, 'Alice appointed you as a group sub-administrator.'],
             'new diary' => ['diary_posted', null, 'Alice posted a new diary.'],
             'new topic' => ['group_topic_posted', null, 'Alice posted a new topic.'],
@@ -55,6 +56,7 @@ class NotificationKindLabelTest extends TestCase
             'place of a joined event' => ['group_event_arrangements_changed', 'place', 'The place of an event you joined has changed.'],
             'date and place of a joined event' => ['group_event_arrangements_changed', 'date_and_place', 'The date and place of an event you joined have changed.'],
             'talk mention' => ['group_talk_mention', null, 'Alice mentioned you in a group talk message.'],
+            'talk reply' => ['group_talk_mention', 'reply', 'Alice replied to your message in group talk.'],
             'new talk message' => ['group_talk_new_message', null, 'Alice posted in group talk.'],
             'mention' => ['timeline_mentioned', null, 'Alice mentioned you in a timeline post.'],
             'new timeline post' => ['timeline_posted', null, 'Alice posted to the timeline.'],
@@ -82,6 +84,7 @@ class NotificationKindLabelTest extends TestCase
             'community joined' => ['group_joined', null, 'Alice joined Book club.'],
             'join requested' => ['group_join_requested', null, 'Alice asked to join Book club.'],
             'admin transfer requested' => ['group_admin_transfer_requested', null, 'Alice asked you to take over the administration of Book club.'],
+            'join approved' => ['group_join_approved', null, 'Your request to join Book club was approved.'],
             'sub-admin appointed' => ['group_sub_admin_appointed', null, 'Alice appointed you as a sub-administrator of Book club.'],
             'new topic' => ['group_topic_posted', null, 'Alice posted a new topic in Book club.'],
             'new event' => ['group_event_posted', null, 'Alice posted a new event in Book club.'],
@@ -89,6 +92,7 @@ class NotificationKindLabelTest extends TestCase
             'place of a joined event' => ['group_event_arrangements_changed', 'place', 'The place of an event you joined in Book club has changed.'],
             'date and place of a joined event' => ['group_event_arrangements_changed', 'date_and_place', 'The date and place of an event you joined in Book club have changed.'],
             'talk mention' => ['group_talk_mention', null, 'Alice mentioned you in the talk of Book club.'],
+            'talk reply' => ['group_talk_mention', 'reply', 'Alice replied to your message in the talk of Book club.'],
             'new talk message' => ['group_talk_new_message', null, 'Alice posted in the talk of Book club.'],
         ];
     }

@@ -1,13 +1,12 @@
 {{-- Each element is reset with `all: initial` so a skin's or the operator's ordinary rules do not restyle it, which
      also cuts inheritance: font, colour and cursor are passed down by hand. --}}
-@php($adminPanel = \Filament\Facades\Filament::getPanel('admin'))
 @php($viewer = auth('member')->user())
 {{-- Only on a GET page: the controller returns to the page the form is on, which for a page drawn in reply to a POST is
      not the page the administrator saw. --}}
-@if (request()->isMethod('GET') && $viewer?->canAccessPanel($adminPanel) && $viewer->classicAdminBar() === \App\Support\ClassicAdminBar::Shown)
+@if (request()->isMethod('GET') && $viewer?->canAccessAdmin() && $viewer->classicAdminBar() === \App\Support\ClassicAdminBar::Shown)
 <nav id="opAdminBar" aria-label="{{ __('Admin bar') }}">
     <div class="op-admin-bar__inner">
-        <a class="op-admin-bar__link" href="{{ $adminPanel->getUrl() }}">
+        <a class="op-admin-bar__link" href="{{ url('/admin') }}">
             <svg class="op-admin-bar__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>
             <span class="op-admin-bar__label">{{ __('Admin panel') }}</span>
         </a>

@@ -7,6 +7,7 @@ use App\Files\ImageProcessor;
 use App\Files\ImageSpec;
 use App\Files\ImageTransform;
 use App\Models\File;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
@@ -19,7 +20,7 @@ use Illuminate\Support\Facades\Gate;
  */
 class ImageController extends Controller
 {
-    public function show(Request $request, string $format, string $geometry, string $name, string $ext, ImageCache $cache, ImageProcessor $processor): Response
+    public function show(Request $request, string $format, string $geometry, string $name, string $ext, ImageCache $cache, ImageProcessor $processor): Response|RedirectResponse
     {
         // The OpenPNE 3 URL repeats the format in the directory and the extension.
         abort_unless($format === $ext, 404);
@@ -31,7 +32,15 @@ class ImageController extends Controller
         // The format asked for is the file's own or WebP, which every current browser shows
         // (docs/internals/images.md, "A variant may be asked for as WebP").
         $imageFormat = $file->imageFormat();
-        abort_unless($imageFormat !== null && in_array($format, [$imageFormat, 'webp'], true), 404);
+        abort_unless($imageFormat !== null, 404);
+
+        // OpenPNE 3 made any format out of any picture, and its pages asked for JPEG by default.
+        if (! in_array($format, [$imageFormat, 'webp'], true)) {
+            abort_unless(ImageTransform::fromGeometry($geometry) !== null, 404);
+
+            return redirect()->to("/cache/img/{$imageFormat}/{$geometry}/{$name}.{$imageFormat}")
+                ->header('Cache-Control', 'private, max-age=86400');
+        }
 
         $transform = ImageTransform::fromGeometry($geometry);
         abort_unless($transform !== null, 404);

@@ -7,7 +7,7 @@ use App\Upgrade\SourceRef;
 use App\Upgrade\UpgradeStep;
 
 /**
- * OpenPNE 3 `community_category` → OpenPNE 4 `group_categories`, a flat master. OpenPNE 3 stored one
+ * OpenPNE 3 `community_category` → OpenPNE `group_categories`, a flat master. OpenPNE 3 stored one
  * NestedSet tree per big category, whose root (lft=1) is never a selectable category, so the roots are
  * dropped and the tree columns are not carried.
  */
@@ -24,8 +24,8 @@ class GroupCategoryUpgrade extends UpgradeStep
             'name' => Column::source('name'),
             'is_allow_member_group' => Column::source('is_allow_member_community'),
             'sort_order' => Column::expr($this->flatSortOrder(), uses: ['tree_key', 'sort_order', 'id']),
-            'created_at' => Column::source('created_at'),
-            'updated_at' => Column::source('updated_at'),
+            'created_at' => Column::dateOrNull('created_at'),
+            'updated_at' => Column::dateOrNull('updated_at'),
         ];
     }
 

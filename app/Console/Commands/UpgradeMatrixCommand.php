@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Upgrade\InsertSelectCompiler;
 use App\Upgrade\SourceNameRegistry;
+use App\Upgrade\SourceParents;
 use App\Upgrade\StepRegistry;
 use App\Upgrade\Steps\FileUpgrade;
 use Illuminate\Console\Command;
@@ -12,7 +13,7 @@ class UpgradeMatrixCommand extends Command
 {
     protected $signature = 'openpne:upgrade-matrix';
 
-    protected $description = 'Render the OpenPNE 3 → 4 upgrade mapping matrix as Markdown';
+    protected $description = 'Render the OpenPNE 3 upgrade mapping matrix as Markdown';
 
     public function handle(): int
     {
@@ -36,6 +37,11 @@ class UpgradeMatrixCommand extends Command
                 // splits one source table across several targets.
                 $this->line('');
                 $this->line('Filter: `'.$compiler->resolveSourceRefs($step->filter()).'`');
+            }
+
+            foreach (SourceParents::OF[$step->sourceTable()] ?? [] as $column => $parent) {
+                $this->line('');
+                $this->line("Left behind: a row whose `{$column}` names no `{$parent}` row.");
             }
 
             if ($step->pendingTargets() !== []) {
@@ -107,7 +113,7 @@ class UpgradeMatrixCommand extends Command
         $this->registered('community_config');
         $this->line('');
 
-        // notification_mail is stepped, but its name filter only carries the templates OpenPNE 4 sends;
+        // notification_mail is stepped, but its name filter only carries the templates OpenPNE sends;
         // list why each other name is dropped so an excluded template is not an invisible omission.
         $this->line('## `notification_mail` name coverage');
         $this->line('');

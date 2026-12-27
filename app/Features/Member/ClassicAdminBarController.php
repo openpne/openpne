@@ -5,7 +5,6 @@ namespace App\Features\Member;
 use App\Http\Controllers\Controller;
 use App\Support\ClassicAdminBar;
 use App\Support\SameOriginReferer;
-use Filament\Facades\Filament;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
@@ -32,6 +31,6 @@ class ClassicAdminBarController extends Controller
 
     private function authorizeViewer(): void
     {
-        abort_unless($this->viewer()->canAccessPanel(Filament::getPanel('admin')), 403);
+        abort_unless($this->viewer()->canAccessAdmin(), 403);
     }
 }

@@ -18,8 +18,7 @@ const inertia = vi.hoisted(() => ({
 const pages = vi.hoisted(() => ({ load: vi.fn(() => Promise.resolve({})) }));
 vi.mock('@inertiajs/react', () => ({ router: inertia.router }));
 vi.mock('@/lib/page-modules', () => ({
-    pageModules: { '../pages/notifications/index.tsx': pages.load },
-    pagePath: (name: string) => `../pages/${name}.tsx`,
+    fetchAhead: (name: string) => (name === 'notifications/index' ? pages.load() : undefined),
 }));
 
 const primary = { button: 0, metaKey: false, ctrlKey: false, shiftKey: false, altKey: false } as MouseEvent;

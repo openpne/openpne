@@ -77,7 +77,7 @@ class KnownConfigNamesTest extends TestCase
     }
 
     /**
-     * A kind OpenPNE 4 added itself has no source key, so it can neither widen the recognised-name
+     * A kind OpenPNE added itself has no source key, so it can neither widen the recognised-name
      * set (every extra name there is one the preflight stops reporting) nor be a target the step
      * writes.
      */

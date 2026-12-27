@@ -4,11 +4,13 @@ namespace App\Http\Middleware;
 
 use App\Session\GuestFlashLimit;
 use App\Session\MemberSessionLifetime;
+use App\Session\RealmDatabaseSessionHandler;
 use Closure;
 use Illuminate\Contracts\Session\Session;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
 use Illuminate\Session\Middleware\StartSession as FrameworkStartSession;
+use Illuminate\Session\Store;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Date;
@@ -28,8 +30,10 @@ class StartSession extends FrameworkStartSession
 
     private const UNSAVED = 'app.start_session.unsaved';
 
-    /** What a request that stored nothing leaves: the token, and the address Filament gives a session's notifications. */
-    private const IN_EVERY_SESSION = ['_token', '_flash.old', '_flash.new', 'filament.notifications.mailbox'];
+    private const STARTED_WITH = 'app.start_session.started_with';
+
+    /** What a request that stored nothing leaves: the token. */
+    private const IN_EVERY_SESSION = ['_token', '_flash.old', '_flash.new'];
 
     private ?Request $request = null;
 
@@ -42,7 +46,8 @@ class StartSession extends FrameworkStartSession
         $this->request = $request;
 
         try {
-            return parent::handleStatefulRequest($request, $session, function (Request $request) use ($next) {
+            return parent::handleStatefulRequest($request, $session, function (Request $request) use ($session, $next) {
+                $request->attributes->set(self::STARTED_WITH, $session->all());
                 $response = $next($request);
                 $request->attributes->set(self::RESPONSE, $response);
 
@@ -113,8 +118,34 @@ class StartSession extends FrameworkStartSession
         if (! Auth::guard('member')->check()) {
             GuestFlashLimit::apply($request->session());
         }
+        if (self::isBesideThePage($request)) {
+            if ($this->savesOnlyTheTime($request)) {
+                return;
+            }
+            $request->session()->reflash();
+        }
 
         parent::saveSession($request);
+    }
+
+    /**
+     * Where every request stores the session (another driver than `database`, or an encrypted one), a request beside the
+     * page that changed nothing stores what is there by now, for the lifetime alone. Its own copy may hold a flash that
+     * a page has used up meanwhile, or lack one that a form has left.
+     */
+    private function savesOnlyTheTime(Request $request): bool
+    {
+        $session = $request->session();
+        if ($request->isPrecognitive()
+            || ! $session instanceof Store
+            || ($session->getHandler() instanceof RealmDatabaseSessionHandler && ! config('session.encrypt'))
+            || $session->all() != $request->attributes->get(self::STARTED_WITH)) {
+            return false;
+        }
+
+        $stored = $session->getHandler()->read($session->getId());
+
+        return is_string($stored) && $stored !== '' && $session->getHandler()->write($session->getId(), $stored);
     }
 
     /**
@@ -138,6 +169,21 @@ class StartSession extends FrameworkStartSession
         return substr_count($html, 'name="_token"') <= $switches;
     }
 
+    /**
+     * A request a page makes in the background, or for a part of it. What is flashed for the next page (the errors of
+     * a refused form, "Saved") has to outlive it: it may run between the form's answer and the page that answer leads
+     * to (docs/internals/sessions.md, "What is flashed for the next page").
+     */
+    public static function isBesideThePage(Request $request): bool
+    {
+        return ! $request->hasHeader('X-Inertia')
+            && ($request->ajax()
+                || $request->wantsJson()
+                // A picture, where the browser sends no Fetch Metadata, as over plain HTTP.
+                || str_starts_with((string) $request->headers->get('Accept'), 'image/')
+                || ! in_array($request->headers->get('Sec-Fetch-Dest'), [null, 'document', 'empty'], true));
+    }
+
     public static function isPageNavigation(Request $request): bool
     {
         return match ($request->headers->get('Sec-Fetch-Dest')) {
@@ -145,7 +191,7 @@ class StartSession extends FrameworkStartSession
             'document' => true,          // ordinary navigation
             // A client-side visit swaps the page itself, so its URL is where the visitor now is —
             // even though it is an XHR (Inertia's client sends X-Requested-With with X-Inertia).
-            'empty' => $request->hasHeader('X-Inertia') || $request->hasHeader('X-Livewire-Navigate'),
+            'empty' => $request->hasHeader('X-Inertia'),
             default => false,            // image, style, script, font, manifest, iframe, …
         };
     }

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\StoresTimesInUtc;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\MassPrunable;
 use Illuminate\Database\Eloquent\Model;
@@ -19,6 +20,7 @@ use Illuminate\Support\Carbon;
 class AdminRoleInvite extends Model
 {
     use MassPrunable;
+    use StoresTimesInUtc;
 
     /** Kept this long past expiry, so `openpne:admin:list` still shows that the invite lapsed. */
     public const KEPT_EXPIRED_DAYS = 7;

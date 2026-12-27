@@ -14,7 +14,6 @@ use App\Support\OperatorCss;
 use App\Support\SettingGroup;
 use App\Support\SnsSettingKey;
 use App\Support\SurfaceResolver;
-use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -28,8 +27,6 @@ final class DesignSettings extends SettingsScreen
     private const array FOOTERS = [SnsSettingKey::FooterBefore, SnsSettingKey::FooterAfter, SnsSettingKey::FooterBeforeMarkdown, SnsSettingKey::FooterAfterMarkdown];
 
     protected static int $navigationSort = 6;
-
-    protected static Heroicon $navigationIcon = Heroicon::OutlinedPaintBrush;
 
     public static function getNavigationLabel(): string
     {

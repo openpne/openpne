@@ -13,10 +13,10 @@ use App\Models\Group;
 use App\Models\Member;
 use App\Models\MemberProfile;
 use App\Models\Profile;
+use App\Models\Vendor\PersonalAccessToken;
 use App\Support\SnsSettingKey;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
-use Laravel\Sanctum\PersonalAccessToken;
 use Tests\Concerns\RecordsViteEntries;
 use Tests\TestCase;
 
@@ -53,7 +53,9 @@ class AiAccountClassicTest extends TestCase
 
         $this->logInMember($member)->get('/member/config')->assertSee($link, false);
 
+        // The category also says how to connect an AI, while the MCP server is on (ConnectGuideTest).
         $this->setSnsSetting(SnsSettingKey::AiAccountsEnabled, false);
+        $this->setSnsSetting(SnsSettingKey::FeatureMcpEnabled, false);
 
         $this->logInMember($member)->get('/member/config')->assertDontSee($link, false);
         $this->logInMember($member)->get('/member/config?category=ai')

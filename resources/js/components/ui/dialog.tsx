@@ -1,7 +1,10 @@
-import type { ComponentProps } from 'react';
+import { type ComponentProps, type RefObject, useRef } from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
+import { ClosesOnBack } from '@/components/ui/closes-on-back';
 import { Tip } from '@/components/ui/tooltip';
+import { focused, returnFocus } from '@/lib/return-focus';
+import { hasCoarsePointer } from '@/lib/use-coarse-pointer';
 import { cn } from '@/lib/utils';
 
 export const Dialog = DialogPrimitive.Root;
@@ -11,15 +14,38 @@ export const DialogTitle = DialogPrimitive.Title;
 export const DialogDescription = DialogPrimitive.Description;
 
 /**
+ * An `onOpenAutoFocus` for a dialog with more to read than its first field: under a finger, focus in that
+ * field brings the soft keyboard up over the rest, so the dialog itself takes it. The next Tab goes to the
+ * field, and a screen reader still starts inside the dialog.
+ */
+export function focusDialogOnTouch(event: Event) {
+    if (hasCoarsePointer() && event.currentTarget instanceof HTMLElement) {
+        event.preventDefault();
+        event.currentTarget.focus({ preventScroll: true });
+    }
+}
+
+/**
  * Below sm it anchors near the top rather than the vertical center: the soft keyboard shrinks the
  * visual viewport from the bottom and would cover a centered panel. A short window scrolls it.
+ *
+ * Closed, it gives the focus back to what it was opened from, which Radix does only for a `DialogTrigger`.
  */
 export function DialogContent({
     className,
     children,
     closeLabel = 'Close',
+    focusAfter,
+    onOpenAutoFocus,
+    onCloseAutoFocus,
     ...props
-}: ComponentProps<typeof DialogPrimitive.Content> & { closeLabel?: string }) {
+}: ComponentProps<typeof DialogPrimitive.Content> & {
+    closeLabel?: string;
+    /** Where the focus goes when what opened the dialog is gone by then, as a button that its answer replaces is. */
+    focusAfter?: RefObject<HTMLElement | null>;
+}) {
+    const opener = useRef<HTMLElement | null>(null);
+
     return (
         <DialogPrimitive.Portal>
             <DialogPrimitive.Overlay className="fixed inset-screen z-50 bg-black/50 backdrop-blur-sm" />
@@ -28,8 +54,28 @@ export function DialogContent({
                     'fixed left-1/2 top-[calc(6rem+var(--viewport-pan,0px))] z-50 max-h-[calc(100dvh-7rem)] overflow-y-auto w-[calc(100vw-2rem)] max-w-md -translate-x-1/2 rounded-card border border-border bg-background p-4 shadow-xl outline-none sm:top-[calc(50%+var(--viewport-pan,0px))] sm:-translate-y-1/2',
                     className,
                 )}
+                onOpenAutoFocus={(event) => {
+                    opener.current = focused();
+                    onOpenAutoFocus?.(event);
+                }}
+                onCloseAutoFocus={(event) => {
+                    onCloseAutoFocus?.(event);
+                    if (event.defaultPrevented) {
+                        return;
+                    }
+                    if (returnFocus(opener.current)) {
+                        event.preventDefault();
+                    } else if (focusAfter?.current && opener.current?.isConnected === false) {
+                        event.preventDefault();
+                        focusAfter.current.focus();
+                    } else if (returnFocus(focusAfter?.current ?? null)) {
+                        // The opener is unknown, disabled for now or a field: the same place, but without a phone's keyboard.
+                        event.preventDefault();
+                    }
+                }}
                 {...props}
             >
+                <ClosesOnBack />
                 {children}
                 <Tip label={closeLabel}>
                     <DialogPrimitive.Close className="absolute right-3 top-3 rounded-full p-1 text-muted-foreground transition hover:bg-accent">
@@ -91,6 +137,7 @@ export function SheetContent({
                 )}
                 {...props}
             >
+                <ClosesOnBack />
                 {/* First in the DOM as well as top-right on screen: a 48px labelled control that
                     read after the whole nav would put the tab order at odds with the visual one. */}
                 {side === 'right' && (

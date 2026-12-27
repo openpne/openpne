@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { PollData } from './types.ts';
-import { inPlaceOf, pollErrorIn, usableOptions, withVotes } from './votes.ts';
+import { choiceLines, inPlaceOf, isLongChoice, pasteLines, pollErrorIn, usableOptions, withVotes } from './votes.ts';
 
 const poll = (over: Partial<PollData> = {}): PollData => ({
     id: 1, question: 'Which day?', isAsked: false, multiple: false, showsNames: true, closesAt: null, ended: false, voters: 3, canVote: true, needs: null, canManage: false, url: '/polls/1', source: null,
@@ -38,4 +38,15 @@ test('blank and repeated choices are dropped', () => {
 test('a refusal is found whichever part of the poll it names', () => {
     assert.equal(pollErrorIn({ 'poll.options.0': 'twice', body: 'x' }), 'twice');
     assert.equal(pollErrorIn({ body: 'x', pollen: 'y' }), null);
+});
+
+test('pasted lines fill the empty choices after them, and push the written ones on', () => {
+    assert.deepEqual(choiceLines(' Sat \r\n\r\nSun\n'), ['Sat', 'Sun']);
+    assert.deepEqual(pasteLines(['', '', ''], 0, ['a', 'b']), ['a', 'b', '']);
+    assert.deepEqual(pasteLines(['x', '', 'y', ''], 1, ['a', 'b', 'c']), ['x', 'a', 'b', 'c', 'y']);
+});
+
+test('a choice is measured in characters', () => {
+    assert.equal(isLongChoice('🎂'.repeat(60)), false);
+    assert.equal(isLongChoice('a'.repeat(61)), true);
 });

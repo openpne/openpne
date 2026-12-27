@@ -37,7 +37,7 @@ const diary: DiaryDetail = {
     excerpt: 'words',
     body: 'words',
     format: 'plain',
-    bodyHtml: null,
+    bodyHtml: null, bodyParts: null,
     visibility: 'open',
     commentCount: 1,
     hasImages: false,
@@ -47,6 +47,7 @@ const diary: DiaryDetail = {
     linkCard: null, linkCardControl: null, videos: [], poll: null, linkedPoll: null,
     author: { id: 3, name: 'Rin', imageUrl: null, avatarColor: null, isAi: false },
     createdAt: '2026-09-19T10:00:00+09:00',
+    canDelete: false,
     reactions: [{ emoji: '\u{1F44D}', count: 2, mine: false }],
 };
 
@@ -56,7 +57,7 @@ const comment: DiaryComment = {
     body: 'a comment',
     images: [],
     files: [],
-    linkCard: null, linkCardControl: null, videos: [], poll: null, linkedPoll: null,
+    sticker: null, stickerPicture: null, linkCard: null, linkCardControl: null, videos: [], poll: null, linkedPoll: null,
     author: { id: 4, name: 'Aoi', imageUrl: null, avatarColor: null, isAi: false },
     createdAt: '2026-09-19T10:05:00+09:00',
     deletable: false,
@@ -69,7 +70,7 @@ function renderShow(user: { id: number } | null, entry: DiaryDetail = diary) {
     inertia.page = {
         component: 'diary/show',
         url: '/diary/5',
-        props: { enabledFeatures: { polls: true }, diary: entry, thread, older: null, newer: null, auth: { user }, rowActionsHint: user === null ? null : 'shown', reactionVocabulary: offering('\u{1F44D}'), renderGeneration: 'g1', locale: 'en', timezone: 'Asia/Tokyo', imageUpload: { accept: 'image/png', shrink: null } },
+        props: { enabledFeatures: { polls: true }, diary: entry, thread, older: null, newer: null, auth: { user }, rowActionsHint: user === null ? null : 'shown', stickers: null, reactionVocabulary: offering('\u{1F44D}'), renderGeneration: 'g1', locale: 'en', timezone: 'Asia/Tokyo', imageUpload: { accept: 'image/png', shrink: null } },
     };
 
     return renderWithProviders(<DiaryShow />);
@@ -151,8 +152,8 @@ test('the hint stands above the comments until a comment is held, and is written
     expect(screen.queryByText('Press and hold to react and more.')).toBeNull();
 });
 
-test('the owner edits and deletes the entry from the kebab in its header; a reader has no kebab', () => {
-    renderShow({ id: 3 });
+test('the owner edits and deletes the entry from the kebab in its header; a reader can copy its link', () => {
+    renderShow({ id: 3 }, { ...diary, canDelete: true });
     expect(screen.queryByRole('link', { name: 'Edit' })).toBeNull();
     fireEvent.keyDown(screen.getByRole('button', { name: 'More actions' }), { key: 'Enter' });
     expect(screen.getByRole('menuitem', { name: 'Edit' }).getAttribute('href')).toBe('/diary/edit/5');
@@ -160,15 +161,23 @@ test('the owner edits and deletes the entry from the kebab in its header; a read
 
     cleanup();
     renderShow({ id: 9 });
-    expect(screen.queryByRole('button', { name: 'More actions' })).toBeNull();
+    fireEvent.keyDown(screen.getByRole('button', { name: 'More actions' }), { key: 'Enter' });
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Copy link']);
     expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
+});
+
+test('the owner of the AI account that wrote the entry deletes it and does not edit it', () => {
+    renderShow({ id: 9 }, { ...diary, canDelete: true });
+    fireEvent.keyDown(screen.getByRole('button', { name: 'More actions' }), { key: 'Enter' });
+    expect(screen.queryByRole('menuitem', { name: 'Edit' })).toBeNull();
+    expect(screen.getByRole('menuitem', { name: 'Delete' })).toBeTruthy();
 });
 
 test('the kebab\'s delete asks the page\'s own question', async () => {
     const asked = vi.fn();
     window.addEventListener('modern:confirm-request', asked);
     try {
-        renderShow({ id: 3 });
+        renderShow({ id: 3 }, { ...diary, canDelete: true });
         fireEvent.keyDown(screen.getByRole('button', { name: 'More actions' }), { key: 'Enter' });
         fireEvent.click(screen.getByRole('menuitem', { name: 'Delete' }));
         await act(() => new Promise((resolve) => setTimeout(resolve, 0)));

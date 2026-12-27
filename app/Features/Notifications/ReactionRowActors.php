@@ -8,8 +8,8 @@ use App\Features\Block\BlockLookup;
 use App\Features\Reactions\Notifications\ReactedContent;
 use App\Models\Member;
 use App\Models\Reaction;
+use App\Models\Vendor\DatabaseNotification;
 use App\Notifications\Reactions\ReactionReceivedNotification;
-use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 

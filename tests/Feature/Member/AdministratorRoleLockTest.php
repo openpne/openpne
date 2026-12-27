@@ -22,7 +22,6 @@ use App\Notifications\Member\MfaDisabledNotification;
 use App\Support\SnsSettingKey;
 use ArrayObject;
 use Carbon\CarbonInterface;
-use Filament\Facades\Filament;
 use Illuminate\Database\Connection;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\QueryException;
@@ -315,7 +314,6 @@ class AdministratorRoleLockTest extends TestCase
         $this->assertCount(1, $thrown);
         $this->assertTrue($member->fresh()->isAdministrator());
 
-        Filament::setCurrentPanel('admin');
         $this->actingAsAdmin();
         DB::table('sns_settings')->where('key', SnsSettingKey::RegistrationMode->value)->delete();
         $thrown = $this->deadlockOnce('/insert into `sns_settings`/i');

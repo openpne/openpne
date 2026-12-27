@@ -1,3 +1,4 @@
+import { router, usePage } from '@inertiajs/react';
 import { Reply, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { AiChip } from '@/components/ai-chip';
@@ -5,6 +6,7 @@ import { ChatComposer } from '@/components/compose/chat-composer';
 import { MentionTextarea } from '@/components/compose/mention-textarea';
 import { Tip } from '@/components/ui/tooltip';
 import { useT } from '@/lib/i18n';
+import { quotedBody } from '@/lib/quote';
 import { type DraftMention, toPayload, type MentionPayloadRow } from '@/lib/mention-draft';
 import type { PollDraft } from '@/lib/polls/types';
 import type { OfferedStickers } from '@/lib/stickers/layout';
@@ -55,16 +57,15 @@ function ReplyStrip({ replyTo, press, onCancel }: { replyTo: TalkMessage; press?
  */
 export function TalkComposer({
     groupId,
-    groupName,
     replyTo,
     replyPress,
     onCancelReply,
     stickers = null,
     takesPoll = false,
     onSend,
+    onStartOver,
 }: {
     groupId: number;
-    groupName: string;
     replyTo: TalkMessage | null;
     /** Changes with every press on Reply, which brings the caret to the field. */
     replyPress?: number;
@@ -74,8 +75,16 @@ export function TalkComposer({
     takesPoll?: boolean;
     /** `sticker` is the look the body is sent in; without one it is ordinary words. */
     onSend: (body: string, mentions: MentionPayloadRow[], images: File[], sticker?: string, poll?: PollDraft) => Promise<void>;
+    onStartOver?: (from: 'field' | 'stickers') => void;
 }) {
     const t = useT();
+    const [quoted] = useState(quotedBody(usePage().url).replace(/^\n\n/, '\n'));
+    // Out of the address once taken in, so that a reload after sending does not begin it again.
+    useEffect(() => {
+        if (quoted !== '') {
+            router.replace({ url: window.location.pathname, preserveScroll: true, preserveState: true });
+        }
+    }, [quoted]);
     const [mentions, setMentions] = useState<DraftMention[]>([]);
 
     // The mentions leave and come back with the text they stand in (see ChatComposer).
@@ -91,17 +100,19 @@ export function TalkComposer({
 
     return (
         <ChatComposer
+            initialBody={quoted}
             onSend={send}
             onTake={take}
             onSendOffered={(words, sticker) => onSend(words, [], [], sticker)}
             stickers={stickers}
             takesPoll={takesPoll}
             onPutBack={putBack}
+            onStartOver={onStartOver}
             above={replyTo !== null && <ReplyStrip replyTo={replyTo} press={replyPress} onCancel={onCancelReply} />}
             field={(body, setBody) => (
                 <MentionTextarea
                     aria-label={t('Message')}
-                    placeholder={t('Message :name', { name: groupName })}
+                    placeholder={t('Message')}
                     rows={1}
                     autoGrow
                     // The bar stands at the foot of the screen, with nothing under it to open into.

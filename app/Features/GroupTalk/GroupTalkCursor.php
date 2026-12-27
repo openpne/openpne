@@ -32,8 +32,7 @@ final readonly class GroupTalkCursor
         }
 
         try {
-            // Normalized to the site timezone: the query binds a DateTime by its own offset, so a
-            // cursor carrying a different one would slice at the wrong wall-clock instant.
+            // On the site's clock as the times of rows are, so the same position is written one way.
             return new self(CarbonImmutable::parse($at)->setTimezone(date_default_timezone_get()), (int) $id);
         } catch (Throwable) {
             return null;

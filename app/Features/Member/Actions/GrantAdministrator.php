@@ -5,6 +5,7 @@ namespace App\Features\Member\Actions;
 use App\Features\AdminOperations\Actions\RecordAdminOperation;
 use App\Features\AdminOperations\AdminOperationType;
 use App\Features\Member\AdministratorLock;
+use App\Features\PasswordHelp\PasswordHelpers;
 use App\Models\Member;
 use App\Support\SecurityLog;
 use Illuminate\Support\Facades\DB;
@@ -35,6 +36,7 @@ class GrantAdministrator
                 $locked->isAiAccount() => AdministratorRoleResult::AiAccount,
                 $locked->withdrawal_started_at !== null => AdministratorRoleResult::Withdrawing,
                 (bool) $locked->is_login_rejected => AdministratorRoleResult::LoginRejected,
+                PasswordHelpers::hold($locked) !== null => AdministratorRoleResult::PasswordHeld,
                 default => null,
             };
             if ($refusal !== null) {
@@ -48,8 +50,8 @@ class GrantAdministrator
         }, attempts: 3);
 
         if ($result === AdministratorRoleResult::Granted) {
-            SecurityLog::event('admin.granted', ['member_id' => (int) $member->getKey(), 'actor' => $actor === null ? 'cli' : (int) $actor->getKey()]);
             app(RecordAdminOperation::class)(AdminOperationType::AdministratorGranted, $actor, (int) $member->getKey());
+            SecurityLog::event('admin.granted', ['member_id' => (int) $member->getKey(), 'actor' => $actor === null ? 'cli' : (int) $actor->getKey()]);
         }
 
         return $result;

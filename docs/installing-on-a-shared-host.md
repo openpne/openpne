@@ -47,7 +47,7 @@ Make a folder for the site, outside the folders the host already serves where it
 its path for `~/openpne` throughout. Where the host serves the domain from a folder it names and
 offers no other, make it beside that folder, as [the section after this
 step](#where-the-host-fixes-the-document-root) says. `4.0.0-alpha.N` is the release: write its
-version, from [Releases](https://github.com/openpne/openpne/releases), in each line. For the `.zip`,
+version, from the top of [Releases](https://github.com/openpne/openpne/releases) although GitHub marks it as a pre-release, in each line. For the `.zip`,
 write `.zip` for `.tar.gz` and unpack it with `unzip`.
 
 ```
@@ -120,7 +120,8 @@ php artisan openpne:setup
 
 It asks for the language of its questions, then says what the host lacks, if anything, and stops
 there until it is put right. Then it asks for the site's address (`https://` and the domain), the
-site's name, the time zone, the database, mail (later, or the host's SMTP server) and the background
+site's name, the time zone, the database, mail (later, the host's SMTP server, or never:
+[a site that sends no mail](installing.md#a-site-that-sends-no-mail)) and the background
 work: on a shared host, keep the answer it offers, that nothing can be kept running. It writes
 `.env`, with keys for [push notifications](installing.md#8-push-notifications-optional) in it, and
 makes `~/openpne/openpne-data/` beside the site, for the SQLite database and the backups.
@@ -136,9 +137,10 @@ A change there can take tens of minutes to show. Setup can be stopped while you 
 commands, run again, go on from where it stopped. Where it says that a proxy in front adds headers,
 [installing.md](installing.md#5-https-and-a-proxy-in-front) says how to tell whether the site needs
 `TRUSTED_PROXIES`; answering "Later" leaves the site working. Setup then prints a line that backs
-up the database and a line for cron: keep both. Last, it asks for your email address and prints a
-registration link for it. Open the link in a browser and register with that address: you are the
-site's first member and its administrator, and land on the admin panel.
+up the database and a line for cron: keep both. Last, it asks for your email address (a login ID where the site sends no mail) and prints a
+registration link for it. Open the link in a browser and register with it: you are the
+site's first member and its administrator, and land on the admin panel. Where the site sends no mail, your password reset code
+comes first, shown only this once: write it down, then open `/admin`.
 
 ## 4. After setup
 
@@ -146,7 +148,8 @@ site's first member and its administrator, and land on the admin panel.
   or `backup.sql` for MySQL, in place of the last copy. Where the host has cron, run it from there
   once a day as well: `0 4 * * *` in front of the line is 04:00 by the host's clock. A copy on the
   host goes with the host: from time to time, download it and `site/.env`, which holds the key the
-  site encrypts with, to a machine of your own.
+  site encrypts with, to a machine of your own. [Restoring a backup](#restoring-a-backup) says how to put
+  them back.
 - **Cron** is optional: setup's line, registered as it printed it, runs the scheduler every five
   minutes, and [installing.md](installing.md#the-scheduler) says what a site without it does
   differently. Where the control panel takes a cron job's time and its command in separate fields,
@@ -157,11 +160,12 @@ site's first member and its administrator, and land on the admin panel.
   the control panel's file manager or an editor over SSH. Until then the site sends none, and what
   needs it, a forgotten password and an invitation by mail among them, does not work.
 - **Keep the site safe**: go through [the list in installing.md](installing.md#keep-the-site-safe) before
-  the first members come. Requiring two-factor authentication of administrators, a line in `.env`, is
+  the first members come. If an AI helped you over SSH, [take its access away](ai-help-without-members-data.md#installing) before
+  that. Requiring two-factor authentication of administrators, a line in `.env`, is
   there too.
-- **When the site gets slow with many people on it**, `php artisan optimize`, in `~/openpne/site`, makes every
-  page cheaper. Run it again after each edit of `.env` and each update, as
-  [installing.md](installing.md#when-many-people-use-the-site-at-once) says.
+- **Make every page cheaper** with `php artisan optimize`, in `~/openpne/site`. Run it again after each edit of
+  `.env` and each update: the site notices such a change and goes on without it, a little slower
+  ([installing.md](installing.md#when-many-people-use-the-site-at-once)).
 - **`php artisan openpne:check`**, in `~/openpne/site`, says what the site lacks and how to put it
   right. Where `~/openpne` lies inside a folder the host serves at another address, give the address
   that shows `~/openpne`, so that it checks nothing can be read through it:
@@ -170,6 +174,49 @@ site's first member and its administrator, and land on the admin panel.
 Lost the two lines? `php artisan openpne:setup` on an installed site prints them again once its
 check from the web passes. Until someone has registered, it also asks for the address again and
 prints a new link.
+
+## Restoring a backup
+
+For a host that is gone, or a move to another one; going back from a failed update is
+[If a step fails](#if-a-step-fails). It takes the last copy and the site's own `.env`: without the
+`APP_KEY` in it, what the site encrypted cannot be read again.
+
+1. Do steps [1](#1-check-the-php-of-the-command-line) and [2](#2-put-the-release-in-place), with the
+   release the site ran or a later one, not an earlier one.
+2. Upload `.env` into `~/openpne/site`, and the copy into `~/openpne`. In `.env`, change what is
+   different on this host: `DB_DATABASE`, a full path for SQLite, the other `DB_` lines for MySQL or
+   MariaDB, and `APP_URL` if the site gets another address.
+3. Put the copy in place. For SQLite, with the file name at the end of `DB_DATABASE`, which is
+   `database.sqlite` unless setup gave it another:
+
+   ```
+   mkdir -p ~/openpne/openpne-data
+   chmod 700 ~/openpne/openpne-data
+   rm -f ~/openpne/openpne-data/database.sqlite-wal ~/openpne/openpne-data/database.sqlite-shm
+   mv ~/openpne/backup.sqlite ~/openpne/openpne-data/database.sqlite
+   chmod 600 ~/openpne/openpne-data/database.sqlite
+   ```
+
+   For MySQL or MariaDB, into an empty database made in the control panel, with the values of the `DB_`
+   lines (`mariadb` for `mysql` on MariaDB):
+
+   ```
+   mysql -h SERVER -u USER -p DATABASE < ~/openpne/backup.sql
+   rm ~/openpne/backup.sql
+   ```
+
+4. Bring it up to the release, which changes nothing when it is the one the site ran, and run setup. It
+   finds the site there, keeps its settings and goes on to the check from the web:
+
+   ```
+   cd ~/openpne/site
+   chmod 600 .env
+   php artisan migrate --force
+   php artisan openpne:setup
+   ```
+
+   Where `migrate` says `Creating migration table`, the site does not read the copy but an empty database:
+   look at the `DB_` lines before you run setup.
 
 ## Updating
 
@@ -183,11 +230,15 @@ To hand the update to an AI agent, give it the text at the top of
   [What the host needs](#what-the-host-needs). From v4.0.0-alpha.2 that is 8.5 or 8.6: a site on
   8.3 or 8.4 moves to 8.5 first, for the web, on the command line and in the cron jobs, whose lines
   name the PHP by its path. v4.0.0-alpha.1 also runs on 8.5.
-- **Make room**: the update needs space for a second release, a copy of `site/storage` and a copy of
-  the database.
+- **Make room**: the update needs space for a second release (about 130 MB and 19,000 files), a copy of `site/storage` and
+  a copy of the database. Many hosts limit the number of files as well as the space, and the control panel shows both. With
+  none left the site takes no posts, and may not open at all, until something is deleted.
 - **Stop the cron jobs** in the control panel before step 2, the scheduler's and the backup's, so
   that nothing opens the database, and start them again once the site is open. A queue worker of
   your own stops and starts with them.
+
+- **Members can go on reading during the update** where the release the site runs has `php artisan openpne:read-only`:
+  the steps are in [updating.md](updating.md#keeping-the-site-open-for-reading), with the paths of this guide.
 
 `4.0.0-alpha.N` below is the release you are moving to.
 
@@ -208,6 +259,9 @@ the archive with `shasum`, and a `.zip` is unpacked with `unzip`. Then unpack it
 ```
 tar -xzf openpne-4.0.0-alpha.N.tar.gz
 ```
+
+Where it prints an error, delete what it unpacked at once, with `rm -rf openpne-4.0.0-alpha.N`: with no room left, the
+site stops too, and works again as soon as there is.
 
 ### 2. Stop the site and back it up
 
@@ -244,8 +298,11 @@ cd ~/openpne
 cp -a site/.env openpne-4.0.0-alpha.N/.env
 rm -rf openpne-4.0.0-alpha.N/storage
 cp -a site/storage openpne-4.0.0-alpha.N/storage
+rm -rf openpne-4.0.0-alpha.N/storage/app/private/livewire-tmp
 chmod o-rwx openpne-4.0.0-alpha.N/bootstrap/cache
 ```
+
+`livewire-tmp` can hold pictures picked in the admin panel of 4.0.0-alpha.5 and older. Later releases have none.
 
 Where a line prints an error, a full disk for one, stop: [If a step fails](#if-a-step-fails) says
 how to open the site again. A theme or any other file you or the host added to the release comes
@@ -255,7 +312,10 @@ archive that has it, before step 1.
 
 ### 4. Put it in place and open the site
 
+`site-before-4.0.0-alpha.N` must not exist beforehand: `mv` would put the site inside it.
+
 ```
+cd ~/openpne
 mv site site-before-4.0.0-alpha.N
 mv openpne-4.0.0-alpha.N site
 cd site
@@ -263,11 +323,15 @@ php artisan migrate --force
 ```
 
 Where a line prints an error, leave the site down and go to [If a step fails](#if-a-step-fails).
-Otherwise open it:
+Otherwise make every page cheaper, and open it:
 
 ```
+php artisan optimize
 php artisan up
 ```
+
+Where every page answers 500 at first, wait a few minutes before anything else. Some hosts keep PHP code in memory that
+long (`opcache.revalidate_freq`), so parts of the old release still run; it ends by itself.
 
 The web server and cron go on pointing at `site`, which is now the new release. Open the site, and
 run `php artisan openpne:check`, whose first line names the release now in place. Once the site works,
@@ -280,17 +344,23 @@ Leave the site down.
 
 #### Before step 4
 
-Nothing has changed but that: open the site again.
+Nothing has changed but that. Delete the release that was made ready, for the room it takes and to start afresh the next time, and
+open the site again.
 
 ```
+rm -rf ~/openpne/openpne-4.0.0-alpha.N
 cd ~/openpne/site
 php artisan up
 ```
 
 #### From step 4 on
 
-Put the release you came from back in place, and the database as it was. `site-failed-4.0.0-alpha.N`
-must not exist yet: rename one an earlier attempt left. For SQLite, the database is
+Where there is no `~/openpne/site-before-4.0.0-alpha.N`, the site was not moved: open it as
+[before step 4](#before-step-4), and move nothing.
+
+Otherwise put the release you came from back in place, and the database as it was. `site-failed-4.0.0-alpha.N`
+must not exist yet: rename one an earlier attempt left. Where the second `mv` of step 4 was what failed,
+there is no `site` to move: the first `mv` here says so, and the rest goes on. For SQLite, the database is
 `openpne-data/database.sqlite` unless setup gave it another name:
 
 ```
@@ -324,13 +394,26 @@ php artisan up
 
 ## When something goes wrong
 
+To ask an AI, or anyone else, give them the output of `php artisan openpne:report`, which leaves out what members wrote
+([ai-help-without-members-data.md](ai-help-without-members-data.md)). The log and `openpne:check` do not.
+
+What can happen on any server, such as a full disk or mail that does not arrive, is in
+[installing.md](installing.md#when-something-goes-wrong).
+
 - **`Composer detected issues in your platform`**: the command ran on a PHP older than 8.5. Use 8.5 or
   8.6, as [step 1](#1-check-the-php-of-the-command-line) says.
 - **Every page answers 403**: the document root is `site`, not `site/public`, or the web server does
   not follow a [link in its place](#where-the-host-fixes-the-document-root).
+- **Only the front page opens, and the others answer 404**: `site/public/.htaccess` is missing. Some FTP programs leave out files whose
+  name starts with a dot. Copy it from the release archive.
 - **Every page answers 500**: `php artisan openpne:check` says why where it can, and
   `site/storage/logs/` holds the error. A web PHP older than 8.5 is one cause: choose 8.5 or 8.6 in
   the control panel.
+- **Every page answers 404, while `/robots.txt` comes**: the web server does not apply `site/public/.htaccess`.
+  Some servers read it only when they start, and a new site waits for that restart: restart the web server where the
+  control panel can, or ask the host.
+- **Every picture sent is refused**: `openpne:check` says so where PHP has no directory to put an upload in. Set
+  `upload_tmp_dir` in the host's PHP settings.
 - **A command stops with `Killed`**: the host limits how long one may run. Run it again with `nice`
   in front (`nice php artisan openpne:setup`); setup goes on from where it stopped.
 - **Setup says setting up the database failed**: put right the cause it shows first and run it

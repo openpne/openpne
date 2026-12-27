@@ -48,7 +48,7 @@ class MorphAliasTest extends TestCase
         $this->assertSame(GroupTopicComment::class, Relation::getMorphedModel('communityTopicComment'));
     }
 
-    /** OpenPNE-4-native, so it has no legacy alias to keep resolving — only the one it writes. */
+    /** New since OpenPNE 3, so it has no legacy alias to keep resolving — only the one it writes. */
     public function test_a_group_message_writes_the_group_message_alias(): void
     {
         $this->assertSame('groupMessage', (new GroupMessage)->getMorphClass());

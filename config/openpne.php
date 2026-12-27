@@ -8,6 +8,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Zone of the times stored so far
+    |--------------------------------------------------------------------------
+    |
+    | Read by one migration only, which moves the times an older release stored on
+    | the site's clock to UTC (docs/internals/runtime.md, "Site timezone"). Empty
+    | means APP_TIMEZONE, which is right unless APP_TIMEZONE was changed or lost.
+    |
+    */
+
+    'stored_timezone' => env('OPENPNE_STORED_TIMEZONE'),
+
+    /*
+    |--------------------------------------------------------------------------
     | File storage backend
     |--------------------------------------------------------------------------
     |
@@ -118,13 +131,13 @@ return [
     |   classic_only    Classic only, phone clients included; the Modern surface
     |                   and its admin / member settings are hidden.
     |   classic_default Classic and Modern coexist; an undecided viewer (and the
-    |                   root landing) gets Classic — the OpenPNE 3 -> 4 default.
+    |                   root landing) gets Classic — the default after an OpenPNE 3 upgrade.
     |   modern_default  Classic and Modern coexist; an undecided viewer gets Modern.
     |
     | This value is only the ABSENT-ROW fallback: sns_settings is the authoritative
     | store (SnsSettingKey::SurfaceMode), not a competing env tier. A fresh install
-    | has no row and resolves to this — modern_only, since a new OpenPNE 4 site has no
-    | Classic heritage. The OpenPNE 3 -> 4 upgrade instead writes a classic_default row
+    | has no row and resolves to this — modern_only, since a new OpenPNE site has no
+    | Classic heritage. The OpenPNE 3 upgrade instead writes a classic_default row
     | so a migrated site keeps its Classic look. Change a live site under Settings >
     | Basic SNS settings in the admin panel, or with `php artisan openpne:surface-mode`.
     | See docs/internals/feature-modules.md, "Surface selection".
@@ -150,6 +163,10 @@ return [
     | from registration_tokens.created_at against this value.
     |
     */
+
+    // Off, nothing is mailed, and members register and recover without it. Every value that
+    // does not clearly say on is off (App\Support\SiteMail). config/mail.php reads it too.
+    'mail_enabled' => filter_var(env('OPENPNE_MAIL_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
 
     'registration' => [
         // Who may create an account is the admin `registration_mode` setting (App\Support\SnsSettingKey),
@@ -197,7 +214,8 @@ return [
     | requires the CAPTCHA — a soft escalation, never a lockout, so it cannot be
     | weaponised to lock a member out. Complements the per-(email, IP) login rate
     | limiter (FortifyServiceProvider), which a single IP spraying many addresses
-    | slips past. Has no effect when the CAPTCHA is disabled.
+    | slips past. A sign-in takes off the failures for its own account only. Has no
+    | effect when the CAPTCHA is disabled.
     |
     */
 
@@ -222,7 +240,7 @@ return [
     */
 
     'throttle' => [
-        'posting' => (int) env('OPENPNE_THROTTLE_POSTING', 30),
+        'posting' => (int) env('OPENPNE_THROTTLE_POSTING', ThrottleDefaults::POSTING),
         'posting_ip' => (int) env('OPENPNE_THROTTLE_POSTING_IP', 60),
         // The Markdown preview endpoint fires per keystroke-batch, so it is capped looser than a post.
         'preview' => (int) env('OPENPNE_THROTTLE_PREVIEW', 60),
@@ -241,17 +259,17 @@ return [
         'request_repeat' => (int) env('OPENPNE_THROTTLE_REQUEST_REPEAT', 3),
         // A reaction is a tap, and catching up on a room is a run of them, so it is capped looser
         // than a post: it adds no message, and mails and pushes to nobody.
-        'reaction' => (int) env('OPENPNE_THROTTLE_REACTION', 60),
+        'reaction' => (int) env('OPENPNE_THROTTLE_REACTION', ThrottleDefaults::REACTION),
         'reaction_ip' => (int) env('OPENPNE_THROTTLE_REACTION_IP', 120),
         // The reactor list is read whenever a chip's tip has stayed open a moment, so a member reads
         // it more often than they react.
         'reaction_read' => (int) env('OPENPNE_THROTTLE_REACTION_READ', 120),
         'reaction_read_ip' => (int) env('OPENPNE_THROTTLE_REACTION_READ_IP', 240),
         // A search can read a whole table.
-        'search' => (int) env('OPENPNE_THROTTLE_SEARCH', 30),
+        'search' => (int) env('OPENPNE_THROTTLE_SEARCH', ThrottleDefaults::SEARCH),
         'search_ip' => (int) env('OPENPNE_THROTTLE_SEARCH_IP', 60),
         // The MCP endpoint, in two layers that answer different questions: `mcp` is what one token
-        // may spend and `mcp_ip` is what an unauthenticated caller may try, so the per-IP one runs
+        // may spend and `mcp_ip` is how often an address may be refused for its token, so the per-IP one runs
         // ahead of authentication (App\Http\Middleware\ThrottleMcpByIp).
         'mcp' => (int) env('OPENPNE_THROTTLE_MCP', ThrottleDefaults::MCP),
         'mcp_ip' => (int) env('OPENPNE_THROTTLE_MCP_IP', ThrottleDefaults::MCP_IP),
@@ -363,6 +381,23 @@ return [
         // alone permits 5000 x 5000, some 200 MB under GD (docs/internals/security.md, "Decoding an upload").
         'max_image_pixels' => (int) env('OPENPNE_OUTBOUND_MAX_IMAGE_PIXELS', 4_000_000),
         'denied_cidrs' => array_filter(explode(',', (string) env('OPENPNE_OUTBOUND_DENIED_CIDRS', ''))),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Live updates
+    |--------------------------------------------------------------------------
+    |
+    | An open conversation is told at once of something new by a process that runs
+    | beside the site (bin/live-hub.php). 'url' is where PHP reaches that process,
+    | and 'secret' is what the two share, of at least 32 characters. Without both,
+    | the page asks at an interval (docs/internals/live-updates.md).
+    |
+    */
+
+    'live' => [
+        'url' => rtrim((string) env('OPENPNE_LIVE_URL', ''), '/'),
+        'secret' => (string) env('OPENPNE_LIVE_SECRET', ''),
     ],
 
 ];

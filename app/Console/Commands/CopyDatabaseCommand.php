@@ -3,7 +3,9 @@
 namespace App\Console\Commands;
 
 use App\Database\DatabaseServerProbe;
+use App\Database\InstantColumns;
 use App\Database\SQLiteSchemaBuilder;
+use App\Database\TimesToUtc;
 use Illuminate\Console\Command;
 use Illuminate\Console\ConfirmableTrait;
 use Illuminate\Database\Connection;
@@ -34,7 +36,7 @@ class CopyDatabaseCommand extends Command
     private const DRIVERS = ['sqlite', 'mysql', 'mariadb'];
 
     /** Filled by their migration, so a new target holds rows here before anyone used it: the source's replace them. */
-    private const SEEDED = ['site_reactions'];
+    private const SEEDED = ['site_reactions', 'stored_time_conversions'];
 
     protected $signature = 'openpne:copy-database
         {--from= : Source connection (default: the app\'s own)}
@@ -104,7 +106,14 @@ class CopyDatabaseCommand extends Command
         }
 
         if (! Schema::connection($from)->hasTable('migrations')) {
-            $this->error("[{$from}] has no migrations table — it is not an OpenPNE 4 database.");
+            $this->error("[{$from}] has no migrations table — it is not a database this command copies (OpenPNE 3's moves with openpne:upgrade-from-3).");
+
+            return self::FAILURE;
+        }
+
+        $unfinished = new TimesToUtc(DB::connection($from), InstantColumns::TABLES)->unfinished();
+        if ($unfinished !== null) {
+            $this->error("Some of the times in [{$from}] are in UTC and some are not. Finish `php artisan {$unfinished}` there first.");
 
             return self::FAILURE;
         }
@@ -261,7 +270,7 @@ class CopyDatabaseCommand extends Command
         $targetOnly = array_diff($this->tableNames($to), $this->tableNames($from));
 
         if ($sourceOnly !== []) {
-            $this->warn(count($sourceOnly).' table(s) exist only on ['.$from.'] and are no part of the OpenPNE 4 schema — not copied:');
+            $this->warn(count($sourceOnly).' table(s) exist only on ['.$from.'] and are not OpenPNE\'s own (tables of OpenPNE 3 stay after its upgrade) — not copied:');
 
             foreach ($sourceOnly as $table) {
                 $this->line("  {$table}");

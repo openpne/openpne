@@ -1,6 +1,6 @@
 # OpenPNE
 
-[日本語](README.ja.md)
+[日本語](docs/README.ja.md)
 
 OpenPNE is open-source software for running your own social networking site: a place for one
 community — a neighbourhood, a club, a company, a fan base — on a server you control, open to
@@ -14,8 +14,7 @@ anyone or by invitation only.
 
 The people and posts in these pictures are made up ([docs/images](docs/images/README.md)).
 
-This repository is OpenPNE 4, a rewrite on Laravel 13 that succeeds
-[OpenPNE 3](https://github.com/openpne/OpenPNE3).
+It succeeds [OpenPNE 3](https://github.com/openpne/OpenPNE3), rewritten on Laravel 13.
 
 ## Features
 
@@ -78,7 +77,7 @@ MySQL or MariaDB, a web server, and a way to run queued work. The site needs a h
 own, which a subdomain such as `sns.example.com` can be: under a path such as
 `https://example.com/sns/`, the Modern pages do not work. Where a release has an archive, installing from
 it needs neither Composer nor Node.js on the server. A release without one, or a site that will
-carry changes of its own, is installed from its tag, which needs both. Moving from one release to the next is [docs/updating.md](docs/updating.md); an AI agent can do it, on a site that changed the source too ([docs/updating-with-an-agent.md](docs/updating-with-an-agent.md)).
+carry changes of its own, is installed from its tag, which needs both. Moving from one release to the next is [docs/updating.md](docs/updating.md); an AI agent can do it, on a site that changed the source too ([docs/updating-with-an-agent.md](docs/updating-with-an-agent.md)), but one that runs on the server can read members' data too. How to have an AI help with a site without showing it members' data is [docs/ai-help-without-members-data.md](docs/ai-help-without-members-data.md).
 
 On a shared host, a rental server where you sign in over SSH and the host runs the web server,
 [docs/installing-on-a-shared-host.md](docs/installing-on-a-shared-host.md) is the shorter way: a
@@ -90,7 +89,7 @@ compatibility path, and a fix is published as a new release: an earlier alpha is
 ## Upgrading from OpenPNE 3
 
 [docs/upgrading-from-openpne3.md](docs/upgrading-from-openpne3.md) migrates an OpenPNE 3 site's data
-into a fresh OpenPNE 4 install: members and their profiles, diaries, groups (OpenPNE 3's
+into a fresh install: members and their profiles, diaries, groups (OpenPNE 3's
 communities), messages, files, and the site's own settings. It is rehearsed against a dump while the
 old site keeps serving, then repeated as the cutover. The guide says what is not carried.
 

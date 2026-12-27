@@ -12,8 +12,8 @@ use App\Features\AiAccount\Exceptions\AiAccountActionFailure;
 use App\Features\AiAccount\MemberSelector;
 use App\Mcp\McpAbilities;
 use App\Models\Member;
+use App\Models\Vendor\PersonalAccessToken;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Laravel\Sanctum\PersonalAccessToken;
 use Tests\TestCase;
 
 class McpTokenActionsTest extends TestCase
@@ -32,7 +32,7 @@ class McpTokenActionsTest extends TestCase
         $token = ($this->issue())($member);
 
         $this->assertSame(McpAbilities::TOKEN_NAME, $token->accessToken->name);
-        $this->assertSame([McpAbilities::READ, McpAbilities::WRITE], $token->accessToken->abilities);
+        $this->assertSame([McpAbilities::READ, McpAbilities::WRITE, McpAbilities::MEMBER, McpAbilities::MESSAGES], $token->accessToken->abilities);
         $this->assertTrue($token->accessToken->tokenable->is($member));
     }
 
@@ -40,7 +40,7 @@ class McpTokenActionsTest extends TestCase
     {
         $token = ($this->issue())(Member::factory()->create(), readOnly: true);
 
-        $this->assertSame([McpAbilities::READ], $token->accessToken->abilities);
+        $this->assertSame([McpAbilities::READ, McpAbilities::MEMBER, McpAbilities::MESSAGES], $token->accessToken->abilities);
     }
 
     public function test_an_ai_account_gets_a_token_of_its_own(): void

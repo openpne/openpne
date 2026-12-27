@@ -29,10 +29,14 @@ class FontWeightGuardTest extends TestCase
         'components/ui/heading.tsx' => 1,
         // unreadTextClass: the one place unread is expressed.
         'components/unread.tsx' => 1,
+        // speakerName: the one place the name over a message or a comment is expressed.
+        'components/speaker-name.ts' => 1,
     ];
 
     /** @var array<string, int> */
     private const OUT_OF_SCOPE = [
+        // The generated icon's letter, and the name on a notification, as the phone draws them.
+        'admin/components/icon-looks.tsx' => 2,
         'components/brand-mark.tsx' => 1,
         'components/brand-name.tsx' => 1,
         'components/initial-badge.tsx' => 1,
@@ -142,7 +146,7 @@ class FontWeightGuardTest extends TestCase
             }
         }
 
-        $this->assertSame([], $offenders, 'font-weight class in a file with no budget. Weight names a region (use Heading) or marks unread; everything else is 400: '.implode(', ', $offenders));
+        $this->assertSame([], $offenders, 'font-weight class in a file with no budget. Weight names a region (use Heading), marks unread or names a speaker (use speakerName); everything else is 400: '.implode(', ', $offenders));
     }
 
     public function test_no_file_exceeds_its_budget(): void

@@ -25,6 +25,8 @@ use App\Upgrade\Steps\GadgetConfigUpgrade;
 use App\Upgrade\Steps\GadgetUpgrade;
 use App\Upgrade\Steps\GroupUpgrade;
 use App\Upgrade\Steps\MemberNotificationSettingUpgrade;
+use App\Upgrade\Steps\MemberProfileUpgrade;
+use App\Upgrade\Steps\NavigationUpgrade;
 use App\Upgrade\Steps\PluginFeatureUpgrade;
 use App\Upgrade\Steps\SnsSettingUpgrade;
 use App\Upgrade\Steps\TermOverrideUpgrade;
@@ -60,7 +62,7 @@ final class UpgradeRunner
     /** Every row of these names a member, or a post, by an id no foreign key carries; reset() empties them. */
     public const MEMBER_OWNED_TABLES = ['admin_operations', 'oauth_refresh_tokens', 'oauth_access_tokens', 'oauth_auth_codes', 'oauth_device_codes', 'personal_access_tokens', 'notifications', 'push_subscriptions', 'password_reset_tokens', 'polls'];
 
-    public const PENDING_ADMIN_INVITE_MESSAGE = 'OpenPNE 4 table `admin_role_invites` holds an administrator invite (openpne:admin:invite), whose registration, while it is live, would make an administrator of the upgraded site. Restore the schema fresh, or rerun with --force-restart, which empties it first.';
+    public const PENDING_ADMIN_INVITE_MESSAGE = 'the new site\'s table `admin_role_invites` holds an administrator invite (openpne:admin:invite), whose registration, while it is live, would make an administrator of the upgraded site. Restore the schema fresh, or rerun with --force-restart, which empties it first.';
 
     /** The `step_key` of the completion marker, written once on the first full success; not a step either. */
     public const RUN_KEY = 'upgrade_completed';
@@ -69,7 +71,7 @@ final class UpgradeRunner
     public const RESET_KEY = 'reset_running';
 
     /** Ends every refusal to resume. A site completed before the completion marker existed can be refused too, so it names who may restart. */
-    private const RESTART_ADVICE = 'finish it with the build that started it, or, on a site nobody uses yet, start over with --force-restart, which empties the OpenPNE 4 tables. If that run stops on `file` and `file_bin`, start again from a fresh database (docs/upgrading-from-openpne3.md, stages 1 and 2).';
+    private const RESTART_ADVICE = 'finish it with the build that started it, or, on a site nobody uses yet, start over with --force-restart, which empties the new site\'s tables. If that run stops on `file` and `file_bin`, start again from a fresh database (docs/upgrading-from-openpne3.md, stages 1 and 2).';
 
     public const LEGACY_SPLIT_MESSAGE = 'the upgrade state was written before this version recorded the set of steps, and MemberNotificationSettingUpgrade, completed by an older build, copied the direct-message mail settings that this version copies in DirectMessageNewMailSettingUpgrade and DirectMessageNewOnlyFriendsMailSettingUpgrade, so it cannot be resumed — '.self::RESTART_ADVICE;
 
@@ -150,11 +152,13 @@ final class UpgradeRunner
                 $report->error(self::PENDING_ADMIN_INVITE_MESSAGE);
             }
             if ($installed !== []) {
-                $report->abort('the OpenPNE 4 schema is not empty; nothing was migrated.');
+                $report->abort('the new site\'s schema is not empty; nothing was migrated.');
 
                 return false;
             }
         }
+
+        $report->line('Checking the OpenPNE 3 data. Nothing is printed until it is done, which takes minutes on a large site.');
 
         $preflight = new SourcePreflight($this->steps(), SourceSchema::default());
         $source = $preflight->inspect($options->sourcePrefix, $options->sourceDatabase);
@@ -271,7 +275,7 @@ final class UpgradeRunner
             // expressible in an INSERT...SELECT), and this pass converts it before the run can
             // complete — verify-upgrade holds the cutover to zero bare-MD5 rows.
             if ($walked) {
-                $walked = (new PasswordWrap)->run($this->targetTables(), $report);
+                $walked = (new PasswordWrap($options->processes))->run($this->targetTables(), $report);
             }
 
             // Render the template activities after the walk: PHP over serialized parameters, and the
@@ -287,7 +291,7 @@ final class UpgradeRunner
             }
 
             // Reformat the policy bodies after the walk: OpenPNE 3 stored them as raw HTML honouring
-            // newlines, OpenPNE 4 renders them as Markdown, and no INSERT...SELECT can bridge that.
+            // newlines, OpenPNE renders them as Markdown, and no INSERT...SELECT can bridge that.
             if ($walked) {
                 $walked = (new SitePolicyMarkdownTransform)->run($this->targetTables(), $report);
             }
@@ -363,6 +367,7 @@ final class UpgradeRunner
     {
         $from = [$options->sourcePrefix, $options->sourceDatabase];
         $readTables = array_values(array_diff($this->readSourceTables(), $source->absentOptional));
+        (new SourceStatistics)->refresh(...$from, tables: $readTables);
         $migratesFiles = in_array('files', $this->targetTables(), true);
         $reports = [];
 
@@ -372,7 +377,13 @@ final class UpgradeRunner
         if (in_array('mail_template_translations', $this->targetTables(), true)) {
             $reports[] = (new MailTemplatePreflight)->inspect(...$from);
         }
-        $reports[] = new PreflightReport(self::memberReferenceErrors($preflight->inactiveMemberReferences(...$from, absentOptional: $source->absentOptional)), []);
+        $references = $preflight->inactiveMemberReferences(...$from, absentOptional: $source->absentOptional);
+        $reports[] = new PreflightReport(self::memberReferenceErrors($references), array_map(
+            static fn (string $reference, int $rows): Warning => new Warning(SourcePreflight::W_AUTHOR_MISSING, SourcePreflight::authorMissingMessage($reference, $rows), $rows),
+            array_keys($references['authorless']),
+            $references['authorless'],
+        ));
+        $reports[] = (new OrphanRowPreflight)->inspect($this->steps(), ...$from, readTables: $readTables);
         if ($this->readsSourceTable('activity_data')) {
             $reports[] = (new ActivityPreflight)->inspect(...$from);
         }
@@ -401,6 +412,13 @@ final class UpgradeRunner
         }
         if ($this->hasStep(GadgetConfigUpgrade::class)) {
             $reports[] = (new SmartphoneAreaPreflight)->inspect(...$from);
+        }
+        $reports[] = (new LeftPluginPreflight)->inspect(...$from);
+        if ($this->hasStep(MemberProfileUpgrade::class)) {
+            $reports[] = (new ProfileAnswerPreflight)->inspect(...$from);
+        }
+        if ($this->hasStep(NavigationUpgrade::class)) {
+            $reports[] = (new NavigationPreflight)->inspect(...$from);
         }
         $reports[] = (new LoginPreflight)->inspect($this->steps(), ...$from);
         $reports[] = new PreflightReport((new ZeroDatePreflight($this->steps(), SourceSchema::default(), $this->compiler))->inspect(...$from, absentOptional: $source->absentOptional), []);
@@ -541,7 +559,7 @@ final class UpgradeRunner
     {
         // Before the completion: nothing the other rows say holds once their tables are being emptied.
         if (UpgradeState::query()->where('step_key', self::RESET_KEY)->exists()) {
-            return new ResumeVerdict(ResumeVerdict::BLOCKED, 'a --force-restart stopped while it was emptying the OpenPNE 4 tables; run it again with --force-restart');
+            return new ResumeVerdict(ResumeVerdict::BLOCKED, 'a --force-restart stopped while it was emptying the new site\'s tables; run it again with --force-restart');
         }
 
         $completed = UpgradeState::query()->where('step_key', self::RUN_KEY)->first();
@@ -608,7 +626,7 @@ final class UpgradeRunner
         if ($difference !== null) {
             return new ResumeVerdict(
                 ResumeVerdict::BLOCKED,
-                "the upgrade state was written under a different set of steps: {$difference}, so it cannot be resumed — ".self::RESTART_ADVICE,
+                "the upgrade state was written under a different set of steps: {$difference}, so it cannot be resumed — ".self::RESTART_ADVICE.self::zoneAdvice($metadata),
                 trim(explode(' ', $difference)[0], '`'),
             );
         }
@@ -666,6 +684,19 @@ final class UpgradeRunner
         return [new PasswordWrap, new ActivityTemplateTransform, new EmojiTransform, new SitePolicyMarkdownTransform, new OperatorMarkdownTransform, new TalkReadCursorBackfill, new BoardBumpBackfill, new IdSequenceCarryover, new ClassicThemeSelection, new RegistrationModeSelection, new FileBinMigration];
     }
 
+    /**
+     * The steps read OpenPNE 3's times in the site's zone, so another zone makes other steps of them.
+     *
+     * @param  array<string, mixed>  $metadata  what a run left
+     */
+    public static function zoneAdvice(array $metadata): string
+    {
+        $ranIn = $metadata['timezone'] ?? null;
+        $now = config('app.timezone');
+
+        return $ranIn === null || $ranIn === $now ? '' : ". It ran with APP_TIMEZONE={$ranIn}, and .env has {$now} now: put {$ranIn} back first";
+    }
+
     /** Creates the epoch row with this run's manifest when the state is fresh; an existing row is this build's (the verdict said so). */
     private function stampRun(): void
     {
@@ -676,7 +707,7 @@ final class UpgradeRunner
         UpgradeState::create([
             'step_key' => self::EPOCH_KEY,
             'status' => UpgradeState::STATUS_COMPLETED,
-            'metadata' => ['epoch' => self::NAMING_EPOCH, 'manifest' => $this->manifest(), 'release' => ReleaseMarker::sha(), 'stamped_at' => now()->toIso8601String()],
+            'metadata' => ['epoch' => self::NAMING_EPOCH, 'manifest' => $this->manifest(), 'release' => ReleaseMarker::sha(), 'timezone' => config('app.timezone'), 'stamped_at' => now()->toIso8601String()],
             'finished_at' => now(),
         ]);
     }
@@ -699,6 +730,7 @@ final class UpgradeRunner
                 'verified' => $verified,
                 'manifest_hash' => $verified ? $stored->hash() : null,
                 'release' => $verified ? ($marker->metadata['release'] ?? null) : null,
+                'timezone' => $verified ? ($marker->metadata['timezone'] ?? null) : null,
                 'completed_at' => now()->toIso8601String(),
             ],
         ]);
@@ -707,6 +739,9 @@ final class UpgradeRunner
     /** The per-step loop: skip not-runnable / already-completed, else compile + (plan or run) each. */
     private function walk(RunOptions $options, RunReport $report): bool
     {
+        // The default of 1,024 bytes would refuse a long list of choices (MemberProfileUpgrade).
+        DB::statement('SET SESSION group_concat_max_len = 1048576');
+
         foreach ($this->steps() as $step) {
             $key = class_basename($step);
 
@@ -815,6 +850,7 @@ final class UpgradeRunner
         // The front page's past issues name their stories by id alone, and would hold back the upgraded site's stories that take those ids.
         DB::table('home_issue_items')->delete();
         DB::table('home_issues')->delete();
+        DB::table('look_back_omissions')->delete();
         // No cascade runs while the foreign keys are off, and nothing else names these.
         DB::table('poll_options')->delete();
 
@@ -894,7 +930,7 @@ final class UpgradeRunner
 
     public static function installedTargetMessage(string $table): string
     {
-        return "OpenPNE 4 table `{$table}` already holds rows (a new-site install writes them: openpne:install, a registration such as the one openpne:admin:invite leads to, or opening the admin Banner page); the upgrade needs the schema `php artisan migrate` alone creates. Restore it fresh, or rerun with --force-restart, which empties every target table first.";
+        return "the new site's table `{$table}` already holds rows (a new-site install writes them: openpne:install, a registration such as the one openpne:admin:invite leads to, or opening the admin Banner page); the upgrade needs the schema `php artisan migrate` alone creates. Restore it fresh, or rerun with --force-restart, which empties every target table first.";
     }
 
     /** @return list<string> distinct step target tables in reverse run order (FK-safe delete order). */

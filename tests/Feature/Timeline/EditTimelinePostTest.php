@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Timeline;
 
+use App\Features\Timeline\ReplyWindow;
 use App\Jobs\SyncLinkCard;
 use App\Models\LinkCard;
 use App\Models\Member;
@@ -177,8 +178,10 @@ class EditTimelinePostTest extends TestCase
             ->assertSee('"'.$edit.'"', false)->assertSee('"'.route('timeline.edit', $reply).'"', false)->assertDontSee('('.__('Edited').')');
         $this->get($edit)->assertOk()->assertSee('mine');
 
+        $this->get(route('timeline.edit', $reply))->assertSee('href="'.ReplyWindow::address($reply).'"', false);
+        $this->get($edit)->assertOk();
         $this->post(route('timeline.update', $post), ['body' => ''])->assertRedirect($edit)->assertSessionHasErrors('body');
-        $this->post(route('timeline.update', $reply), ['body' => 'mine as well'])->assertRedirect(route('timeline.show', $post));
+        $this->post(route('timeline.update', $reply), ['body' => 'mine as well'])->assertRedirect(ReplyWindow::address($reply));
         $this->assertSame(1, substr_count((string) $this->get(route('timeline.show', $post))->getContent(), __('Saved.')));
 
         $this->actingAs(Member::factory()->create())->get(route('timeline.show', $post))->assertOk()

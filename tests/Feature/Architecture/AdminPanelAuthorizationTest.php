@@ -9,7 +9,9 @@ use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use Tests\TestCase;
 
-/** Nothing names a guard of its own for administrators (docs/internals/administrators.md, "The admin panel"). */
+/**
+ * The administrator gate alone authorizes the panel, so nothing names a guard of its own for administrators (docs/internals/administrators.md, "The admin panel").
+ */
 class AdminPanelAuthorizationTest extends TestCase
 {
     public function test_no_code_names_an_admin_guard(): void

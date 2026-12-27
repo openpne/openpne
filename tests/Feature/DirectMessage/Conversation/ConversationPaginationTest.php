@@ -5,6 +5,7 @@ namespace Tests\Feature\DirectMessage\Conversation;
 use App\Features\DirectMessage\Queries\ConversationMessages;
 use App\Models\Member;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 class ConversationPaginationTest extends ConversationTestCase
 {
@@ -21,6 +22,25 @@ class ConversationPaginationTest extends ConversationTestCase
                 ->where('page.messages.2.body', 'message 2')
                 ->where('page.hasOlder', false)
                 ->where('page.hasNewer', false));
+    }
+
+    public function test_a_time_the_clock_skipped_keeps_the_place_it_was_stored_at(): void
+    {
+        [$viewer, $other] = Member::factory()->count(2)->create();
+        $messages = $this->conversation($viewer, $other, 2);
+        // Clocks in New York went from 02:00 to 03:00 that night: read as a time, 02:30 is 03:30.
+        DB::table('direct_messages')->where('id', $messages[0]->getKey())->update(['created_at' => '2026-03-08 02:30:00']);
+        DB::table('direct_messages')->where('id', $messages[1]->getKey())->update(['created_at' => '2026-03-08 03:10:00']);
+
+        $zone = date_default_timezone_get();
+        date_default_timezone_set('America/New_York');
+        try {
+            $page = $this->actingAs($viewer)->getJson("/messages/{$other->getKey()}/messages")->json();
+        } finally {
+            date_default_timezone_set($zone);
+        }
+
+        $this->assertSame(['message 0', 'message 1'], $this->bodies($page));
     }
 
     public function test_the_first_page_is_capped_and_reports_that_more_remain(): void

@@ -8,7 +8,7 @@ use App\Gadgets\GadgetKind;
 
 /**
  * OpenPNE 3 default/languageSelecterBox, public because guests switch language too. The view is a functional
- * equivalent of OpenPNE 4 locale switching, not a byte-for-byte port of the OpenPNE 3 template.
+ * equivalent of OpenPNE locale switching, not a byte-for-byte port of the OpenPNE 3 template.
  */
 class LanguageSelecterBoxGadget extends GadgetKind
 {

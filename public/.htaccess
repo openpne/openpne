@@ -14,6 +14,17 @@
     RewriteCond %{REQUEST_URI} (.+)/$
     RewriteRule ^ %1 [L,R=301]
 
+    # A script or stylesheet of the build that has a brotli copy beside it, where the rules under "Brotli copies"
+    # hold. LiteSpeed is left out: it compresses by itself, and may pass over those rules and send the copy unlabelled.
+    <IfModule mod_mime.c>
+        <IfModule mod_headers.c>
+            RewriteCond %{SERVER_SOFTWARE} ^Apache
+            RewriteCond %{HTTP:Accept-Encoding} \bbr\b(?!\s*;\s*q=0(?:\.0*)?\s*(?:,|$))
+            RewriteCond %{REQUEST_FILENAME}.br -f
+            RewriteRule ^build/assets/[^/]+\.(?:js|css)$ %{REQUEST_URI}.br [L]
+        </IfModule>
+    </IfModule>
+
     # Send Requests To Front Controller...
     # Directories too, so that Apache never lists one (docs/internals/runtime.md, "Apache .htaccess files").
     RewriteCond %{REQUEST_FILENAME} !-f
@@ -33,6 +44,20 @@
     </IfModule>
 </IfModule>
 
+# Brotli copies: the type comes from the name before .br, whatever the server takes .br for. Vary, as a cache in front may hold both forms.
+<IfModule mod_mime.c>
+    <IfModule mod_headers.c>
+        <FilesMatch "\.(?:js|css)\.br$">
+            AddEncoding br .br
+            RemoveLanguage .br
+            RemoveType .br
+        </FilesMatch>
+        <FilesMatch "\.(?:js|css)(?:\.br)?$">
+            Header merge Vary Accept-Encoding
+        </FilesMatch>
+    </IfModule>
+</IfModule>
+
 <IfModule mod_headers.c>
     <IfModule mod_setenvif.c>
         SetEnvIf Request_URI "/build/assets/[^/]+$" openpne_hashed_asset
@@ -40,4 +65,10 @@
         # not placed yet goes out without the header.
         Header set Cache-Control "public, max-age=31536000, immutable" env=openpne_hashed_asset
     </IfModule>
+</IfModule>
+
+<IfModule mod_headers.c>
+    <FilesMatch "(?<!\.php)$">
+        Header set X-Content-Type-Options "nosniff"
+    </FilesMatch>
 </IfModule>

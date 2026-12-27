@@ -8,8 +8,8 @@
     "require": {
         "php": "^8.5",
         "ext-curl": "*",
+        "ext-intl": "*",
         "altcha-org/altcha": "^2.0",
-        "filament/filament": "^5.6.3",
         "guzzlehttp/guzzle": "^8.1",
         "inertiajs/inertia-laravel": "^3.8",
         "intervention/gif": "^5",
@@ -21,7 +21,7 @@
         "laravel/passkeys": "^0.3.0",
         "laravel/passport": "^13.10",
         "laravel/sanctum": "^4.3",
-        "league/commonmark": "^2.8",
+        "league/commonmark": "^2.11",
         "league/html-to-markdown": "^5.1",
         "masterminds/html5": "^2.10",
         "minishlink/web-push": "^11.0",
@@ -30,7 +30,6 @@
         "twig/twig": "^3.27"
     },
     "replace": {
-        "openspout/openspout": "4.*",
         "phpseclib/phpseclib": "4.*"
     },
     "require-dev": {
@@ -101,12 +100,14 @@
             "@php artisan i18n:check"
         ],
         "install-hooks": [
-            "@php -r \"@unlink('.git/hooks/pre-commit'); symlink('../../tools/git-hooks/pre-commit', '.git/hooks/pre-commit') or exit(1); echo 'Installed .git/hooks/pre-commit -> tools/git-hooks/pre-commit\\n';\""
+            "@php -r \"@unlink('.git/hooks/pre-commit'); symlink('../../bin/pre-commit', '.git/hooks/pre-commit') or exit(1); echo 'Installed .git/hooks/pre-commit -> bin/pre-commit\\n';\""
         ],
         "post-autoload-dump": [
             "Illuminate\\Foundation\\ComposerScripts::postAutoloadDump",
             "@php artisan package:discover --ansi",
-            "@php artisan filament:upgrade"
+            "@php artisan config:clear --ansi",
+            "@php artisan route:clear --ansi",
+            "@php artisan view:clear --ansi"
         ],
         "post-root-package-install": [
             "@php -r \"file_exists('.env') || copy('.env.example', '.env');\""

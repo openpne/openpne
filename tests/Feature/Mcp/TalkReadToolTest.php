@@ -64,6 +64,17 @@ class TalkReadToolTest extends TalkToolsTestCase
         ])->assertOk()->assertSee('line 1')->assertDontSee('line 53');
     }
 
+    public function test_a_page_says_how_many_belong_to_the_group_whoever_has_spoken(): void
+    {
+        $group = $this->group();
+        $this->say($group, $this->memberOf($group), 'which day?');
+        $this->memberOf($group);
+        $this->acting($this->memberOf($group));
+
+        OpenPneServer::tool(ReadTalkMessagesTool::class, ['group_id' => $group->getKey()])
+            ->assertStructuredContent(fn ($json) => $json->where('memberCount', 3)->count('messages', 1)->etc());
+    }
+
     public function test_after_returns_only_what_arrived_since_the_cursor(): void
     {
         $group = $this->group();

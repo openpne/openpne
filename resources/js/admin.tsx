@@ -1,6 +1,7 @@
 import { createInertiaApp, router } from '@inertiajs/react';
 import { createRoot } from 'react-dom/client';
 import { AdminLayout, type AdminPageProps } from '@/admin/admin-layout';
+import { installIconRaster } from '@/admin/draw-icon-raster';
 import BannerImageFormPage from '@/admin/pages/banner-image-form';
 import BannerSettingsPage from '@/admin/pages/banner-settings';
 import BaseSettingsPage from '@/admin/pages/base-settings';
@@ -17,13 +18,16 @@ import ItemsPage from '@/admin/pages/items';
 import LookPage from '@/admin/pages/look';
 import MailTemplateFormPage from '@/admin/pages/mail-template-form';
 import MailTemplatesPage from '@/admin/pages/mail-templates';
+import MemberFieldsPage from '@/admin/pages/member-fields';
 import MembersPage from '@/admin/pages/members';
 import NavigationFormPage from '@/admin/pages/navigation-form';
 import OperationsPage from '@/admin/pages/operations';
 import PostsPage from '@/admin/pages/posts';
 import ProfileFormPage from '@/admin/pages/profile-form';
+import ProposalsPage from '@/admin/pages/proposals';
 import ReactionFormPage from '@/admin/pages/reaction-form';
 import SettingsPage from '@/admin/pages/settings';
+import SiteReportPage from '@/admin/pages/site-report';
 import StickerFormPage from '@/admin/pages/sticker-form';
 import ThemeSettingsPage from '@/admin/pages/theme-settings';
 import { HttpErrorDialog } from '@/components/http-error-dialog';
@@ -34,6 +38,8 @@ import { installDocumentLocale } from '@/lib/document-locale';
 import { installFocusFirstError } from '@/lib/focus-first-error';
 import { installHttpExceptionHandling } from '@/lib/http-exception';
 import { installKeepFocus } from '@/lib/keep-focus';
+import { installSubmitKey } from '@/lib/submit-key';
+import { installRetryImages } from '@/lib/retry-images';
 import { installRevalidateOnRestore } from '@/lib/revalidate-on-restore';
 import { installUnsavedGuard } from '@/lib/unsaved-guard';
 import { installViewportPan } from '@/lib/viewport-pan';
@@ -54,8 +60,11 @@ const pages = {
     'invite-members': InviteMembersPage,
     operations: OperationsPage,
     members: MembersPage,
+    'member-fields': MemberFieldsPage,
     posts: PostsPage,
+    proposals: ProposalsPage,
     settings: SettingsPage,
+    'site-report': SiteReportPage,
     items: ItemsPage,
     'navigation-form': NavigationFormPage,
     'gadget-form': GadgetFormPage,
@@ -81,10 +90,13 @@ void createInertiaApp({
     setup({ el, App, props }) {
         installHttpExceptionHandling();
         installKeepFocus();
+        installRetryImages();
+        installSubmitKey();
         installViewportPan();
         installRevalidateOnRestore(router);
         installDocumentLocale(router);
         installFocusFirstError(router);
+        installIconRaster(router, props.initialPage.props);
         createRoot(el).render(
             <TooltipProvider delayDuration={500} skipDelayDuration={300} disableHoverableContent>
                 <App {...props} />

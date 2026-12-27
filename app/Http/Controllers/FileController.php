@@ -22,8 +22,6 @@ class FileController extends Controller
         // Checked after the policy so a viewer who may no longer see the file is answered 404, never 304.
         $headers = ['Cache-Control' => 'private, max-age=0, must-revalidate'];
 
-        return FileResponse::isRaster($file)
-            ? $responses->inline($request, $file, $headers)
-            : $responses->attachment($request, $file, $headers);
+        return $responses->send($request, $file, $headers);
     }
 }

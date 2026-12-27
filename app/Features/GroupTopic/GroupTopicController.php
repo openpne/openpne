@@ -19,6 +19,7 @@ use App\Features\Notifications\NotificationTarget;
 use App\Features\Reactions\Queries\FriendReactors;
 use App\Features\Reactions\Queries\ReactionAggregates;
 use App\Features\Reactions\ReactionVocabulary;
+use App\Features\Stickers\WordSticker;
 use App\Files\ImageEdit;
 use App\Http\Controllers\Concerns\RespondsWithSurface;
 use App\Http\Controllers\Controller;
@@ -137,6 +138,7 @@ class GroupTopicController extends Controller
                     'topic' => GroupTopicSerializer::detail($found, $viewer, $reactions->of($viewer, $found)),
                     'thread' => GroupTopicSerializer::thread($thread, $viewer, $reactions($viewer, GroupTopicComment::class, $thread->comments->modelKeys())),
                     'canComment' => $canComment,
+                    'stickers' => $canComment ? WordSticker::offeredIn($found->group, $viewer) : null,
                     'joinPending' => ! $canComment && GroupMembership::isPending($found->group, $viewer),
                     'reactionVocabulary' => ReactionVocabulary::offered(),
                     'renderGeneration' => StreamProps::generation(),

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Admin;
 
+use App\Admin\AiProposals\ProposalsScreen;
 use App\Admin\Content\ContentScreen;
 use App\Admin\Dashboard\Dashboard;
 use App\Admin\Files\FileListScreen;
@@ -17,20 +18,18 @@ use App\Admin\Operations\OperationHistoryScreen;
 use App\Admin\Settings\FormScreen;
 use App\Admin\Settings\Screens;
 use App\Admin\System\CacheTools;
-use Filament\Events\ServingFilament;
-use Filament\Facades\Filament;
-use Filament\Navigation\NavigationGroup;
-use Filament\Navigation\NavigationItem;
-use Illuminate\Contracts\Support\Htmlable;
+use App\Admin\System\SiteReportScreen;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 
 /**
- * The admin screens served by Inertia (resources/js/admin.tsx), beside the Filament panel that holds the
- * rest. The panel's sidebar is the one list of screens; both kinds draw it.
+ * The admin screens, an Inertia app of their own (resources/js/admin.tsx), and the sidebar that lists them.
  */
 final class AdminApp
 {
+    /** The sidebar's groups in their order, by translation key (docs/internals/admin-navigation.md). */
+    public const GROUPS = ['Members', 'Content', 'Settings', 'Appearance (Classic)', 'System'];
+
     /** @var list<class-string<Screen>> */
     public const SCREENS = [
         Dashboard::class,
@@ -39,12 +38,14 @@ final class AdminApp
         ContentScreen::class,
         FileListScreen::class,
         GroupListScreen::class,
+        ProposalsScreen::class,
         OperationHistoryScreen::class,
         ...self::ITEMS,
         LookScreen::class,
         ...self::SETTINGS,
         MailTemplateSettings::class,
         CacheTools::class,
+        SiteReportScreen::class,
     ];
 
     /** @var list<class-string<ItemsScreen>> */
@@ -118,63 +119,50 @@ final class AdminApp
             || (! $request->isMethod('GET') && array_any(self::SCREENS, static fn (string $screen): bool => $request->is('admin/'.$screen::slug().'/*')));
     }
 
-    /** @return list<NavigationItem> this app's rows of the panel's sidebar */
-    public static function navigationItems(): array
-    {
-        return array_map(static fn (string $screen): NavigationItem => NavigationItem::make($screen)
-            ->label($screen::getNavigationLabel(...))
-            ->group($screen::getNavigationGroup(...))
-            ->sort($screen::getNavigationSort())
-            ->icon($screen::getNavigationIcon())
-            ->visible($screen::canAccess(...))
-            ->url($screen::getUrl(...)), self::SCREENS);
-    }
-
     /**
-     * The panel's whole sidebar, a package's rows included.
+     * The sidebar: the way back to the site, the screens above the groups, and the groups in their order, a package's own among them.
      *
-     * @return list<array{label: string|null, items: list<array<string, mixed>>}>
+     * @return list<array{label: string|null, items: list<array{label: string, url: string, inApp: bool, badge?: int}>}>
      */
     public static function navigation(): array
     {
-        // As the panel's own middleware does, for the rows registered in bootUsing() and Filament::serving().
-        Filament::setCurrentPanel('admin');
-        Filament::bootCurrentPanel();
-        ServingFilament::dispatch();
+        $screens = collect(self::SCREENS)
+            ->filter(static fn (string $screen): bool => $screen::canAccess())
+            ->sortBy(static fn (string $screen): int => $screen::getNavigationSort())
+            ->groupBy(static fn (string $screen): string => (string) $screen::getNavigationGroup());
+        $added = app(AdminRows::class)->byGroup();
+        $own = array_map(__(...), self::GROUPS);
+        $ahead = array_diff(array_keys(array_filter($added, static fn (array $group): bool => $group['ahead'])), $own);
 
-        return array_values(array_map(static fn (NavigationGroup $group): array => [
-            'label' => self::text($group->getLabel()) ?: null,
-            'items' => self::rows($group->getItems()),
-        ], Filament::getNavigation()));
+        $groups = [['label' => null, 'items' => [['label' => __('Back to the site'), 'url' => url('/'), 'inApp' => false]]]];
+        foreach (array_unique(['', ...$ahead, ...$own, ...array_keys($added)]) as $label) {
+            $groups[] = [
+                'label' => $label === '' ? null : $label,
+                'items' => [...$screens->get($label, collect())->map(self::row(...))->values()->all(), ...($added[$label]['items'] ?? [])],
+            ];
+        }
+
+        return array_values(array_filter($groups, static fn (array $group): bool => $group['items'] !== []));
     }
 
     /**
-     * @param  class-string  $screen  of this app, or a Filament page
+     * @param  class-string<Screen>  $screen
      * @return array{label: string, url: string, inApp: bool}
      */
     public static function link(string $screen): array
     {
-        $url = $screen::getUrl();
-
-        return ['label' => $screen::getNavigationLabel(), 'url' => $url, 'inApp' => self::serves($url)];
+        return ['label' => $screen::getNavigationLabel(), 'url' => $screen::getUrl(), 'inApp' => true];
     }
 
     /**
-     * @param  iterable<NavigationItem>  $items
-     * @return list<array<string, mixed>>
+     * @param  class-string<Screen>  $screen
+     * @return array{label: string, url: string, inApp: bool, badge?: int}
      */
-    private static function rows(iterable $items): array
+    private static function row(string $screen): array
     {
-        return array_values(collect($items)
-            ->filter(static fn (NavigationItem $item): bool => $item->isVisible())
-            ->map(static fn (NavigationItem $item): array => [
-                'label' => self::text($item->getLabel()),
-                'url' => $item->getUrl(),
-                'inApp' => self::serves((string) $item->getUrl()),
-                'newTab' => $item->shouldOpenUrlInNewTab(),
-                'badge' => $item->getBadge(),
-                'children' => self::rows($item->getChildItems()),
-            ])->all());
+        $badge = $screen::badge();
+
+        return [...self::link($screen), ...($badge === 0 ? [] : ['badge' => $badge])];
     }
 
     /** @param  string  $path  what follows /admin */
@@ -192,10 +180,5 @@ final class AdminApp
     private static function bySlug(array $screens): array
     {
         return array_combine(array_map(static fn (string $screen): string => $screen::slug(), $screens), $screens);
-    }
-
-    private static function text(string|Htmlable|null $label): string
-    {
-        return $label instanceof Htmlable ? html_entity_decode(strip_tags($label->toHtml())) : (string) $label;
     }
 }

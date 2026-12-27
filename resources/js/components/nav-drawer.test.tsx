@@ -31,7 +31,14 @@ vi.mock('@inertiajs/react', () => ({
     },
 }));
 
-afterEach(cleanup);
+const installed = vi.hoisted(() => ({ value: false }));
+vi.mock('@/lib/standalone', () => ({ isStandalone: () => installed.value }));
+
+afterEach(() => {
+    cleanup();
+    installed.value = false;
+    delete (navigator as { clipboard?: unknown }).clipboard;
+});
 
 const allOn = Object.fromEntries(
     ['diary', 'directMessage', 'timeline', 'group', 'groupTopic', 'groupEvent', 'groupTalk', 'friend', 'mcp'].map((unit) => [unit, true]),
@@ -150,4 +157,21 @@ test('the browser going back closes the drawer, which the layout keeps mounted',
 
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(inertia.navigate).toHaveLength(0);
+});
+
+test("an installed app, which shows no address bar, copies the page's address from the drawer; a browser is not offered it", () => {
+    const writeText = vi.fn(() => Promise.resolve());
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    arrive();
+    openDrawer();
+    expect(screen.queryByRole('button', { name: "Copy this page's link" })).toBeNull();
+    cleanup();
+
+    installed.value = true;
+    openDrawer();
+    window.history.replaceState(null, '', '/groups/3?page=2');
+    fireEvent.click(screen.getByRole('button', { name: "Copy this page's link" }));
+
+    expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/groups/3?page=2`);
+    window.history.replaceState(null, '', '/');
 });

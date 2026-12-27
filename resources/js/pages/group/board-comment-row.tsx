@@ -1,6 +1,7 @@
 import { Trash2 } from 'lucide-react';
 import { useRef } from 'react';
 import { AiChip } from '@/components/ai-chip';
+import { speakerName } from '@/components/speaker-name';
 import { Avatar } from '@/components/avatar';
 import { FileChips } from '@/components/file-chip';
 import { ImageGrid } from '@/components/image-grid';
@@ -10,6 +11,7 @@ import { Polls } from '@/components/polls/poll';
 import { ICON_BUTTON, ReactionAdd, RowReactionChips, type RowReactions } from '@/components/reactions/reaction-bar';
 import { PRESS_ROW, REVEAL_ROW, RevealBar } from '@/components/row/reveal-bar';
 import { rowSheetOpens } from '@/components/row/row-sheet';
+import { isSticker, SentSticker } from '@/components/stickers/sent-sticker';
 import { Timestamp } from '@/components/timestamp';
 import { yieldingName } from '@/components/ui/surface';
 import { Tip } from '@/components/ui/tooltip';
@@ -26,11 +28,14 @@ export function BoardCommentRow({
     onDelete,
     reactions,
     onOpenActions,
+    highlighted = false,
 }: {
     comment: TopicComment;
     onDelete: (id: number) => void;
     reactions: RowReactions;
     onOpenActions?: (row: HTMLElement) => void;
+    /** The comment the address named, for a moment. */
+    highlighted?: boolean;
 }) {
     const t = useT();
     const row = useRef<HTMLLIElement>(null);
@@ -41,14 +46,14 @@ export function BoardCommentRow({
     });
 
     return (
-        <li ref={row} id={`comment-${comment.id}`} tabIndex={-1} {...press} className={cn(REVEAL_ROW, PRESS_ROW, 'scroll-mt-below-place-3 px-4 py-4 outline-none sm:px-5')}>
+        <li ref={row} id={`comment-${comment.id}`} tabIndex={-1} {...press} className={cn(REVEAL_ROW, PRESS_ROW, 'scroll-mt-below-place-3 px-4 py-4 outline-none transition-colors duration-1000 motion-reduce:transition-none sm:px-5', highlighted && 'bg-tint/8 duration-0')}>
             {((reactions.onToggle !== undefined && reactions.chips.length === 0) || comment.deletable) && (
                 <RevealBar>
                     {/* With chips the add button stands at their end; two of the same name on one row would be one too many. */}
                     {reactions.onToggle !== undefined && reactions.chips.length === 0 && <ReactionAdd chips={reactions.chips} vocabulary={reactions.vocabulary} onPick={reactions.onToggle} />}
                     {comment.deletable && (
                         <Tip label={t('Delete')}>
-                            <button type="button" onClick={() => onDelete(comment.id)} className={cn(ICON_BUTTON, 'hover:bg-destructive/10 hover:text-destructive')}>
+                            <button type="button" onClick={() => onDelete(comment.id)} className={cn(ICON_BUTTON, 'hover:bg-destructive-tint/10 hover:text-destructive')}>
                                 <Trash2 className="size-4" aria-hidden />
                             </button>
                         </Tip>
@@ -60,7 +65,7 @@ export function BoardCommentRow({
                 <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2">
                     <span className={cn(yieldingName, 'flex items-center gap-2')}>
                         {comment.author ? (
-                            <Link href={`/member/${comment.author.id}`} className="truncate text-link hover:underline">
+                            <Link href={`/member/${comment.author.id}`} className={cn(speakerName, 'truncate hover:underline')}>
                                 {comment.author.name}
                             </Link>
                         ) : (
@@ -74,9 +79,13 @@ export function BoardCommentRow({
                     </span>
                 </div>
             </div>
-            <p className="mt-1 whitespace-pre-wrap break-words">
-                <UserText text={comment.body} />
-            </p>
+            {isSticker(comment) ? (
+                <SentSticker of={comment} className="mt-1" />
+            ) : (
+                <p className="mt-1 whitespace-pre-wrap break-words">
+                    <UserText text={comment.body} />
+                </p>
+            )}
             <LinkCard card={comment.linkCard} control={comment.linkCardControl} className="mt-2" />
             <YoutubeVideos videos={comment.videos} className="mt-2" />
             <Polls of={comment} className="mt-2" />

@@ -16,7 +16,7 @@ final class SettledFeed
     public const SETTLE_SECONDS = 15;
 
     /** What a tool that answers page() tells its caller. */
-    public const WAIT = 'New ones come at once, unless one just before them is still being saved or was deleted: then they come after up to about '.self::SETTLE_SECONDS.' seconds, and one that takes longer to save can be missed.';
+    public const WAIT = 'Some you have may come again, a new one may take '.self::SETTLE_SECONDS.' seconds to appear or, rarely, be missed, and edits are not sent.';
 
     /** A margin for a save's wait between its stamp and its id, not a bound (docs/internals/mcp.md, "New comments"). */
     public const LOOKBACK_SECONDS = 60;
@@ -151,7 +151,7 @@ final class SettledFeed
         return $end;
     }
 
-    /** Compared as the stored wall-clock text, so a clock set back lengthens the wait rather than lifting it. */
+    /** Compared with `created_at` as the database holds it, in UTC, so daylight saving moves neither. */
     public static function cutoff(Model $model): string
     {
         return $model->fromDateTime(now()->subSeconds(self::SETTLE_SECONDS));

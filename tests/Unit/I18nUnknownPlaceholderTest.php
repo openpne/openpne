@@ -7,7 +7,6 @@ namespace Tests\Unit;
 use App\Console\Commands\CheckTranslationsCommand as Cmd;
 use App\Services\TermService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class I18nUnknownPlaceholderTest extends TestCase
@@ -16,15 +15,15 @@ class I18nUnknownPlaceholderTest extends TestCase
 
     private const TERMS = ['friend', 'my_friend', 'community', 'diary'];
 
-    /** @param  list<string>  $expected */
-    #[DataProvider('strings')]
-    public function test_a_placeholder_no_term_answers_to_is_named(string $text, array $expected): void
+    public function test_a_placeholder_no_term_answers_to_is_named(): void
     {
-        $this->assertSame($expected, Cmd::unknownPlaceholders($text, self::TERMS));
+        foreach (self::strings() as $case => [$text, $expected]) {
+            $this->assertSame($expected, Cmd::unknownPlaceholders($text, self::TERMS), $case);
+        }
     }
 
     /** @return array<string, array{string, list<string>}> */
-    public static function strings(): array
+    private static function strings(): array
     {
         return [
             'a name that is not a term, among other words' => ['%Group% settings', ['%Group%']],

@@ -64,6 +64,7 @@ class FriendTimelinePageTest extends TestCase
             $before = null;
             do {
                 $page = (new FriendFeed)($this->viewer, $before, $perPage);
+                $this->assertNotEmpty($page->rows, "per page {$perPage}: older posts were promised");
                 $seen = [...$seen, ...$page->rows->modelKeys()];
                 $before = $page->olderCursor();
             } while ($before !== null);

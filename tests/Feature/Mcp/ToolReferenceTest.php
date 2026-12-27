@@ -44,7 +44,7 @@ final class ToolReferenceTest extends McpTestCase
     {
         $example = (string) file_get_contents(base_path('.env.example'));
 
-        foreach (['MCP' => ThrottleDefaults::MCP, 'MCP_IP' => ThrottleDefaults::MCP_IP, 'DIRECT_MESSAGE' => ThrottleDefaults::DIRECT_MESSAGE] as $suffix => $default) {
+        foreach (['MCP' => ThrottleDefaults::MCP, 'MCP_IP' => ThrottleDefaults::MCP_IP, 'DIRECT_MESSAGE' => ThrottleDefaults::DIRECT_MESSAGE, 'POSTING' => ThrottleDefaults::POSTING, 'REACTION' => ThrottleDefaults::REACTION, 'SEARCH' => ThrottleDefaults::SEARCH] as $suffix => $default) {
             $this->assertMatchesRegularExpression('/^# OPENPNE_THROTTLE_'.$suffix.'='.$default.'$/m', $example);
         }
     }

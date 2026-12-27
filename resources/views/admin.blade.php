@@ -1,5 +1,7 @@
 {{-- The admin screens served by Inertia. Nothing an operator or a package adds to the member pages is
-     printed here: no head insert, no layout hook, no brand color. --}}
+     printed here: no head insert, no layout hook, no brand color.
+     The key of the light or dark choice is as the browsers have it, and a package's page may read it (docs/internals/admin-navigation.md). --}}
+@php(\App\Support\ScriptPolicy::open())
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}" data-admin data-theme-color-light="#b45309" data-color-mode-key="filament:theme:mode">
 <head>
@@ -9,7 +11,7 @@
     <meta name="xsrf-cookie" content="{{ \App\Http\Middleware\PreventRequestForgery::cookieName() }}">
     <meta name="theme-color" content="#b45309">
     @include('partials.site-icons')
-    <script>
+    <script {!! \App\Support\ScriptPolicy::attribute() !!}>
         (function () {
             try {
                 var p = localStorage.getItem(document.documentElement.dataset.colorModeKey);
@@ -27,6 +29,5 @@
 </head>
 <body class="min-h-dvh bg-background font-sans text-foreground antialiased">
     @inertia
-    @include('partials.site-icon-raster')
 </body>
 </html>

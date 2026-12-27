@@ -39,6 +39,7 @@ class TimelinePostImageUpgradeSqlTest extends UpgradeSqlTestCase
         $this->seedActivityImage(4, 2, 13); // a reply's image migrates too
         $this->seedActivityImage(5, 3, 14); // a community thread's image lands in talk, not here
 
+        $this->seedReferencedRows();
         DB::statement((new InsertSelectCompiler)->compile(new TimelinePostImageUpgrade));
 
         $this->assertSame(

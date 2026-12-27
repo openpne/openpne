@@ -27,13 +27,13 @@ enum SnsSettingKey: string
     case RegistrationMode = 'registration_mode';
 
     case CaptchaEnabled = 'captcha_enabled';
+    case RegisterWithoutEmail = 'register_without_email';
 
     case AllowWebPublicAge = 'allow_web_public_age';
+    case AdministratorsEditMembers = 'administrators_edit_members';
 
     /** An App\Features\Profile\ProfileVisibilityPolicy value. */
     case ProfileVisibilityPolicy = 'profile_visibility_policy';
-
-    case TimelineAllowWebPublic = 'timeline_allow_web_public';
 
     /** Off refuses new posts and replies; what is already posted stays readable. */
     case TimelinePostingEnabled = 'timeline_posting_enabled';
@@ -130,6 +130,8 @@ enum SnsSettingKey: string
 
     case FeatureGroupTalkEnabled = 'feature_group_talk_enabled';
 
+    case FeatureGroupCalendarEnabled = 'feature_group_calendar_enabled';
+
     /** Upgrades from sns_config `enable_friend_link` through its own step, which writes only a disabled row. */
     case FeatureFriendEnabled = 'feature_friend_enabled';
 
@@ -218,6 +220,12 @@ enum SnsSettingKey: string
     /** The order of the Modern home's blocks, and those left out (App\Features\Home\HomeBlocks). */
     case HomeBlocks = 'home_blocks';
 
+    /** The menu and the bottom tabs of the Modern screens (App\Support\ModernMenu). */
+    case ModernMenu = 'modern_menu';
+
+    /** The colors, corners and text size an AI wrote for the Modern screens (App\Support\SiteLook). */
+    case SiteLook = 'site_look';
+
     /**
      * A GroupTalkNotifyMode value: the web default of the `group_talk_new_message` kind, which a
      * member's own row overrides.
@@ -247,9 +255,9 @@ enum SnsSettingKey: string
         return match ($this) {
             self::SnsName, self::SnsTitle, self::AdminMailAddress => SettingGroup::Base,
             self::SurfaceMode => SettingGroup::Surface,
-            self::RegistrationMode, self::CaptchaEnabled => SettingGroup::Auth,
-            self::AllowWebPublicAge, self::ProfileVisibilityPolicy => SettingGroup::Privacy,
-            self::TimelineAllowWebPublic, self::TimelinePostingEnabled, self::TimelineNewPostMailDefault,
+            self::RegistrationMode, self::CaptchaEnabled, self::RegisterWithoutEmail => SettingGroup::Auth,
+            self::AllowWebPublicAge, self::ProfileVisibilityPolicy, self::AdministratorsEditMembers => SettingGroup::Privacy,
+            self::TimelinePostingEnabled, self::TimelineNewPostMailDefault,
             self::DiaryAutoTimelinePost, self::GroupAutoTimelinePost => SettingGroup::Timeline,
             self::DiaryAllowWebPublic, self::DiarySearchEnabled, self::DiarySearchPeriodEnabled,
             self::DiarySearchPeriodDays, self::DiaryNewPostMailDefault => SettingGroup::Diary,
@@ -262,7 +270,7 @@ enum SnsSettingKey: string
             self::FeatureDiaryEnabled, self::FeatureDirectMessageEnabled, self::FeatureTimelineEnabled,
             self::FeatureGroupEnabled, self::FeatureGroupTopicEnabled, self::FeatureGroupEventEnabled,
             self::FeatureGroupTalkEnabled, self::FeatureFriendEnabled,
-            self::FeatureMcpEnabled, self::FeatureReactionsEnabled, self::FeatureBlockEnabled, self::FeatureStickersEnabled, self::FeaturePollsEnabled, self::FeatureUploadFileEnabled => SettingGroup::Features,
+            self::FeatureMcpEnabled, self::FeatureReactionsEnabled, self::FeatureBlockEnabled, self::FeatureStickersEnabled, self::FeaturePollsEnabled, self::FeatureGroupCalendarEnabled, self::FeatureUploadFileEnabled => SettingGroup::Features,
             self::StickerWords, self::StickerLooks => SettingGroup::Stickers,
             self::LinkCardEnabled, self::YoutubeEmbedEnabled => SettingGroup::LinkCard,
             self::AiAccountsEnabled, self::AiAccountLimit => SettingGroup::Ai,
@@ -270,7 +278,7 @@ enum SnsSettingKey: string
             self::ClassicLogoFile, self::BrandFaviconFile, self::BrandFaviconFallback => SettingGroup::Branding,
             self::LoginMessage => SettingGroup::LoginScreen,
             self::UserAgreement, self::PrivacyPolicy => SettingGroup::SitePolicy,
-            self::ModernHome, self::HomeNotice, self::HomeBlocks => SettingGroup::LandingPage,
+            self::ModernHome, self::HomeNotice, self::HomeBlocks, self::ModernMenu, self::SiteLook => SettingGroup::LandingPage,
             self::GroupTalkNotifyDefault, self::ModernGroupList => SettingGroup::GroupTalk,
             self::GroupTopicCommentReply, self::GroupEventCommentReply => SettingGroup::GroupBoard,
             self::ImageUploadBrowserShrink => SettingGroup::Images,
@@ -301,13 +309,10 @@ enum SnsSettingKey: string
             self::ClassicTheme => null,
             // Written by the host after an upgrade, never copied from a plugin's sns_config row.
             self::MemberCapacity, self::AiAccountCapacity => null,
-            self::RegistrationMode => null,
+            self::RegistrationMode, self::RegisterWithoutEmail => null,
             self::CaptchaEnabled => 'is_use_captcha',
             self::AllowWebPublicAge => 'is_allow_web_public_flag_age',
             self::ProfileVisibilityPolicy => 'is_allow_config_public_flag_profile_page',
-            // OpenPNE 3's op_activity_is_open is an sfConfig (app.yml) value, not an sns_config row, so
-            // there is nothing to copy; upgraded sites fall back to the same off default.
-            self::TimelineAllowWebPublic => null,
             // OpenPNE 3 kept each member's choice and no site-wide one.
             self::TimelineNewPostMailDefault, self::DiaryNewPostMailDefault => null,
             self::TimelinePostingEnabled => 'is_allow_post_activity',
@@ -334,14 +339,14 @@ enum SnsSettingKey: string
             self::FeatureDiaryEnabled, self::FeatureDirectMessageEnabled, self::FeatureTimelineEnabled,
             self::FeatureGroupEnabled, self::FeatureGroupTopicEnabled, self::FeatureGroupEventEnabled,
             self::FeatureGroupTalkEnabled, self::FeatureFriendEnabled,
-            self::FeatureMcpEnabled, self::FeatureReactionsEnabled, self::FeatureBlockEnabled, self::FeatureStickersEnabled, self::FeaturePollsEnabled, self::FeatureUploadFileEnabled => null,
+            self::FeatureMcpEnabled, self::FeatureReactionsEnabled, self::FeatureBlockEnabled, self::FeatureStickersEnabled, self::FeaturePollsEnabled, self::FeatureGroupCalendarEnabled, self::FeatureUploadFileEnabled => null,
             self::StickerWords, self::StickerLooks => null,
-            self::AiAccountsEnabled, self::AiAccountLimit => null,
+            self::AiAccountsEnabled, self::AiAccountLimit, self::AdministratorsEditMembers => null,
             self::BrandColor, self::BrandLogoFile, self::BrandLogoDarkFile, self::BrandLogoWideFile, self::BrandLogoWideDarkFile,
             self::ClassicLogoFile, self::BrandFaviconFile => null,
             // Not a copied value: the upgrade stamps `none` for a migrated site (App\Upgrade\Runner\UpgradeRunner).
             self::BrandFaviconFallback => null,
-            // OpenPNE 4-native: OpenPNE 3 put this kind of copy on the login page through the login
+            // No OpenPNE 3 counterpart: OpenPNE 3 put this kind of copy on the login page through the login
             // gadgets (freeArea), which upgrade as gadgets — there is no sns_config column behind it.
             self::LoginMessage => null,
             // The policy bodies keep the OpenPNE 3 sns_config name verbatim; only their markup is
@@ -349,7 +354,7 @@ enum SnsSettingKey: string
             self::UserAgreement, self::PrivacyPolicy => $this->value,
             self::ModernHome, self::ModernGroupList => null,
             // Filled once by the upgrade from the OpenPNE 3 home's gadgets (HomeNoticeStamp), not from sns_config.
-            self::HomeNotice, self::HomeBlocks => null,
+            self::HomeNotice, self::HomeBlocks, self::ModernMenu, self::SiteLook => null,
             self::GroupTalkNotifyDefault => null,
             self::GroupTopicCommentReply => 'op_community_topic_plugin_community_topic_comment_reply',
             self::GroupEventCommentReply => 'op_community_topic_plugin_community_event_comment_reply',
@@ -452,14 +457,14 @@ enum SnsSettingKey: string
             // No cap until the host sets one.
             self::MemberCapacity, self::AiAccountCapacity => null,
             self::CaptchaEnabled => true,
+            self::RegisterWithoutEmail => false,
             // Off, matching OpenPNE 3's is_allow_web_public_flag_age default — members may not make
             // their age web-public until an admin opts in.
             self::AllowWebPublicAge => false,
+            // Off: what a member entered is theirs until the site says otherwise.
+            self::AdministratorsEditMembers => false,
             // OpenPNE 3's default 1: every profile page members-only, and no member choice, until an admin opens it.
             self::ProfileVisibilityPolicy => ProfileVisibilityPolicy::Members,
-            // Off, matching OpenPNE 3's op_activity_is_open default — posts may not be web-public
-            // until an admin opts in.
-            self::TimelineAllowWebPublic => false,
             // On, as OpenPNE 3 shipped it: the switch offers members an audience rather than publishing anything itself.
             self::DiaryAllowWebPublic => true,
             // On, as OpenPNE 3 shipped them: posting and the search screen are open until an admin closes them.
@@ -481,7 +486,7 @@ enum SnsSettingKey: string
             self::FeatureDiaryEnabled, self::FeatureDirectMessageEnabled, self::FeatureTimelineEnabled,
             self::FeatureGroupEnabled, self::FeatureGroupTopicEnabled, self::FeatureGroupEventEnabled,
             self::FeatureGroupTalkEnabled, self::FeatureFriendEnabled,
-            self::FeatureMcpEnabled, self::FeatureReactionsEnabled, self::FeatureBlockEnabled, self::FeatureStickersEnabled, self::FeaturePollsEnabled => true,
+            self::FeatureMcpEnabled, self::FeatureReactionsEnabled, self::FeatureBlockEnabled, self::FeatureStickersEnabled, self::FeaturePollsEnabled, self::FeatureGroupCalendarEnabled => true,
             self::FeatureUploadFileEnabled => false,
             self::StickerWords => WordSticker::shippedWords(),
             self::StickerLooks => StickerLook::values(),
@@ -498,7 +503,7 @@ enum SnsSettingKey: string
             // What a fresh install has always served; the upgrade stamps the other for its sites.
             self::ModernHome => ModernHome::Issue,
             self::ModernGroupList => ModernGroupList::Talk,
-            self::HomeNotice, self::HomeBlocks => '',
+            self::HomeNotice, self::HomeBlocks, self::ModernMenu, self::SiteLook => '',
             // The quiet end, for the sites that were running before; a new site stores the other
             // (NewSiteSettingsSeeder).
             self::GroupTalkNotifyDefault => GroupTalkNotifyMode::Mentions->value,
@@ -514,17 +519,17 @@ enum SnsSettingKey: string
     {
         // Stored verbatim, no trim: a stylesheet's @charset is only honored at the very start, and a
         // Markdown body may open with an indented code block.
-        if ($this === self::HomeNotice || in_array($this->group(), [SettingGroup::Design, SettingGroup::ModernInsert, SettingGroup::LoginScreen, SettingGroup::SitePolicy], true)) {
+        if (in_array($this, [self::HomeNotice, self::SiteLook], true) || in_array($this->group(), [SettingGroup::Design, SettingGroup::ModernInsert, SettingGroup::LoginScreen, SettingGroup::SitePolicy], true)) {
             return is_string($value) ? $value : (string) $value;
         }
 
         return match ($this) {
-            self::CaptchaEnabled, self::AllowWebPublicAge, self::TimelineAllowWebPublic,
+            self::CaptchaEnabled, self::RegisterWithoutEmail, self::AllowWebPublicAge, self::AdministratorsEditMembers,
             self::DiaryAllowWebPublic, self::GroupTopicCommentReply, self::GroupEventCommentReply,
             self::FeatureDiaryEnabled, self::FeatureDirectMessageEnabled, self::FeatureTimelineEnabled,
             self::FeatureGroupEnabled, self::FeatureGroupTopicEnabled, self::FeatureGroupEventEnabled,
             self::FeatureGroupTalkEnabled, self::FeatureFriendEnabled, self::FeatureMcpEnabled,
-            self::FeatureReactionsEnabled, self::FeatureBlockEnabled, self::FeatureStickersEnabled, self::FeaturePollsEnabled, self::FeatureUploadFileEnabled,
+            self::FeatureReactionsEnabled, self::FeatureBlockEnabled, self::FeatureStickersEnabled, self::FeaturePollsEnabled, self::FeatureGroupCalendarEnabled, self::FeatureUploadFileEnabled,
             self::LinkCardEnabled, self::YoutubeEmbedEnabled, self::TimelinePostingEnabled, self::DiarySearchEnabled, self::DiarySearchPeriodEnabled,
             self::DiaryAutoTimelinePost, self::GroupAutoTimelinePost, self::TimelineNewPostMailDefault, self::DiaryNewPostMailDefault,
             self::AiAccountsEnabled, self::ImageUploadBrowserShrink => (bool) $value,
@@ -548,12 +553,12 @@ enum SnsSettingKey: string
     public function encode(mixed $value): string
     {
         return match ($this) {
-            self::CaptchaEnabled, self::AllowWebPublicAge, self::TimelineAllowWebPublic,
+            self::CaptchaEnabled, self::RegisterWithoutEmail, self::AllowWebPublicAge, self::AdministratorsEditMembers,
             self::DiaryAllowWebPublic, self::GroupTopicCommentReply, self::GroupEventCommentReply,
             self::FeatureDiaryEnabled, self::FeatureDirectMessageEnabled, self::FeatureTimelineEnabled,
             self::FeatureGroupEnabled, self::FeatureGroupTopicEnabled, self::FeatureGroupEventEnabled,
             self::FeatureGroupTalkEnabled, self::FeatureFriendEnabled, self::FeatureMcpEnabled,
-            self::FeatureReactionsEnabled, self::FeatureBlockEnabled, self::FeatureStickersEnabled, self::FeaturePollsEnabled, self::FeatureUploadFileEnabled,
+            self::FeatureReactionsEnabled, self::FeatureBlockEnabled, self::FeatureStickersEnabled, self::FeaturePollsEnabled, self::FeatureGroupCalendarEnabled, self::FeatureUploadFileEnabled,
             self::LinkCardEnabled, self::YoutubeEmbedEnabled, self::TimelinePostingEnabled, self::DiarySearchEnabled, self::DiarySearchPeriodEnabled,
             self::DiaryAutoTimelinePost, self::GroupAutoTimelinePost, self::TimelineNewPostMailDefault, self::DiaryNewPostMailDefault,
             self::AiAccountsEnabled, self::ImageUploadBrowserShrink => $value ? '1' : '0',
@@ -592,9 +597,9 @@ enum SnsSettingKey: string
             self::CaptchaEnabled => $value !== '0',
             // Only an explicit '1' widens exposure; a malformed stored value is corruption, not consent,
             // and an absent row already returned the default above.
-            self::AllowWebPublicAge, self::TimelineAllowWebPublic, self::DiaryAllowWebPublic,
+            self::AllowWebPublicAge, self::DiaryAllowWebPublic,
             // Fail closed, like the other opt-in switches: only an explicit '1' turns it on.
-            self::LinkCardEnabled, self::AiAccountsEnabled, self::FeatureUploadFileEnabled,
+            self::RegisterWithoutEmail, self::LinkCardEnabled, self::AiAccountsEnabled, self::FeatureUploadFileEnabled, self::AdministratorsEditMembers,
             self::GroupTopicCommentReply, self::GroupEventCommentReply => $value === '1',
             // A non-numeric stored value is corruption and reads as the shipped cap; a negative one
             // clamps to 0 rather than inverting the comparison it feeds.
@@ -610,7 +615,7 @@ enum SnsSettingKey: string
             self::FeatureDiaryEnabled, self::FeatureDirectMessageEnabled, self::FeatureTimelineEnabled,
             self::FeatureGroupEnabled, self::FeatureGroupTopicEnabled, self::FeatureGroupEventEnabled,
             self::FeatureGroupTalkEnabled, self::FeatureFriendEnabled,
-            self::FeatureMcpEnabled, self::FeatureReactionsEnabled, self::FeatureBlockEnabled, self::FeatureStickersEnabled, self::FeaturePollsEnabled => $value !== '0',
+            self::FeatureMcpEnabled, self::FeatureReactionsEnabled, self::FeatureBlockEnabled, self::FeatureStickersEnabled, self::FeaturePollsEnabled, self::FeatureGroupCalendarEnabled => $value !== '0',
             // The same direction: the shrink is on unless an operator turned it off.
             self::ImageUploadBrowserShrink => $value !== '0',
             self::TimelineNewPostMailDefault, self::DiaryNewPostMailDefault => $value !== '0',
@@ -636,9 +641,10 @@ enum SnsSettingKey: string
             self::AiAccountLimit => __('AI accounts per member'),
             self::RegistrationMode => __('Registration mode'),
             self::CaptchaEnabled => __('Require CAPTCHA'),
+            self::RegisterWithoutEmail => __('Let people register without an email address'),
             self::AllowWebPublicAge => __('Allow members to make their age public to the web'),
+            self::AdministratorsEditMembers => __('Let administrators edit what members entered'),
             self::ProfileVisibilityPolicy => __('Who can see a member\'s profile page'),
-            self::TimelineAllowWebPublic => __('Allow members to make %activity% posts public to the web'),
             self::TimelinePostingEnabled => __('Allow members to post %activity%'),
             self::TimelineNewPostMailDefault => __('Mail members about new %activity% posts by default'),
             self::DiaryNewPostMailDefault => __('Mail members about new %diaries% by default'),
@@ -659,8 +665,8 @@ enum SnsSettingKey: string
             self::PcHtmlBottom => __('HTML insertion: content bottom'),
             // Chosen by the page's secure_page/insecure_page class (OpenPNE 3 isSecurePage), not the
             // viewer's login state.
-            self::FooterBefore, self::FooterBeforeMarkdown => __('Footer (insecure pages)'),
-            self::FooterAfter, self::FooterAfterMarkdown => __('Footer (secure pages)'),
+            self::FooterBefore, self::FooterBeforeMarkdown => __('Footer (before login, and policy pages)'),
+            self::FooterAfter, self::FooterAfterMarkdown => __('Footer (after login)'),
             self::InsertTop2Markdown => __('Page insert: page top (before content)'),
             self::InsertTopMarkdown => __('Page insert: content top'),
             self::InsertBottom2Markdown => __('Page insert: page bottom'),
@@ -679,10 +685,11 @@ enum SnsSettingKey: string
             self::FeatureBlockEnabled => __('Access block'),
             self::FeatureStickersEnabled => __('Stickers'),
             self::FeaturePollsEnabled => __('Polls'),
+            self::FeatureGroupCalendarEnabled => __('Calendar'),
             self::StickerWords => __('Words offered for a sticker'),
             self::StickerLooks => __('Looks offered for a sticker'),
             self::FeatureUploadFileEnabled => __('File upload'),
-            self::BrandColor => __('Brand color'),
+            self::BrandColor => __('Site color'),
             self::BrandLogoFile => __('Square logo'),
             self::BrandLogoWideFile => __('Wide logo'),
             self::BrandLogoDarkFile, self::BrandLogoWideDarkFile => __('For dark screens (optional)'),
@@ -700,6 +707,8 @@ enum SnsSettingKey: string
             self::ModernGroupList => __('Page a joined %community% opens'),
             self::HomeNotice => __('Home notice'),
             self::HomeBlocks => __('Order of the home page'),
+            self::ModernMenu => __('Menu'),
+            self::SiteLook => __('Look made by an AI'),
             self::ModernHtmlHead => __('End of <head>'),
             self::ModernHtmlBodyEnd => __('Before </body>'),
             self::ClassicTheme => __('Theme'),
@@ -712,8 +721,8 @@ enum SnsSettingKey: string
     {
         return match ($this) {
             self::SnsName, self::AdminMailAddress, self::ModernHome, self::ModernGroupList => true,
-            self::SnsTitle, self::SurfaceMode, self::RegistrationMode, self::CaptchaEnabled, self::AllowWebPublicAge, self::ProfileVisibilityPolicy,
-            self::TimelineAllowWebPublic, self::TimelinePostingEnabled, self::DiaryAllowWebPublic, self::DiarySearchEnabled,
+            self::SnsTitle, self::SurfaceMode, self::RegistrationMode, self::CaptchaEnabled, self::RegisterWithoutEmail, self::AllowWebPublicAge, self::ProfileVisibilityPolicy, self::AdministratorsEditMembers,
+            self::TimelinePostingEnabled, self::DiaryAllowWebPublic, self::DiarySearchEnabled,
             self::DiaryAutoTimelinePost, self::GroupAutoTimelinePost, self::TimelineNewPostMailDefault, self::DiaryNewPostMailDefault,
             self::DiarySearchPeriodEnabled, self::DiarySearchPeriodDays, self::LinkCardEnabled, self::YoutubeEmbedEnabled,
             self::AiAccountsEnabled, self::AiAccountLimit,
@@ -725,10 +734,10 @@ enum SnsSettingKey: string
             self::FeatureDiaryEnabled, self::FeatureDirectMessageEnabled, self::FeatureTimelineEnabled,
             self::FeatureGroupEnabled, self::FeatureGroupTopicEnabled, self::FeatureGroupEventEnabled,
             self::FeatureGroupTalkEnabled, self::FeatureFriendEnabled, self::FeatureMcpEnabled,
-            self::FeatureReactionsEnabled, self::FeatureBlockEnabled, self::FeatureStickersEnabled, self::FeaturePollsEnabled, self::FeatureUploadFileEnabled,
+            self::FeatureReactionsEnabled, self::FeatureBlockEnabled, self::FeatureStickersEnabled, self::FeaturePollsEnabled, self::FeatureGroupCalendarEnabled, self::FeatureUploadFileEnabled,
             self::BrandColor, self::BrandLogoFile, self::BrandLogoDarkFile, self::BrandLogoWideFile, self::BrandLogoWideDarkFile,
             self::ClassicLogoFile, self::BrandFaviconFile, self::BrandFaviconFallback,
-            self::LoginMessage, self::UserAgreement, self::PrivacyPolicy, self::HomeNotice, self::HomeBlocks,
+            self::LoginMessage, self::UserAgreement, self::PrivacyPolicy, self::HomeNotice, self::HomeBlocks, self::ModernMenu, self::SiteLook,
             self::GroupTalkNotifyDefault, self::GroupTopicCommentReply, self::GroupEventCommentReply,
             self::ImageUploadBrowserShrink, self::ClassicTheme, self::StickerWords, self::StickerLooks,
             self::MemberCapacity, self::AiAccountCapacity => false,
@@ -753,7 +762,10 @@ enum SnsSettingKey: string
      */
     public function maxBytes(): int
     {
-        if (in_array($this, [self::HomeNotice, self::HomeBlocks], true)) {
+        if ($this === self::SiteLook) {
+            return SiteLook::MAX_BYTES;
+        }
+        if (in_array($this, [self::HomeNotice, self::HomeBlocks, self::ModernMenu], true)) {
             return 65535;
         }
 

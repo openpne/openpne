@@ -7,7 +7,7 @@
          (enumeration-safe). --}}
     <x-classic.parts id="requestSuccess" name="box" :title="__('Register')">
         <div class="body">
-            <p>{{ __('We sent you a registration link.') }}</p>
+            <p>{{ $email === null ? __('We sent you a registration link.') : __('We sent a registration link to :email.', ['email' => $email]) }}</p>
             <p>{{ __('Open the link in the mail to begin your registration.') }}</p>
             {{-- Enumeration-safe hint: the screen is identical for a brand-new and an already-registered
                  address, but a registered one is silently not mailed, so point that user somewhere useful. --}}

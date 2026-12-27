@@ -3,13 +3,13 @@
 namespace Tests\Feature\Auth;
 
 use App\Models\Member;
+use App\Models\Vendor\Passkey;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Exceptions;
 use Laravel\Fortify\Actions\EnableTwoFactorAuthentication;
 use Laravel\Passkeys\Actions\GenerateRegistrationOptions;
 use Laravel\Passkeys\Actions\StorePasskey;
-use Laravel\Passkeys\Passkey;
 use Laravel\Passkeys\Support\WebAuthn;
 use ParagonIE\ConstantTime\Base64UrlSafe;
 use Tests\Concerns\CapturesSecurityLog;

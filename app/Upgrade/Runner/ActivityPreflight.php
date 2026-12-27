@@ -134,19 +134,19 @@ final class ActivityPreflight
     /** @param  list<int>  $ids */
     public static function unknownPublicFlagMessage(int $rows, array $ids): string
     {
-        return "source `activity_data` has {$rows} thread-starting row(s) whose public_flag is not 0..3 (e.g. ids ".self::list($ids).') — no OpenPNE 4 audience answers to it, and the timeline step would fail on the row mid-run. Set the flag in the source, then re-run.';
+        return "source `activity_data` has {$rows} thread-starting row(s) whose public_flag is not 0..3 (e.g. ids ".self::list($ids).') — no OpenPNE audience answers to it, and the timeline step would fail on the row mid-run. Set the flag in the source, then re-run.';
     }
 
     /** @param  list<int>  $ids */
     public static function tooManyImagesMessage(int $activities, array $ids): string
     {
-        return 'source `activity_image` attaches more than '.self::MAX_IMAGES." files to {$activities} activity(ies) (e.g. ids ".self::list($ids).') — the OpenPNE 4 slot column holds 255, so the image step would fail mid-run. Remove the surplus rows in the source, then re-run.';
+        return 'source `activity_image` attaches more than '.self::MAX_IMAGES." files to {$activities} activity(ies) (e.g. ids ".self::list($ids).') — the OpenPNE slot column holds 255, so the image step would fail mid-run. Remove the surplus rows in the source, then re-run.';
     }
 
     /** @param  list<int>  $ids */
     public static function deepReplyMessage(int $rows, array $ids): string
     {
-        return "source `activity_data` has {$rows} reply(ies) answering another reply (e.g. ids ".self::list($ids).') — OpenPNE 4 threads are flat, so each is attached to its thread root instead (the OpenPNE 3 timeline showed it under the root too).';
+        return "source `activity_data` has {$rows} reply(ies) answering another reply (e.g. ids ".self::list($ids).') — OpenPNE threads are flat, so each is attached to its thread root instead (the OpenPNE 3 timeline showed it under the root too).';
     }
 
     /** @param  list<int>  $ids */
@@ -164,13 +164,13 @@ final class ActivityPreflight
     /** @param  list<int>  $ids */
     public static function otherScopeMessage(string $foreignTable, int $threads, array $ids): string
     {
-        return "source `activity_data` has {$threads} thread(s) scoped to `{$foreignTable}` (e.g. ids ".self::list($ids).') — OpenPNE 4 lands only unscoped threads (the timeline) and community threads (group talk), so these and their replies are not migrated.';
+        return "source `activity_data` has {$threads} thread(s) scoped to `{$foreignTable}` (e.g. ids ".self::list($ids).') — OpenPNE lands only unscoped threads (the timeline) and community threads (group talk), so these and their replies are not migrated.';
     }
 
     /** @param  list<int>  $ids */
     public static function orphanGroupThreadMessage(int $threads, array $ids): string
     {
-        return "source `activity_data` has {$threads} community thread(s) whose community no longer exists (e.g. ids ".self::list($ids).') — not migrated, with their replies and images: OpenPNE 4 deletes a talk with its group, and OpenPNE 3 showed these to nobody.';
+        return "source `activity_data` has {$threads} community thread(s) whose community no longer exists (e.g. ids ".self::list($ids).') — not migrated, with their replies and images: OpenPNE deletes a talk with its group, and OpenPNE 3 showed these to nobody.';
     }
 
     /** @param  list<int>  $ids */
@@ -188,7 +188,7 @@ final class ActivityPreflight
     /** @param  list<int>  $ids */
     public static function uriOnlyImageMessage(int $rows, array $ids): string
     {
-        return "source `activity_image` has {$rows} row(s) holding only a URL, no file (e.g. ids ".self::list($ids).') — OpenPNE 4 keeps an image as a file, so these are not migrated.';
+        return "source `activity_image` has {$rows} row(s) holding only a URL, no file (e.g. ids ".self::list($ids).') — OpenPNE keeps an image as a file, so these are not migrated.';
     }
 
     public static function templateWarning(string $template, string $landing, int $rows): Warning
@@ -208,8 +208,8 @@ final class ActivityPreflight
 
         return match (true) {
             $landing === 'none' => "source `activity_data` has {$rows} `{$template}` template row(s) in threads that are not migrated.",
-            $known => "source `activity_data` has {$rows} `{$template}` template row(s) landing in {$landing}: rendered into the OpenPNE 4 wording with a link after the walk.",
-            default => "source `activity_data` has {$rows} `{$template}` template row(s) landing in {$landing} — OpenPNE 4 knows no such template, so the stored body is kept as it is.",
+            $known => "source `activity_data` has {$rows} `{$template}` template row(s) landing in {$landing}: rendered into the OpenPNE wording with a link after the walk.",
+            default => "source `activity_data` has {$rows} `{$template}` template row(s) landing in {$landing} — OpenPNE knows no such template, so the stored body is kept as it is.",
         };
     }
 

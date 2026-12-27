@@ -4,20 +4,14 @@ declare(strict_types=1);
 
 namespace App\Admin;
 
-use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Str;
 
 /**
  * A screen of the admin app: its place in the sidebar and its address. {@see AdminApp::SCREENS} lists them.
- *
- * The methods have the names of a Filament page's, so either kind can stand in the same list, link or
- * test while the panel holds both.
  */
 abstract class Screen
 {
     protected static int $navigationSort;
-
-    protected static Heroicon $navigationIcon;
 
     /** The title of the page as well. */
     abstract public static function getNavigationLabel(): string;
@@ -41,15 +35,16 @@ abstract class Screen
         return static::$navigationSort;
     }
 
-    final public static function getNavigationIcon(): Heroicon
-    {
-        return static::$navigationIcon;
-    }
-
     /** One that does not open is refused by its address as well as left out of the sidebar. */
     public static function canAccess(): bool
     {
         return true;
+    }
+
+    /** How many things wait here for an administrator, beside the row in the sidebar. */
+    public static function badge(): int
+    {
+        return 0;
     }
 
     /** Whether the address under /admin, without the slash before it, is this screen or one of its pages. */
@@ -64,7 +59,7 @@ abstract class Screen
         return null;
     }
 
-    /** @return list<class-string> screens to link to from the head of this one, of this app or Filament's */
+    /** @return list<class-string<Screen>> screens to link to from the head of this one */
     public function links(): array
     {
         return [];

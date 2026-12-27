@@ -9,7 +9,6 @@ use App\Auth\Reauth\RequiresReauth;
 use App\Features\Auth\AdminEntryController;
 use App\Http\Requests\Member\ReauthConfirmRequest;
 use App\Models\Member;
-use Filament\Facades\Filament;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\ValidationException;
 
@@ -23,7 +22,7 @@ class AdminEntryRequest extends FormRequest
     {
         $member = $this->user();
 
-        return $member instanceof Member && $member->canAccessPanel(Filament::getPanel('admin'));
+        return $member instanceof Member && $member->canAccessAdmin();
     }
 
     public function reauthPurpose(): ReauthPurpose

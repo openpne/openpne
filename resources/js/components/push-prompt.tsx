@@ -57,7 +57,7 @@ export function PushPrompt() {
     };
 
     return (
-        <div className="flex items-start gap-3 rounded-md border border-primary/30 border-l-4 border-l-primary bg-primary/10 px-4 py-3 text-sm text-foreground">
+        <div className="flex items-start gap-3 rounded-md border border-primary/30 bg-primary/10 px-4 py-3 text-sm text-foreground">
             <div className="min-w-0 flex-1 space-y-2">
                 <p>{t('Turn on push notifications to know when something new arrives, even when this site is closed.')}</p>
                 {iosGuidance ? (

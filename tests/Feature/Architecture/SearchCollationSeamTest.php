@@ -25,6 +25,10 @@ class SearchCollationSeamTest extends TestCase
         'app/Console/Commands/ImageCacheCommand.php' => [
             "'like'" => 'a constant prefix of a MIME type, never member input',
         ],
+        'app/Console/Commands/BackfillTimelineHashtagsCommand.php' => [
+            'whereLike' => 'a constant mark, never member input',
+            'orWhereLike' => 'a constant mark, never member input',
+        ],
         'app/Admin/Files/FileList.php' => [
             "'like'" => 'a constant prefix of a MIME type, never member input',
             "'not like'" => 'a constant prefix of a MIME type, never member input',
@@ -47,10 +51,17 @@ class SearchCollationSeamTest extends TestCase
             " LIKE 'op_preset_%')))" => 'reads an OpenPNE 3 table, which keeps its own collation',
             "NOT LIKE 'op_preset_%')" => 'reads an OpenPNE 3 table, which keeps its own collation',
             "LIKE \\'op_preset_%%\\'" => 'reads an OpenPNE 3 table, which keeps its own collation',
+            " NOT LIKE 'op_preset_%'\"" => 'reads an OpenPNE 3 table, which keeps its own collation',
         ],
         'app/Upgrade/Steps/NavigationUpgrade.php' => [
             "`uri` LIKE '/%'" => 'reads an OpenPNE 3 table, which keeps its own collation',
             "`uri` LIKE '@%'" => 'reads an OpenPNE 3 table, which keeps its own collation',
+            "`uri` NOT LIKE '%?%'" => 'reads an OpenPNE 3 table, which keeps its own collation',
+            " LIKE '%:id%' THEN REPLACE(" => 'a constant address of this step',
+            " LIKE '%?%' THEN '&'" => 'a constant address of this step',
+        ],
+        'app/Upgrade/Runner/ProfileAnswerPreflight.php' => [
+            "`p`.`name` not like 'op_preset_%'" => 'reads an OpenPNE 3 table, which keeps its own collation',
         ],
         'app/Upgrade/Runner/ClassicThemeSelection.php' => [
             '`name` like ?' => 'reads an OpenPNE 3 table, which keeps its own collation',
@@ -96,12 +107,6 @@ class SearchCollationSeamTest extends TestCase
         ],
     ];
 
-    /** @var array<string, array<string, string>> file => the call or component => why Filament may search there by itself */
-    private const FILAMENT_ALLOWED = [];
-
-    /** Components that search the database with SQL of Filament's own and take no query. */
-    private const FILAMENT_SEARCHERS = ['MorphToSelect', 'AttachAction', 'AssociateAction', 'SelectColumn', 'TextConstraint', 'RelationshipConstraint', 'IsRelatedToOperator'];
-
     /** Laravel's own LIKE helpers, which compare through the column's collation. */
     private const LIKE_METHODS = ['wherelike', 'orwherelike', 'wherenotlike', 'orwherenotlike'];
 
@@ -129,29 +134,6 @@ class SearchCollationSeamTest extends TestCase
                     $covered = count(array_filter($texts, fn (string $text): bool => str_contains($text, $piece)));
                     $this->assertTrue($once ? $covered === 1 : $covered > 0, "{$path}: {$piece} names {$covered} literals; drop it if none is left, lengthen it if it names more");
                 }
-            }
-        }
-    }
-
-    /** Filament's own search SQL compares through the column's collation, or lowers the term in PHP and the column in SQL, which disagree for some letters. */
-    public function test_no_filament_search_builds_its_own_sql(): void
-    {
-        $offending = [];
-        $used = [];
-        foreach ($this->sources() as $path => $tokens) {
-            foreach (self::filamentSearches($tokens) as [$line, $name]) {
-                if (isset(self::FILAMENT_ALLOWED[$path][$name])) {
-                    $used[$path][$name] = ($used[$path][$name] ?? 0) + 1;
-                } else {
-                    $offending[] = "{$path}:{$line} {$name}";
-                }
-            }
-        }
-
-        $this->assertSame([], $offending, 'search through searchable(query: CollatedSearch::on(...)), or list the search with its reason');
-        foreach (self::FILAMENT_ALLOWED as $path => $names) {
-            foreach (array_keys($names) as $name) {
-                $this->assertSame(1, $used[$path][$name] ?? 0, "{$path}: {$name} should name one search; drop it if none is left");
             }
         }
     }
@@ -185,61 +167,6 @@ class SearchCollationSeamTest extends TestCase
                 yield [$line, $text];
             }
         }
-    }
-
-    /**
-     * @param  array<int, mixed>  $tokens
-     * @return iterable<array{int, string}> line and name of a searchable() call without query:, or of a component that searches by itself
-     */
-    private static function filamentSearches(array $tokens): iterable
-    {
-        foreach ($tokens as $i => $token) {
-            if (! is_array($token) || ! in_array($token[0], [T_STRING, T_NAME_QUALIFIED, T_NAME_FULLY_QUALIFIED], true)) {
-                continue;
-            }
-            $name = class_basename($token[1]);
-            if (in_array($name, self::FILAMENT_SEARCHERS, true)) {
-                yield [$token[2], $name];
-            }
-            $open = self::nextMeaningful($tokens, $i);
-            if (strcasecmp($token[1], 'searchable') === 0 && $open !== null && $tokens[$open] === '(' && ! self::passesQuery($tokens, $open)) {
-                yield [$token[2], 'searchable'];
-            }
-        }
-    }
-
-    /** @param  array<int, mixed>  $tokens */
-    private static function passesQuery(array $tokens, int $open): bool
-    {
-        $depth = 0;
-        for ($j = $open, $n = count($tokens); $j < $n; $j++) {
-            $depth += match ($tokens[$j]) {
-                '(', '[' => 1,
-                ')', ']' => -1,
-                default => 0,
-            };
-            if ($depth === 0) {
-                return false;
-            }
-            $colon = self::nextMeaningful($tokens, $j);
-            if ($depth === 1 && is_array($tokens[$j]) && $tokens[$j][1] === 'query' && $colon !== null && $tokens[$colon] === ':') {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /** @param  array<int, mixed>  $tokens */
-    private static function nextMeaningful(array $tokens, int $i): ?int
-    {
-        for ($j = $i + 1, $n = count($tokens); $j < $n; $j++) {
-            if (! is_array($tokens[$j]) || ! in_array($tokens[$j][0], [T_WHITESPACE, T_COMMENT, T_DOC_COMMENT], true)) {
-                return $j;
-            }
-        }
-
-        return null;
     }
 
     /** @return iterable<string, array<int, mixed>> */

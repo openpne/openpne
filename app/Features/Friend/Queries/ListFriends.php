@@ -34,7 +34,8 @@ class ListFriends
 
     public function count(Member $viewer, Member $owner): int
     {
-        return $this->query($viewer, $owner)->count();
+        // The friendships alone: joined to the members, each friend's row would be read.
+        return $this->hidden($viewer, $owner) ? 0 : $owner->friendships()->newPivotQuery()->count();
     }
 
     /** @return BelongsToMany<Member, Member> */
@@ -45,10 +46,15 @@ class ListFriends
             ->orderByPivot('created_at', 'desc')
             ->orderByPivot('friend_id', 'desc');
 
-        if (! $viewer->is($owner) && BlockLookup::ownerBlocksViewer($owner, $viewer)) {
+        if ($this->hidden($viewer, $owner)) {
             $query->whereRaw('1 = 0');
         }
 
         return $query;
+    }
+
+    private function hidden(Member $viewer, Member $owner): bool
+    {
+        return ! $viewer->is($owner) && BlockLookup::ownerBlocksViewer($owner, $viewer);
     }
 }

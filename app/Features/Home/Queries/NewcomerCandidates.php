@@ -8,7 +8,7 @@ use App\Features\Home\Data\HomeIssueWindow;
 use App\Features\Home\Data\PlannedItem;
 use App\Features\Home\HomeIssueLedger;
 use App\Features\Home\HomeIssueSection;
-use App\Features\Member\Queries\RandomMembers;
+use App\Features\Member\Queries\SearchMembers;
 use App\Models\Member;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
@@ -16,7 +16,7 @@ use Illuminate\Support\Collection;
 /**
  * Members who joined in the window, newest first, with no engagement to rank by. AI accounts and
  * members banned from logging in are in it as they are in the lists this sits beside
- * ({@see RandomMembers}), and a null `members.created_at` is in no window
+ * ({@see SearchMembers}), and a null `members.created_at` is in no window
  * (docs/internals/home-issues.md, "Eligibility: every member may read it").
  */
 final class NewcomerCandidates

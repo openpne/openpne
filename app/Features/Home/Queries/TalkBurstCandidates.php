@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Home\Queries;
 
+use App\Database\StoredTime;
 use App\Features\GroupTalk\Queries\TalkSampleDigest;
 use App\Features\GroupTopic\TopicReadAccess;
 use App\Features\Home\Data\HomeIssueWindow;
@@ -11,7 +12,6 @@ use App\Features\Home\Data\PlannedItem;
 use App\Models\Group;
 use App\Models\GroupMessage;
 use App\Support\Feature;
-use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -92,7 +92,7 @@ final class TalkBurstCandidates
                 'until' => $window->end->toIso8601String(),
             ],
             // The burst's own instant: when it last had something to say.
-            CarbonImmutable::parse((string) $row->last_said),
+            StoredTime::parse((string) $row->last_said),
         );
     }
 }

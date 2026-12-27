@@ -3,12 +3,14 @@
 namespace Tests\Feature\Search;
 
 use App\Features\GroupTopic\TopicReadAccess;
+use App\Features\Search\Queries\FoundElsewhere;
 use App\Features\Search\Queries\SearchEntries;
 use App\Features\Search\SearchKind;
 use App\Models\Diary;
 use App\Models\DirectMessage;
 use App\Models\DirectMessageRecipient;
 use App\Models\Group;
+use App\Models\GroupCalendarEntry;
 use App\Models\GroupEvent;
 use App\Models\GroupMember;
 use App\Models\GroupMessage;
@@ -16,6 +18,7 @@ use App\Models\GroupTopic;
 use App\Models\Member;
 use App\Models\TimelinePost;
 use App\Support\SnsSettingKey;
+use App\Support\Stream\StreamCursor;
 use App\Support\Visibility;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -77,6 +80,7 @@ class SearchScreenTest extends TestCase
         $this->get('/search/group?keyword=tea')->assertRedirect('/groups?keyword=tea');
         $this->get('/search/timeline?keyword=tea')->assertRedirect('/timeline');
         $this->get('/search/talk?keyword=tea')->assertRedirect('/groups/mine');
+        $this->get('/search/calendar?keyword=tea')->assertRedirect('/groups/mine');
         $this->get('/search/message?keyword=tea')->assertRedirect('/message');
     }
 
@@ -102,10 +106,12 @@ class SearchScreenTest extends TestCase
             'timeline' => TimelinePost::factory()->create(['body' => 'tea, then green', 'visibility' => Visibility::Members])->getKey(),
             'topic' => GroupTopic::factory()->for($group)->create(['name' => 'Green tea', 'body' => 'x'])->getKey(),
             'event' => GroupEvent::factory()->for($group)->create(['name' => 'Party', 'body' => 'green tea'])->getKey(),
+            'calendar' => $this->planned($group, ['title' => 'Party', 'place' => 'Green room', 'note' => 'bring tea'])->getKey(),
             'group' => $group->getKey(),
             'talk' => $this->talk($group, 'Green tea?')->getKey(),
             'message' => $this->received('a tea of green')->getKey(),
         ];
+        $this->planned($group, ['title' => 'black tea']);
         $this->talk($group, 'black tea');
         $this->received('black tea');
         Diary::factory()->create(['title' => 'tea', 'body' => 'black', 'visibility' => Visibility::Members]);
@@ -116,10 +122,116 @@ class SearchScreenTest extends TestCase
         $this->search($kind, 'green　tea')
             ->assertInertia(fn ($page) => $page->component('search/index')
                 ->where('kind', $kind)
-                ->where('searchKinds', ['diary', 'timeline', 'topic', 'event', 'group', 'talk', 'message'])
+                ->where('searchKinds', ['diary', 'timeline', 'topic', 'event', 'calendar', 'group', 'talk', 'message'])
                 ->has('entries.data', 1)
                 ->where('entries.data.0.id', $ids[$kind])
                 ->where('entries.searchedTo', null));
+    }
+
+    /** @param  array<string, mixed>  $with */
+    private function planned(Group $group, array $with): GroupCalendarEntry
+    {
+        return GroupCalendarEntry::factory()->for($group)->create(['place' => null, 'note' => null, ...$with]);
+    }
+
+    /** @return array<string, string> the day each title found is opened on, in the order listed */
+    private function daysFound(string $query = ''): array
+    {
+        $days = [];
+        $this->get("/search/calendar?keyword=tea{$query}")->assertInertia(function ($page) use (&$days): void {
+            $days = array_column($page->toArray()['props']['entries']['data'], 'day', 'title');
+        });
+
+        return $days;
+    }
+
+    public function test_calendar_entries_of_the_readers_own_groups_come_by_their_day_and_open_on_the_next_one(): void
+    {
+        $this->travelTo('2027-06-16 09:00:00');
+        $group = Group::factory()->create();
+        $this->join($group);
+        $on = fn (string $title, string $day, array $more = []) => $this->planned($group, ['title' => $title, 'start_date' => $day, 'end_date' => $day, 'start_time' => null, ...$more]);
+        $on('tea weekly', '2026-01-07', ['repeats' => 'week', 'skipped_days' => ['2027-06-16']]);
+        $on('tea ended', '2026-01-08', ['repeats' => 'week', 'repeats_until' => '2026-02-05', 'skipped_days' => ['2026-02-05']]);
+        $on('tea yearly', '2020-06-15', ['repeats' => 'year']);
+        $on('tea camp', '2027-05-15', ['end_date' => '2027-05-18', 'repeats' => 'month_day', 'start_time' => '10:00']);
+        $on('tea later', '2027-12-01');
+        $on('tea before', '2026-12-01');
+        $on('coffee', '2027-06-20');
+        $this->planned(Group::factory()->create(['topic_read_access' => TopicReadAccess::Everyone]), ['title' => 'tea of others']);
+
+        $this->actingAs($this->viewer);
+        $this->assertSame([
+            'tea later' => '2027-12-01',
+            'tea camp' => '2027-06-15', 'tea yearly' => '2028-06-15', 'tea weekly' => '2027-06-23',
+            'tea before' => '2026-12-01', 'tea ended' => '2026-01-29',
+        ], $this->daysFound());
+    }
+
+    public function test_calendar_entries_are_read_on_page_by_page_and_by_windows(): void
+    {
+        $this->travelTo('2027-01-04 09:00:00');
+        $group = Group::factory()->create();
+        $this->join($group);
+        $goesOn = array_map(fn (): int => (int) $this->planned($group, ['title' => 'tea', 'start_date' => '2026-01-01', 'end_date' => '2026-01-01', 'repeats' => 'week'])->getKey(), range(1, 5));
+        // Three a day, so that a page and a window end within one.
+        foreach (range(0, 24) as $n) {
+            $this->planned($group, ['title' => "tea {$n}", 'start_date' => $day = CarbonImmutable::parse('2027-01-01')->addDays(intdiv($n, 3)), 'end_date' => $day]);
+        }
+        $all = GroupCalendarEntry::query()->whereNull('repeats')->orderByDesc('start_date')->orderByDesc('id')->pluck('id')->all();
+        array_splice($all, 25 - 9 - 3 + 3, 0, array_reverse($goesOn)); // Under those of today, which were added later.
+        $search = app(SearchEntries::class);
+
+        foreach ([[1000, 7], [7, 20], [4, 3]] as [$window, $perPage]) {
+            $ids = [];
+            $before = null;
+            do {
+                $page = $search($this->viewer, SearchKind::Calendar, ['tea'], $before === null ? null : StreamCursor::tryParse((string) $before), $window, $perPage);
+                $ids = [...$ids, ...$page->rows->modelKeys()];
+                $before = $page->next;
+            } while ($before !== null);
+            $this->assertSame($all, array_map(intval(...), $ids), "window {$window}, page {$perPage}");
+        }
+        $this->assertSame('2027-01-08', $search($this->viewer, SearchKind::Calendar, ['coffee'], null, 4)->searchedTo?->toDateString());
+    }
+
+    public function test_a_member_search_that_finds_nobody_names_the_tabs_too(): void
+    {
+        $group = Group::factory()->create();
+        $this->join($group);
+        $this->talk($group, 'black tea');
+        $this->actingAs($this->viewer);
+        $foundIn = fn (string $name): array => $this->get('/member/search?'.http_build_query(['name' => $name]))->assertOk()->inertiaProps('foundIn');
+
+        $this->assertSame(['talk'], $foundIn('black tea'));
+        $this->assertSame([], $foundIn(''));
+        $this->assertSame([], $foundIn(implode(' ', range('a', 'k'))));
+        Member::factory()->create(['name' => 'black tea']);
+        $this->assertSame([], $foundIn('black tea'));
+    }
+
+    public function test_a_search_that_finds_nothing_names_the_tabs_that_do(): void
+    {
+        $group = Group::factory()->create(['name' => 'Cyclists']);
+        $this->join($group);
+        $elsewhere = Group::factory()->create(['topic_read_access' => TopicReadAccess::MembersOnly]);
+        $this->talk($elsewhere, 'tea');
+        GroupTopic::factory()->for($elsewhere)->create(['name' => 'tea', 'body' => 'x']);
+        Diary::factory()->create(['title' => 'tea', 'visibility' => Visibility::Private]);
+        $foundIn = fn (string $kind, string $more = ''): array => $this->search($kind, 'tea'.$more)->inertiaProps('foundIn');
+
+        $this->assertSame([], $foundIn('diary'));
+        $this->planned($group, ['title' => 'tea']);
+        GroupTopic::factory()->for($group)->create(['name' => 'tea', 'body' => 'x']);
+        $this->talk($group, 'tea');
+        Member::factory()->create(['name' => 'Teal']);
+        $this->assertSame(['talk', 'topic', 'calendar', 'member'], $foundIn('diary'));
+        $this->assertSame([], $foundIn('talk'), 'Something was found.');
+        $this->assertSame([], $this->get('/search/diary?keyword=')->inertiaProps('foundIn'));
+
+        $this->setSnsSetting(SnsSettingKey::FeatureGroupTalkEnabled, false);
+        $this->assertSame(['topic', 'calendar', 'member'], $foundIn('diary'));
+        $this->assertSame([], app(FoundElsewhere::class)($this->viewer, ['tea'], [SearchKind::Topic], seconds: 0.0));
     }
 
     #[DataProvider('kinds')]
@@ -240,6 +352,14 @@ class SearchScreenTest extends TestCase
         $this->assertSame([$kept->getKey(), $sent->getKey(), $received->getKey()], $this->found('message', 'tea'));
     }
 
+    public function test_a_found_message_is_quoted_without_openpne_3_decoration_tags(): void
+    {
+        $this->message(Member::factory()->create(), $this->viewer, '<op:b>green</op:b> tea');
+
+        $this->actingAs($this->viewer)->get('/search/message?keyword=tea')
+            ->assertInertia(fn ($page) => $page->where('entries.data.0.excerpt', 'green tea'));
+    }
+
     public function test_a_message_names_the_conversation_it_opens_in(): void
     {
         [$friend, $second, $withdrawn] = Member::factory()->count(3)->create()->all();
@@ -314,8 +434,8 @@ class SearchScreenTest extends TestCase
         $this->get('/search/topic?keyword=tea')->assertNotFound();
         $this->get('/search/talk?keyword=tea')->assertNotFound();
         $this->get('/search/nothing?keyword=tea')->assertNotFound();
-        $this->get('/search/timeline')->assertInertia(fn ($page) => $page->where('searchKinds', ['timeline', 'event', 'group', 'message']));
-        $this->get('/member/search')->assertInertia(fn ($page) => $page->where('searchKinds', ['timeline', 'event', 'group', 'message']));
+        $this->get('/search/timeline')->assertInertia(fn ($page) => $page->where('searchKinds', ['timeline', 'event', 'calendar', 'group', 'message']));
+        $this->get('/member/search')->assertInertia(fn ($page) => $page->where('searchKinds', ['timeline', 'event', 'calendar', 'group', 'message']));
     }
 
     public function test_the_diary_search_period_holds_here_too(): void
@@ -381,6 +501,7 @@ class SearchScreenTest extends TestCase
                 'timeline' => TimelinePost::factory()->create(['body' => $word, 'visibility' => $i === 7 ? Visibility::Private : Visibility::Members, 'created_at' => $at]),
                 'topic' => GroupTopic::factory()->for($group)->create(['name' => $word, 'body' => 'x', 'bumped_at' => $at]),
                 'event' => GroupEvent::factory()->for($group)->create(['name' => $word, 'body' => 'x', 'bumped_at' => $at]),
+                'calendar' => $this->planned($group, ['title' => $word, 'start_date' => $day = CarbonImmutable::create(2026, 6, 1)->addDays(intdiv($i, 4)), 'end_date' => $day]),
                 'group' => Group::factory()->create(['name' => $word, 'created_at' => $at]),
                 'talk' => $this->talk($group, $word, ['created_at' => $at]),
                 'message' => $this->received($word, ['created_at' => $at]),

@@ -9,7 +9,7 @@ import { useT } from '@/lib/i18n';
 import type { ReauthState } from '@/lib/reauth-methods';
 
 interface Props {
-    email: string;
+    email: string | null;
     reauth: ReauthState;
 }
 
@@ -48,12 +48,12 @@ export default function ConfigEmail({ email, reauth }: Props) {
     };
 
     return (
-        <SettingsSubpage title={t('Change email address')}>
+        <SettingsSubpage title={email ? t('Change email address') : t('Add an email address')}>
             <div className="space-y-4">
-                <p className="wrap-anywhere text-sm text-muted-foreground">{`${t('Current email address')}: ${email}`}</p>
+                <p className="wrap-anywhere text-sm text-muted-foreground">{`${t('Current email address')}: ${email ?? t('Not set up')}`}</p>
                 {!formShown ? (
                     <FormActions>
-                        <Button onClick={() => setDialog({ open: true, notice: null })}>{t('Change your email address')}</Button>
+                        <Button onClick={() => setDialog({ open: true, notice: null })}>{email ? t('Change your email address') : t('Add an email address')}</Button>
                     </FormActions>
                 ) : (
                     <form
@@ -64,9 +64,11 @@ export default function ConfigEmail({ email, reauth }: Props) {
                     >
                         <div className="space-y-4">
                             <Field
-                                label={t('New email address')}
+                                label={email ? t('New email address') : t('Email address')}
                                 htmlFor="new_email"
-                                help={t('A confirmation link will be sent to the new address. The change takes effect once you open it.')}
+                                help={email
+                                    ? t('A confirmation link will be sent to the new address. The change takes effect once you open it.')
+                                    : t('A confirmation link will be sent to this address. It is added once you open the link.')}
                                 error={form.errors.new_email}
                             >
                                 <Input
@@ -98,7 +100,7 @@ export default function ConfigEmail({ email, reauth }: Props) {
                     setDialog({ open, notice: open ? dialog.notice : null });
                 }}
                 purpose="email-change"
-                lead={t('Before you change your email address, we will confirm it is you.')}
+                lead={email ? t('Before you change your email address, we will confirm it is you.') : t('Before you add an email address, we will confirm it is you.')}
                 state={reauth}
                 notice={dialog.notice}
                 onConfirmed={(issued) => {

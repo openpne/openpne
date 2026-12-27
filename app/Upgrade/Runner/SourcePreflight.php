@@ -5,6 +5,7 @@ namespace App\Upgrade\Runner;
 use App\Upgrade\ActiveMember;
 use App\Upgrade\InsertSelectCompiler;
 use App\Upgrade\SourceNameRegistry;
+use App\Upgrade\SourceParents;
 use App\Upgrade\SourceRef;
 use App\Upgrade\SourceSchema;
 use App\Upgrade\StepRegistry;
@@ -39,6 +40,8 @@ final class SourcePreflight
     public const W_ABSENT_PLUGIN = 'W-ABSENT-PLUGIN';
 
     public const W_UNKNOWN_NAME = 'W-UNKNOWN-NAME';
+
+    public const W_AUTHOR_MISSING = 'W-AUTHOR-MISSING';
 
     /** The scanned tables whose unknown names fold into families (a trailing `_<digits>` is a numbered member). */
     private const FAMILY_TABLES = ['member_config', 'community_config'];
@@ -237,6 +240,11 @@ final class SourcePreflight
         return "source `{$reference}` has {$rows} row(s) whose member is missing from the source entirely — an incomplete dump or a broken foreign key. Restore the full OpenPNE 3 dump, or delete those rows, then re-run.";
     }
 
+    public static function authorMissingMessage(string $reference, int $rows): string
+    {
+        return "source `{$reference}` names a member the source does not hold on {$rows} row(s) — a site converted from OpenPNE 2 keeps what a withdrawn member wrote this way, and OpenPNE 3 shows it without a name. Migrated the same way, as written by a member who has left. If nobody withdrew, the dump is incomplete: restore the whole one first.";
+    }
+
     /** @return list<string> the names the upgrade recognises in one NAME_SCAN_TABLES table, plus the registered ones */
     private static function knownNames(string $table): array
     {
@@ -433,11 +441,12 @@ final class SourcePreflight
     /**
      * The member references this run cannot migrate, counted before the first write: REFUSE rows
      * whose member is not activated, and guarded rows whose member is missing from the source (a
-     * broken dump the guard would otherwise swallow). Not part of inspect(): it reads columns
+     * broken dump the guard would otherwise swallow). `authorless` ones do migrate, without their
+     * author. Not part of inspect(): it reads columns
      * inspect() establishes, so call it only on a clean structural verdict.
      *
      * @param  list<string>  $absentOptional
-     * @return array{refused: array<string, int>, dangling: array<string, int>} reference => rows
+     * @return array{refused: array<string, int>, dangling: array<string, int>, authorless: array<string, int>} reference => rows
      */
     public function inactiveMemberReferences(string $prefix, ?string $database, array $absentOptional = []): array
     {
@@ -453,6 +462,7 @@ final class SourcePreflight
         };
 
         $refused = [];
+        $authorless = [];
         foreach (ActiveMember::references() as $reference => $meta) {
             [$table, $column] = explode('.', $reference);
             if ($meta['treatment'] !== ActiveMember::REFUSE || ! $this->readsColumn($readTables, $table, $column, $prefix, $database)) {
@@ -463,19 +473,25 @@ final class SourcePreflight
             $scope = isset($meta['scopeBranches'])
                 ? self::availableBranches($meta['scopeBranches'], $available)
                 : ($meta['scope'] ?? $this->fromStepFilter($table));
-            $rows = $count($table, 'not '.ActiveMember::referenceGuard($table, $column), $scope);
+            $missing = ActiveMember::danglingReference($table, $column);
+            $rows = $count($table, 'not '.ActiveMember::referenceGuard($table, $column).(isset($meta['missingAuthor']) ? " and not {$missing}" : ''), $scope);
             if ($rows > 0) {
                 $refused[$reference] = $rows;
+            }
+            if (isset($meta['missingAuthor']) && ($rows = $count($table, $missing, $scope)) > 0) {
+                $authorless[$reference] = $rows;
             }
         }
 
         // One count per reference over the union of its steps' filter() (not effectiveFilter(), whose
-        // guards would exclude exactly these rows): several steps can guard one column with different
+        // member guards would exclude exactly these rows), less the rows left behind for a missing parent: several steps can guard one column with different
         // filters, and a per-step count would report one slice as the total.
         $filtersByReference = [];
         foreach ($this->steps as $step) {
+            $clauses = array_filter([$step->filter(), SourceParents::carried($step->sourceTable())]);
+            $filter = $clauses === [] ? null : '('.implode(') AND (', $clauses).')';
             foreach ($step->memberRefs() as $column) {
-                $filtersByReference["{$step->sourceTable()}.{$column}"][] = $step->filter();
+                $filtersByReference["{$step->sourceTable()}.{$column}"][] = $filter;
             }
         }
 
@@ -499,8 +515,9 @@ final class SourcePreflight
 
         arsort($refused);
         arsort($dangling);
+        arsort($authorless);
 
-        return ['refused' => $refused, 'dangling' => $dangling];
+        return ['refused' => $refused, 'dangling' => $dangling, 'authorless' => $authorless];
     }
 
     /**

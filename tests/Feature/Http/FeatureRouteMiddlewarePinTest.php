@@ -39,16 +39,17 @@ class FeatureRouteMiddlewarePinTest extends TestCase
         'diary.list_friend' => ['friend'],
         'timeline.friend' => ['friend'],
         'timeline.friend.rows' => ['friend'],
-        // The pictures a group's talk offers, kept from the group's pages.
-        'group.stickers.index' => ['groupTalk', 'stickers'],
-        'group.stickers.store' => ['groupTalk', 'stickers'],
-        'group.stickers.update' => ['groupTalk', 'stickers'],
-        'group.stickers.delete' => ['groupTalk', 'stickers'],
+        // The pictures a group offers, kept from the group's pages.
+        'group.stickers.index' => ['stickers'],
+        'group.stickers.store' => ['stickers'],
+        'group.stickers.update' => ['stickers'],
+        'group.stickers.delete' => ['stickers'],
         // An owner giving one of their AI accounts a group seat, from the member-config pages: the
         // screen is nobody's unit, the seat is the group unit's.
         'member.config.ai.groups.join' => ['group'],
         'member.config.ai.groups.quit' => ['group'],
         'member.config.ai.groups.cancel' => ['group'],
+        'member.config.ai.calls.hear-owner' => ['group'],
     ];
 
     /** A route whose name carries this segment, or whose controller's name ends so, is a reaction route, gated by the reactions unit beside its owner. */
@@ -62,11 +63,12 @@ class FeatureRouteMiddlewarePinTest extends TestCase
     /**
      * Feature-owned routes deliberately left ungated; a new exemption is a conscious entry here. A
      * member still sees and lifts their blocks while the unit is off. OpenPNE 3's activity address
-     * serves the timeline or the group talk, and LegacyActivityController asks each unit itself.
+     * serves the timeline or the group talk, and LegacyActivityController asks each unit itself. Its
+     * photo page leads to the profile, which has no unit.
      *
      * @var list<string>
      */
-    private const UNGATED = ['block.list', 'block.remove.show', 'block.remove.submit', 'timeline.show.compat'];
+    private const UNGATED = ['block.list', 'block.remove.show', 'block.remove.submit', 'member.profile.photos_compat', 'timeline.show.compat'];
 
     public function test_every_route_carries_its_owners_gate_and_its_dependencies(): void
     {

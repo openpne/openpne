@@ -18,6 +18,26 @@ foreach (array('memory_limit', 'upload_max_filesize', 'post_max_size', 'max_exec
     $ini[$name] = $value === false ? null : (string) $value;
 }
 
+// Where an upload can be put and read again, as PHP looks for it: upload_tmp_dir, then the system's. PHP itself puts it into
+// the first even outside open_basedir, where the site then cannot read it; whether PHP can, this script cannot tell.
+$storesUploads = false;
+$hidden = false;
+foreach (array_filter(array((string) ini_get('upload_tmp_dir'), sys_get_temp_dir())) as $dir) {
+    if (!@is_dir($dir)) {
+        $last = error_get_last();
+        $hidden = $hidden || ($last !== null && strpos($last['message'], 'open_basedir') !== false);
+        continue;
+    }
+    $file = $dir . '/' . basename($ownerFile) . '.upload';
+    if (@file_put_contents($file, 'x') === 1) {
+        $storesUploads = $hidden ? null : true;
+    }
+    @unlink($file);
+    if ($storesUploads !== false) {
+        break;
+    }
+}
+
 $proxyHeaders = array();
 $names = array(
     'HTTP_X_FORWARDED_FOR' => 'X-Forwarded-For',
@@ -34,6 +54,12 @@ foreach ($names as $key => $header) {
     }
 }
 
+// Not every PHP hands its environment on, and the ways to read it differ.
+$mail = getenv('OPENPNE_MAIL_ENABLED');
+if ($mail === false) {
+    $mail = isset($_SERVER['OPENPNE_MAIL_ENABLED']) ? (string) $_SERVER['OPENPNE_MAIL_ENABLED'] : null;
+}
+
 header('Cache-Control: no-store');
 header('Content-Type: application/json', true, 200);
 echo json_encode(array(
@@ -44,6 +70,8 @@ echo json_encode(array(
     'ini' => $ini,
     'gd_bundled' => defined('GD_BUNDLED') ? (bool) constant('GD_BUNDLED') : null,
     'wrote' => $wrote,
+    'stores_uploads' => $storesUploads,
+    'mail_enabled' => $mail,
     'proxy_headers' => $proxyHeaders,
     'peer' => isset($_SERVER['REMOTE_ADDR']) ? (string) $_SERVER['REMOTE_ADDR'] : null,
 ));

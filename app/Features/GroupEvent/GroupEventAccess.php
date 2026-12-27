@@ -69,6 +69,13 @@ class GroupEventAccess
      */
     public static function canDeleteEvent(GroupEvent $event, Member $member): bool
     {
+        // The owner of an AI account is not asked to be in the group themselves, where they have only the account take part.
+        return self::canDeleteAsWriterOrManager($event, $member)
+            || ($member->isOwnerOf($event->member) && self::canViewEvent($event, $member));
+    }
+
+    private static function canDeleteAsWriterOrManager(GroupEvent $event, Member $member): bool
+    {
         $group = $event->group;
 
         if (! GroupMembership::isMember($group, $member)) {
@@ -93,13 +100,16 @@ class GroupEventAccess
         return GroupMembership::isMember($event->group, $member);
     }
 
-    /** Its author may unless withdrawn, or anyone who may delete the event. */
+    /** Its author may unless withdrawn, or whoever wrote or manages the event. The owner of an AI account takes back the account's words alone. */
     public static function canDeleteComment(GroupEventComment $comment, Member $member): bool
     {
         if ($comment->member_id !== null && $member->getKey() === $comment->member_id) {
             return true;
         }
+        if ($member->isOwnerOf($comment->member) && self::canViewEvent($comment->event, $member)) {
+            return true;
+        }
 
-        return self::canDeleteEvent($comment->event, $member);
+        return self::canDeleteAsWriterOrManager($comment->event, $member);
     }
 }

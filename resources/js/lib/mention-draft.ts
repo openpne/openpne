@@ -28,11 +28,12 @@ export interface MentionTrigger {
 }
 
 /** One row of the `mentions[]` payload (App\Http\Requests\Concerns\MentionRules), in code points. */
-export interface MentionPayloadRow {
+/** A type alias, not an interface, so that it is a FormDataConvertible of Inertia's. */
+export type MentionPayloadRow = {
     member_id: number;
     offset: number;
     length: number;
-}
+};
 
 /** Rows a post may carry; past this the picker stops offering (`mentions` max:10). */
 export const MAX_MENTIONS = 10;

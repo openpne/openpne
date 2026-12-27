@@ -97,7 +97,7 @@ final class HomeNoticeStamp
             return;
         }
 
-        // Whether or not a notice is written: OpenPNE 4 keeps no other copy of a phone box's HTML.
+        // Whether or not a notice is written: OpenPNE keeps no other copy of a phone box's HTML.
         $lossy = array_values(array_filter($boxes, static fn (array $box): bool => $box['converted']->isLossy()));
         if ($lossy !== []) {
             $report->warning(new Warning(

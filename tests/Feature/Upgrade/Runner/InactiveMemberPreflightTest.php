@@ -40,7 +40,7 @@ class InactiveMemberPreflightTest extends TestCase
 {
     use MigratesUpgradeTargetsOnce;
 
-    private const SOURCE_TABLES = ['member', 'diary', 'diary_image', 'member_relationship', 'message', 'message_type',
+    private const SOURCE_TABLES = ['member', 'file', 'diary', 'diary_image', 'member_relationship', 'message', 'message_type',
         'message_send_list', 'deleted_message', 'community', 'community_config', 'community_category',
         'community_member', 'community_member_position', 'member_config', 'activity_data', 'activity_image', 'nice',
         'diary_comment', 'community_topic_comment', 'community_event_comment'];
@@ -479,7 +479,7 @@ class InactiveMemberPreflightTest extends TestCase
 
     private function createGroupSources(): void
     {
-        $this->createSources('member', 'community', 'community_config', 'community_category',
+        $this->createSources('member', 'file', 'community', 'community_config', 'community_category',
             'community_member', 'community_member_position');
     }
 

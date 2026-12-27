@@ -47,10 +47,13 @@ class NavigationServiceTest extends TestCase
         $this->makeNav('friend', '/member/:id', '@member_profile', ['en' => 'Home'], 0);
         $this->makeNav('friend', '/friend/list', '@friend_list', ['en' => 'Friends'], 1);
 
+        $this->makeNav('friend', '/friend/list?id=7', 'friend/list?id=7', ['en' => 'Friends of 7'], 2);
+
         $items = app(NavigationService::class)->visibleEntries('friend', 'en', 42);
 
         $this->assertSame(url('/member/42'), $items[0]['href']); // :id substituted
         $this->assertSame(url('/friend/list?id=42'), $items[1]['href']); // no :id → ?id= appended
+        $this->assertSame(url('/friend/list?id=7'), $items[2]['href']); // names its own record
     }
 
     public function test_hides_an_id_link_with_no_subject_in_context(): void
@@ -98,6 +101,7 @@ class NavigationServiceTest extends TestCase
     {
         $this->makeNav('secure_global', '@homepage', '@homepage', ['en' => 'Unconverted'], 0); // not normalized
         $this->makeNav('secure_global', '/friend/showImage', 'friend/showImage', ['en' => 'Photos'], 1); // no route (unported OpenPNE 3 screen)
+        $this->makeNav('secure_global', '/friend/showImage/5', 'friend/showImage?id=5', ['en' => 'Photos of 5'], 2); // only a redirect
 
         $items = app(NavigationService::class)->visibleEntries('secure_global', 'en');
 

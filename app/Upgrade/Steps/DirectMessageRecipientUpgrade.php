@@ -2,12 +2,13 @@
 
 namespace App\Upgrade\Steps;
 
+use App\Upgrade\ActiveMember;
 use App\Upgrade\Column;
 use App\Upgrade\SourceRef;
 use App\Upgrade\UpgradeStep;
 
 /**
- * OpenPNE 3 `message_send_list` (opMessagePlugin) → OpenPNE 4 `direct_message_recipients`. A receipt
+ * OpenPNE 3 `message_send_list` (opMessagePlugin) → OpenPNE `direct_message_recipients`. A receipt
  * means delivered, so only rows whose parent is a sent message are copied: a
  * draft's recipient is folded onto direct_messages.draft_recipient_id by DirectMessageUpgrade
  * instead, and OpenPNE 3's is_read flag becomes read_at from the row's updated_at.
@@ -23,7 +24,7 @@ class DirectMessageRecipientUpgrade extends UpgradeStep
         return [
             'id' => Column::source('id'),
             'direct_message_id' => Column::source('message_id'),
-            'recipient_id' => Column::source('member_id'),
+            'recipient_id' => Column::expr(ActiveMember::knownMember('message_send_list', 'member_id'), uses: ['member_id']),
             'read_at' => Column::expr('CASE WHEN `is_read` = 1 THEN `message_send_list`.`updated_at` ELSE NULL END', uses: ['is_read', 'updated_at']),
             'recipient_deleted_at' => Column::expr($this->deletedAtExpr(), uses: ['is_deleted', 'member_id', 'id', 'updated_at']),
             'recipient_purged_at' => Column::expr($this->purgedAtExpr(), uses: ['is_deleted', 'member_id', 'id']),

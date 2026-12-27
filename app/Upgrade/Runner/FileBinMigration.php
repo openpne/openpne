@@ -77,8 +77,8 @@ final class FileBinMigration implements Phase
 
             $errors[] = $error.match (true) {
                 $binTable === null => ' No file_bin table holds the bytes: restore the dump\'s file_bin and re-run.',
-                $sourcePresent => ' If OpenPNE 4 was used since an earlier run on these same tables, it changed these rows: start again from a fresh database (stages 1 and 2 of docs/upgrading-from-openpne3.md) instead of deleting any. Otherwise restore a complete dump (one cut short inside file_bin looks like this), or delete the unpaired rows in the source and re-run.',
-                default => ' The source has no file_bin, so this database\'s file_bin was checked: an earlier run moves the bytes there, and OpenPNE 4 adds and deletes files in it. Start again from a fresh database (stages 1 and 2 of docs/upgrading-from-openpne3.md), with a dump that includes file_bin, instead of deleting rows.',
+                $sourcePresent => ' If the new site was used since an earlier run on these same tables, it changed these rows: start again from a fresh database (stages 1 and 2 of docs/upgrading-from-openpne3.md) instead of deleting any. Otherwise restore a complete dump (one cut short inside file_bin looks like this), or delete the unpaired rows in the source and re-run.',
+                default => ' The source has no file_bin, so this database\'s file_bin was checked: an earlier run moves the bytes there, and the new site adds and deletes files in it. Start again from a fresh database (stages 1 and 2 of docs/upgrading-from-openpne3.md), with a dump that includes file_bin, instead of deleting rows.',
             };
         }
 
@@ -124,7 +124,7 @@ final class FileBinMigration implements Phase
     public static function zeroDateMessage(string $binTable, string $column, int $rows, array $fileIds): string
     {
         return "{$binTable}.`{$column}` holds a zero date such as 0000-00-00 on {$rows} row(s) (e.g. file_id ".implode(', ', $fileIds).')'
-            .' — the table is kept as it is, and MySQL\'s strict mode, which OpenPNE 4 runs under, refuses the value. Copy the time from the file row (UPDATE file_bin JOIN file …), then re-run.';
+            .' — the table is kept as it is, and MySQL\'s strict mode, which OpenPNE runs under, refuses the value. Copy the time from the file row (UPDATE file_bin JOIN file …), then re-run.';
     }
 
     private static function unpaired(string $table, string $key, string $other, string $otherKey, int $total): string
@@ -177,7 +177,7 @@ final class FileBinMigration implements Phase
 
         return $this->attempt(self::MOVE_KEY, $report, function () use ($sourceSchema, $sourceTable, $sourcePhysical): string {
             // Drop the source's own FK first (it references the source `file` — `op_file` under a prefix)
-            // so the rename carries no cross-table constraint; rewire() adds the OpenPNE 4 FK afterwards.
+            // so the rename carries no cross-table constraint; rewire() adds the OpenPNE FK afterwards.
             $sourceFk = $this->foreignKey($sourceSchema, $sourceTable);
             if ($sourceFk !== null) {
                 DB::statement("ALTER TABLE {$sourcePhysical} DROP FOREIGN KEY `{$sourceFk->constraint_name}`");

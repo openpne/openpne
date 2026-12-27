@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * Every step that copies member-owned rows guards them against `member.is_active`
  * (App\Upgrade\ActiveMember), so its SQL reads the source `member` table whatever its own FROM table
- * is. activeMember() seeds the OpenPNE 4 row and the activated OpenPNE 3 row keyed the same;
+ * is. activeMember() seeds the OpenPNE row and the activated OpenPNE 3 row keyed the same;
  * inactiveSourceMember() seeds the registration that never completed.
  */
 trait SeedsSourceMembers
@@ -29,7 +29,7 @@ trait SeedsSourceMembers
     }
 
     /**
-     * An OpenPNE 3 member the upgrade skips. No OpenPNE 4 counterpart is created — that absence is
+     * An OpenPNE 3 member the upgrade skips. No OpenPNE counterpart is created — that absence is
      * the point — so the id is the caller's to pick, clear of the target sequence.
      */
     protected function inactiveSourceMember(int $id): int

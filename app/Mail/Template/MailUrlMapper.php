@@ -26,7 +26,7 @@ final class MailUrlMapper
             '@community_home' => route('group.show', ['group' => self::id($params)]),
             '@member_profile' => route('member.profile.show', ['member' => self::id($params)]),
             default => throw new UnsupportedMailTemplateSyntaxException(
-                "app_url_for has no OpenPNE 4 mapping for '{$path}'",
+                "app_url_for has no OpenPNE mapping for '{$path}'",
                 MailTemplateFault::RouteMapFailure,
             ),
         };

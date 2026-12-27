@@ -22,7 +22,7 @@ afterEach(() => {
     inertia.post.mockReset();
 });
 
-const comment = { id: 21, number: 1, body: 'a comment', images: [], files: [], linkCard: null, linkCardControl: null, videos: [], poll: null, linkedPoll: null, author: { id: 3, name: 'Rin', imageUrl: null, avatarColor: null, isAi: false }, createdAt: '2026-09-19T10:05:00+09:00', deletable: true, reactions: [] };
+const comment = { id: 21, number: 1, body: 'a comment', images: [], files: [], sticker: null, stickerPicture: null, linkCard: null, linkCardControl: null, videos: [], poll: null, linkedPoll: null, author: { id: 3, name: 'Rin', imageUrl: null, avatarColor: null, isAi: false }, createdAt: '2026-09-19T10:05:00+09:00', deletable: true, reactions: [] };
 
 const endpoints = { add: () => '', remove: () => '', reactors: () => '' };
 
@@ -31,7 +31,7 @@ function commentsPage(board: '/topics' | '/events', pages: Partial<TopicThread> 
 
     return (
         <>
-            <BoardComments board={board} postId={11} thread={thread} canComment sending={sending} reactionEndpoints={endpoints} reactionVocabulary={[]} renderGeneration="g1">
+            <BoardComments rows={{ current: null }} board={board} postId={11} thread={thread} canComment sending={sending} reactionEndpoints={endpoints} reactionVocabulary={[]} renderGeneration="g1">
                 <p>the form</p>
             </BoardComments>
             <ConfirmDialogHost />

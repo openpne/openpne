@@ -16,9 +16,10 @@ other because there is only one store.
 The two arms — what the viewer sent, what the counterpart sent — are
 [`ConversationScope`](../../app/Features/DirectMessage/ConversationScope.php)'s.
 
-Both arms select from `direct_messages` and test the receipts with `EXISTS`, rather than unioning two
-derived tables in the `FROM` clause: the composed set has to be ordered and sliced by keyset, and a
-`UNION` subquery cannot be indexed for that on SQLite and MySQL alike.
+Both arms select from `direct_messages` and test the receipts with `EXISTS`. A question about one message asks
+for either arm at once (`apply()`). A page of the conversation takes the newest of each arm and puts
+the two together (`arms()`): asked for either with an `OR`, MySQL went through every message the counterpart ever
+sent, to anyone. A poll starts from the index of a sender's messages by time and reads what is new.
 
 **Per-side visibility is the only filter.** The sent arm reads none of the recipient's columns and the
 received arm none of the sender's, so trashing your copy takes it out of your conversation and leaves
@@ -85,6 +86,9 @@ and notification and the same rate-limit figure. A chat message may carry the lo
 Where a message with no words is listed — the conversation list, and the received-message mail, whose
 stock wording quotes the body — a stand-in ([`ChatPreview`](../../app/Support/ChatPreview.php)) says a
 picture arrived.
+
+`DirectMessageAccess::canSend` refuses a block in either direction, a message to oneself, and a recipient whose login
+an administrator has stopped. An AI account is held to fewer people still ([mcp.md](mcp.md#direct-messages)).
 
 ### Who a new one may be with
 
@@ -167,7 +171,7 @@ unchanged.
 
 The two conversation surfaces share their **frontend stream** ([`lib/chat/`](../../resources/js/lib/chat/):
 the window state machine, the merge rules, the poll, the divider and mark-read reporting drawn
-over them, and the rule that folds a run). Tables, queries and serializers
+over them, the rule that folds a run, and where the reader stands and is moved to). Tables, queries and serializers
 are each feature's own, and that separation is a contract rather than an accident: a private message
 between two people and a message in a room are the same shape on screen and different things in the
 system. Concretely, a direct message parses no `@mentions` and no `#hashtags`, so it creates no rows

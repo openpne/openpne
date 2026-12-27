@@ -10,14 +10,11 @@ use App\Admin\Settings\SettingSection;
 use App\Admin\Settings\SettingsScreen;
 use App\Support\Feature;
 use App\Support\SettingGroup;
-use Filament\Support\Icons\Heroicon;
 
 /** A switch for every {@see Feature} (docs/internals/feature-toggles.md). */
 final class FeatureSettings extends SettingsScreen
 {
     protected static int $navigationSort = 12;
-
-    protected static Heroicon $navigationIcon = Heroicon::OutlinedPuzzlePiece;
 
     public static function getNavigationLabel(): string
     {
@@ -38,7 +35,7 @@ final class FeatureSettings extends SettingsScreen
     {
         return [
             SettingSection::of(...array_map(self::field(...), Feature::cases()))
-                ->described(__('A switched-off feature answers 404 and disappears from navigation and feeds. Nothing is deleted: switching it back on restores the feature as it was.')),
+                ->described(__('The pages of a switched-off feature can no longer be opened, and it disappears from navigation and feeds. Nothing is deleted: switching it back on restores the feature as it was.')),
         ];
     }
 
@@ -52,6 +49,7 @@ final class FeatureSettings extends SettingsScreen
             Feature::Group => GroupSettings::class,
             Feature::Reactions => SiteReactions::class,
             Feature::Stickers => StickerSettings::class,
+            Feature::Mcp => AiSettings::class,
             default => null,
         };
         if ($screen !== null) {
@@ -67,8 +65,9 @@ final class FeatureSettings extends SettingsScreen
             $parent !== null => __('Part of :parent. This switch has no effect while :parent is off.', ['parent' => $parent->label()]),
             $feature === Feature::Block => __('Switching it off stops new blocks. Blocks already made stay in effect, and members can still lift their own.'),
             $feature === Feature::UploadFile => __('Off until switched on. Switching it off hides the Files page; URLs already pasted into posts keep working.'),
-            $feature === Feature::Stickers => __('Switching it off takes stickers away from the message box. Stickers already sent stay as they are.'),
+            $feature === Feature::Stickers => __('Switching it off takes the stickers button away. Stickers already sent stay as they are.'),
             $feature === Feature::Polls => __('Switching it off hides the polls in posts as well. They come back with their votes when it is switched on again.'),
+            $feature === Feature::Mcp => __('Members can connect the AI they use, which then reads the site and posts for them. Switching it off stops every AI that is connected; they work again when it is switched on.'),
             default => null,
         };
 

@@ -4,7 +4,7 @@ namespace App\Upgrade\Runner;
 
 /**
  * The `uri` OpenPNE 3's template activities carried (`@diary_show?id=N` and the two
- * opCommunityTopicPlugin routes) onto the OpenPNE 4 URL of the same record — ids copy verbatim, so
+ * opCommunityTopicPlugin routes) onto the OpenPNE URL of the same record — ids copy verbatim, so
  * the id is the same. Null for anything else, never an exception: the source column is free text.
  */
 final class ActivityUriMapper

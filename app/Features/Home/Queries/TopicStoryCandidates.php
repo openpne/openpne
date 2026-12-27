@@ -63,7 +63,7 @@ final class TopicStoryCandidates implements StoryCandidates
      *
      * @return Builder<GroupTopic>
      */
-    private function readableByEveryMember(): Builder
+    public function readableByEveryMember(): Builder
     {
         return GroupTopic::query()
             // A scalar read, not whereHas: MySQL flattens that into a join led by `groups`, and recent()

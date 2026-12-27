@@ -2,12 +2,15 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\StoresTimesInUtc;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /** OpenPNE 3 `gadget`. */
 class Gadget extends Model
 {
+    use StoresTimesInUtc;
+
     protected $fillable = ['context', 'zone', 'name', 'source_type', 'sort_order'];
 
     protected function casts(): array

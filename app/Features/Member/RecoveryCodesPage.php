@@ -20,6 +20,8 @@ final class RecoveryCodesPage
 
     private const ARRIVED_FROM = 'recovery_codes.from';
 
+    private const PANEL = 'recovery_codes.panel';
+
     private const NOTICE = 'recovery_codes.notice';
 
     /** Must be taken from the locked row right after the mint, so it names the set that action wrote. */
@@ -59,7 +61,7 @@ final class RecoveryCodesPage
             return false;
         }
 
-        $session->keep([self::REVEAL, self::ARRIVED_FROM]);
+        $session->keep([self::REVEAL, self::ARRIVED_FROM, self::PANEL]);
 
         return true;
     }
@@ -75,6 +77,21 @@ final class RecoveryCodesPage
         $from = $session->get(self::ARRIVED_FROM);
 
         return in_array($from, ['passkey', 'mfa'], true) ? $from : null;
+    }
+
+    /** An administrator sent to set up a second factor goes on to the panel from the codes. */
+    public static function leadToPanel(Session $session, ?string $url): void
+    {
+        if ($url !== null) {
+            $session->flash(self::PANEL, $url);
+        }
+    }
+
+    public static function panelUrl(Session $session): ?string
+    {
+        $url = $session->get(self::PANEL);
+
+        return is_string($url) ? $url : null;
     }
 
     /** @param  'remake'|'unusable'  $notice */

@@ -1,4 +1,4 @@
-{{-- Every button names its own formaction, so the form works without classic-reactions.js (docs/internals/reactions.md, "Classic"). --}}
+{{-- A button without a formaction adds, as the form's own action does, so the form works without classic-reactions.js (docs/internals/reactions.md, "Classic"). --}}
 @props(['item', 'chips' => [], 'friends' => [], 'vocabulary' => [], 'route', 'params', 'canReact', 'canList'])
 @auth
 @if ($chips !== [] || ($canReact && $vocabulary !== []))
@@ -23,7 +23,7 @@
                 <details class="reactionAdd">
                     <summary title="{{ __('Add a reaction') }}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M13.267 2.08a10 10 0 1 0 8.653 8.653"/><path d="M15 10V9"/><path d="M16 5h6"/><path d="M16.472 15a6 6 0 0 1-8.943 0"/><path d="M19 2v6"/><path d="M9 10V9"/></svg><span class="reactionLabel">{{ __('Add a reaction') }}</span></summary>
                     <span class="reactionPicker" role="group" aria-label="{{ __('Reactions') }}">
-                        {{ app(\App\Features\Reactions\ClassicPicker::class)->draw($vocabulary, $chips, $store, $delete) }}
+                        {{ app(\App\Features\Reactions\ClassicPicker::class)->draw($vocabulary, $chips, $delete) }}
                     </span>
                 </details>
                 @endif

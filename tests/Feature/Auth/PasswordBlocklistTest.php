@@ -66,7 +66,7 @@ class PasswordBlocklistTest extends TestCase
 
     private function contextMessage(): string
     {
-        return __('The password must not contain your name, your email address, or the name of this site.');
+        return __('The password must not contain your name, your login ID, your email address, or the name of this site.');
     }
 
     public function test_a_common_password_is_rejected(): void
@@ -103,7 +103,7 @@ class PasswordBlocklistTest extends TestCase
 
     public function test_a_dot_nested_name_from_a_filament_form_is_rejected(): void
     {
-        // Filament nests form state under `data.*`; the allowlist matches on the key's last segment.
+        // A nested form's state reaches it under a prefix; the allowlist matches on the key's last segment.
         $this->assertContains($this->contextMessage(), $this->passwordErrors('yamada-secret-9', ['data' => ['name' => 'Yamada']]));
     }
 

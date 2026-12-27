@@ -3,6 +3,7 @@
 namespace Tests\Feature\GroupTalk;
 
 use App\Features\GroupTopic\TopicReadAccess;
+use App\Models\GroupMember;
 use App\Models\Member;
 use App\Notifications\Settings\NotificationChannel;
 use App\Notifications\Settings\NotificationKind;
@@ -19,6 +20,21 @@ class TalkNotifyLevelTest extends TalkTestCase
             $this->actingAs($member)->postJson("/groups/{$group->getKey()}/talk/notify", ['level' => $level])->assertNoContent();
             $this->assertDatabaseHas('group_members', ['group_id' => $group->getKey(), 'member_id' => $member->getKey(), 'talk_notify_level' => $level]);
         }
+    }
+
+    public function test_a_choice_is_for_one_member_in_one_group(): void
+    {
+        $group = $this->group();
+        $other = $this->group();
+        $member = $this->memberOf($group);
+        $neighbour = $this->memberOf($group);
+        GroupMember::factory()->create(['group_id' => $other->getKey(), 'member_id' => $member->getKey()]);
+
+        $this->actingAs($member)->postJson("/groups/{$group->getKey()}/talk/notify", ['level' => 'none'])->assertNoContent();
+
+        $this->assertDatabaseHas('group_members', ['group_id' => $group->getKey(), 'member_id' => $member->getKey(), 'talk_notify_level' => 'none']);
+        $this->assertDatabaseHas('group_members', ['group_id' => $group->getKey(), 'member_id' => $neighbour->getKey(), 'talk_notify_level' => null]);
+        $this->assertDatabaseHas('group_members', ['group_id' => $other->getKey(), 'member_id' => $member->getKey(), 'talk_notify_level' => null]);
     }
 
     public function test_a_non_member_reader_cannot_choose(): void

@@ -6,8 +6,8 @@ namespace Tests\Feature\Migrations;
 
 use App\Models\Member;
 use Illuminate\Database\Migrations\Migration;
-use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Support\Facades\DB;
+use Tests\Concerns\MigratesFromACopy;
 use Tests\TestCase;
 
 /**
@@ -16,7 +16,7 @@ use Tests\TestCase;
  */
 class AddMemberSessionGenerationToEmailChangeRequestsTest extends TestCase
 {
-    use DatabaseMigrations;
+    use MigratesFromACopy;
 
     public function test_a_change_in_flight_takes_its_members_current_generation(): void
     {

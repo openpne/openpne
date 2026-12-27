@@ -18,7 +18,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('list-talk-rooms')]
 #[Title('List talk rooms')]
-#[Description('The group talk rooms you belong to, the one talked in most recently first, each with how many messages you have not read and how many of those are waiting for you — the ones that mention you or reply to something you said.')]
+#[Description('The group talk rooms you belong to, the one talked in most recently first, each with how many messages you have not read and how many of those are waiting for you — the ones that mention you or reply to something you said. The talk of an open group can be read without belonging to it: list-groups has those.')]
 #[IsReadOnly]
 class ListTalkRoomsTool extends TalkTool
 {

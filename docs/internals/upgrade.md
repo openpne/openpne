@@ -20,7 +20,7 @@ OpenPNE 3 `activity_data` is the timeline: hand-written posts, their replies, co
 was created. [`ActivityThread`](../../app/Upgrade/Steps/ActivityThread.php) routes a row by its
 thread root.
 
-- A reply takes the root's `public_flag`: the OpenPNE 4 thread is flat and gated as one audience,
+- A reply takes the root's `public_flag`: the OpenPNE thread is flat and gated as one audience,
   and OpenPNE 3 listed a reply under its root's flag as well.
 - Images, likes (`nice`, `foreign_table = 'A'`) and file ownership follow their activity through the
   same routing, read at run time, since nothing records where an activity went.
@@ -32,12 +32,17 @@ writes the row when a signup link or admin invite is issued, and `opAuthAdapter:
 it on the final step. `opActivateBehavior` appends `is_active = 1 OR is_active IS NULL` to every
 Member DQL SELECT, so the row is invisible and unusable in OpenPNE 3. But the register form saves
 nickname, password and address one request before activation, so an abandoned signup holds working
-credentials, and OpenPNE 4 gates login on the password and `is_login_rejected` alone. The upgrade
+credentials, and OpenPNE gates login on the password and `is_login_rejected` alone. The upgrade
 carries only rows matching `ActiveMember::predicate()` (the listener's condition verbatim, NULL
 included for a pre-3.6 schema).
 
 A member invited by a skipped or missing member is carried with no inviter (`members.inviter_id`), as
 OpenPNE 3 named none for them.
+
+A post, comment or message whose member row is not in the source at all is carried with no author
+(`ActiveMember::knownMember()`, `W-AUTHOR-MISSING`). OpenPNE 3 sets the column NULL when its author
+withdraws, but OpenPNE 2 left the id in place and its converter copied it. The columns are the ones
+nullable on both sides; a missing member anywhere else is still an ERROR.
 
 A content table's reference to a skipped member is refused, not dropped: an inactive account cannot
 post in stock OpenPNE 3, and dropping a post would silently drop its comments and attachments. Where
@@ -46,7 +51,7 @@ the two cannot disagree.
 
 ## Terms
 
-`TermOverrideUpgrade` copies a value equal to the OpenPNE 3 seed too, even where OpenPNE 4 ships a
+`TermOverrideUpgrade` copies a value equal to the OpenPNE 3 seed too, even where OpenPNE ships a
 different default (`community` stays コミュニティ on a migrated site where a new site gets グループ).
 OpenPNE 3 cannot tell a seeded value from one an administrator chose, and members read the site's
 wording either way, so the row is the site's term; an operator who wants the new defaults clears the
@@ -79,6 +84,17 @@ would be wrong once carried (a file two owning rows point at), and a refused mem
 behind or carried as it is but worth review** (a mail template that will not render), counted with
 the first ids so no disposition is silent.
 
+**A row whose parent is gone is left behind, not refused** ([`SourceParents`](../../app/Upgrade/SourceParents.php)).
+Its foreign keys are the guard every step's filter gets, and `OrphanRowPreflight` counts what they leave.
+A new step whose target has a NOT NULL key onto another step's table needs its source column there
+(`UpgradeMatrixAuditTest`).
+
+Two members who would carry one email are an ERROR. OpenPNE 3 looked an address up by a hash of
+its name and value, so `Taro@` and `taro@`, or one member's PC address and another's mobile one, were
+two accounts there; `members.email` is one unique column that ignores case.
+
+A zero date that only means "none" in OpenPNE 3 data converted from OpenPNE 2 (`Column::zeroDateAsNull()`)
+is carried as NULL: a member who never signed in, an event with no deadline, a category's timestamps.
 `ZeroDatePreflight` does not cover a date invalid another way (`2010-02-31`), which passes its
 zero-month-or-day test and still fails the INSERT.
 

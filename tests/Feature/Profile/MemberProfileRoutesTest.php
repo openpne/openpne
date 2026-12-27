@@ -18,6 +18,7 @@ use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class MemberProfileRoutesTest extends TestCase
@@ -135,6 +136,36 @@ class MemberProfileRoutesTest extends TestCase
         $owner = Member::factory()->create(); // default profile_visibility = Members
 
         $this->get("/member/{$owner->getKey()}")->assertRedirect('/login');
+    }
+
+    #[DataProvider('memberAddresses')]
+    public function test_a_guest_cannot_tell_an_address_of_no_member_from_one_not_open_to_them(string $url): void
+    {
+        $id = Member::factory()->create()->getKey();
+        $answers = fn (string $id, array $headers): array => (function () use ($url, $id, $headers): array {
+            $this->flushSession();
+            $response = $this->withHeaders($headers)->get(sprintf($url, $id));
+
+            return [$response->getStatusCode(), $response->headers->get('Location'), $response->headers->get('Vary'), $response->headers->has('X-Inertia-Location'), session('status')];
+        })();
+
+        $this->assertSame(302, $answers((string) $id, [])[0]);
+        $this->assertSame($answers((string) $id, []), $answers('999999', []));
+        // An app page of another build is told to reload before the page itself is asked.
+        $stale = ['X-Inertia' => 'true', 'X-Inertia-Version' => 'another'];
+        $this->assertSame(array_diff_key($answers((string) $id, $stale), [1 => 0]), array_diff_key($answers('999999', $stale), [1 => 0]));
+
+        $this->flushHeaders()->actingAs(Member::factory()->create(), 'member')->get(sprintf($url, '999999'))->assertNotFound();
+    }
+
+    /** @return array<string, array{string}> */
+    public static function memberAddresses(): array
+    {
+        return [
+            'profile' => ['/member/%s'],
+            'diary list' => ['/diary/listMember/%s'],
+            'diary month' => ['/diary/listMember/%s/2026/3'],
+        ];
     }
 
     public function test_guest_can_view_a_web_public_profile(): void

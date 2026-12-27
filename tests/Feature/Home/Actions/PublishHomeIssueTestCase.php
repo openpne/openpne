@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Home\Actions;
 
+use App\Casts\CivilDate;
 use App\Features\Home\Actions\PublishHomeIssue;
 use App\Features\Home\Data\HomeIssueDay;
 use App\Features\Home\Data\HomeIssuePlan;
@@ -43,6 +44,13 @@ abstract class PublishHomeIssueTestCase extends TestCase
     /** Whether {@see raceInARivalIssue} actually fired — an assertion, not bookkeeping. */
     protected bool $raced = false;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        // HomeIssueFactory dates its issues back from today, and they have to be older than the one published here.
+        $this->travelTo($this->now());
+    }
+
     protected function now(): CarbonImmutable
     {
         return CarbonImmutable::parse(self::NOW);
@@ -61,12 +69,13 @@ abstract class PublishHomeIssueTestCase extends TestCase
     /** Run $make as if it were $when, so every row it writes is stamped there. */
     protected function at(CarbonImmutable $when, callable $make): mixed
     {
+        $before = Carbon::getTestNow();
         Carbon::setTestNow($when);
 
         try {
             return $make();
         } finally {
-            Carbon::setTestNow();
+            Carbon::setTestNow($before);
         }
     }
 
@@ -118,7 +127,7 @@ abstract class PublishHomeIssueTestCase extends TestCase
                     'number' => 999,
                     // The day this run is about to date its issue to, written the way the model writes
                     // it so the unique sees one value and not two spellings.
-                    'issue_date' => HomeIssueDay::of($this->now()->subSecond()),
+                    'issue_date' => CivilDate::format(HomeIssueDay::of($this->now()->subSecond())),
                     'window_start' => $this->now()->subDay(),
                     'published_at' => $this->now(),
                     'created_at' => $this->now(),

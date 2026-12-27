@@ -95,7 +95,8 @@ member's second factors in the panel (`DisableMemberMfaByAdministrator`); and, f
 with nobody else to ask, `openpne:member:disable-mfa`, with server access as the trust boundary. The
 panel is the delegable path: member support is the administrator's job, and the command line is not
 offered to administrators. The self-service password reset removes no second factor; a
-member who lost the password too has the factors removed first, then resets it.
+member who lost the password too has the factors removed first, then resets it. Nor does
+[a reset without mail](#a-forgotten-password-without-mail).
 
 **A lost mailbox** is the command line's alone. The password reset goes to the registered address, so
 a member who can use neither it nor the password is let back in by `openpne:member:change-email`, which
@@ -162,6 +163,10 @@ trait would infer `member_id`, so `Member::passkeys()` pins `user_id`.
   POST is throttled per IP (`passkey-login`) as abuse hygiene, and the options GET is not, since
   the login page's autofill fetches it on every view. The challenge is one session slot pulled on
   submit, so a second options fetch (another tab) invalidates the first ceremony.
+- **The login form waits for the page's own options request** (`passkeyOptionsAnswered()`, 10 seconds at
+  most). Both requests write the whole session, and a password manager can send the form first. The late
+  answer would then put the guest's session cookie back after the login, or drop the member who still owes
+  a second factor from the session, and the next page would be the login again.
 - **A posted credential is capped before it is read.** The package decodes the credential, CBOR
   included, while validating the request, before any challenge is checked; on sign-in, before the
   visitor is anyone. `App\Http\Requests\Concerns\LimitsCredentialLength` refuses each decoded field
@@ -440,6 +445,8 @@ change, which signs every other device out and makes each of their browsers unkn
 - **Nothing here stops a sign-in** ([`RecordKnownBrowser`](../../app/Listeners/Auth/RecordKnownBrowser.php)).
   When the record cannot be read the member is told, and when the mail cannot be handed over, or fails for good later, the browser
   is unknown again, so the next sign-in from it is told.
+- **A member no mail reaches** is told by a row in the notifications instead, which asks for the same
+  ([notifications.md](notifications.md#gating-flow)).
 - **At most ten mails a day** go to a member about new browsers, or whoever holds the password could fill
   their mailbox; a new password starts the count anew. A browser past the limit stays unknown and so still owed; the security log has every sign-in.
 - **The mails go to the address held at the time**, not the one a queue would read later, as does the one
@@ -522,6 +529,82 @@ link still goes by mail to the address given.
   member. Asking for a mail uses nothing up, so more people than the limit may be mailed, and the
   later ones are told the link is no longer valid.
 
+### Registering without an address
+
+An invite link of a second kind (`invite_links.without_email`) registers whoever opens it with a login ID
+and a password, on the page of the link itself. Members may make one where `register_without_email` is on, and wherever
+the site sends no mail ([`SiteMail::optionalForMembers()`](../../app/Support/SiteMail.php)). It is never open registration:
+an address is what the filters against mass registration rest on, so here someone inside vouches for the person.
+
+- **It lasts a day and serves one person unless the maker chooses more**, up to a limit: unlike the other kind, there is no
+  mailbox between the link and the account. A link for one names its maker and makes the two friends, as a mailed invitation does,
+  and the maker is told in the notifications who came. Making a link takes no identity check, so any change of the password ends those that wait,
+  and so does an administrator who stops the maker's login.
+- **The login ID** ([`NewLoginId`](../../app/Rules/NewLoginId.php)) holds no `@`, so that a login ID and an address are told apart by
+  what was typed. It may not be one a stored address without `@` or a live administrator invite uses. Only the member, their
+  [helpers](#a-helper) and administrators see it. The registration page does tell whether one is taken, to someone who holds a live link.
+- **The seat is taken under the capacity lock** with the live registration links counted
+  ([capacity.md](capacity.md#where-a-seat-is-taken)).
+- **An administrator invited by a login ID** (`openpne:admin:invite hanako`) gets a registration link as for an address. The
+  ID takes the address's place in `registration_tokens` and `admin_role_invites`, and no mail is sent to it.
+
+### A forgotten password without mail
+
+A member is reached by mail when they have an address and the site sends mail. The others have three ways
+to a new password ([`PasswordHelp`](../../app/Features/PasswordHelp/PasswordHelp.php)):
+
+- **Their password reset code**, 80 random bits shown once: at registration, and when they make a new one in the settings after an
+  identity check. It is stored as a hash, works once, and the reset shows the next one. It goes on working after
+  an address is added. Any other change of the password ends it, since whoever knew the old password may have made it; the settings say
+  so before the change and then lead anyone no mail reaches to a new one. [Taking back a registration](#taking-back-a-registration) ends it as well. A new code takes the place of the old and is told in the notifications.
+- **A helper**, a friend they chose before ([below](#a-helper)).
+- **A page the operator prints** with `openpne:member:password-page`, once, for 24 hours. A newer page and any change of the password
+  end it (`password_pages`). The command says whose account it is, and the history of operations keeps that it ran.
+
+All change the password through `ChangeMemberPassword`, as a [reset link](#password-reset-links) does, so every session ends, and
+all leave the second factors. An address or login ID that does not exist gets the answer a wrong code gets.
+
+The panel names the command to no administrator and has no counterpart: whoever holds the page can sign in as the member, and an
+administrator must not be able to.
+
+A member with neither a code nor a helper is asked on the home page to prepare one, and `openpne:check` counts them.
+
+### A helper
+
+A member no mail reaches can choose friends who may let them set a new password
+([`PasswordHelpers`](../../app/Features/PasswordHelp/PasswordHelpers.php), `password_helpers`). An administrator cannot, since their
+helper would hold the site too. A person who registers by a link for one person can ask its maker on the same page.
+Asking and removing take an [identity check](#member-re-authentication), and the helper has to agree. Each is
+told in the notifications what the other did. The help ends with the friendship and with a block, of which nobody is told, and
+with any change of the password that is not a helper's, since whoever knew the old password may have chosen them. It is asked for
+again when a password is set. A helper sees the login ID of the member, or the address without one.
+
+1. The person who cannot sign in gives their login ID, and their page shows six digits for 15 minutes (`password_help_requests`). A
+   name nobody has, or one without a helper, gets the same page, and nothing is stored for it. The page repeats the name, since nobody else
+   can say that it was mistyped.
+2. They read the digits to the helper, who enters them after an identity check of their own. The proof is bound to that member and those digits.
+3. With no device signed in, the new password can be set at once, on the page that showed the digits, for 24 hours. While one is, every
+   page there asks and it takes 24 hours, or "It is me" pressed there. This is asked again when the page is opened and when the password is set, as a device may have signed in since; the 24 hours then begin at that moment. "Not me, stop it" ends every request that waits. Where the session driver cannot
+   list devices, it always takes the 24 hours.
+
+A helper could do all this for themselves, so for seven days after it the ways into the account **hold**: no second factor or
+passkey added, no address change, no new code, no new or removed helper, no help given to
+others, no deletion of an AI account, no administrator's role and no withdrawal (`ReauthPurpose::admits()`, `GrantAdministrator`). The code the member had goes on
+working for those seven days and no longer, so with it they take the account back. Using the code, or the operator's page, ends the hold
+and the help. A password changed from inside ends neither the hold nor the code during it.
+
+Any change of the password stops the requests that wait, both the member's own and those they confirmed as a helper. So does an administrator
+who stops the login of either, and lifting that brings none back.
+
+What this does not cover:
+
+- Someone in a hold can still end a friendship, and the help with it, as the member does to be rid of a helper.
+- Whoever is signed in as the member on a device can press "Stop" as well. The way left is the code or the operator's page.
+- A helper who misuses it when no device is signed in is not stopped, only undone: by the code within seven days, or by the operator's page.
+- The code that goes on working may be one that somebody who knew the old password had made. The member is shown when it was made, and
+  the operator's page ends it.
+- A second factor that an intruder added before stays, as after every reset.
+
 ## Password reset links
 
 `password_reset_tokens` holds one link per address, as a hash. `ChangeMemberPassword` takes either the
@@ -575,7 +658,9 @@ A slow answer stays ambiguous, and the signal disappears on the account's first 
 Member writes that post content or trigger mail, the keystroke-driven endpoints a compose form calls,
 the reactor list and the search screens carry named per-minute limiters (`AppServiceProvider`),
 attached per route and pinned by `WriteThrottleRoutesTest`. Each has a per-member limb and a looser
-per-IP limb that bounds multi-account abuse from one address.
+per-IP limb that bounds multi-account abuse from one address. The named limiters by IP,
+the sign-in and MCP ones included, count an IPv6 client by its /64
+([`ThrottleAddress`](../../app/Support/ThrottleAddress.php)); the security log keeps the full address.
 
 The defaults are deliberately loose; every throttled request logs `throttle.hit`
 to the security log ([logging](logging.md)) to tune them by. The `OPENPNE_THROTTLE_*` overrides
@@ -588,8 +673,8 @@ Friend, join and admin-transfer requests to the same member, group or nominee ar
 24 hours (`OPENPNE_THROTTLE_REQUEST_REPEAT`), counted when a request is created rather than per route;
 a refusal there is not a `throttle.hit`.
 
-The MCP `send-direct-message` tool is not a route, so it counts its sends itself, in a bucket of its
-own with the `direct-message-send` per-member figure ([mcp.md](mcp.md#rate-limits)).
+The MCP tools are not routes of their own, so each counts its call itself, in the per-member limb of the screens' limiter
+([mcp.md](mcp.md#rate-limits)).
 
 ## Request body length
 
@@ -597,7 +682,7 @@ A body that is not a form, such as JSON, is refused with 413 past `OPENPNE_MAX_B
 ([`bootstrap/body-length-cap.php`](../../bootstrap/body-length-cap.php)) before the framework reads
 it: [`public/index.php`](../../public/index.php) checks it after the maintenance and image fast-path
 answers and before the autoloader, so a longer body is never decoded. The limit is one value for
-every route and equals Livewire's `payload.max_size` (pinned by a test). A few extreme inputs that
+every route. A few extreme inputs that
 pass validation, such as fields of characters JSON escapes, still go over it.
 
 - A form type, its media type cut at the first `;`, `,` or space as PHP's form parser cuts it, is left
@@ -611,14 +696,20 @@ pass validation, such as fields of characters JSON escapes, still go over it.
 
 ## Response headers
 
-`SecurityHeaders` sets one baseline. It is registered in the `web` group **and** on the Filament
-panel's own stack: the panel does not inherit the `web` group, so the admin pages, the highest-value
-clickjacking target, would otherwise ship none of it.
+`SecurityHeaders` sets one baseline on every answer the application gives. It is the outermost
+global middleware: outside a route group, so `/up`, `/mcp`, the admin screens and an address with no
+route carry it, and first, so an answer that any later middleware gives (a refused `Host`, the
+maintenance page, a 419) unwinds through it. The `web` group runs it once more, inside the global
+middleware by which `laravel/mcp` adds a policy to the OAuth consent screen: seen from outside, that
+policy would pass for the screen's own and leave out `base-uri`. What does not reach the application gets less: the image
+fast path and the refusal of a body that is too long send their own few headers ([images.md](images.md), "The
+fast path"), the page of `php artisan down --render` sends none, and a static file gets
+`nosniff` from `public/.htaccess` or the nginx settings of [installing.md](../installing.md#4-serve-it).
+The one response a frame may hold is the look editor's preview, on this site alone
+([look-editor.md](look-editor.md#the-preview)).
 
-It is prepended to the `web` group: a response that aborts inside the group unwinds only through
-the middleware it had already entered, so a slot at the end would miss the 419, the guest redirect
-and the implicit-binding 404. The one response a frame may hold is the look editor's preview, on this site alone
-([look-editor.md](look-editor.md#the-preview)). `SetLocale` needs the session, so it sits right after
+A response that aborts inside the `web` group unwinds only through the middleware it had already
+entered. `SetLocale` needs the session, so it sits right after
 `ShareErrorsFromSession` and ahead of the first middleware that can abort, with
 `PreventRequestForgery` joined to the priority list as that anchor (`bootstrap/app.php`).
 
@@ -636,10 +727,30 @@ page, the language switch and the admin bar's, sends the page it is on for
 `SameOriginReferer::namedOr()`. `NoStore:recorded` is for the screens of the admin panel and for a form
 whose URL carries no secret.
 
+### Scripts of a page
+
+The admin screens and, unless `OPENPNE_OPERATOR_RAW_HTML` is on, the Modern pages add
+`script-src 'nonce-…' 'strict-dynamic'; object-src 'none'` ([`ScriptPolicy`](../../app/Support/ScriptPolicy.php)). The
+browser then runs only the scripts that the response printed with its own nonce, and what those load. HTML that found
+its way into a page runs nothing: no inline script, no `onclick`, no `javascript:` link, no script of another site.
+`eval` stops too.
+
+- The root views (`admin.blade.php`, `app.blade.php`) open the policy, and `SecurityHeaders` names the nonce in the
+  header only where the answer holds it. A page of another layout, Classic's and the error pages among them, has none.
+- `'self'` is not in it: any file of the site could then be loaded as a script.
+- A script in one of the root views, or printed by a package at `ModernHead` or `ModernBodyEnd`, needs
+  `{!! \App\Support\ScriptPolicy::attribute() !!}` in its tag ([layout-hooks.md](layout-hooks.md#modern)).
+- `<LayoutHook>` makes a package's `<script>` anew, which a trusted script may do, so those run without a nonce. It is
+  the one place that does: a second one would let HTML from a member run.
+- A site that lets members use Classic is protected in part only. A script that runs on a Classic page acts as the same
+  member.
+- While `npm run dev` runs, the pages have the policy too, and Vite marks its own scripts.
+
 Deliberately not set:
 
-- **A content CSP (`script-src`)**: the Vite/Inertia bundle has no nonce or hash wiring, and the
-  absence is also what lets the panel's inline Livewire/Alpine scripts run.
+- **A `script-src` on Classic pages, and on Modern ones in raw mode**: Classic's templates and themes hold inline
+  scripts and `onclick`, and in raw mode an administrator's HTML may run any script.
+- **`style-src`**: the components add `<style>` elements as they run, and a style does far less harm than a script.
 - **`frame-src`**: a pressed YouTube frame loads `https://www.youtube-nocookie.com`, and operators'
   own HTML (Classic's free areas) may frame other sites. A policy adding `frame-src`, or `child-src`
   or `default-src` with no `frame-src`, which iframes fall back to, has to allow that origin. The

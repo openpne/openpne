@@ -7,7 +7,7 @@ namespace App\Mail\Template;
 use Illuminate\Support\Arr;
 
 /**
- * The closed registry of OpenPNE 4 system-mail templates (OpenPNE 3 "NotificationMail"); the case value is
+ * The closed registry of OpenPNE system-mail templates (OpenPNE 3 "NotificationMail"); the case value is
  * the stored `mail_templates.key`.
  */
 enum MailTemplate: string
@@ -25,13 +25,16 @@ enum MailTemplate: string
     case TimelineMentionNotified = 'timeline-mention';
 
     case GroupTalkMentionNotified = 'group-talk-mention';
+    case GroupTalkReplyNotified = 'group-talk-reply';
     case GroupTalkMessageNotified = 'group-talk-message';
     case TimelinePostingNotified = 'timeline-posting';
     case GroupPostingNotified = 'group-posting';
     case GroupEventArrangementsChanged = 'group-event-arrangements-changed';
     case GroupEventParticipation = 'group-event-participation';
+    case GroupEventPlaceGiven = 'group-event-place-given';
     case GroupJoinNotice = 'group-join';
     case GroupJoinRequestNotice = 'group-join-request';
+    case GroupJoinApproved = 'group-join-approved';
     case RegistrationCompleted = 'registration-complete';
     case WithdrawalCompleted = 'withdrawal-complete';
     case WithdrawalAdminNotice = 'withdrawal-admin-notice';
@@ -190,6 +193,19 @@ enum MailTemplate: string
                     ...self::NOTIFICATION_SETTINGS_URL,
                 ],
             ),
+            self::GroupTalkReplyNotified => new MailTemplateDefinition(
+                op3SourceName: null,
+                isConfigurable: true,
+                caption: 'Replied to in %community% talk',
+                variables: [
+                    'member_name' => ['help' => 'The author’s name.', 'sample' => 'Example'],
+                    'community_name' => ['help' => 'The %community% the message was posted in.', 'sample' => 'Example %community%'],
+                    'body' => ['help' => 'The posted content.', 'sample' => 'Example body'],
+                    // Talk has no per-message screen, so the link opens the conversation at the message.
+                    'url' => ['help' => 'The %community% talk URL.', 'sample' => 'https://example.test'],
+                    ...self::NOTIFICATION_SETTINGS_URL,
+                ],
+            ),
             self::GroupTalkMessageNotified => new MailTemplateDefinition(
                 op3SourceName: null,
                 isConfigurable: true,
@@ -264,6 +280,19 @@ enum MailTemplate: string
                     ...self::NOTIFICATION_SETTINGS_URL,
                 ],
             ),
+            self::GroupEventPlaceGiven => new MailTemplateDefinition(
+                op3SourceName: null,
+                isConfigurable: true,
+                caption: 'Place in an event given to someone who waited',
+                variables: [
+                    'community_name' => ['help' => 'The %community% name.', 'sample' => 'Example community'],
+                    'event_name' => ['help' => 'The event title.', 'sample' => 'Example title'],
+                    'open_date' => ['help' => 'The date of the event, its start time and the note beside it.', 'sample' => '2026-01-01 19:00-'],
+                    'area' => ['help' => 'The place of the event.', 'sample' => 'Example place'],
+                    'url' => ['help' => 'The event URL.', 'sample' => 'https://example.test'],
+                    ...self::NOTIFICATION_SETTINGS_URL,
+                ],
+            ),
             self::GroupJoinNotice => new MailTemplateDefinition(
                 op3SourceName: 'pc_joinCommunity',
                 isConfigurable: true,
@@ -286,6 +315,16 @@ enum MailTemplate: string
                     'member.name' => ['help' => 'The requesting member’s name.', 'sample' => 'Example'],
                     'community.name' => ['help' => 'The %community% name.', 'sample' => 'Example community'],
                     'url' => ['help' => 'The URL of the %community%’s pending requests.', 'sample' => 'https://example.test'],
+                ],
+            ),
+            self::GroupJoinApproved => new MailTemplateDefinition(
+                // OpenPNE 3 told the applicant nothing.
+                op3SourceName: null,
+                isConfigurable: true,
+                caption: 'Request to Join a %Community% Approved',
+                variables: [
+                    'community.name' => ['help' => 'The %community% name.', 'sample' => 'Example community'],
+                    'url' => ['help' => 'The %community% URL.', 'sample' => 'https://example.test'],
                 ],
             ),
             self::RegistrationCompleted => new MailTemplateDefinition(

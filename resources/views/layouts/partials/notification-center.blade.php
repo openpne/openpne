@@ -42,7 +42,7 @@
             <div id="notificationCenterDetailHeader">{{ __('Notification Center') }}</div>
             <div id="notificationCenterLoading"><img src="{{ asset('images/ajax-loader.gif') }}" alt=""></div>
             <div id="notificationCenterError">{{ __('There is no new notification.') }}</div>
-            {{-- OpenPNE 4's own: the badges count past the panel's rows, and with script on the trigger opens
+            {{-- New since OpenPNE 3: the badges count past the panel's rows, and with script on the trigger opens
                  the panel instead of the feed, so this is the visible way to the rest and to mark-all-read. --}}
             <div class="notificationCenterFooter"><a href="{{ route('notifications.index') }}">{{ __('View all notifications') }}</a></div>
         </div>

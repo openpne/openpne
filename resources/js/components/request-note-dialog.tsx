@@ -1,11 +1,12 @@
 import { useForm } from '@inertiajs/react';
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, type RefObject, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogTitle, focusDialogOnTouch } from '@/components/ui/dialog';
 import { Field } from '@/components/ui/field';
 import { Heading } from '@/components/ui/heading';
 import { Textarea } from '@/components/ui/textarea';
 import { useT } from '@/lib/i18n';
+import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 
 interface Props {
     open: boolean;
@@ -15,13 +16,18 @@ interface Props {
     submitLabel: string;
     url: string;
     data?: Record<string, number>;
+    /** Where the focus goes once the request is sent and what asked is gone. */
+    focusAfter?: RefObject<HTMLElement | null>;
 }
 
 /** Sends a request with its optional note; a refused request keeps the dialog open with what was written. */
-export function RequestNoteDialog({ open, onOpenChange, title, description, submitLabel, url, data = {} }: Props) {
+export function RequestNoteDialog({ open, onOpenChange, title, description, submitLabel, url, data = {}, focusAfter }: Props) {
     const t = useT();
     const form = useForm({ note: '' });
     const [refusal, setRefusal] = useState<string | null>(null);
+
+    const dirty = form.data.note !== '';
+    useUnsavedGuard(open && dirty);
 
     function setOpen(next: boolean) {
         if (!next) {
@@ -54,7 +60,14 @@ export function RequestNoteDialog({ open, onOpenChange, title, description, subm
 
     return (
         <Dialog open={open} onOpenChange={setOpen}>
-            <DialogContent closeLabel={t('Close')}>
+            <DialogContent
+                closeLabel={t('Close')}
+                onOpenAutoFocus={focusDialogOnTouch}
+                focusAfter={focusAfter}
+                // As in edit-body-dialog.tsx: only Cancel and the close button give up what was written.
+                onInteractOutside={(event) => dirty && event.preventDefault()}
+                onEscapeKeyDown={(event) => dirty && event.preventDefault()}
+            >
                 <form onSubmit={submit} className="space-y-4">
                     <div className="space-y-2 pr-8">
                         <DialogTitle asChild>

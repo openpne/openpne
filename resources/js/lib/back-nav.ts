@@ -10,9 +10,9 @@ export interface BackTracker {
     /** The browser's `popstate`, which precedes the `navigate` it causes. */
     handlePopstate(): void;
     hasInAppHistory(): boolean;
-    subscribe(callback: () => void): () => void;
+    subscribe: (callback: () => void) => () => void;
     /** Depth as a changing primitive, for useSyncExternalStore. */
-    getSnapshot(): number;
+    getSnapshot: () => number;
 }
 
 export function createBackTracker(): BackTracker {
@@ -64,7 +64,7 @@ export function backTracker(): BackTracker {
 }
 
 interface NavigateEvents {
-    on(type: 'navigate', callback: () => void): () => void;
+    on(type: 'navigate', callback: (event: { detail: object }) => void): () => void;
 }
 
 let installed = false;
@@ -79,7 +79,12 @@ export function installBackNav(router: NavigateEvents): void {
     }
     installed = true;
 
-    router.on('navigate', () => tracker.handleNavigate());
+    router.on('navigate', ({ detail }) => {
+        // From spent-page.ts: the page took another's place, which is no step.
+        if ((detail as { type?: string }).type !== 'replace') {
+            tracker.handleNavigate();
+        }
+    });
     window.addEventListener('popstate', () => tracker.handlePopstate());
 }
 

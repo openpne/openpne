@@ -7,7 +7,7 @@ use App\Upgrade\Column;
 use App\Upgrade\UpgradeStep;
 
 /**
- * OpenPNE 3 `gadget` → OpenPNE 4 `gadgets`: `type` splits into `context` + `zone` via
+ * OpenPNE 3 `gadget` → OpenPNE `gadgets`: `type` splits into `context` + `zone` via
  * GadgetLayout::op3TypeMap(), and only types mapping into a ported PC context are kept. Renamed
  * builtin kinds (RENAMED_NAMES) are matched exactly, never by substring, so an unknown plugin gadget
  * keeps its own name and stays Unsupported.
@@ -18,7 +18,7 @@ class GadgetUpgrade extends UpgradeStep
 
     protected string $target = 'gadgets';
 
-    /** OpenPNE 3 `gadget.name` => the OpenPNE 4 name for the same builtin kind. */
+    /** OpenPNE 3 `gadget.name` => the OpenPNE name for the same builtin kind. */
     private const RENAMED_NAMES = [
         'communityJoinListBox' => 'groupJoinListBox',
         'recentCommunityTopicComment' => 'recentGroupTopicComment',

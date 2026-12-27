@@ -8,7 +8,7 @@ use App\Upgrade\SourceRef;
 use App\Upgrade\UpgradeStep;
 
 /**
- * OpenPNE 3 `member_relationship` (is_friend) → OpenPNE 4 `friendships`. OpenPNE 3 already stores a
+ * OpenPNE 3 `member_relationship` (is_friend) → OpenPNE `friendships`. OpenPNE 3 already stores a
  * friendship as two mirrored is_friend rows (MemberRelationship::setFriend()), so each maps to one
  * friendships row with no UNION. A row without its mirror is left behind (FriendPairPreflight).
  */

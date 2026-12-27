@@ -9,7 +9,6 @@ use App\Services\GadgetService;
 use App\Services\NavigationService;
 use App\Services\SnsSettingService;
 use App\Services\TermService;
-use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\Artisan;
 
 /**
@@ -21,8 +20,6 @@ use Illuminate\Support\Facades\Artisan;
 final class CacheTools extends Screen
 {
     protected static int $navigationSort = 1;
-
-    protected static Heroicon $navigationIcon = Heroicon::OutlinedArrowPath;
 
     public static function getNavigationLabel(): string
     {

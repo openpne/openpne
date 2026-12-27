@@ -3,6 +3,7 @@
 namespace App\Captcha;
 
 use App\Services\SnsSettingService;
+use App\Support\SecurityLog;
 use App\Support\SnsSettingKey;
 
 /**
@@ -31,7 +32,13 @@ class ConfigurableCaptcha implements Captcha
 
     public function verify(?string $payload): bool
     {
-        return $this->active()->verify($payload);
+        $passed = $this->active()->verify($payload);
+        if (! $passed) {
+            // Unanswered is also what a login form drawn before the challenge was asked for sends.
+            SecurityLog::refusal('captcha.failed', ['answered' => $payload !== null]);
+        }
+
+        return $passed;
     }
 
     private function active(): Captcha

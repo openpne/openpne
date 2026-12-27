@@ -4,8 +4,13 @@ import { LogOut, Menu, UserRound } from 'lucide-react';
 import { useT } from '@/lib/i18n';
 import { Dialog, DialogTitle, DialogTrigger, SheetContent } from '@/components/ui/dialog';
 import { BrandLockup } from '@/components/brand-lockup';
+import { CopyLinkButton } from '@/components/row/copy-link-item';
+import { canCopyLink } from '@/components/row/row-sheet';
 import { NavItems } from '@/components/nav-items';
+import { badgePhrase } from '@/lib/count-phrase';
+import { bottomNavSections, NOTIFICATIONS_SECTION } from '@/lib/member-chrome';
 import { pressPrefetch } from '@/lib/press-prefetch';
+import { isStandalone } from '@/lib/standalone';
 import type { PageProps } from '@/types';
 
 /**
@@ -32,20 +37,29 @@ export function NavDrawer() {
     const { props } = usePage<PageProps>();
     const [open, setOpen] = useState(false);
 
+    // Where the site has no tab for the notifications, the way to them is here, and so is their dot.
+    const unseen = bottomNavSections(props.enabledFeatures, props.modernHome, props.menu).some(({ id }) => id === NOTIFICATIONS_SECTION.id) ? 0 : (props.unread?.notifications ?? 0);
+
     // The browser's back and forward swap the page under an open drawer, which the layout keeps mounted.
     useEffect(() => (open ? router.on('navigate', () => setOpen(false)) : undefined), [open]);
 
     return (
-        <Dialog open={open} onOpenChange={setOpen}>
+        <Dialog open={open || props.menuOpen === true} onOpenChange={setOpen}>
             {/* No aria-label and no Tip: the word under the glyph is the name, and one spelled above
                 it — announced or floated — would replace what the reader can see. */}
             <DialogTrigger className={BAR_CONTROL_LABELED}>
-                <Menu className="size-6" aria-hidden />
+                <span className="relative inline-flex">
+                    <Menu className="size-6" aria-hidden />
+                    {unseen > 0 && <span aria-hidden className="absolute -top-1 -right-1 size-2 rounded-full bg-selected" />}
+                </span>
                 <span className="text-2xs leading-none">{t('Menu')}</span>
+                {unseen > 0 && <span className="sr-only">{badgePhrase(t, NOTIFICATIONS_SECTION.badge, unseen)}</span>}
             </DialogTrigger>
             <SheetContent
                 side="right"
                 closeLabel={t('Close')}
+                // In the preview the focus stays in the editor beside it.
+                onOpenAutoFocus={(event) => props.menuOpen && event.preventDefault()}
                 // The full-bleed drawer keeps the bar's top rhythm: 4px of line, then the row.
                 className="pt-safe-1"
             >
@@ -88,6 +102,11 @@ function AccountRows({ onNavigate }: { onNavigate: () => void }) {
 
     return (
         <ul className="mt-2 flex flex-col gap-1 border-t border-border pt-2">
+            {isStandalone() && canCopyLink() && (
+                <li>
+                    <CopyLinkButton link={() => window.location.href} label={t("Copy this page's link")} onCopied={onNavigate} className={row} />
+                </li>
+            )}
             <li>
                 <Link href={`/member/${user.id}`} onClick={onNavigate} className={row}>
                     <UserRound className="size-5 shrink-0" strokeWidth={2} />

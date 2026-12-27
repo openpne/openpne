@@ -41,6 +41,16 @@ Which shape a stamp takes follows from what its reader is doing:
   event row is a line in a week-ahead list rather than the event's own page. An event's start time, when
   it has one, follows its day as two-digit hours and minutes in every language.
 
+### Naming the zone
+
+Every time is on the site's clock, and a reader far from it is not told so on each row: an old post an
+hour or nine off misleads nobody into an act. Three places are acted on, so they name the site's zone
+("Japan Standard Time") after the time: an event's start, a poll's deadline, and, beneath it, a field where either
+is typed. Only a reader whose device keeps another clock *at that moment* sees it (`siteZoneName()`);
+two zones with the same offset then need no name. A day without a time carries none.
+
+Classic does not name it: its pages are drawn on the server, which does not know the device's zone.
+
 ### A conversation
 
 A conversation is the one place a date is split across two elements: the rows of a day sit under a
@@ -108,7 +118,5 @@ The two rules the member surface sets still hold — no seconds, and a civil dat
 **No relative time anywhere in admin.** "3 days ago" cannot be filtered by period or compared between
 two rows, which is most of what an operator does with a timestamp.
 
-The format is Filament's panel-wide default (`AdminPanelProvider::boot`), not an argument per column, so
-a screen added later inherits it; a column passing its own is a test failure. Timezone needs no wiring —
-Filament resolves it through `FilamentTimezone`, which falls back to `config('app.timezone')`, the same
-site clock the member surfaces render in.
+An instant is formatted on the server (`AdminList::time()` in a list), in `config('app.timezone')`, the
+same site clock the member surfaces render in. The browser's own clock and language have no part in it.

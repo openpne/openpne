@@ -14,11 +14,13 @@ import { withinAttachmentCap } from '@/lib/image-picks';
 /**
  * The form holds no file from the pick until the area is confirmed, `pending` throughout, and a cancel
  * leaves it with none; a picture the cropper cannot open takes `useShrunkPick`'s path instead (docs/internals/images.md, "Choosing the area").
+ * `send` submits the form once the area is confirmed, for a form that holds the picture alone.
  */
 export function useCroppedPick(
     value: File | null,
     setFile: (file: File | null) => void,
     target: CropTarget,
+    { send = false }: { send?: boolean } = {},
 ): ReturnType<typeof useShrunkPick> & { dialog: ReactNode; pending: boolean } {
     const fallback = useShrunkPick(value, setFile);
     const upload = useImageUpload();
@@ -29,6 +31,7 @@ export function useCroppedPick(
     // The fallback's refusal note belongs to the pick that took the fallback, not to a later cropped one.
     const [fellBack, setFellBack] = useState(false);
     const input = useRef<HTMLInputElement | null>(null);
+    const [confirmed, setConfirmed] = useState<File | null>(null);
     // Bumped by every pick and cancel, so an open or an export that outlives either is dropped.
     const generation = useRef(0);
 
@@ -84,6 +87,7 @@ export function useCroppedPick(
                 setFailed(true);
             } else {
                 close(cropped);
+                setConfirmed(cropped);
             }
         } finally {
             setBusy(false);
@@ -94,6 +98,16 @@ export function useCroppedPick(
         generation.current += 1;
         close(null);
     }
+
+    // After the render that hands the file to the form, whose submit handler then holds it. The input is
+    // no longer marked as pending by then: it is drawn below the caller, and a child's effects run first.
+    useEffect(() => {
+        if (!send || busy || confirmed === null || value !== confirmed) {
+            return;
+        }
+        setConfirmed(null);
+        input.current?.form?.requestSubmit();
+    }, [send, busy, confirmed, value]);
 
     const url = source?.url ?? null;
     useEffect(() => (url === null ? undefined : () => URL.revokeObjectURL(url)), [url]);

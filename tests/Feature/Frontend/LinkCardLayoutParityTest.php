@@ -42,7 +42,7 @@ class LinkCardLayoutParityTest extends TestCase
         $this->assertSame(1, preg_match('/export function boxedPictureMaxWidth\([^)]*\)[^{]*\{(?<body>.*?)\n\}/s', $grid, $fn));
         preg_match_all('/\d+rem/', $fn['body'], $box);
 
-        $blade = (string) file_get_contents(resource_path('views/components/link-card.blade.php'));
+        $blade = (string) file_get_contents(resource_path('views/components/classic/link-card-box.blade.php'));
         $this->assertSame(1, preg_match('/class="linkCardBanner"[^>]*style="max-width: (?<cap>[^"]+)"/s', $blade, $banner));
         preg_match_all('/\d+rem/', $banner['cap'], $classic);
 
@@ -58,7 +58,7 @@ class LinkCardLayoutParityTest extends TestCase
     {
         // Blade names only the shape it branches on, so this is not a set comparison; it catches a
         // value PHP no longer emits, which would send every card down the else.
-        $blade = (string) file_get_contents(resource_path('views/components/link-card.blade.php'));
+        $blade = (string) file_get_contents(resource_path('views/components/classic/link-card-box.blade.php'));
 
         preg_match_all("/\\\$card\['layout'\]\s*===\s*'(?<value>[a-z]+)'/", $blade, $m);
 

@@ -10,7 +10,7 @@ use Symfony\Component\HttpFoundation\Response;
 /**
  * Under mod_php the client only sees the end of a response that declares its length, so deferred
  * work after it would otherwise keep the client waiting (docs/internals/runtime.md, "Queue").
- * A listener registered after Livewire's, which rewrites the body in RequestHandled after every middleware.
+ * A listener, registered after those of the packages, since one of them may rewrite the body in RequestHandled after every middleware.
  */
 final class DeclareContentLength
 {

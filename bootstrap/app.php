@@ -15,15 +15,20 @@ use App\Http\Middleware\NoStore;
 use App\Http\Middleware\PrefixSessionCookie;
 use App\Http\Middleware\PreventRequestForgery as AppPreventRequestForgery;
 use App\Http\Middleware\RefuseOversizedIds;
+use App\Http\Middleware\RefuseWritesWhileReadOnly;
 use App\Http\Middleware\RemoveCookiesFromPublicFileResponses;
 use App\Http\Middleware\ScrubMalformedInput;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SetLocale;
 use App\Http\Middleware\TickHousekeeping;
+use App\Http\Middleware\WaitForTimesInUtc;
 use App\Models\Member;
+use App\Support\BootCaches;
 use App\Support\ClassicErrorPage;
 use App\Support\GuestLoginRedirect;
+use App\Support\ReadOnlySite;
 use App\Support\SecurityLog;
+use Illuminate\Auth\AuthenticationException;
 use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Contracts\Session\Middleware\AuthenticatesSessions;
@@ -35,6 +40,7 @@ use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\App;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
+use Inertia\Support\Header;
 use Laravel\Passkeys\Exceptions\InvalidPasskeyException;
 use Laravel\Sanctum\Http\Middleware\CheckForAnyAbility;
 use League\OAuth2\Server\Exception\OAuthServerException;
@@ -81,23 +87,29 @@ $app = Application::configure(basePath: dirname(__DIR__))
         $middleware->convertEmptyStringsToNull(except: [AdminApp::savesSettings(...)]);
 
         $middleware->prepend(PrefixSessionCookie::class);
+        // Outermost, so every answer carries them, one refused before a route is found included.
+        $middleware->prepend(SecurityHeaders::class);
+        // Before anything that writes.
+        $middleware->append(WaitForTimesInUtc::class);
+        $middleware->append(RefuseWritesWhileReadOnly::class);
         $middleware->append(LoadAdminRealmInFull::class);
         $middleware->append(ScrubMalformedInput::class);
 
         // Global: the daily tick needs the signed-in request whatever the route group.
         $middleware->append(TickHousekeeping::class);
 
-        // An abort unwinds only through middleware already entered, so SecurityHeaders and SetLocale
-        // must sit ahead of the first middleware that can abort (docs/internals/security.md).
+        // An abort unwinds only through middleware already entered, so SetLocale must
+        // sit ahead of the first middleware that can abort (docs/internals/security.md).
         $middleware->web(prepend: [
             // Outermost, so it sees the response after EncryptCookies and
             // AddQueuedCookiesToResponse have attached the session cookies.
             RemoveCookiesFromPublicFileResponses::class,
+            // Again here: laravel/mcp's global middleware adds a policy of its own to the consent
+            // screen, which the outer pass would take for the screen's.
             SecurityHeaders::class,
         ], append: [
             SetLocale::class,
             HandleInertiaRequests::class,
-            // The admin realm's Livewire and Filament system routes are served by this group.
             EnsureAdministrator::class,
             RefuseOversizedIds::class,
         ], replace: [
@@ -113,8 +125,8 @@ $app = Application::configure(basePath: dirname(__DIR__))
         $middleware->prependToPriorityList(AuthenticatesRequests::class, LandOnDownloadPage::class);
 
         // The feature gate runs after auth, so a guest at a signed-in route never learns the toggle state, and before
-        // ThrottleRequests and SubstituteBindings, so a disabled unit consumes no limiter and reaches no
-        // missing() handler.
+        // ThrottleRequests and SubstituteBindings, so a disabled unit consumes no limiter and reads no
+        // bound record.
         $middleware->appendToPriorityList(AuthenticatesRequests::class, EnsureFeatureEnabled::class);
         $middleware->appendToPriorityList(EnsureFeatureEnabled::class, EnsureTimelinePostingEnabled::class);
 
@@ -163,15 +175,32 @@ $app = Application::configure(basePath: dirname(__DIR__))
         $exceptions->map(CanonicalUnavailableException::class, fn (CanonicalUnavailableException $e) => new NotFoundHttpException('', $e));
         $exceptions->map(ImageProcessorUnavailableException::class, fn (ImageProcessorUnavailableException $e) => new HttpException(503, '', $e, ['Retry-After' => '30']));
 
-        // A 405 from the router or a body over PHP's limit comes before the session, so before SetLocale.
+        // The database takes no write (a full disk, a server made read-only): what was sent is still on the page. A commit
+        // fails without a query.
+        $exceptions->map(PDOException::class, fn (PDOException $e) => ReadOnlySite::refusal($e) ?? $e);
+
+        // A 405 from the router or a body over PHP's limit comes before the session, so before SetLocale, and so does what a read-only site refuses.
         $exceptions->render(function (HttpExceptionInterface $e, Request $request): void {
-            if ($e->getStatusCode() < 500 && ! $request->hasSession()) {
+            if (! $request->hasSession() && ($e->getStatusCode() < 500 || isset($e->getHeaders()[ReadOnlySite::HEADER]))) {
                 App::setLocale(SetLocale::browserLocale($request));
             }
         });
 
         // A render callback rather than a view per status, which would apply to every realm and surface.
         $exceptions->render(fn (HttpExceptionInterface $e, Request $request) => ClassicErrorPage::render($request, $e));
+
+        // An AI client shows its model the body alone, so the wait is in it.
+        $exceptions->render(fn (ThrottleRequestsException $e, Request $request) => $request->is('mcp')
+            ? response()->json(['message' => 'Too many calls: this one did nothing. Wait '.($e->getHeaders()['Retry-After'] ?? 60).' seconds, then make it again; '.($e->getHeaders()['X-RateLimit-Limit'] ?? 60).' are taken in a minute.'], 429, $e->getHeaders())
+            : null);
+
+        // Following the redirect to the login page would take what was written with it, so a form sent after the login
+        // ended is answered with the status alone, and the page says so over the text (http-error-dialog.tsx).
+        // The withdrawal's own second press is told what became of it ({@see GuestLoginRedirect}).
+        $exceptions->render(fn (AuthenticationException $e, Request $request) => $request->hasHeader(Header::INERTIA)
+            && ! $request->isMethod('GET') && ! $request->routeIs('logout', 'member.config.withdrawal')
+                ? response('', 401)
+                : null);
 
         // Rendered as the member's input (422) but still reported: the same class covers a corrupt
         // stored credential or a moved domain, which must not vanish behind a retry message.
@@ -187,5 +216,7 @@ if ($path = getenv('OPENPNE_ENV_PATH')) {
 if ($path = getenv('LARAVEL_STORAGE_PATH')) {
     $app->useStoragePath($path);
 }
+
+BootCaches::dropStale($app);
 
 return $app;

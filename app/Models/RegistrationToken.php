@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use App\Features\Auth\RegistrationTokenSource;
+use App\Models\Concerns\StoresTimesInUtc;
+use App\Rules\NewLoginId;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\MassPrunable;
 use Illuminate\Database\Eloquent\Model;
@@ -23,6 +25,7 @@ use Illuminate\Support\Carbon;
 class RegistrationToken extends Model
 {
     use MassPrunable;
+    use StoresTimesInUtc;
 
     public $timestamps = false;
 
@@ -40,6 +43,20 @@ class RegistrationToken extends Model
     public function inviter(): BelongsTo
     {
         return $this->belongsTo(Member::class, 'inviter_id');
+    }
+
+    /** Whether `email` holds a login ID, as the operator's invitation of an administrator may. */
+    public function namesLoginId(): bool
+    {
+        return NewLoginId::accepts($this->email);
+    }
+
+    /** Whether a member already signs in with what the link is for. */
+    public function claimed(): bool
+    {
+        return $this->namesLoginId()
+            ? Member::where('login_id', $this->email)->exists()
+            : Member::whereRaw('lower(email) = ?', [$this->email])->exists();
     }
 
     /** Whether the link is still within its lifetime; whether it is still the address's current link is the caller's to check. */

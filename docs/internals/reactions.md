@@ -128,7 +128,9 @@ Where a cursor can point, the bar is revealed by `:hover` and `:focus-visible` (
 a control of its own is expanded or acknowledging), never `:focus-within`, since a click leaves
 focus on what was clicked and would keep the bar out over a row nobody is on. It covers the end of the
 row's first line, so a link there, or a control marked `data-under-bar`, keeps it away while the
-keyboard stands on that and no pointer is on the row; the next Tab into the bar brings it. Where there is no
+keyboard stands on that and no pointer is on the row; the next Tab into the bar brings it. The bar is a
+toolbar of one Tab stop, with the arrow keys inside it, and the few emoji at its head are for a mouse alone:
+the button after them offers the same, and a screen reader would read them out on every row. Where there is no
 cursor its controls are `sr-only` rather than hidden: a screen reader on a touch screen cannot hold
 a press, and these buttons are that reader's only way to what the sheet offers. `pointer-events` is
 what keeps an invisible control from answering a finger on a hybrid machine; nothing in the coarse
@@ -154,9 +156,10 @@ sends no `Accept` header has always had JSON, so the missing header cannot be wh
 - The options to add are drawn once a request and filled in for each box
   ([`ClassicPicker`](../../app/Features/Reactions/ClassicPicker.php)): a page has a box for every post
   and reply, and each offers the whole vocabulary.
-- Every button in the box carries its own `formaction` (add for an emoji the viewer does not hold,
-  remove for one it does). The script posts to the pressed button's `formAction`, and a button
-  without the attribute reports the page's own URL.
+- The form adds, and a button for an emoji the viewer holds carries a `formaction` that removes. An option
+  of the picker says nothing it need not (no `formaction` that adds, no `type`, no effect of `none`): with 20
+  reactions of the site's own, the pickers are half of a timeline page's HTML. A button without the attribute reports the
+  page's own URL as its `formAction`, so the script asks for the attribute first.
 
 ## Reclaiming the rows
 

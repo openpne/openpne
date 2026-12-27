@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\StoresTimesInUtc;
 use Database\Factories\MemberCoverFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -14,6 +15,8 @@ class MemberCover extends Model
 {
     /** @use HasFactory<MemberCoverFactory> */
     use HasFactory;
+
+    use StoresTimesInUtc;
 
     /** @return BelongsTo<File, $this> */
     public function file(): BelongsTo

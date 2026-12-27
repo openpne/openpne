@@ -54,7 +54,10 @@ class SaveMemberProfile
     {
         $id = $profile->getKey();
         $raw = $data->values[$id] ?? null;
-        $visibility = $this->visibilityFor($profile, $data->visibilities[$id] ?? null);
+        $visibility = $profile->is_edit_public_flag
+            ? (isset($data->visibilities[$id]) ? Visibility::from($data->visibilities[$id]) : null)
+            // Without a say now, the member keeps what they chose while they had one: the site may give it back.
+            : $member->memberProfiles()->where('profile_id', $id)->orderBy('id')->first()?->visibility;
 
         if ($profile->form_type === 'date' && ($raw === null || $raw === '')) {
             $row = $member->memberProfiles()->where('profile_id', $id)->orderBy('id')->first();
@@ -97,15 +100,6 @@ class SaveMemberProfile
         if ($visibility !== null) {
             $this->insert($member, $profile, ['visibility' => $visibility]);
         }
-    }
-
-    private function visibilityFor(Profile $profile, ?int $submitted): ?Visibility
-    {
-        if (! $profile->is_edit_public_flag || $submitted === null) {
-            return null;
-        }
-
-        return Visibility::from($submitted);
     }
 
     /** @return array<string, mixed> */

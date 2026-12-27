@@ -17,9 +17,9 @@ class SourcePreflightTest extends TestCase
 {
     public function test_read_source_tables_unions_the_from_and_subquery_tables(): void
     {
-        // FROM `community_member`, the role subquery's `community_member_position`, and `member` from
-        // the active-member guard — the preflight must require every table the SQL will name.
-        $this->assertSame(['community_member', 'community_member_position', 'member'], (new GroupMemberUpgrade)->readSourceTables());
+        // FROM `community_member`, the role subquery's `community_member_position`, `member` from
+        // the active-member guard, and the `community` a membership hangs on — the preflight must require every table the SQL will name.
+        $this->assertSame(['community_member', 'community_member_position', 'member', 'community'], (new GroupMemberUpgrade)->readSourceTables());
     }
 
     public function test_read_source_tables_scans_the_filter_too(): void

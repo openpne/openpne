@@ -18,10 +18,11 @@ use App\Support\GuestLoginRedirect;
 use App\Support\SameOriginReferer;
 use App\Support\SurfaceResolver;
 use Closure;
-use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
 
 /** JSON where it is asked for, and otherwise back to the page a Classic form was pressed on. Every refusal is a 404. */
 class PollController extends Controller
@@ -55,6 +56,16 @@ class PollController extends Controller
         return $this->answer($request, $found, $open ? null : __('This poll has ended.'));
     }
 
+    /** Puts the poll away from "Waiting for your answer" of the one who presses; the vote itself stays open to them. */
+    public function pass(Request $request, int $poll): RedirectResponse
+    {
+        $found = $this->find($poll);
+        abort_unless(PollHost::canVote($found, $this->viewer()), 404);
+        DB::table('poll_passes')->insertOrIgnore(['member_id' => $this->viewer()->getKey(), 'poll_id' => $found->getKey()]);
+
+        return redirect(SameOriginReferer::or($request, route('dashboard')), 303)->with('status', $found->hasEnded() ? __('This poll has ended.') : __('Put away. You can still vote where it was posted.'));
+    }
+
     public function close(Request $request, int $poll, ChangePoll $change): JsonResponse|RedirectResponse
     {
         $found = $this->managed($poll);
@@ -85,27 +96,27 @@ class PollController extends Controller
             : redirect()->to(strtok(PollHost::url($found), '#'))->with('status', __('Poll deleted.'));
     }
 
-    public function voters(Request $request, int $poll, PollVoters $voters, PollTallies $tallies): JsonResponse|View|RedirectResponse
+    public function voters(Request $request, int $poll, PollVoters $voters, PollTallies $tallies): Response|JsonResponse|RedirectResponse
     {
         $found = $this->find($poll);
         abort_unless($found->shows_names && PollHost::canView($found, $this->viewer()), 404);
 
         if ($request->wantsJson()) {
-            return response()->json(['options' => $voters($found)]);
+            return response()->json(['options' => $voters($found)])->header('Vary', 'Accept');
         }
 
-        // Modern reads the names in place.
+        // Modern reads the names in place, from this same address: without the Vary, Back to Classic's page shows them as JSON.
         if (SurfaceResolver::resolve($request, 'polls') === SurfaceResolver::MODERN) {
             return redirect()->to(PollHost::url($found));
         }
 
         $counts = $tallies([$found], null)[$found->getKey()]->counts;
 
-        return $this->classicPage('polls.voters', [
+        return response($this->classicPage('polls.voters', [
             'question' => $found->question,
             'options' => array_map(static fn (array $option): array => [...$option, 'count' => $counts[$option['id']] ?? 0], $voters($found)),
             'back' => PollHost::url($found),
-        ]);
+        ]))->header('Vary', 'Accept');
     }
 
     private function find(int $id): Poll

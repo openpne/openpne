@@ -102,6 +102,11 @@
                          `#flashNotice` are customization ids skins and customer CSS target). The
                          icon cell is decorative — the message text is what a screen reader gets,
                          through the role OpenPNE 3 had no equivalent of. --}}
+                    @if (\App\Support\ReadOnlySite::declared())
+                        <x-classic.parts id="readOnlyNotice" name="alertBox">
+                            <table><tr><th><img src="{{ asset('images/icon_alert.gif') }}" alt=""></th><td role="status">{{ __('You can read everything, but nothing can be posted or saved just now. Try again later.') }}</td></tr></table>
+                        </x-classic.parts>
+                    @endif
                     @if (session('error'))
                         <x-classic.parts id="flashError" name="alertBox">
                             <table><tr><th><img src="{{ asset('images/icon_alert.gif') }}" alt=""></th><td role="alert">{{ session('error') }}</td></tr></table>
@@ -110,6 +115,14 @@
                     @if (session('status'))
                         <x-classic.parts id="flashNotice" name="alertBox">
                             <table><tr><th><img src="{{ asset('images/icon_alert.gif') }}" alt=""></th><td role="status">{{ session('status') }}</td></tr></table>
+                        </x-classic.parts>
+                    @endif
+
+                    {{-- On every page, as the member has a day to answer and no mail tells them. --}}
+                    @php($passwordAsked = auth('member')->check() ? \App\Features\PasswordHelp\PasswordHelpers::notice(auth('member')->user()) : null)
+                    @if (($passwordAsked['kind'] ?? null) === 'asked')
+                        <x-classic.parts id="passwordHelpNotice" name="box" :title="__('About your password')">
+                            <div class="body">@include('partials.password-help-notice', ['notice' => $passwordAsked])</div>
                         </x-classic.parts>
                     @endif
 
@@ -177,6 +190,7 @@
 @if (app(\App\LinkCard\LinkCardSettings::class)->youtubeEmbedEnabled())
     @vite('resources/js/youtube-player-classic.ts')
 @endif
+@vite('resources/js/retry-images-classic.ts')
 <script src="{{ versioned_asset('js/classic-submit-once.js') }}" defer></script>
 @stack('scripts')
 {!! layout_hook(LayoutHook::ClassicBodyEnd) !!}

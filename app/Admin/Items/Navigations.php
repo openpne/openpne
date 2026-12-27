@@ -10,7 +10,6 @@ use App\Services\NavigationService;
 use App\Services\TermService;
 use App\Support\NavigationHidden;
 use App\Support\NavigationUri;
-use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
@@ -28,8 +27,6 @@ final class Navigations extends ItemsScreen
     protected const bool UNPLACED_LAST = true;
 
     protected static int $navigationSort = 3;
-
-    protected static Heroicon $navigationIcon = Heroicon::OutlinedBars3;
 
     public static function getNavigationLabel(): string
     {

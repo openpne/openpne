@@ -21,6 +21,7 @@ use App\Upgrade\Steps\TimelineReactionUpgrade;
 use App\Upgrade\Steps\TimelineReplyUpgrade;
 use App\Upgrade\UpgradeStep;
 use App\Upgrade\Verify\UpgradeVerifier;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Tests\Concerns\SeedsSourceActivities;
 use Tests\Concerns\SeedsSourceMembers;
@@ -62,7 +63,7 @@ class NiceReactionUpgradeSqlTest extends UpgradeSqlTestCase
             [[1, 'timelinePost', 1], [2, 'timelinePost', 2], [3, 'groupMessage', 3], [4, 'groupMessage', 4]],
             DB::table('reactions')->orderBy('id')->get()->map(fn (object $r): array => [(int) $r->id, $r->reactable_type, (int) $r->reactable_id])->all(),
         );
-        $this->assertDatabaseHas('reactions', ['id' => 1, 'member_id' => $fan->id, 'emoji' => ReactionVocabulary::LIKE, 'created_at' => '2016-01-01 00:00:00']);
+        $this->assertDatabaseHas('reactions', ['id' => 1, 'member_id' => $fan->id, 'emoji' => ReactionVocabulary::LIKE, 'created_at' => Carbon::parse('2016-01-01 00:00:00')]);
     }
 
     public function test_likes_still_land_when_the_like_plugin_was_switched_off(): void

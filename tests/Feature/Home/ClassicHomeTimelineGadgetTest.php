@@ -104,7 +104,7 @@ class ClassicHomeTimelineGadgetTest extends TestCase
         $this->postFor($viewer, Visibility::Members, 'NewOwnBody', createdAt: '2026-03-01 00:00:00');
         $this->makeGadget('timelineAll', ['limit' => 1]);
 
-        // limit=1 keeps only the newest; take()->get() ignores the host page's ?page=.
+        // limit=1 keeps only the newest; the gadget ignores the host page's ?page=.
         $this->actingAs($viewer)->get('/?page=2')
             ->assertOk()
             ->assertSee('NewOwnBody')

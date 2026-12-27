@@ -7,7 +7,9 @@ use App\Models\Member;
 use App\Models\UpgradeState;
 use App\Upgrade\Runner\PasswordWrap;
 use App\Upgrade\Runner\RunReport;
+use Exception;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\Concurrency;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Hash;
@@ -111,6 +113,43 @@ class PasswordWrapTest extends UpgradeSqlTestCase
         $this->assertSame($wrappedHash, $wrapped->fresh()->password);
         $this->assertTrue(Hash::check(md5('second'), $remaining->fresh()->password));
         $this->assertSame(1, (int) UpgradeState::where('step_key', 'password_wrap_members')->value('rows_affected'));
+    }
+
+    public function test_several_processes_give_each_member_the_hash_of_their_own_password(): void
+    {
+        $members = array_map(fn (int $n): Member => $this->seedBareMd5Member("secret{$n}"), range(1, 5));
+        $lines = [];
+
+        // Two processes of two rows: a full round, then one row left for a single process.
+        $ok = (new PasswordWrap(processes: 2, chunk: 2))->run(['members'], new RunReport(function (string $line) use (&$lines): void {
+            $lines[] = $line;
+        }));
+
+        $this->assertTrue($ok, implode("\n", $lines));
+        foreach ($members as $i => $member) {
+            $member = $member->fresh();
+            $this->assertStringStartsWith('$2y$10$', $member->password);
+            $this->assertTrue(Hash::check(md5('secret'.($i + 1)), $member->password));
+            $this->assertSame(PasswordScheme::Md5Bcrypt->value, $member->password_scheme);
+        }
+        $this->assertContains('WRAP password_wrap_members: 4 rows so far', $lines);
+        $this->assertSame(5, (int) UpgradeState::where('step_key', 'password_wrap_members')->value('rows_affected'));
+    }
+
+    public function test_a_failed_process_leaves_the_passwords_and_says_how_to_go_on(): void
+    {
+        $member = $this->seedBareMd5Member('secret');
+        Exceptions::fake();
+        Concurrency::shouldReceive('driver->run')->andThrow(new Exception('Concurrent process failed with exit code [255]. Message: '));
+        $lines = [];
+
+        $ok = (new PasswordWrap(processes: 2))->run(['members'], new RunReport(function (string $line) use (&$lines): void {
+            $lines[] = $line;
+        }));
+
+        $this->assertFalse($ok);
+        $this->assertStringContainsString('running again without --processes', end($lines));
+        $this->assertSame(md5('secret'), $member->fresh()->password);
     }
 
     public function test_only_tables_owned_by_the_run_are_wrapped(): void

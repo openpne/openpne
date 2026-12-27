@@ -36,17 +36,18 @@ const topic: TopicDetail = {
     name: 'A topic',
     body: 'words',
     format: 'plain',
-    bodyHtml: null,
+    bodyHtml: null, bodyParts: null,
     images: [],
     files: [],
     linkCard: null, linkCardControl: null, videos: [], poll: null, linkedPoll: null,
     author: { id: 3, name: 'Rin', imageUrl: null, avatarColor: null, isAi: false },
     createdAt: '2026-09-19T10:00:00+09:00',
     editedAt: null,
+    talk: null,
     reactions: [{ emoji: '\u{1F44D}', count: 2, mine: false }],
 };
 
-const comment = { id: 21, number: 1, body: 'a comment', images: [], files: [], linkCard: null, linkCardControl: null, videos: [], poll: null, linkedPoll: null, author: { id: 4, name: 'Aoi', imageUrl: null, avatarColor: null, isAi: false }, createdAt: '2026-09-19T10:05:00+09:00', deletable: false, reactions: [{ emoji: '\u{1F44D}', count: 1, mine: false }] };
+const comment = { id: 21, number: 1, body: 'a comment', images: [], files: [], sticker: null, stickerPicture: null, linkCard: null, linkCardControl: null, videos: [], poll: null, linkedPoll: null, author: { id: 4, name: 'Aoi', imageUrl: null, avatarColor: null, isAi: false }, createdAt: '2026-09-19T10:05:00+09:00', deletable: false, reactions: [{ emoji: '\u{1F44D}', count: 1, mine: false }] };
 
 const thread: TopicThread = { comments: [], total: 0, page: 1, lastPage: 1, ascending: true, hasOlder: false, hasNewer: false, olderPage: null, newerPage: null };
 
@@ -63,6 +64,7 @@ function renderShow(canComment: boolean, reactions = topic.reactions, comments: 
             joinPending,
             canEdit,
             canDelete,
+            stickers: null,
             reactionVocabulary: offering('\u{1F44D}'),
             renderGeneration: 'g1',
             auth: { user: { id: 3 } },
@@ -150,14 +152,14 @@ test('a member who may not react here is told nothing, however many comments the
     expect(screen.queryByText('Hover to react and more.')).toBeNull();
 });
 
-test('a sub-admin, who may delete the topic but not edit it, gets Delete alone in the kebab', () => {
+test('a sub-admin, who may delete the topic but not edit it, gets Delete and no Edit in the kebab', () => {
     renderShow(true, topic.reactions, [], 'dismissed', false, true);
     fireEvent.keyDown(screen.getByRole('button', { name: 'More actions' }), { key: 'Enter' });
     expect(screen.getByRole('menuitem', { name: 'Delete' })).toBeTruthy();
     expect(screen.queryByRole('menuitem', { name: 'Edit' })).toBeNull();
 });
 
-test('an editor edits and deletes the topic from the kebab in its header; a member who may not has no kebab', () => {
+test('an editor edits and deletes the topic from the kebab in its header; a member who may not can copy its link', () => {
     renderShow(true, topic.reactions, [], 'dismissed', true);
     expect(screen.queryByRole('link', { name: 'Edit' })).toBeNull();
     fireEvent.keyDown(screen.getByRole('button', { name: 'More actions' }), { key: 'Enter' });
@@ -166,7 +168,8 @@ test('an editor edits and deletes the topic from the kebab in its header; a memb
 
     cleanup();
     renderShow(true);
-    expect(screen.queryByRole('button', { name: 'More actions' })).toBeNull();
+    fireEvent.keyDown(screen.getByRole('button', { name: 'More actions' }), { key: 'Enter' });
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Copy link']);
 });
 
 test('a reader outside the group is led to its page where the comment form would be', () => {

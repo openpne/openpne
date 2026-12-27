@@ -285,6 +285,23 @@ class ProfileEditTest extends TestCase
         $this->assertNull($anniversaryRow->value_datetime);
     }
 
+    public function test_a_year_of_five_digits_is_refused(): void
+    {
+        $member = Member::factory()->create();
+        $birthday = Profile::factory()->preset('birthday')->create(['form_type' => 'date', 'is_edit_public_flag' => false]);
+        $post = fn (string $date) => $this->actingAs($member)
+            ->post('/member/edit/profile', ['name' => $member->name, 'profile' => [$birthday->getKey() => $date]]);
+
+        // What a date field sends for a digit too many, and what PHP reads as the year 12025 and 10000.
+        foreach (['12025-05-03', '+12025-01-01', '@253402300800', '+10000-01-01T00:00+14:00'] as $date) {
+            $post($date)->assertSessionHasErrors("profile.{$birthday->getKey()}");
+        }
+        $this->assertSame(0, MemberProfile::query()->count());
+
+        $post('9999-12-31')->assertSessionHasNoErrors();
+        $this->assertSame(1, MemberProfile::query()->count());
+    }
+
     public function test_country_value_is_saved_and_renders_localised(): void
     {
         $member = Member::factory()->create();

@@ -6,9 +6,18 @@ namespace App\Features\Polls\Serializers;
 
 use App\Features\Polls\PollHost;
 use App\Features\Polls\Queries\PollReader;
+use App\Mcp\WritingPlace;
+use App\Models\Diary;
+use App\Models\DiaryComment;
+use App\Models\GroupEvent;
+use App\Models\GroupEventComment;
+use App\Models\GroupMessage;
+use App\Models\GroupTopic;
+use App\Models\GroupTopicComment;
 use App\Models\Member;
 use App\Models\Poll;
 use App\Models\PollOption;
+use App\Models\TimelinePost;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\JsonSchema\Types\ObjectType;
@@ -41,7 +50,6 @@ final class McpPollSerializer
     public static function detail(Poll $poll, Member $viewer, ?array $voters): array
     {
         $names = $voters === null ? null : array_column($voters, 'members', 'id');
-        $author = PollHost::author($poll);
         $shape = self::poll($poll, $viewer);
         $shape['options'] = array_map(static fn (array $option): array => [
             ...$option,
@@ -52,12 +60,46 @@ final class McpPollSerializer
             ], $names[$option['optionId']] ?? []),
         ], $shape['options']);
 
+        return [...$shape, ...self::whereabouts($poll)];
+    }
+
+    /**
+     * A poll away from its post, as a list of polls gives it.
+     *
+     * @return array<string, mixed>
+     */
+    public static function listed(Poll $poll, Member $viewer): array
+    {
+        return [...self::poll($poll, $viewer), ...self::whereabouts($poll)];
+    }
+
+    /** @return array<string, mixed> who asked, and where: a poll is about what is said around it */
+    private static function whereabouts(Poll $poll): array
+    {
+        $author = PollHost::author($poll);
+        $post = $poll->pollable;
+        [$place, $placeId, $group] = match ($post::class) {
+            GroupMessage::class => [WritingPlace::TalkRoom, $post->group_id, $post->group],
+            GroupTopic::class => [WritingPlace::Topic, $post->getKey(), $post->group],
+            GroupTopicComment::class => [WritingPlace::Topic, $post->group_topic_id, $post->topic->group],
+            GroupEvent::class => [WritingPlace::Event, $post->getKey(), $post->group],
+            GroupEventComment::class => [WritingPlace::Event, $post->group_event_id, $post->event->group],
+            Diary::class => [WritingPlace::Diary, $post->getKey(), null],
+            DiaryComment::class => [WritingPlace::Diary, $post->diary_id, null],
+            TimelinePost::class => [WritingPlace::TimelinePost, $post->in_reply_to_id ?? $post->getKey(), null],
+        };
+
         return [
-            ...$shape,
             'authorId' => $author?->getKey(),
             'authorName' => $author?->name,
             'authorIsAi' => $author?->isAiAccount(),
-            'place' => PollHost::place($poll->pollable),
+            'place' => PollHost::place($post),
+            'placeType' => $place->value,
+            'placeId' => (int) $placeId,
+            'messageId' => $post instanceof GroupMessage ? (int) $post->getKey() : null,
+            'groupId' => $group === null ? null : (int) $group->getKey(),
+            'groupName' => $group?->name,
+            'createdAt' => $poll->created_at?->toIso8601String(),
         ];
     }
 
@@ -100,11 +142,31 @@ final class McpPollSerializer
                     'isAi' => $schema->boolean()->required(),
                 ]))->nullable()->required()->description('Who chose it, in the order they did; null in a poll that does not show names.'),
             ]),
+            ...self::whereaboutsSchema($schema),
+        ]);
+    }
+
+    public static function listedSchema(JsonSchema $schema): ObjectType
+    {
+        return $schema->object([...self::properties($schema, self::optionProperties($schema)), ...self::whereaboutsSchema($schema)]);
+    }
+
+    /** @return array<string, Type> */
+    private static function whereaboutsSchema(JsonSchema $schema): array
+    {
+        return [
             'authorId' => $schema->integer()->nullable()->required(),
             'authorName' => $schema->string()->nullable()->required(),
             'authorIsAi' => $schema->boolean()->nullable()->required(),
             'place' => $schema->string()->required()->description('The name of the group, topic, event or diary it was made in, or the timeline.'),
-        ]);
+            'placeType' => $schema->string()->enum(array_values(array_diff(array_column(WritingPlace::cases(), 'value'), [WritingPlace::DirectMessage->value])))->required()
+                ->description('The talk it was asked in, or the post it is in or under.'),
+            'placeId' => $schema->integer()->required()->description('The id of that, as its reading tool takes it: topicId, eventId, diaryId, timelinePostId, or groupId for a talk-room.'),
+            'messageId' => $schema->integer()->nullable()->required()->description('In a talk, the message that asks; read-talk-messages with mode=around opens the talk there.'),
+            'groupId' => $schema->integer()->nullable()->required()->description('Null for a diary and the timeline.'),
+            'groupName' => $schema->string()->nullable()->required(),
+            'createdAt' => $schema->string()->nullable()->required()->description('When it was asked.'),
+        ];
     }
 
     /**

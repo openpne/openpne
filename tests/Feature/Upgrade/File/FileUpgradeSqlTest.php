@@ -6,6 +6,7 @@ use App\Upgrade\InsertSelectCompiler;
 use App\Upgrade\Runner\UploadFileOwnerPreflight;
 use App\Upgrade\Runner\Warning;
 use App\Upgrade\Steps\FileUpgrade;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Tests\Concerns\SeedsSourceMembers;
 use Tests\Feature\Upgrade\UpgradeSqlTestCase;
@@ -21,7 +22,6 @@ class FileUpgradeSqlTest extends UpgradeSqlTestCase
             'member',
             'file',
             'member_image',
-            'community',
             'diary_image',
             'diary_comment_image',
             'community_topic_image',
@@ -70,8 +70,8 @@ class FileUpgradeSqlTest extends UpgradeSqlTestCase
             'explicit_visibility' => null,
             'related_entity_type' => null,
             'related_entity_id' => null,
-            'created_at' => '2017-01-02 03:04:05',
-            'updated_at' => '2018-02-03 04:05:06',
+            'created_at' => Carbon::parse('2017-01-02 03:04:05'),
+            'updated_at' => Carbon::parse('2018-02-03 04:05:06'),
         ]);
     }
 
@@ -339,7 +339,8 @@ class FileUpgradeSqlTest extends UpgradeSqlTestCase
         $this->seedFile(64, ['name' => '/m7/1699000000diary.jpg']); // the inactive member's, but a diary owns it
         DB::table('diary_image')->insert(['id' => 1, 'diary_id' => 88, 'file_id' => 64, 'number' => 1]);
 
-        $report = (new UploadFileOwnerPreflight)->inspect('', null, $this->sourceTables());
+        $this->seedReferencedRows();
+        $report = (new UploadFileOwnerPreflight)->inspect('', null, (new FileUpgrade)->readSourceTables());
 
         $this->assertSame([], $report->errors);
         $this->assertEquals([new Warning(UploadFileOwnerPreflight::W_OWNERLESS, UploadFileOwnerPreflight::ownerlessUploadMessage(2, [61, 62]), 2)], $report->warnings);
@@ -350,13 +351,15 @@ class FileUpgradeSqlTest extends UpgradeSqlTestCase
         $this->seedSourceMember(5, isActive: 1);
         $this->seedFile(60, ['name' => '/m5/1699000000kept.pdf']);
 
-        $report = (new UploadFileOwnerPreflight)->inspect('', null, $this->sourceTables());
+        $this->seedReferencedRows();
+        $report = (new UploadFileOwnerPreflight)->inspect('', null, (new FileUpgrade)->readSourceTables());
 
         $this->assertSame([], $report->warnings);
     }
 
     private function runUpgrade(): void
     {
+        $this->seedReferencedRows();
         DB::statement((new InsertSelectCompiler)->compile(new FileUpgrade));
     }
 

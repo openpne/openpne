@@ -19,7 +19,7 @@ one column at the middle of the row in one type. Only a place's name can be pres
 [`headerOf`](../../resources/js/lib/member-chrome.ts) chooses that name for both the header and the
 place bar, and [`HeaderName`](../../resources/js/components/header-name.tsx) draws it in both. The
 header ends in the menu, which the search of a talk, of the list of rooms or of the conversations stands
-beside; there a name too long for the middle
+beside, a talk's own notifications too; there a name too long for the middle
 runs toward the site mark. There is no back control: swipe, the browser and the site mark are the ways
 out. A compose sheet keeps its own header and draws no bottom tabs
 ([feature-modules.md](feature-modules.md), "Surface responsibilities").
@@ -49,30 +49,104 @@ to its event from the head of its body, the one level above it that the tiles do
 ## The bottom tabs
 
 [`BottomNav`](../../resources/js/components/bottom-nav.tsx) is a signed-in member's shortcut below
-`lg`. Its one mark is a dot on the notifications tab: a dot can be answered by emptying one screen,
+`lg`, with the tabs an administrator chose ([look-editor.md](look-editor.md), "The menu"). Its one mark is a dot on the notifications tab: a dot can be answered by emptying one screen,
 which is not true of the counts cleared a room at a time, so those counts stay on the drawer's
-entries. The dot cannot print how many, so the count is in the tab's accessible name.
+entries. The dot cannot print how many, so the count is in the tab's accessible name. On a site with no notifications tab the
+header's *Menu* button carries both.
 
 A conversation holds its chrome still. The composer pins the screen's foot, so a bar hiding on
 scroll frees no space, and the header is what names the room, which matters most mid-scroll. The tabs
 stand while the room is *read*; only focusing the composer takes them away, over the same 200ms the
 composer takes to descend, and the bar stays mounted through that so it slides rather than blinks.
-Both change the composer's height, and the list ends behind it, so a reader at the foot is brought back
-to it (`useFootKept`): without that, the message just sent would lie under the composer. It waits until
-the bar and the pointer are at rest, because the press that leaves the field also brings the tabs back,
-and a list moving under that press would take its click.
+Both change the composer's height, and a reader at the foot is held there through it (below).
+Sending leaves the focus in the field, so the keyboard stays for the next message and the tabs stay away
+until the reader leaves the field.
 
 iOS may leave the page panned after its keyboard is gone, on the pages visited next too, and what is
 fixed or sticky then stands in the middle of the screen.
-[`viewport-pan.ts`](../../resources/js/lib/viewport-pan.ts) measures what is left over, on iOS only, and the utilities
-`top-screen`, `bottom-screen` and `inset-screen` ([`app.css`](../../resources/css/app.css)) take it out:
-pin to the screen's edge with them, not with `top-0`, `bottom-0` or `inset-0`. No desktop browser imitates
-that keyboard, so a change there is checked on a real iPhone, in the app added to the Home Screen.
+[`viewport-pan.ts`](../../resources/js/lib/viewport-pan.ts) measures what is left over, on iOS only, and
+the utilities `top-screen`, `bottom-screen` and `inset-screen`
+([`app.css`](../../resources/css/app.css)) take it out: pin to the screen's edge with them, not with
+`top-0`, `bottom-0` or `inset-0`.
+
+A conversation does not scroll the window. It scrolls in a box laid over the part of the screen that is seen
+(`data-page-box` in [`app-shell.tsx`](../../resources/js/components/app-shell.tsx), `page-box` in `app.css`),
+and what asks for or sets its place goes through [`page-box.ts`](../../resources/js/lib/page-box.ts), not
+`window`. The reason is the phone's keyboard, which lies over the page and shrinks no part of it. On iOS a
+script that scrolls the page out from behind it moves the visual viewport, not the page, and a page made
+longer to allow for that takes the scroll back once it is made shorter again.
+
+- While the composer is written in, `viewport-pan.ts` sets `--seen-top` and `--seen-height`, and the box ends
+  at the keyboard. The composer is stuck to the foot of the box and knows of no keyboard.
+- [`use-foot-held.ts`](../../resources/js/lib/chat/use-foot-held.ts) keeps a reader near the foot as far from it
+  as they were, whenever the box or what is in it changes height. It waits while a press is on, whose click
+  would otherwise land on something else.
+- Inertia notes the place of a scroll region and puts it back a frame or more later, after every read in the
+  background too. The box takes that only on a return in the history or a reload; otherwise a reader who moved
+  in between would be taken back.
+- The window has nowhere to scroll, so the scroll keys are passed on to the box.
+
+No desktop browser imitates that keyboard: a change here is checked on a real iPhone, in the browser and in
+the app added to the Home Screen.
+
+## Under a finger
+
+- A row of the timeline opens its post wherever it is tapped, apart from what answers a press by itself. With
+  a cursor only the time and the count of replies do, since its words are there to be selected. A tap beside an
+  open menu only puts that away ([`tap-puts-away.ts`](../../resources/js/lib/tap-puts-away.ts)).
+- A search leaves its field as it is sent
+  ([`put-keyboard-away.ts`](../../resources/js/lib/put-keyboard-away.ts)), so that the keyboard does not stand
+  over the results. Its field is an `<input type="search">` in a form of its own.
+- What sends a comment stands right under its field
+  ([`comment-tools.tsx`](../../resources/js/components/compose/comment-tools.tsx)), and is kept above the
+  keyboard while the field is written in ([`send-in-sight.ts`](../../resources/js/lib/send-in-sight.ts)). What
+  is attached goes between the two, only once there is any.
+- A text link or a checkbox that stands by itself takes `touch-room-*` (`app.css`), which widens where it can
+  be pressed and moves nothing. One inside a running text does not.
+
+## While a page is on its way
+
+What was pressed is shaded at once and stays so until the page it asked for is there, and from a tenth of a second on the
+site-color line empties and fills again ([`visit-mark.ts`](../../resources/js/lib/visit-mark.ts)). It hears every visit that is
+not in the background, so a new link or button needs nothing for it. A link pressed again within five seconds
+is not asked for again, which would throw away the answer on its way. A write by `fetch`, as in a conversation, is no
+visit: it shows its own state, or calls `showOnItsWay()`.
+
+## With a keyboard
+
+- **Tab follows the writing.** What is written comes first and what sets it after, wherever that is drawn: the
+  formatting buttons and the input method stand over the text and follow it, as a field's visibility does. A row of
+  formatting buttons is one stop, with the arrow keys inside it
+  ([`use-one-tab-stop.ts`](../../resources/js/lib/use-one-tab-stop.ts)). Alt+F10 goes there from the text, and so
+  does Shift+Tab from the first cell of a table, which Tab does not leave.
+- **Ctrl+Enter (⌘Enter) sends the form that is written in**, in the admin panel too
+  ([`submit-key.ts`](../../resources/js/lib/submit-key.ts)). A new form needs nothing for it but a submit button.
+  Put a `SubmitKeyTip` on the button where members write to others.
+- **Enter in a one-line field of a post goes on to the next field**
+  ([`enter-goes-on.ts`](../../resources/js/lib/enter-goes-on.ts)), as the browser would send the post half written.
+  The place of an editor that is still loading counts as one, or what is typed next would choose a visibility.
+  A login, a search and a settings form keep the browser's Enter.
+- **A page that is there to be written on opens in its first field**, with a cursor only: under a finger the soft
+  keyboard would cover the rest.
+- **A button that goes with its item hands the focus on** (`focusAfterRemoval` in
+  [`return-focus.ts`](../../resources/js/lib/return-focus.ts)).
+
+## By ear
+
+- **A page that brings a notice says the notice, then its title** ([`page-announcer.tsx`](../../resources/js/components/page-announcer.tsx)).
+  Two live regions that change at once leave some screen readers with the later one alone.
+- **What was sent is said** ([`chat-arrivals.tsx`](../../resources/js/components/chat-arrivals.tsx)): in a conversation the only
+  other sign is the row it adds.
+- **An empty cell of a grid is short or silent.** A day with nothing on it says its date alone, a month with nothing in it
+  is left out, or the few that hold something are looked for among them.
 
 ## The menu drawer
 
 [`NavDrawer`](../../resources/js/components/nav-drawer.tsx) is the header's mirror, and its foot
-carries the profile and sign-out rows, since the phone bars carry no account menu.
+carries the profile and sign-out rows, since the phone bars carry no account menu. In an installed app
+([`standalone.ts`](../../resources/js/lib/standalone.ts)), which has no address bar, a row above them copies
+the page's link; at desk width the account menu does. The menu of a diary, a topic, an event or a timeline
+post offers its own link everywhere.
 
 ## Unsaved writing
 
@@ -82,7 +156,7 @@ A page holding writing that is not saved asks before it is left. The form calls
 sign-out, back and forward, and the document's own unload, where the browser asks in its own words.
 A form where a member writes text of their own calls it: the compose sheets, the comment and reply
 boxes, the composers of talk and direct messages, the profile, an AI account's profile, a group's
-settings, an invitation and the friend request page. A settings form of choices alone does not.
+settings, an invitation, the friend request page, the note sent with a request and a group's calendar. A settings form of choices alone does not.
 
 - A new form counts what was written, not a picker moved. Choosing the input method is a saved
   preference, so on a blank page it is nothing to lose.
@@ -91,18 +165,51 @@ settings, an invitation and the friend request page. A settings form of choices 
 - Classic asks nothing: its pages are whole documents, so the browser's Back returns to one with
   its text still there.
 
+## Back over an open layer
+
+On Android Back closes what is open over the page, one layer at a time, and only then leaves the page.
+[`ClosesOnBack`](../../resources/js/components/ui/closes-on-back.tsx) stands inside the dialog, sheet, menu and popover of
+`components/ui` and the confirmation, listens to the browser's `CloseWatcher` and passes Back on as Escape. A layer built
+on Radix directly needs one of its own. A dialog that refuses Escape for what is written in it has the page's guard ask.
+An iPhone's swipe tells the page nothing, and leaves it.
+
+## Back after a write
+
+A write that ends the page it is sent from, a post made in a form of its own or a post deleted from its page, is sent
+with [`spent()`](../../resources/js/lib/spent-page.ts): what the site answers with takes that page's place in the
+history. Otherwise Back shows the empty form again, or the deleted post with "Not found" over it. An edit is not one,
+as its form can be read again. Nor is a deletion from a list.
+
+## The installed app
+
+An app on the Home Screen has no address bar, no reload button and no tabs, and on an iPhone no gesture to
+reload either. A screen must not need one of them:
+
+- **A screen come back to after five minutes reads itself again**
+  ([`refresh-on-return.ts`](../../resources/js/lib/refresh-on-return.ts)), in a browser too. A form does not, and
+  the settings pages count as forms, since some show a code only once; nor a page holding unsaved writing or an open
+  dialog, nor a list with more parts that is scrolled down, which would go back to its first part.
+- **A refusal leaves the page standing** and is said in a dialog
+  ([`http-error-dialog.tsx`](../../resources/js/components/http-error-dialog.tsx)). A form sent after the login ended
+  is answered 401 rather than sent to the login page (`bootstrap/app.php`), so what was written can still be
+  copied; signing in from the dialog leads back to the same page.
+- **A document that stands alone has a way on.** Every error page links to the front page, and 500 and 503 to
+  themselves. When a script of the app cannot be fetched, `app.blade.php` shows a line with a link to reload
+  in place of an empty page.
+- **A file goes to the share sheet** on an iPhone ([attachments.md](attachments.md), "In the app on an iPhone").
+
 ## Desk width
 
 At `lg` and up no header stands. The site-color line runs full width over the sidebar
 ([`LeftNav`](../../resources/js/components/left-nav.tsx)). A page under `pages/` takes no `lg:` or
-`max-lg:` class of its own, apart from the few listed in `eslint.config.js` that held one already:
+`max-lg:` class of its own, apart from the few listed in `tests/js/eslint.config.js` that held one already:
 the frame and the shared components answer to the width.
 
 Wherever `headerOf` names something other than the site, a compose sheet included, that name stands
 again at the head of the content column as a sticky place bar
 ([`PlaceBar`](../../resources/js/components/place-bar.tsx)); a place a member can open adds its
 face. Content starts 32px below the bar on every screen that has one; a screen with none keeps the
-frame's own 32px above its content. A hub's action stands at the end of the bar, as its h1 is not
+frame's own 32px above its content (16px on a phone and a tablet, where the bar is the header itself). A hub's action stands at the end of the bar, as its h1 is not
 drawn; a screen whose h1 is drawn keeps its action beside the h1. A talk's search stands at the end of
 the bar all the same, since the talk opens at its foot, away from the h1, and that of a hub before its
 action.

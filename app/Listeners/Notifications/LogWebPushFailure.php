@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Listeners\Notifications;
 
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use NotificationChannels\WebPush\Events\NotificationFailed;
 use Psr\Http\Message\UriInterface;
 use Throwable;
@@ -56,6 +57,6 @@ final class LogWebPushFailure
         ])), '', $text);
         $text = (string) preg_replace('~(https?://[^/\s?#]+)\S*~i', '$1', $text);
 
-        return mb_substr(trim((string) preg_replace('/[\x00-\x1F\x7F]+/', ' ', $text)), 0, self::MAX_LENGTH);
+        return mb_substr(Str::trim((string) preg_replace('/[\x00-\x1F\x7F]+/', ' ', $text)), 0, self::MAX_LENGTH);
     }
 }

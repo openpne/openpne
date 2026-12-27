@@ -9,6 +9,7 @@ use App\Models\Navigation;
 use App\Support\Feature;
 use App\Support\NavigationHidden;
 use App\Support\NavigationUri;
+use App\Support\StoredRows;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Route as RoutingRoute;
 use Illuminate\Support\Facades\Cache;
@@ -33,7 +34,7 @@ class NavigationService
      *
      * @var list<string>
      */
-    private const SHIM_ROUTES = [];
+    private const SHIM_ROUTES = ['member.profile.photos_compat'];
 
     /**
      * Per-request memo of the GET route an internal path resolves to (null = none), keyed by path.
@@ -133,7 +134,7 @@ class NavigationService
      */
     private function grouped(): array
     {
-        return Cache::memo()->remember(self::CACHE_KEY, self::CACHE_TTL, function (): array {
+        return StoredRows::remember(self::CACHE_KEY, self::CACHE_TTL, function (): array {
             if (! Schema::hasTable('navigations')) {
                 return [];
             }
@@ -145,6 +146,7 @@ class NavigationService
 
             return DB::table('navigations')
                 ->orderByRaw('sort_order IS NULL, sort_order')
+                ->orderBy('id')
                 ->get()
                 ->groupBy('type')
                 ->map(fn ($rows) => $rows->map(fn ($row) => [
@@ -176,6 +178,11 @@ class NavigationService
 
         if (str_contains($uri, ':id')) {
             return str_replace(':id', (string) $subjectId, $uri);
+        }
+
+        // An item that names its own record keeps it.
+        if (preg_match('/[?&]id=[0-9]/', $uri) === 1) {
+            return $uri;
         }
 
         return $uri.(str_contains($uri, '?') ? '&' : '?').'id='.$subjectId;

@@ -39,7 +39,7 @@
         @else
             {{-- The admin-transfer nominee's accept/reject banner (this is the confirmation step).
                  OpenPNE 3 routed the decision through its confirmation center, so this box is
-                 OpenPNE 4-native and keeps its own id; the yes/no shape is the OpenPNE 3 one. --}}
+                 new and keeps its own id; the yes/no shape is the OpenPNE 3 one. --}}
             <x-classic.parts id="community_changeAdminRequest" name="yesNo">
                 <div class="block">
                     {{ __('The administrator of this %community% asks you to take over the administration.') }}
@@ -210,7 +210,7 @@
         @if ($role !== \App\Features\Group\GroupRole::Admin)
             @if ($role === null)
                 {{-- OpenPNE 3 shows Join to a pending applicant too, but its join page rendered an
-                     error there; OpenPNE 4's confirm redirects a pending viewer straight back, so
+                     error there; OpenPNE's confirm redirects a pending viewer straight back, so
                      the link would be a no-op — the waiting notice above carries the state. --}}
                 @unless ($isPending)
                     <li><a href="{{ route('group.join.show', ['group' => $group->getKey()]) }}">{{ __('Join this %community%') }}</a></li>
@@ -219,7 +219,7 @@
                 <li><a href="{{ route('group.quit.show', ['group' => $group->getKey()]) }}">{{ __('Leave this %community%') }}</a></li>
             @endif
         @endif
-        {{-- OpenPNE 4-native: OpenPNE 3 reached the join queue from its confirmation center, which
+        {{-- New since OpenPNE 3, which reached the join queue from its confirmation center: that
              is not ported, so this page is the only way in. --}}
         @if ($role === \App\Features\Group\GroupRole::Admin)
             <li><a href="{{ route('group.members.pending', ['group' => $group->getKey()]) }}">{{ __('Pending members') }}</a></li>

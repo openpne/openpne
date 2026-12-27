@@ -218,9 +218,8 @@ class InternalLinkCardRenderingTest extends TestCase
 
     public function test_a_reply_cards_picture_answers_to_the_replier_as_the_thread_page_does(): void
     {
-        // Pinned rather than fixed: the picture is the reply's own file and `FilePolicy` asks the row
-        // that owns the bytes, so a reader the replier has blocked is offered a picture that 404s,
-        // exactly as the thread page draws it.
+        // Pinned rather than fixed: `FilePolicy` asks about the replier's block too, so a reader the
+        // replier has blocked is offered a picture that 404s, exactly as the thread page draws it.
         Storage::fake('image_cache');
         $replier = Member::factory()->create();
         $viewer = Member::factory()->create();

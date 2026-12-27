@@ -5,10 +5,11 @@ declare(strict_types=1);
 namespace App\Auth;
 
 use App\Models\Member;
+use App\Rules\NewLoginId;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
- * Finds a member by the address typed at a sign-in or a password reset. A domain in other letters has
+ * Finds a member by the login ID or the address typed at a sign-in or a password reset. A domain in other letters has
  * two spellings of one mailbox, and which one arrives depends on the browser: Chromium sends the
  * punycode of what was typed, Firefox the letters (docs/internals/text-comparison.md, "Identifiers").
  */
@@ -17,6 +18,14 @@ final class LoginAddress
     /** @param  Builder<Member>  $members */
     public static function member(Builder $members, string $typed): ?Member
     {
+        if (! str_contains($typed, '@')) {
+            $holder = (clone $members)->where('login_id', NewLoginId::normalized($typed))->first();
+            // An address OpenPNE 3 stored may have no "@".
+            $addressed = $members->where('email', $typed)->first();
+
+            return $holder ?? $addressed;
+        }
+
         $other = self::otherSpelling($typed);
         $holder = (clone $members)->where('email', $typed)->first();
 

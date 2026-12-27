@@ -9,7 +9,6 @@ use App\Features\Stickers\Actions\SaveSiteSticker;
 use App\Features\Stickers\PictureSticker;
 use App\Http\Requests\Concerns\PostImageRules;
 use App\Models\Sticker;
-use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\UploadedFile;
@@ -19,8 +18,6 @@ use Illuminate\Support\Arr;
 final class SiteStickers extends ItemsScreen
 {
     protected static int $navigationSort = 19;
-
-    protected static Heroicon $navigationIcon = Heroicon::OutlinedPhoto;
 
     public function __construct(private readonly SaveSiteSticker $saveSticker, private readonly DeleteSticker $deleteSticker) {}
 
@@ -51,7 +48,7 @@ final class SiteStickers extends ItemsScreen
 
     public function note(): string
     {
-        return __('Members send these in talks and direct messages, chosen in this order. One that is switched off can no longer be chosen, but stays in the messages already sent.');
+        return __('Members send these in talks, direct messages, comments and %activity% replies, chosen in this order. One that is switched off can no longer be chosen, but stays where it was already sent.');
     }
 
     /** The site's own: a group's are its administrators' to manage, on the member pages. */

@@ -5,9 +5,7 @@ declare(strict_types=1);
 namespace App\Features\Home;
 
 use App\Features\Diary\DiaryAccess;
-use App\Features\GroupTalk\Queries\TalkSampleDigest;
 use App\Features\GroupTopic\TopicReadAccess;
-use App\Features\Home\Data\HydratedItem;
 use App\Features\Timeline\TimelineAccess;
 use App\Models\Diary;
 use App\Models\Group;
@@ -25,8 +23,7 @@ use Illuminate\Support\Facades\Gate;
 /**
  * Whether one ledger row still resolves for the member reading the issue: every row is asked again
  * through the source's own rule, and one that does not answer is dropped in silence
- * (docs/internals/home-issues.md, "Rendering"). `resolve()` answers with the item rather than a
- * boolean because the talk arm has to read the room to know.
+ * (docs/internals/home-issues.md, "Rendering").
  */
 final class HomeItemGate
 {
@@ -37,19 +34,6 @@ final class HomeItemGate
      * @var array<string, bool>
      */
     private array $units = [];
-
-    public function __construct(private readonly TalkSampleDigest $talk) {}
-
-    public function resolve(Member $viewer, HomeIssueItem $item, ?Model $source): ?HydratedItem
-    {
-        if ($source === null || ! $this->admits($viewer, $item, $source)) {
-            return null;
-        }
-
-        return $item->section === HomeIssueSection::Talk
-            ? $this->burst($viewer, $item, $source)
-            : new HydratedItem($item, $source);
-    }
 
     /**
      * Every rule but one: whether a burst still has a message in its stretch is a read of the room,
@@ -120,31 +104,6 @@ final class HomeItemGate
     private function room(Model $source): bool
     {
         return $source instanceof Group && $source->topic_read_access === TopicReadAccess::Everyone;
-    }
-
-    /** @param  Group  $source  admitted, so its room is open and its row names a window */
-    private function burst(Member $viewer, HomeIssueItem $item, Model $source): ?HydratedItem
-    {
-        [$since, $until] = $this->window($item);
-
-        // The stretch, not any message in it: the row stores no anchor, so a deleted message is
-        // simply not there rather than a hole, and nothing left is nothing to report.
-        $first = $this->talk->firstBetween($source, $since, $until);
-        if ($first === null) {
-            return null;
-        }
-
-        return new HydratedItem($item, $source, [
-            'count' => $this->talk->countBetween($source, $since, $until),
-            // The way in is the first surviving message rather than the instant the window opens on:
-            // an issue pointing at an hour whose messages have all gone would land the reader in a
-            // stretch nobody can read.
-            'href' => "/groups/{$source->getKey()}/talk?m={$first->getKey()}",
-            // The END of the stretch: an excerpt is read as where the conversation got to, and the
-            // first issue ever reaches back a week, whose opening lines describe a room that has
-            // since moved on.
-            'messages' => $this->talk->excerpt($viewer, $this->talk->lastBetween($source, $since, $until)),
-        ]);
     }
 
     /**

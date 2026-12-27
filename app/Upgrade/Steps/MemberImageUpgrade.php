@@ -7,7 +7,7 @@ use App\Upgrade\SourceRef;
 use App\Upgrade\UpgradeStep;
 
 /**
- * OpenPNE 3 `member_image` → OpenPNE 4 `member_images`, one avatar per member. OpenPNE 3 kept up to
+ * OpenPNE 3 `member_image` → OpenPNE `member_images`, one avatar per member. OpenPNE 3 kept up to
  * three images and showed the one Member::getImage() picked (`ORDER BY is_primary DESC`, no
  * tiebreak), so the filter keeps that row with id ASC as a deterministic tiebreak and drops the rest.
  */

@@ -6,10 +6,16 @@ use App\Auth\AdminEntry;
 use App\Auth\PassportKeys;
 use App\Features\Member\Actions\EnableMemberMfa;
 use App\Features\Member\MemberConfigCategory;
+use App\Features\PasswordHelp\PasswordHelp;
+use App\Features\PasswordHelp\PasswordHelpers;
 use App\Models\Member;
+use App\Models\PasswordHelper;
+use App\Models\PasswordHelpRequest;
+use App\Models\Vendor\Passkey;
 use App\Support\Feature;
+use App\Support\LocalizedDate;
+use App\Support\SiteMail;
 use Illuminate\Support\Facades\Gate;
-use Laravel\Passkeys\Passkey;
 
 /**
  * One case per step-up, so a proof given for one never opens another
@@ -25,6 +31,10 @@ enum ReauthPurpose: string
     case PasswordChange = 'password-change';
     case EmailChange = 'email-change';
     case Withdrawal = 'withdrawal';
+    case PasswordCode = 'password-code';
+    case PasswordHelperAdd = 'password-helper-add';
+    case PasswordHelperRemove = 'password-helper-remove';
+    case PasswordHelpGive = 'password-help-give';
     case AiAccountDelete = 'ai-account-delete';
     case AiToken = 'ai-token';
     case OAuthConsent = 'oauth-consent';
@@ -58,13 +68,13 @@ enum ReauthPurpose: string
     /** True where submitting the check is the operation itself (docs/internals/security.md, "Member re-authentication"). */
     public function runsOnCheck(): bool
     {
-        return in_array($this, [self::MfaDisable, self::MfaRecoveryCodes, self::PasskeyRemove, self::AiAccountDelete], true);
+        return in_array($this, [self::MfaDisable, self::MfaRecoveryCodes, self::PasskeyRemove, self::AiAccountDelete, self::PasswordCode, self::PasswordHelperAdd, self::PasswordHelperRemove, self::PasswordHelpGive], true);
     }
 
     /** True where a proof is bound to one target, which a proof for another never stands in for. */
     public function takesSubject(): bool
     {
-        return in_array($this, [self::PasskeyRemove, self::AiAccountDelete, self::AiToken], true);
+        return in_array($this, [self::PasskeyRemove, self::AiAccountDelete, self::AiToken, self::PasswordHelperAdd, self::PasswordHelperRemove, self::PasswordHelpGive], true);
     }
 
     /**
@@ -73,8 +83,18 @@ enum ReauthPurpose: string
      */
     public function admits(Member $member, ?string $subject): bool
     {
+        if ($this->waitsForHold() && PasswordHelpers::hold($member) !== null) {
+            return false;
+        }
+
         return match ($this) {
-            self::EmailChange, self::PasswordChange => $subject === null,
+            self::PasswordCode => $subject === null && PasswordHelp::offeredTo($member),
+            self::PasswordHelperAdd => ($id = self::canonicalId($subject)) !== null && PasswordHelpers::mayHave($member) && Feature::Friend->enabled() && $member->friendships()->whereNull('owner_member_id')->whereKey($id)->exists(),
+            self::PasswordHelperRemove => ($id = self::canonicalId($subject)) !== null && PasswordHelper::of((int) $member->getKey(), $id)->exists(),
+            self::PasswordHelpGive => ($given = self::helpGiven($subject)) !== null && ($asker = Member::find($given[0])) !== null && PasswordHelpers::helps((int) $member->getKey(), $asker),
+            // Only a mailed link confirms an address.
+            self::EmailChange => $subject === null && SiteMail::enabled(),
+            self::PasswordChange => $subject === null,
             self::MfaDisable => $subject === null && $member->hasEnabledTwoFactorAuthentication(),
             self::MfaRecoveryCodes => $subject === null && $member->holdsSecondFactor(),
             self::PasskeyRemove => self::canonicalId($subject) !== null && $member->passkeys()->whereKey(self::canonicalId($subject))->exists(),
@@ -91,6 +111,37 @@ enum ReauthPurpose: string
         };
     }
 
+    /** After a helper's reset, what would make the account the helper's own is refused for a while. */
+    public function waitsForHold(): bool
+    {
+        return in_array($this, [self::MfaSetup, self::PasskeyAdd, self::EmailChange, self::Withdrawal, self::PasswordCode, self::PasswordHelperAdd, self::PasswordHelperRemove, self::PasswordHelpGive, self::AiAccountDelete], true);
+    }
+
+    /** @return list<string> */
+    public static function heldValues(): array
+    {
+        return array_values(array_map(static fn (self $purpose): string => $purpose->value, array_filter(self::cases(), static fn (self $purpose): bool => $purpose->waitsForHold())));
+    }
+
+    /** Why admits() refused, for a page that can say it; null where only its absence can be told. */
+    public function refusedBecause(Member $member): ?string
+    {
+        $hold = $this->waitsForHold() ? PasswordHelpers::hold($member) : null;
+
+        return match (true) {
+            $hold !== null => __('Your password was set with the help of another member, so this cannot be done until :time.', ['time' => LocalizedDate::dateTime($hold->used_at->addDays(PasswordHelpRequest::HOLD_DAYS))]),
+            $this === self::PasswordHelpGive => __('You no longer help with their password.'),
+            in_array($this, [self::PasswordHelperAdd, self::PasswordHelperRemove], true) => __('This has changed meanwhile. Please look at the list again.'),
+            default => null,
+        };
+    }
+
+    /** @return array{int, string}|null the member and the digits a helper typed, as one subject so that a proof serves no other digits */
+    public static function helpGiven(?string $subject): ?array
+    {
+        return $subject !== null && preg_match('/\A([1-9][0-9]{0,18})-([0-9]{6})\z/', $subject, $found) === 1 ? [(int) $found[1], $found[2]] : null;
+    }
+
     /** Where a Classic check returns to: fixed per purpose, never taken from the request. */
     public function classicReturnUrl(?string $subject = null): string
     {
@@ -101,6 +152,7 @@ enum ReauthPurpose: string
             self::MfaSetup, self::MfaDisable => route('member.config', ['category' => 'mfa']),
             self::MfaRecoveryCodes => route('member.config', ['category' => 'recoveryCodes']),
             self::PasskeyAdd, self::PasskeyRemove => route('member.config', ['category' => 'passkey']),
+            self::PasswordCode, self::PasswordHelperAdd, self::PasswordHelperRemove, self::PasswordHelpGive => route('member.config', ['category' => 'passwordHelp']),
             self::AiToken, self::AiAccountDelete => route('member.config.ai.show', ['member' => $subject]),
             self::OAuthConsent => route('mcp.oauth.consent.show', ['request' => (string) $subject]),
             default => route('member.config'),
@@ -117,6 +169,7 @@ enum ReauthPurpose: string
             self::MfaSetup, self::MfaDisable => MemberConfigCategory::Mfa,
             self::MfaRecoveryCodes => MemberConfigCategory::RecoveryCodes,
             self::PasskeyAdd, self::PasskeyRemove => MemberConfigCategory::Passkey,
+            self::PasswordCode, self::PasswordHelperAdd, self::PasswordHelperRemove, self::PasswordHelpGive => MemberConfigCategory::PasswordHelp,
             self::AiToken, self::AiAccountDelete => MemberConfigCategory::Ai,
             default => null,
         };
@@ -126,6 +179,7 @@ enum ReauthPurpose: string
     public function modernUrl(?string $subject = null): string
     {
         return match ($this) {
+            self::PasswordCode, self::PasswordHelperAdd, self::PasswordHelperRemove, self::PasswordHelpGive => route('member.config.password-help'),
             self::EmailChange => route('member.config.email.edit'),
             self::PasswordChange => route('member.config.password.edit'),
             self::Withdrawal => route('member.config.withdrawal.edit'),
@@ -148,6 +202,10 @@ enum ReauthPurpose: string
         return match ($this) {
             self::MfaDisable => ['url' => route('member.config.mfa.disable'), 'method' => 'post'],
             self::MfaRecoveryCodes => ['url' => route('member.config.mfa.recovery'), 'method' => 'post'],
+            self::PasswordCode => ['url' => route('member.config.password-help.code'), 'method' => 'post'],
+            self::PasswordHelperAdd => ['url' => route('member.config.password-help.helper.add', ['subject' => $subject]), 'method' => 'post'],
+            self::PasswordHelperRemove => ['url' => route('member.config.password-help.helper.remove', ['subject' => $subject]), 'method' => 'post'],
+            self::PasswordHelpGive => ['url' => route('member.config.password-help.give', ['subject' => $subject]), 'method' => 'post'],
             self::PasskeyRemove => ['url' => route('member.config.passkeys.destroy', ['id' => $subject]), 'method' => 'delete'],
             self::AiAccountDelete => ['url' => route('member.config.ai.destroy', ['member' => $subject]), 'method' => 'post'],
             default => null,
@@ -166,6 +224,10 @@ enum ReauthPurpose: string
             self::AiToken => __('Before you issue an access token for :name, we will confirm it is you.', ['name' => (string) self::aiAccount($subject)?->name]),
             self::MfaDisable => __('You are removing the authenticator app.'),
             self::MfaRecoveryCodes => __('You are creating recovery codes.'),
+            self::PasswordCode => __('You are making a password reset code.'),
+            self::PasswordHelperAdd => __('You are asking :name to help if you forget your password.', ['name' => (string) self::personNamed($subject)]),
+            self::PasswordHelperRemove => __(':name will no longer help with your password.', ['name' => (string) self::personNamed($subject)]),
+            self::PasswordHelpGive => __('You are letting :name set a new password.', ['name' => (string) self::personNamed((string) (self::helpGiven($subject)[0] ?? ''))]),
             self::PasskeyRemove => self::passkeyLead($subject),
             self::AiAccountDelete => __('You are deleting :name. This cannot be undone.', ['name' => (string) self::aiAccount($subject)?->name]),
             default => __('Please confirm it is you.'),
@@ -197,6 +259,13 @@ enum ReauthPurpose: string
         $id = self::canonicalId($subject);
 
         return $id === null ? null : Member::find($id);
+    }
+
+    private static function personNamed(?string $subject): ?string
+    {
+        $id = self::canonicalId($subject);
+
+        return $id === null ? null : Member::find($id)?->name;
     }
 
     private static function passkeyLead(?string $subject): string

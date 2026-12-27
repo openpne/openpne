@@ -14,6 +14,7 @@ use App\Models\Group;
 use App\Models\GroupMember;
 use App\Models\Member;
 use App\Models\ReauthGrant;
+use App\Models\Vendor\PersonalAccessToken;
 use App\Support\SnsSettingKey;
 use Illuminate\Contracts\Session\Session;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -23,7 +24,6 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia;
 use Laravel\Sanctum\NewAccessToken;
-use Laravel\Sanctum\PersonalAccessToken;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -97,7 +97,7 @@ class AiTokenSelfServiceTest extends TestCase
 
         $minted = PersonalAccessToken::sole();
         $this->assertTrue($minted->tokenable->is($aiAccount));
-        $this->assertSame([McpAbilities::READ, McpAbilities::WRITE], $minted->abilities);
+        $this->assertSame([McpAbilities::READ, McpAbilities::WRITE, McpAbilities::MEMBER, McpAbilities::MESSAGES], $minted->abilities);
         $this->assertTrue(PersonalAccessToken::findToken($plainText)?->is($minted));
         // The Modern panel matches a revoked row to the shown token by this prefix.
         $this->assertStringStartsWith($minted->getKey().'|', $plainText);
@@ -268,6 +268,23 @@ class AiTokenSelfServiceTest extends TestCase
         $this->assertNotNull(Route::getRoutes()->getByName('member.config.ai.tokens.store')->locksFor());
     }
 
+    public function test_a_token_for_the_settings_alone_reads_no_post(): void
+    {
+        [$owner, $aiAccount] = $this->ownerWithAccount();
+        $page = fn () => $this->actingAs($owner)->get("/member/config/ai/{$aiAccount->getKey()}");
+        $page()->assertInertia(fn (AssertableInertia $page) => $page->where('tokens.offersSettingsOnly', false));
+        $aiAccount->forceFill(['proposes_settings_since' => now()])->save();
+
+        $this->actingAs($owner)->postJson($this->tokensUrl($aiAccount), ['reauth_grant' => $this->grant($owner, $aiAccount), 'settings_only' => true])->assertCreated();
+
+        $this->assertSame([McpAbilities::SETTINGS, McpAbilities::WRITE], PersonalAccessToken::sole()->abilities);
+        $page()->assertInertia(fn (AssertableInertia $page) => $page->where('tokens.offersSettingsOnly', true)
+            ->where('tokens.tokens.0.settingsOnly', true)->where('tokens.tokens.0.older', false));
+        config(['openpne.surface_mode' => 'classic_only']);
+        $this->grant($owner, $aiAccount);
+        $page()->assertSee('Site settings only')->assertSee('name="settings_only"', false);
+    }
+
     public function test_a_read_only_token_carries_only_the_read_ability(): void
     {
         [$owner, $aiAccount] = $this->ownerWithAccount();
@@ -275,7 +292,7 @@ class AiTokenSelfServiceTest extends TestCase
         $this->actingAs($owner)->postJson($this->tokensUrl($aiAccount), ['reauth_grant' => $this->grant($owner, $aiAccount), 'read_only' => true])
             ->assertCreated();
 
-        $this->assertSame([McpAbilities::READ], PersonalAccessToken::sole()->abilities);
+        $this->assertSame([McpAbilities::READ, McpAbilities::MEMBER, McpAbilities::MESSAGES], PersonalAccessToken::sole()->abilities);
         $this->actingAs($owner)->get("/member/config/ai/{$aiAccount->getKey()}")
             ->assertInertia(fn (AssertableInertia $page) => $page->where('tokens.tokens.0.readOnly', true));
     }
@@ -391,12 +408,12 @@ class AiTokenSelfServiceTest extends TestCase
         $owner->forceFill(['is_login_rejected' => true])->save();
 
         $grant = $this->grant($owner, $aiAccount);
-        $this->post($this->tokensUrl($aiAccount), ['reauth_grant' => $grant])
-            ->assertSessionHas('error', __('This AI account cannot be given a token right now.'));
         $this->postJson($this->tokensUrl($aiAccount), ['reauth_grant' => $grant])
             ->assertConflict()
             ->assertExactJson(['error' => __('This AI account cannot be given a token right now.')])
             ->assertSessionMissing('error');
+        $this->post($this->tokensUrl($aiAccount), ['reauth_grant' => $grant])
+            ->assertSessionHas('error', __('This AI account cannot be given a token right now.'));
 
         $this->assertSame(0, PersonalAccessToken::count());
         $this->assertNull(ReauthGrant::findOrFail($grant)->used_at);
@@ -487,12 +504,12 @@ class AiTokenSelfServiceTest extends TestCase
         // The password changes after auth.session let the request in and before the rows are locked.
         $this->app->bind(IssueMcpToken::class, fn () => new class extends IssueMcpToken
         {
-            public function __invoke(Member|MemberSelector $member, bool $readOnly = false, ?Session $session = null, mixed $grant = null): NewAccessToken
+            public function __invoke(Member|MemberSelector $member, bool $readOnly = false, ?Session $session = null, mixed $grant = null, bool $messages = true, bool $settingsOnly = false): NewAccessToken
             {
                 $owner = ($member instanceof Member ? $member : $member->member())->owner;
                 Member::whereKey($owner->getKey())->update(['password' => bcrypt('changed-elsewhere')]);
 
-                return parent::__invoke($member, $readOnly, $session, $grant);
+                return parent::__invoke($member, $readOnly, $session, $grant, $messages);
             }
         });
 
@@ -530,11 +547,11 @@ class AiTokenSelfServiceTest extends TestCase
         [$owner, $account] = $this->passwordlessOwnerWithAccount();
         $this->app->bind(IssueMcpToken::class, fn () => new class extends IssueMcpToken
         {
-            public function __invoke(Member|MemberSelector $member, bool $readOnly = false, ?Session $session = null, mixed $grant = null): NewAccessToken
+            public function __invoke(Member|MemberSelector $member, bool $readOnly = false, ?Session $session = null, mixed $grant = null, bool $messages = true, bool $settingsOnly = false): NewAccessToken
             {
                 Member::whereKey(($member instanceof Member ? $member : $member->member())->owner->getKey())->increment('session_generation');
 
-                return parent::__invoke($member, $readOnly, $session, $grant);
+                return parent::__invoke($member, $readOnly, $session, $grant, $messages);
             }
         });
 

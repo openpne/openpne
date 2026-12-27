@@ -1,12 +1,12 @@
 import { Link } from '@inertiajs/react';
 import { AiChip } from '@/components/ai-chip';
+import { speakerName } from '@/components/speaker-name';
 import { Avatar } from '@/components/avatar';
 import { Timestamp } from '@/components/timestamp';
 import { FileChips } from '@/components/file-chip';
 import { ImageGrid } from '@/components/image-grid';
 import { Heading } from '@/components/ui/heading';
-import { PictureSticker } from '@/components/stickers/picture-sticker';
-import { drawsLook, Sticker } from '@/components/stickers/sticker';
+import { isSticker, SentSticker } from '@/components/stickers/sent-sticker';
 import { UserText } from '@/components/user-text';
 import { YoutubeVideos } from '@/components/youtube-videos';
 import { useT } from '@/lib/i18n';
@@ -30,12 +30,13 @@ export function ConversationMessageRow({
     const author = message.author;
     // Trimmed rather than compared to '': an upgraded body may be whitespace.
     const hasBody = message.body.trim() !== '';
-    const asSticker = hasBody && (message.stickerPicture !== null || drawsLook(message.sticker));
+    const asSticker = isSticker(message);
     const hasTextAbove = hasBody || Boolean(message.subject);
 
     return (
         // The id is the scroll anchor "load older" holds while the page grows above it.
-        <li
+        <div
+            role="listitem"
             data-conversation-message-id={message.id}
             className={cn(
                 'group px-4 py-1 sm:px-5',
@@ -43,7 +44,7 @@ export function ConversationMessageRow({
                 // The transition is not conditional on the flag: one arriving with the class would
                 // have nothing to animate from, and what fades is the highlight being taken away.
                 'transition-colors duration-1000 motion-reduce:transition-none',
-                highlighted && 'bg-selected/10',
+                highlighted && 'bg-tint/10',
             )}
         >
             <div className="flex gap-2">
@@ -78,7 +79,7 @@ export function ConversationMessageRow({
                     ) : (
                         <div className="flex items-center gap-2 text-sm text-muted-foreground">
                             {author ? (
-                                <Link href={`/member/${author.id}`} className="truncate text-link hover:underline">
+                                <Link href={`/member/${author.id}`} className={cn(speakerName, 'truncate hover:underline')}>
                                     {author.name}
                                 </Link>
                             ) : (
@@ -97,15 +98,7 @@ export function ConversationMessageRow({
                     )}
                     {/* A message may be nothing but pictures, and an empty paragraph would leave its
                         height behind. */}
-                    {asSticker && (
-                        <div className={cn(!grouped && 'mt-1')}>
-                            {message.stickerPicture !== null ? (
-                                <PictureSticker name={message.body} picture={message.stickerPicture} />
-                            ) : (
-                                <Sticker words={message.body} look={message.sticker!} className="w-50 max-w-full" />
-                            )}
-                        </div>
-                    )}
+                    {asSticker && <SentSticker of={message} className={cn(!grouped && 'mt-1')} />}
                     {hasBody && !asSticker && (
                         <p className={cn('whitespace-pre-wrap break-words', !grouped && 'mt-1')}>
                             <UserText text={message.body} />
@@ -116,6 +109,6 @@ export function ConversationMessageRow({
                     <FileChips files={message.files} className="mt-2" />
                 </div>
             </div>
-        </li>
+        </div>
     );
 }

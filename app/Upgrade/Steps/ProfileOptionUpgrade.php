@@ -6,7 +6,7 @@ use App\Upgrade\Column;
 use App\Upgrade\UpgradeStep;
 
 /**
- * OpenPNE 3 `profile_option` → OpenPNE 4 `profile_options`, the choices of custom
+ * OpenPNE 3 `profile_option` → OpenPNE `profile_options`, the choices of custom
  * select/radio/checkbox fields; a preset field has none.
  */
 class ProfileOptionUpgrade extends UpgradeStep

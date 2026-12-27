@@ -7,9 +7,10 @@ namespace App\Features\GroupTalk;
 use App\Database\SingleStatement;
 use App\Models\GroupMessage;
 use App\Models\Member;
+use App\Models\Vendor\DatabaseNotification;
 use App\Notifications\GroupTalk\GroupTalkMessagePostedNotification;
+use App\Support\ReadOnlySite;
 use Carbon\CarbonImmutable;
-use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -98,7 +99,7 @@ class GroupTalkRoomNotificationRows
                 ->all();
 
             if ($ids !== []) {
-                DatabaseNotification::query()->whereKey($ids)->update(['read_at' => now()]);
+                ReadOnlySite::skip(fn () => DatabaseNotification::query()->whereKey($ids)->update(['read_at' => now()]));
             }
         }
     }
@@ -110,7 +111,7 @@ class GroupTalkRoomNotificationRows
             ->all();
 
         if ($ids !== []) {
-            DatabaseNotification::query()->whereKey($ids)->update(['read_at' => now()]);
+            ReadOnlySite::skip(fn () => DatabaseNotification::query()->whereKey($ids)->update(['read_at' => now()]));
         }
     }
 }

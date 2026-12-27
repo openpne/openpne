@@ -34,10 +34,10 @@ class BulkDirectMessageRequest extends FormRequest
     {
         // Any other box/action pairing is refused so a tampered form cannot purge a sent message.
         $validator->after(function (Validator $validator): void {
-            $box = $this->enum('box', DirectMessageBox::class);
-            if ($box === null) {
+            if ($validator->errors()->has('box')) {
                 return;
             }
+            $box = $this->box();
             $allowed = $box === DirectMessageBox::Trash ? ['restore', 'purge'] : ['delete'];
             if (! in_array($this->input('action'), $allowed, true)) {
                 $validator->errors()->add('action', 'The action is not valid for this box.');

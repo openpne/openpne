@@ -15,6 +15,10 @@ the draft started from. Newer ones reach an open page through a refused save or 
 steps then move onto them together with that starting point; without that, the next save would take another
 administrator's logo or notice away.
 
+A picture is made ready in the browser as it is chosen, and a save waits for it. A logo over 1.5 MB is written again at 1024
+pixels or less, so that four of them and the icon pass PHP's default `post_max_size`; a site that keeps uploads as picked
+(`image_upload_browser_shrink` off) sends them as they are, and a GIF or an animated WebP always goes so. The icon is described in [site-icon.md](site-icon.md).
+
 A `classic_only` site has the color and the icon there, which Classic uses too, and no preview. The other settings are
 neither shown nor saved, so what is stored survives a later change of the mode.
 
@@ -38,6 +42,24 @@ Back. A press on an element with `data-look` opens the setting of that name in t
 
 The notice and the login message are printed by the server (`POST /admin/look/render`) a moment after the last key, so
 the preview shows what the sanitizer leaves.
+
+## The menu
+
+[`ModernMenu`](../../app/Support/ModernMenu.php) holds the entries of the sidebar and the phone's menu in the site's order,
+those left out, links of the site's own among them, and the tabs of the bottom bar. It is one setting,
+`modern_menu`, stored as JSON and as nothing while it is as shipped, so of two administrators who arrange it at once the
+later save stands. The menus of Classic are the rows of *Navigation* and have nothing to do with it.
+
+- **The settings and the notifications are always in the menu**, as nothing else leads to them on every screen. The profile, signing
+  out and the admin panel stand outside the list. Home is a tab alone and may be left out: the site mark leads there on every screen.
+- **Leaving an entry out closes nothing.** To close a feature, switch it off; its entry then goes by itself and comes
+  back where it stood.
+- **A built-in entry has no name of its own here.** Its page is headed by the same word, and the terms change both.
+- **With no tab for the notifications, their dot stands on the phone's *Menu* button.**
+- **A link to a page this site does not have is refused**, and one to a feature that is off is not drawn while it is.
+
+To add a section, give it an `id` in `member-chrome.ts` and name that in `ModernMenu::SECTIONS`. A stored menu that does
+not name it shows it after the section it ships after.
 
 ## The order of the home
 

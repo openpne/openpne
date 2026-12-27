@@ -50,7 +50,7 @@ React shell draws:
 | `ModernAuthStart` | before the brand block ([`auth-layout.tsx`](../../resources/js/layouts/auth-layout.tsx)), as an `<aside>` | the login, registration and recovery screens |
 | `ModernAuthEnd` | after the language switcher, as an `<aside>` | the same screens |
 
-The admin panel is not hooked (Filament has its own render hooks), nor is the 5xx layout, which reads nothing.
+The admin panel is not hooked, nor is the 5xx layout, which reads nothing.
 
 ## Modern
 
@@ -58,6 +58,16 @@ The five React positions reach the client as the shared `layoutHooks` prop: posi
 non-empty entries only, re-sent on every visit. [`<LayoutHook>`](../../resources/js/components/layout-hook.tsx)
 writes the string through `innerHTML` and then re-creates every `<script>` it contained, because a
 script that arrives by `innerHTML` never runs; the scripts run again only when the string changes.
+
+A page runs only the scripts it printed with its own nonce ([security.md](security.md#scripts-of-a-page)). At
+`ModernHead` and `ModernBodyEnd` a script therefore needs it, which is empty where the page has no policy:
+
+```php
+'<script '.\App\Support\ScriptPolicy::attribute().' src="…"></script>'
+```
+
+At the five React positions a `<script>` runs without it. An `onclick="…"` attribute or a `javascript:` link runs at none:
+use `addEventListener`.
 
 Two lifetimes follow from Inertia's persistent layout, which keeps the shell and the frame mounted
 while pages change under them:

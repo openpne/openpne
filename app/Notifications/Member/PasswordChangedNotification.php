@@ -6,6 +6,7 @@ use App\Auth\KnownBrowsers;
 use App\Mail\Template\MailTemplate;
 use App\Notifications\Concerns\HoldsAddress;
 use App\Notifications\Concerns\RendersMailTemplate;
+use App\Notifications\Concerns\TellsOnSiteWithoutMail;
 use App\Notifications\HeldAddress;
 use App\Support\LocalizedDate;
 use Illuminate\Bus\Queueable;
@@ -22,6 +23,7 @@ class PasswordChangedNotification extends Notification implements HeldAddress, S
     use HoldsAddress;
     use Queueable;
     use RendersMailTemplate;
+    use TellsOnSiteWithoutMail;
 
     /**
      * @param  string|null  $device  null when the user agent names nothing known
@@ -45,10 +47,9 @@ class PasswordChangedNotification extends Notification implements HeldAddress, S
         }
     }
 
-    /** @return list<string> */
-    public function via(object $notifiable): array
+    protected function securityEvent(): string
     {
-        return ['mail'];
+        return 'password_changed';
     }
 
     public function toMail(object $notifiable): MailMessage

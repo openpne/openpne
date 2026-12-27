@@ -6,6 +6,7 @@ namespace App\Features\GroupEvent;
 
 use App\Models\GroupEvent;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\HeaderUtils;
 
 /** An event as an iCalendar (RFC 5545) file (docs/internals/group-boards.md, "Adding an event to a calendar"). */
@@ -22,8 +23,8 @@ final class EventCalendarFile
 
     public static function contents(GroupEvent $event, string $url): string
     {
-        $note = trim((string) $event->open_date_comment);
-        $area = trim((string) $event->area);
+        $note = Str::trim((string) $event->open_date_comment);
+        $area = Str::trim((string) $event->area);
 
         $facts = [
             ...self::when($event),

@@ -7,7 +7,7 @@ use App\Upgrade\RowMatch;
 use App\Upgrade\UpgradeStep;
 
 /**
- * OpenPNE 3 `member_relationship` (is_friend_pre) → OpenPNE 4 `friend_requests`, one directed row per
+ * OpenPNE 3 `member_relationship` (is_friend_pre) → OpenPNE `friend_requests`, one directed row per
  * pending request. OpenPNE 3 sets is_friend_pre only on the requester's row and clears it on accept,
  * so is_friend_pre and is_friend never overlap.
  */

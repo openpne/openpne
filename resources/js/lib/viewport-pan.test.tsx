@@ -4,10 +4,16 @@ import { installViewportPan } from './viewport-pan';
 
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X)';
 
-let viewport: EventTarget & { offsetTop: number; scale: number };
+const SCREEN = 852;
+const KEYBOARD = 390;
+
+let viewport: EventTarget & { offsetTop: number; height: number; scale: number };
 let uninstall: () => void;
 
 const settle = () => vi.advanceTimersByTime(1_000);
+const seen = () => ['--seen-top', '--seen-height'].map((name) => document.documentElement.style.getPropertyValue(name));
+const above = (keyboard: number, top = 0) => [`${top}px`, `calc(${SCREEN - keyboard}px + env(safe-area-inset-bottom))`];
+const WHOLE = ['', ''];
 const shown = () => document.documentElement.style.getPropertyValue('--viewport-pan');
 
 function add(tag: 'button' | 'textarea'): HTMLElement {
@@ -22,9 +28,27 @@ function pan(offset: number): void {
     viewport.dispatchEvent(new Event('scroll'));
 }
 
+function composer() {
+    const form = document.createElement('form');
+    form.dataset.composer = '';
+    const field = document.createElement('textarea');
+    const send = document.createElement('button');
+    form.append(field, send);
+    document.body.append(form);
+
+    return { field, send };
+}
+
+function keyboard(height: number, panned = 0): void {
+    viewport.height = SCREEN - height;
+    viewport.offsetTop = panned;
+    viewport.dispatchEvent(new Event('resize'));
+}
+
 beforeEach(() => {
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(SCREEN);
     vi.useFakeTimers();
-    viewport = Object.assign(new EventTarget(), { offsetTop: 0, scale: 1 });
+    viewport = Object.assign(new EventTarget(), { offsetTop: 0, height: SCREEN, scale: 1 });
     vi.stubGlobal('visualViewport', viewport);
     vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(IPHONE);
     uninstall = installViewportPan();
@@ -114,6 +138,76 @@ test('only iOS leaves a pan behind', () => {
     pan(240);
     settle();
     expect(shown()).toBe('');
+
+    composer().field.focus();
+    keyboard(KEYBOARD);
+    expect(seen()).toEqual(above(KEYBOARD));
+});
+
+test('while a composer is written in, the seen part of the screen ends at the keyboard', () => {
+    const { field } = composer();
+    field.focus();
+    expect(seen()).toEqual(WHOLE);
+    keyboard(200);
+    expect(seen()).toEqual(above(200));
+    keyboard(KEYBOARD);
+    expect(seen()).toEqual(above(KEYBOARD));
+
+    field.blur();
+    settle();
+    expect(seen()).toEqual(WHOLE);
+});
+
+test('a pan made for the composer is followed, and is not one left over', () => {
+    composer().field.focus();
+    keyboard(KEYBOARD, 48);
+    expect(seen()).toEqual(above(KEYBOARD, 48));
+    pan(0);
+    expect(seen()).toEqual(above(KEYBOARD));
+    expect(shown()).toBe('');
+});
+
+test('a height read late, or never taken back after the last time, is found without a resize', () => {
+    const { field } = composer();
+    field.focus();
+    viewport.height = SCREEN - KEYBOARD;
+    vi.advanceTimersByTime(300);
+    expect(seen()).toEqual(above(KEYBOARD));
+
+    field.blur();
+    settle();
+    expect(seen()).toEqual(WHOLE);
+    field.focus();
+    expect(seen()).toEqual(above(KEYBOARD));
+});
+
+test('a pinch leaves the box as it was', () => {
+    composer().field.focus();
+    keyboard(KEYBOARD);
+    viewport.scale = 2;
+    keyboard(600);
+    expect(seen()).toEqual(above(KEYBOARD));
+});
+
+test("the box waits for the click of the press that takes its field's focus", () => {
+    const { field, send } = composer();
+    field.focus();
+    keyboard(KEYBOARD);
+    window.dispatchEvent(new Event('pointerdown'));
+    send.focus();
+    settle();
+    expect(seen()).toEqual(above(KEYBOARD));
+    window.dispatchEvent(new Event('pointerup'));
+    expect(seen()).toEqual(above(KEYBOARD));
+    settle();
+    expect(seen()).toEqual(WHOLE);
+});
+
+test('a field elsewhere on the page is left to the browser', () => {
+    add('textarea').focus();
+    keyboard(KEYBOARD);
+    settle();
+    expect(seen()).toEqual(WHOLE);
 });
 
 test('the utilities that count it in give way to a later edge, and take the place of an earlier one', () => {

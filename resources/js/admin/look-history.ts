@@ -1,4 +1,5 @@
 import type { HomeBlock } from '@/pages/home/home-blocks';
+import type { SiteMenu } from '@/types';
 
 export type HomePage = 'issue' | 'whats_new';
 export type LogoName = 'square' | 'squareDark' | 'wide' | 'wideDark' | 'icon';
@@ -18,23 +19,31 @@ export interface Draft {
     notice: string;
     blocks: Record<HomePage, HomeBlock[]>;
     loginMessage: string;
+    /** One setting: of two administrators who arrange it at once, the later save stands. */
+    menu: SiteMenu;
+    /** The look an AI wrote, as pasted, or ''. */
+    look: string;
+    /** The color of the site that the look named last, which the text may not say for a moment while it is typed over. */
+    lookColor: string | null;
 }
 
 /** The settings as App\Admin\Look\LookScreen sends them. */
-export type Saved = Omit<Draft, 'logos'> & { logos: Record<LogoName, string | null> };
+export type Saved = Omit<Draft, 'logos' | 'lookColor'> & { logos: Record<LogoName, string | null> };
 
 export const fromSaved = (saved: Saved): Draft => ({
     ...saved,
     // As the textarea has them.
     notice: saved.notice.replaceAll('\r\n', '\n'),
     loginMessage: saved.loginMessage.replaceAll('\r\n', '\n'),
+    look: saved.look.replaceAll('\r\n', '\n'),
+    lookColor: siteColorOf(saved.look),
     logos: Object.fromEntries(Object.entries(saved.logos).map(([name, url]) => [name, url === null ? null : { url }])) as Draft['logos'],
 });
 
 /** Only what was changed, so a save leaves the rest as another administrator has set it since. */
 export function changesOf(draft: Draft, saved: Draft): Record<string, unknown> {
     const changes: Record<string, unknown> = {};
-    for (const name of ['color', 'makeIcon', 'home', 'notice', 'loginMessage'] as const) {
+    for (const name of ['color', 'makeIcon', 'home', 'notice', 'loginMessage', 'look'] as const) {
         if (draft[name] !== saved[name]) {
             changes[name] = draft[name];
         }
@@ -43,12 +52,47 @@ export function changesOf(draft: Draft, saved: Draft): Record<string, unknown> {
     if (pages.length > 0) {
         changes.blocks = Object.fromEntries(pages);
     }
+    if (JSON.stringify(draft.menu) !== JSON.stringify(saved.menu)) {
+        changes.menu = JSON.stringify(draft.menu);
+    }
     const logos = Object.entries(draft.logos).filter(([name, logo]) => logo?.url !== saved.logos[name as LogoName]?.url);
     if (logos.length > 0) {
         changes.logos = Object.fromEntries(logos.map(([name, logo]) => [name, logo?.file ?? null]));
     }
 
     return changes;
+}
+
+/** The logos with `changed` laid over them. A dark one is never kept without its counterpart. */
+export function withLogos(logos: Draft['logos'], changed: Partial<Draft['logos']>): Draft['logos'] {
+    const next = { ...logos, ...changed };
+
+    return { ...next, squareDark: next.square && next.squareDark, wideDark: next.wide && next.wideDark };
+}
+
+/** The color of the site that a look names, or null. */
+function siteColorOf(look: string): string | null {
+    try {
+        const { siteColor: color } = JSON.parse(look.slice(look.indexOf('{'), look.lastIndexOf('}') + 1)) as { siteColor?: unknown };
+
+        return typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color) ? color.toLowerCase() : null;
+    } catch {
+        return null;
+    }
+}
+
+/**
+ * The look field with `look` in it. The site's color is a setting of its own: a look that names one sets it, and it goes
+ * again with the look. A color chosen by hand since stays, until the look names another.
+ */
+export function withLook(draft: Draft, saved: Draft, look: string): Partial<Draft> {
+    const { lookColor } = draft;
+    if (look === '') {
+        return { look, lookColor: null, ...(lookColor !== null && draft.color === lookColor && { color: saved.look === '' ? saved.color : '' }) };
+    }
+    const named = siteColorOf(look);
+
+    return { look, ...(named !== null && named !== lookColor && { color: named, lookColor: named }) };
 }
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -77,7 +121,8 @@ export interface History {
 }
 
 export type Step =
-    | { type: 'change'; draft: Partial<Draft>; what: string | null }
+    /** A function takes the draft as it is by then, for a change that was made ready meanwhile. */
+    | { type: 'change'; draft: Partial<Draft> | ((draft: Draft) => Partial<Draft>); what: string | null }
     | { type: 'undo' }
     | { type: 'redo' }
     | { type: 'saved'; sent: Draft; saved: Draft }
@@ -91,7 +136,7 @@ export function step(history: History, action: Step): History {
             return {
                 saved,
                 past: action.what !== null && action.what === history.last ? past : [...past, draft],
-                draft: { ...draft, ...action.draft },
+                draft: { ...draft, ...(typeof action.draft === 'function' ? action.draft(draft) : action.draft) },
                 future: [],
                 last: action.what,
             };

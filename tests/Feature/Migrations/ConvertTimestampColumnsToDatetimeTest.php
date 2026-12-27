@@ -10,9 +10,9 @@ use App\Models\HomeIssue;
 use App\Models\Member;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\QueryException;
-use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Tests\Concerns\MigratesFromACopy;
 use Tests\TestCase;
 
 /**
@@ -21,7 +21,7 @@ use Tests\TestCase;
  */
 class ConvertTimestampColumnsToDatetimeTest extends TestCase
 {
-    use DatabaseMigrations;
+    use MigratesFromACopy;
 
     /** The TIMESTAMP shapes the converter must handle; friendships carries the default explicit_defaults_for_timestamp=OFF adds, which it must drop. */
     private const AS_INSTALLED = [

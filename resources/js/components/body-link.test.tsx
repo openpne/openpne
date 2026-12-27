@@ -81,9 +81,9 @@ test('a page of ours that answers without an Inertia page is loaded outright', (
     render(<BodyLink href="https://sns.example.test/admin/x">the admin</BodyLink>);
 
     fireEvent.click(screen.getByRole('link'));
-    const options = visit.mock.calls[0]?.[1] as { onHttpException: (response: { headers: Record<string, string> }) => boolean | void };
+    const options = visit.mock.calls[0]?.[1] as { onHttpException: (response: { status: number; headers: Record<string, string> }) => boolean | void };
 
-    expect(options.onHttpException({ headers: { 'content-type': 'text/html' } })).toBe(false);
+    expect(options.onHttpException({ status: 200, headers: { 'content-type': 'text/html' } })).toBe(false);
     expect(assign).toHaveBeenCalledWith('/admin/x');
     vi.unstubAllGlobals();
 });
@@ -104,9 +104,12 @@ test("an Inertia error page is the router's to show, not a reason to reload", ()
     render(<BodyLink href="https://sns.example.test/diary/404">gone</BodyLink>);
 
     fireEvent.click(screen.getByRole('link'));
-    const options = visit.mock.calls[0]?.[1] as { onHttpException: (response: { headers: Record<string, string> }) => boolean | void };
+    const options = visit.mock.calls[0]?.[1] as { onHttpException: (response: { status: number; headers: Record<string, string> }) => boolean | void };
 
-    expect(options.onHttpException({ headers: { 'x-inertia': 'true' } })).toBeUndefined();
+    expect(options.onHttpException({ status: 200, headers: { 'x-inertia': 'true' } })).toBeUndefined();
+    // The page it leads to is gone: the dialog says so.
+    expect(options.onHttpException({ status: 401, headers: {} })).toBe(false);
+    expect(options.onHttpException({ status: 404, headers: { 'content-type': 'text/html' } })).toBeUndefined();
     expect(assign).not.toHaveBeenCalled();
     vi.unstubAllGlobals();
 });

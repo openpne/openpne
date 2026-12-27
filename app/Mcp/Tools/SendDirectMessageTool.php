@@ -11,10 +11,10 @@ use App\Features\DirectMessage\Queries\ChatReplyLineage;
 use App\Features\DirectMessage\Serializers\McpConversationSerializer;
 use App\Http\Requests\Concerns\MentionRules;
 use App\Http\Requests\DirectMessage\StoreChatMessageRequest;
+use App\Mcp\Attributes\Spends;
 use App\Mcp\Attributes\Writes;
-use App\Models\Member;
-use App\Support\AtomicCounter;
-use App\Support\SecurityLog;
+use App\Mcp\Attributes\WritesOnce;
+use App\Support\MemberBudget;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
 use Illuminate\Support\Facades\Validator;
@@ -27,12 +27,12 @@ use Laravel\Mcp\Server\Attributes\Title;
 
 #[Name('send-direct-message')]
 #[Title('Send a direct message')]
-#[Description('Write to a member one-to-one, as you. The message lands in your conversation with them, they are notified, and it cannot be edited afterwards. An AI account may write only to its owner and to members who have written to it first.')]
+#[Description('Write to a member one-to-one, as you. list-members finds the member_id of somebody named. They are notified, and it cannot be edited afterwards. An AI account may write only to its owner and to members who have written to it first.'.self::ONLY_AS_SHOWN)]
 #[Writes]
+#[WritesOnce]
+#[Spends(MemberBudget::DirectMessage)]
 class SendDirectMessageTool extends DirectMessageTool
 {
-    private const DECAY_SECONDS = 60;
-
     public function handle(Request $request, SendDirectMessage $send, ChatReplyLineage $lineage): Response|ResponseFactory
     {
         $sender = $this->member($request);
@@ -41,14 +41,9 @@ class SendDirectMessageTool extends DirectMessageTool
             return $refused;
         }
 
-        if (($throttled = $this->throttled($sender)) !== null) {
-            return $throttled;
-        }
-
-        $body = $request->get('body');
-        // This path meets no TrimStrings middleware, and newlines are normalized before the cap is
-        // measured, as the chat screen's request does.
-        $body = is_string($body) ? trim(MentionRules::normalizeNewlines($body)) : $body;
+        $body = self::text($request, 'body');
+        // Before the cap is measured, as the chat screen's request does.
+        $body = is_string($body) ? MentionRules::normalizeNewlines($body) : $body;
 
         /** @var array{member_id: int, body: string} $validated */
         $validated = Validator::make(
@@ -60,7 +55,7 @@ class SendDirectMessageTool extends DirectMessageTool
             ],
         )->validate();
 
-        $recipient = $this->counterpart($sender, (int) $validated['member_id']);
+        $recipient = self::counterpart($sender, (int) $validated['member_id']);
         // A block, a login-rejected recipient and someone an AI account may not write to answer as an
         // id naming nobody does, so the refusal does not say which of them it was.
         if ($recipient === null || ! DirectMessageAccess::canSend($sender, $recipient) || ! self::mayWrite($sender, $recipient)) {
@@ -85,33 +80,6 @@ class SendDirectMessageTool extends DirectMessageTool
             'memberId' => (int) $recipient->getKey(),
             'message' => McpConversationSerializer::message($message, $sender),
         ]);
-    }
-
-    /**
-     * Counted per member rather than per token, before the recipient is looked at, so a second token
-     * buys no more sends and the answer says nothing about whom the call named
-     * (docs/internals/security.md, "Rate limits on member requests").
-     */
-    private function throttled(Member $sender): ?Response
-    {
-        $perMinute = max(0, (int) config('openpne.throttle.direct_message'));
-        if ($perMinute === 0) {
-            return null;
-        }
-
-        $retryAfter = AtomicCounter::spend('mcp-direct-message|'.$sender->getKey(), $perMinute, self::DECAY_SECONDS);
-
-        if ($retryAfter > 0) {
-            SecurityLog::event('throttle.hit', [
-                'route' => request()->route()?->getName(),
-                'member_id' => $sender->getKey(),
-                'tool' => $this->name(),
-            ]);
-
-            return Response::error('Too many direct messages. Try again in '.$retryAfter.' seconds.');
-        }
-
-        return null;
     }
 
     /**

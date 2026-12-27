@@ -7,7 +7,7 @@ use App\Upgrade\RowMatch;
 use App\Upgrade\UpgradeStep;
 
 /**
- * OpenPNE 3 `member_relationship` (is_access_block) → OpenPNE 4 `member_blocks`, one directed row per
+ * OpenPNE 3 `member_relationship` (is_access_block) → OpenPNE `member_blocks`, one directed row per
  * block (member_id_from = blocker).
  */
 class MemberBlockUpgrade extends UpgradeStep

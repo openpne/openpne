@@ -1,10 +1,13 @@
 import type { GlobalEvent, PendingVisit, VisitCallbacks } from '@inertiajs/core';
 import { router } from '@inertiajs/react';
 import { useSyncExternalStore } from 'react';
+import { focused } from '@/lib/return-focus';
 
 export interface HttpFailure {
     /** 0 when no answer came at all. */
     status: number;
+    /** The site takes no write for now, and says so. */
+    readOnly?: boolean;
     /** Where focus goes back to once the dialog closes. */
     returnTo: HTMLElement | null;
 }
@@ -39,12 +42,6 @@ function isAwaited(visit: PendingVisit): boolean {
     return pressed !== null && !pressed.defaultPrevented && address(pressed.detail.visit.url) === address(visit.url);
 }
 
-function focused(): HTMLElement | null {
-    const active = document.activeElement;
-
-    return active instanceof HTMLElement && active !== document.body ? active : null;
-}
-
 let current: HttpFailure | null = null;
 const listeners = new Set<() => void>();
 
@@ -57,17 +54,23 @@ export function dismissHttpFailure(): void {
     emit();
 }
 
-/** @param from what the request was made from, for one made outside a visit whose control was disabled meanwhile */
-export function raiseHttpFailure(status: number, from: HTMLElement | null = null): void {
+/**
+ * @param from what the request was made from, for one made outside a visit whose control was disabled meanwhile
+ * @param focusGoes whether the focus is now in a dialog that closes with this
+ */
+export function raiseHttpFailure(status: number, from: HTMLElement | null = null, focusGoes = false, readOnly = false): void {
     // A second failure while the dialog is up finds focus inside the dialog.
-    current = { status, returnTo: current ? current.returnTo : (focused() ?? from ?? focusedAtStart) };
+    current = { status, readOnly, returnTo: current ? current.returnTo : ((focusGoes ? null : focused()) ?? from ?? focusedAtStart) };
     emit();
 }
 
-/** For a request that got no answer. */
-export function raiseUnanswered(from: HTMLElement | null = null): void {
+/** For a request that got no answer. Returns what takes the word back before it is said. */
+export function raiseUnanswered(from: HTMLElement | null = null): () => void {
     window.clearTimeout(unanswered);
-    unanswered = window.setTimeout(() => raiseHttpFailure(0, from), navigator.onLine ? LEAVING_MS : 0);
+    const said = window.setTimeout(() => raiseHttpFailure(0, from), navigator.onLine ? LEAVING_MS : 0);
+    unanswered = said;
+
+    return () => window.clearTimeout(said);
 }
 
 export function useHttpFailure(): HttpFailure | null {
@@ -122,9 +125,16 @@ export function installHttpExceptionHandling(): () => void {
             return;
         }
         event.preventDefault();
-        raiseHttpFailure(event.detail.response.status);
+        raiseHttpFailure(event.detail.response.status, null, false, event.detail.response.headers['x-openpne-read-only'] === '1');
     });
     const forget = () => window.clearTimeout(unanswered);
+    // It is about a page that is gone from the screen.
+    const offNavigate = router.on('navigate', () => {
+        forget();
+        if (current !== null) {
+            dismissHttpFailure();
+        }
+    });
     window.addEventListener('pagehide', forget);
 
     return () => {
@@ -132,6 +142,7 @@ export function installHttpExceptionHandling(): () => void {
         offStart();
         offFinish();
         offException();
+        offNavigate();
         window.removeEventListener('pagehide', forget);
         forget();
         pressed = null;

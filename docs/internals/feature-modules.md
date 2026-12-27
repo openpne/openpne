@@ -1,8 +1,8 @@
 # Feature modules
 
-OpenPNE 4 serves three UI surfaces:
+OpenPNE serves three UI surfaces:
 
-- **Admin** — Filament.
+- **Admin** — React + Inertia, an app of its own beside Modern's (see [admin-navigation.md](admin-navigation.md)).
 - **Classic** — Blade, OpenPNE 3-compatible surface (see [classic-compatibility.md](classic-compatibility.md)).
 - **Modern** — React + Inertia, the long-term product surface.
 
@@ -32,13 +32,12 @@ contract; the folders are how we keep them visible.
 
 ## Terminology: Serializer, not Resource
 
-A feature's output transformer is a **Serializer**, never a "Resource". Filament
-calls its admin CRUD classes "Resources", so reusing the word for feature
-serialization collides in the same codebase. A Serializer may internally use a
+A feature's output transformer is a **Serializer**, never a "Resource": to
+Laravel that is one way of writing one. A Serializer may internally use a
 Laravel `JsonResource`, but the feature folder is `Serializers/`, and in practice
 serializers are plain classes with static methods returning explicit array
 shapes — see [`FriendSerializer`](../../app/Features/Friend/Serializers/FriendSerializer.php).
-A **Filament Resource** is an admin presentation adapter, not a shared contract.
+A **row of an admin list** (`AdminList::row()`) is the admin's own presentation, not a shared contract.
 
 ## Boundary rules
 
@@ -49,7 +48,7 @@ A **Filament Resource** is an admin presentation adapter, not a shared contract.
 - Serialization for Inertia / a future API goes in **Serializers**. Eloquent
   models do not cross the network through `toArray()`; they go through a
   serializer so the exposed columns stay explicit.
-- Controllers, Blade views, Inertia pages, and Filament Resources stay thin.
+- Controllers, Blade views, Inertia pages, and admin screens stay thin.
 - A surface may freely vary route, layout, redirect, and visual components. It
   must **not** fork a feature's rules, side effects, or compatibility behavior
   per surface.
@@ -122,7 +121,7 @@ are served?" and "which surface is the default?" into one setting. It is **DB-au
 [`SnsSettingKey::SurfaceMode`](../../app/Support/SnsSettingKey.php) in `sns_settings`,
 read through [`SnsSettingService`](../../app/Services/SnsSettingService.php), with
 `config('openpne.surface_mode')` as the absent-row fallback only (not a competing env
-tier). A fresh install has no row and resolves to the config default; the OpenPNE 3 → 4
+tier). A fresh install has no row and resolves to the config default; the OpenPNE 3
 upgrade writes a `classic_default` row so a migrated site keeps its Classic look
 ([`UpgradeRunner`](../../app/Upgrade/Runner/UpgradeRunner.php)). A live site is switched from the
 admin panel's Basic SNS settings page or by `openpne:surface-mode`, both through
@@ -248,7 +247,7 @@ A styled ui component takes its look from its variants, and `className` on one c
 what its contract names (`shadcn/no-restyle`); the unstyled Radix slots — a trigger, a close — are
 dressed by their caller.
 
-**Admin** (Filament) may use plain CRUD for simple, non-behavioral master data
+**Admin** may use plain CRUD for simple, non-behavioral master data
 (labels, categories, basic config). For SNS-meaningful operations — anything with
 a side effect, such as deleting a diary/comment/member, approving a join request,
 or member withdrawal — it calls the shared **Action**, so cleanup and side
@@ -259,7 +258,7 @@ checks: its acting member is an administrator, who must not pass for the author.
 A `Delete*` Action that gates on the acting member therefore splits in two:
 `__invoke(Member $actor, …)` keeps the frontend's author/actor check, and an
 author-less `purge(…)` core holds the actual deletion + cleanup. Member adapters
-call `__invoke`; the Filament Resource calls `purge` directly (the gate is the
+call `__invoke`; the admin controller calls `purge` directly (the gate is the
 authorization). The cleanup
 lives once, in `purge` — or in a private core both call, when the actor check
 must run under the cleanup's own lock (`DeleteGroup`). Member withdrawal is the
@@ -279,6 +278,29 @@ one-off setting screen of the admin panel.
 ## Authorization and visibility
 
 Authorization is part of the feature contract, not a view concern.
+
+**Decide first whose content it is.** What members write is one of three kinds, and the kind says who
+may read it:
+
+| Kind | What | Who may read it | Rule |
+| --- | --- | --- | --- |
+| A member's | diary, timeline post, profile value | the member, and whoever is within its `Visibility` and not blocked by them | `DiaryAccess`, `TimelineAccess`, `ShowProfile` |
+| A group's | talk, topic, event, calendar entry | the group's members, or every member where the group lets everyone read | `GroupTalkAccess`, `GroupTopicAccess`, `GroupEventAccess`, `GroupCalendarAccess` |
+| A message | direct message | its sender and its recipients; a draft, its sender alone | `DirectMessageAccess` |
+
+What hangs on one of them (a comment, a reply, a picture, a file, a link card, a poll) has no rule of
+its own: it asks the rule of what it hangs on. A new feature picks a kind and calls that kind's rule.
+One that seems to need a rule of its own is a reason to look at the design again. The exceptions there are:
+
+- An avatar is shown to guests, and to every member its owner does not block.
+- A group's top image is shown to every signed-in member, as the group's page is.
+- A file from the upload box follows its owner's blocks, not the post its address is pasted into
+  ([attachments.md](attachments.md#upload-box)).
+- A picture on a timeline reply is also refused to a member the replier blocks.
+- An age has a visibility of its own ([member-profile.md](member-profile.md)).
+- Someone who may no longer read a page can still open the Classic page that deletes their own
+  comment there, and sees that comment alone.
+- An administrator reads posts in the admin panel ([administrators.md](administrators.md)).
 
 - **Policies** answer "can this actor perform this operation on this object?" An
   adapter gates a mutation through a Policy or capability check before calling the
@@ -302,8 +324,7 @@ Authorization is part of the feature contract, not a view concern.
   by chunk in `GroupNewPostFanout`.
 - **A guest is a viewer too.** Where a feature has a guest-reachable screen, `?Member`
   runs the whole way through the Query and its row-level twin, and the guest threshold is
-  `Visibility::Open` **and** the feature's web-public switch — `DiaryVisibility`
-  / `TimelineVisibility` `allowsWebPublic()`. The switch belongs in the scope and the
+  `Visibility::Open` **and** the feature's web-public switch, `DiaryVisibility::allowsWebPublic()`. The switch belongs in the scope and the
   row check, not in the controller: images and other bytes are fetched by URL through
   [`FilePolicy`](../../app/Policies/FilePolicy.php), which no page mediates, so a
   controller-only gate would leave a published URL readable after the switch went off.
@@ -345,11 +366,13 @@ use**, because a block is one-directional. [`BlockLookup`](../../app/Features/Bl
 distinguishes the unary boolean by direction:
 `ownerBlocksViewer($owner, $viewer)` (one-directional visibility) vs
 `hasAnyBlockBetween($a, $b)` (bidirectional interaction gate). A direction-ambiguous
-name like `isBlocked` is avoided.
+name like `isBlocked` is avoided. The second refuses a direct message and a friend request whichever of the two
+made the block. A comment, a reply, a reaction and a vote ask only whether the reader may read the post, so someone
+may still comment on a diary of a member they block.
 
 ## Side effects
 
-Actions own a feature's side effects. Controllers, views, and Filament Resources
+Actions own a feature's side effects. Controllers, views, and admin screens
 do not independently send mail, update unread state, delete files, or repair
 counters.
 

@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Admin\Files;
 
 use App\Admin\Screen;
-use Filament\Support\Icons\Heroicon;
 use Illuminate\Http\Request;
 
 final class FileListScreen extends Screen
@@ -17,8 +16,6 @@ final class FileListScreen extends Screen
     public const array UPLOAD_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
 
     protected static int $navigationSort = 6;
-
-    protected static Heroicon $navigationIcon = Heroicon::OutlinedFolder;
 
     public static function slug(): string
     {

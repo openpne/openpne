@@ -7,7 +7,7 @@ use App\Upgrade\Column;
 use App\Upgrade\UpgradeStep;
 
 /**
- * OpenPNE 3 `activity_data` thread starters outside any community → OpenPNE 4 `timeline_posts`, ids
+ * OpenPNE 3 `activity_data` thread starters outside any community → OpenPNE `timeline_posts`, ids
  * and timestamps verbatim. Replies follow in TimelineReplyUpgrade once these rows exist for the
  * self-FK.
  */
@@ -53,7 +53,7 @@ class TimelinePostUpgrade extends UpgradeStep
     /** A null link_card_synced_at is the "never examined" state the read path fetches a card for. */
     public function targetDefaults(): array
     {
-        return ['link_card_id', 'link_card_synced_at', 'hidden_link_card_id', 'edited_at'];
+        return ['link_card_id', 'link_card_synced_at', 'hidden_link_card_id', 'edited_at', 'sticker', 'sticker_id'];
     }
 
     public function gaps(): array

@@ -40,7 +40,7 @@ class GroupTopicRouteParity extends RouteParity
     public function gaps(): array
     {
         return [
-            'config_community_topic_notification_mail' => 'Per-community topic notification-mail opt-in; OpenPNE 4 notification opt-outs are member-level, with no per-community toggle.',
+            'config_community_topic_notification_mail' => 'Per-community topic notification-mail opt-in; OpenPNE notification opt-outs are member-level, with no per-community toggle.',
         ];
     }
 
@@ -94,7 +94,7 @@ class GroupTopicRouteParity extends RouteParity
                 new ScreenElement('created-at datetime', L::Three, S::Ported, "nl2br(op_format_date(created_at, 'XDateTimeJaBr'))", 'LocalizedDate; inline single-line'),
                 new ScreenElement('article images (ul.photo, 120×120 linking to full size)', L::Two, S::Ported, '$communityTopic->getImages() ul.photo', 'the shared _images partial; each fetch is FilePolicy-gated by the board visibility'),
                 new ScreenElement('article body line breaks + auto-link', L::Two, S::Ported, 'op_url_cmd(nl2br($communityTopic->getBody()))', 'x-user-text (BodyText)'),
-                new ScreenElement('edit entry', L::Two, S::Ported, 'showSuccess.php div.operation > form > ul.button input Edit', 'div.operation > form (GET edit) > ul.button; deletion is reached from the edit screen, and a viewer who may delete but not edit (a sub-admin, whom OpenPNE 3 never let delete) gets the same block with a Delete submit to the delete confirm page'),
+                new ScreenElement('edit entry', L::Two, S::Ported, 'showSuccess.php div.operation > form > ul.button input Edit', 'div.operation > form (GET edit) > ul.button; deletion is reached from the edit screen, and a viewer who may delete but not edit (a sub-admin, whom OpenPNE 3 never let delete, or the owner of the AI account that wrote it) gets the same block with a Delete submit to the delete confirm page'),
                 new ScreenElement('comment thread (number, author, delete)', L::One, S::Ported, "include_component('communityTopicComment', 'list')"),
                 new ScreenElement('comment pagination + order toggle', L::Two, S::Ported, '_list.php op_include_pager_navigation (reversible), echoed above and below the comments', 'GroupTopicCommentThread: fixed size 20, older/newer above and below + latest/oldest toggle; drawn only from two pages up, where OpenPNE 3 printed the No. line on a single page too'),
                 new ScreenElement('comment datetime', L::Three, S::Ported, "nl2br(op_format_date(created_at, 'XDateTimeJaBr'))", 'LocalizedDate::dateTimeLines; year / date / time stacked'),
@@ -111,7 +111,7 @@ class GroupTopicRouteParity extends RouteParity
             // newSuccess.php (PluginCommunityTopicForm) → group-topic/new.blade.php
             'new' => [
                 new ScreenElement('title input', L::Two, S::Ported, 'PluginCommunityTopicForm name sfWidgetFormInput', 'input#community_topic_name'),
-                new ScreenElement('body textarea', L::Two, S::Ported, 'BaseCommunityTopicForm body', 'textarea#community_topic_body; OpenPNE 4 adds the shared body-format toggle'),
+                new ScreenElement('body textarea', L::Two, S::Ported, 'BaseCommunityTopicForm body', 'textarea#community_topic_body; OpenPNE adds the shared body-format toggle'),
                 new ScreenElement('image upload (×3)', L::Two, S::Ported, 'photo_1..3 embedded opCommunityTopicPluginImageForm, ul#community_topic_photo_N', 'x-classic.photo-rows: one labelled row per slot, the input inside ul#community_topic_photo_N'),
                 new ScreenElement('post button', L::Two, S::Ported, "op_include_form('formCommunityTopic') button", 'relabelled from Send, with a Cancel link beside it'),
                 new ScreenElement('required-field markers', L::Three, S::Ported, "_partsForm.php mark_required_field + '%0% is required field.'", 'x-classic.required-mark in the label, x-classic.required-notice above the table'),
@@ -119,7 +119,7 @@ class GroupTopicRouteParity extends RouteParity
             // editSuccess.php (same form as new) → group-topic/edit.blade.php
             'edit' => [
                 new ScreenElement('title input', L::Two, S::Ported, 'PluginCommunityTopicForm name sfWidgetFormInput', 'input#community_topic_name'),
-                new ScreenElement('body textarea', L::Two, S::Ported, 'BaseCommunityTopicForm body', 'textarea#community_topic_body; OpenPNE 4 adds the shared body-format toggle'),
+                new ScreenElement('body textarea', L::Two, S::Ported, 'BaseCommunityTopicForm body', 'textarea#community_topic_body; OpenPNE adds the shared body-format toggle'),
                 new ScreenElement('existing image edit / delete', L::Two, S::Partial, 'communityTopic/_formEditImage.php (thumbnail + %input% + %delete%)', 'an occupied slot shows its photo and the remove checkbox, keyed by the slot number; OpenPNE 3 also swapped the photo in place from the same row, here that is a removal now and an upload into the freed slot'),
                 new ScreenElement('new image upload (×3)', L::Two, S::Ported, 'photo_1..3 embedded opCommunityTopicPluginImageForm', 'x-classic.photo-rows: one labelled row per slot, the input inside ul#community_topic_photo_N'),
                 new ScreenElement('save button', L::Two, S::Ported, "op_include_form('formCommunityTopic') button", 'relabelled from Send, with a Cancel link beside it'),
@@ -136,17 +136,17 @@ class GroupTopicRouteParity extends RouteParity
             ],
             // deleteConfirmSuccess.php → group-topic/delete.blade.php
             'deleteConfirm' => [
-                new ScreenElement('delete confirmation form', L::One, S::Ported, "op_include_form('deleteConfirmForm', \$form, title)", 'OpenPNE 4 adds the question paragraph OpenPNE 3 left to the box title'),
+                new ScreenElement('delete confirmation form', L::One, S::Ported, "op_include_form('deleteConfirmForm', \$form, title)", 'OpenPNE adds the question paragraph OpenPNE 3 left to the box title'),
                 new ScreenElement('back-to-previous line', L::Three, S::Ported, "op_include_line('backLink', link_to_function(history.back()))", 'x-classic.history-back; the href falls back to the topic'),
             ],
             // communityTopicComment/deleteConfirmSuccess.php → group-topic/comment-delete.blade.php
             'communityTopicComment/deleteConfirm' => [
-                new ScreenElement('delete confirmation form', L::One, S::Ported, "communityTopicComment/deleteConfirmSuccess.php op_include_form('deleteConfirmForm', \$form, url_for('communityTopic_comment_delete'))", 'the same dparts#deleteConfirmForm box, posting to group.topics.comment.delete; OpenPNE 4 adds the question paragraph and a blockquote.commentPreview of the comment'),
+                new ScreenElement('delete confirmation form', L::One, S::Ported, "communityTopicComment/deleteConfirmSuccess.php op_include_form('deleteConfirmForm', \$form, url_for('communityTopic_comment_delete'))", 'the same dparts#deleteConfirmForm box, posting to group.topics.comment.delete; OpenPNE adds the question paragraph and a blockquote.commentPreview of the comment'),
                 new ScreenElement('box heading (the question)', L::Three, S::Partial, "deleteConfirmSuccess.php title => 'Do you really delete this comment?'", 'headed "Delete the comment", with the question moved into a paragraph inside the box'),
                 new ScreenElement('delete submit button', L::Two, S::Ported, '_partsForm.php div.operation > ul.moreInfo.button > li > input.input_submit', 'same markup and Delete label; the CSRF hidden field sits under the form tag rather than inside the button li'),
                 new ScreenElement('back-to-previous line', L::Three, S::Ported, "op_include_line('backLink', link_to_function(history.back()))", 'x-classic.history-back; the href falls back to the topic'),
                 new ScreenElement('form table', L::Three, S::Deferred, '_partsForm.php <table> (the confirm binds a bare sfForm, so the table holds no field row)', 'an empty table with nothing to style; single-action confirmations stay free-form (docs/internals/classic-compatibility.md, "Default skin"), as the topic delete confirm does'),
-                new ScreenElement('deletable gate', L::Two, S::Ported, 'executeDeleteConfirm forward404Unless CommunityTopicComment::isDeletable (author, or CommunityTopic::isEditable)', 'GroupTopicAccess::canDeleteComment, which also admits a sub-admin (OpenPNE 3 did not); a Modern viewer is sent back to the topic, which confirms deletion inline'),
+                new ScreenElement('deletable gate', L::Two, S::Ported, 'executeDeleteConfirm forward404Unless CommunityTopicComment::isDeletable (author, or CommunityTopic::isEditable)', 'GroupTopicAccess::canDeleteComment, which also admits a sub-admin and the owner of the AI account that wrote it (OpenPNE 3 did not); a Modern viewer is sent back to the topic, which confirms deletion inline'),
                 new ScreenElement('post-delete redirect + flash', L::Two, S::Ported, "opCommunityTopicPluginTopicCommentActions::executeDelete redirect @communityTopic_show + flash 'The comment was deleted successfully.'", 'back to the topic with a status flash, reworded'),
             ],
         ];

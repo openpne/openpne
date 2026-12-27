@@ -7,7 +7,7 @@ use App\Services\NavigationService;
 use Illuminate\Database\Seeder;
 
 /**
- * Each `uri` is normalized to its OpenPNE 4 URL, the form the upgrade tool also produces.
+ * Each `uri` is normalized to its OpenPNE URL, the form the upgrade tool also produces.
  */
 class NavigationSeeder extends Seeder
 {

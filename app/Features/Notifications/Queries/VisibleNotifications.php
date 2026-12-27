@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Features\Notifications\Queries;
 
+use App\Models\Vendor\DatabaseNotification;
 use App\Notifications\FeatureNotificationMap;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
-use Illuminate\Notifications\DatabaseNotification;
 
 /**
  * The rows themselves are never touched: mark-all-read runs through this too, so a hidden row is still
@@ -18,11 +18,12 @@ final class VisibleNotifications
 {
     /**
      * @param  MorphMany<DatabaseNotification, *>  $query
+     * @param  list<class-string>  $without  left out as well
      * @return MorphMany<DatabaseNotification, *>
      */
-    public static function apply(MorphMany $query): MorphMany
+    public static function apply(MorphMany $query, array $without = []): MorphMany
     {
-        $disabled = FeatureNotificationMap::disabledTypes();
+        $disabled = [...FeatureNotificationMap::disabledTypes(), ...$without];
 
         return $disabled === [] ? $query : $query->whereNotIn('type', $disabled);
     }

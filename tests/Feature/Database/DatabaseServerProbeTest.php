@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Database;
 
+use App\Database\DatabaseServer;
 use App\Database\DatabaseServerProbe;
 use Illuminate\Support\Facades\DB;
 use Pdo\Mysql;
@@ -27,41 +28,34 @@ class DatabaseServerProbeTest extends TestCase
         $this->assertNull((new DatabaseServerProbe)->behind('probe_test'));
     }
 
-    public function test_the_mysql_test_server_is_one_openpne_runs_on(): void
+    public function test_the_test_server_is_one_openpne_runs_on(): void
     {
-        $this->requireMysql();
+        $server = $this->serverUnderTest();
 
-        $server = (new DatabaseServerProbe)->behind((string) config('database.default'));
-
-        $this->assertNotNull($server);
-        $this->assertSame([false, true], [$server->mariaDb, $server->supported()]);
+        $this->assertProbed($server, (new DatabaseServerProbe)->behind((string) config('database.default')));
     }
 
     public function test_a_server_refusing_only_the_connections_collation_is_asked_again_without_one(): void
     {
-        $this->requireMysql();
-        // MariaDB's own name, which MySQL refuses with the 1273 MariaDB 10 gives for utf8mb4_0900_bin.
-        config(['database.connections.probe_test' => [...config('database.connections.'.config('database.default')), 'collation' => 'utf8mb4_nopad_bin']]);
+        $server = $this->serverUnderTest();
+        // No server has it, where a later MariaDB may take MySQL's utf8mb4_0900_bin.
+        config(['database.connections.probe_test' => [...config('database.connections.'.config('database.default')), 'collation' => 'utf8mb4_no_such_bin']]);
 
-        $server = (new DatabaseServerProbe)->behind('probe_test');
-
-        $this->assertSame([false, true], [$server?->mariaDb, $server?->supported()]);
+        $this->assertProbed($server, (new DatabaseServerProbe)->behind('probe_test'));
         $this->assertArrayNotHasKey('openpne_server_probe', DB::getConnections());
     }
 
-    public function test_the_mariadb_connection_pointed_at_mysql_is_still_told_apart(): void
+    public function test_the_other_databases_connection_pointed_at_the_test_server_is_still_told_apart(): void
     {
-        $this->requireMysql();
-        $mariadb = config('database.connections.mariadb');
-        $this->assertArrayHasKey(Mysql::ATTR_INIT_COMMAND, $mariadb['options']);
+        $server = $this->serverUnderTest();
+        $other = config('database.connections.'.($server === 'mysql' ? 'mariadb' : 'mysql'));
+        $this->assertArrayHasKey(Mysql::ATTR_INIT_COMMAND, config('database.connections.mariadb.options'));
         config(['database.connections.probe_test' => [
             ...config('database.connections.'.config('database.default')),
-            'driver' => 'mariadb', 'collation' => $mariadb['collation'], 'options' => $mariadb['options'],
+            'driver' => $other['driver'], 'collation' => $other['collation'], 'options' => $other['options'],
         ]]);
 
-        $server = (new DatabaseServerProbe)->behind('probe_test');
-
-        $this->assertSame([false, true], [$server?->mariaDb, $server?->supported()]);
+        $this->assertProbed($server, (new DatabaseServerProbe)->behind('probe_test'));
     }
 
     #[DataProvider('mysqlFamilyDrivers')]
@@ -82,10 +76,20 @@ class DatabaseServerProbeTest extends TestCase
         return ['mysql' => ['mysql'], 'mariadb' => ['mariadb']];
     }
 
-    private function requireMysql(): void
+    /** @return 'mysql'|'mariadb' */
+    private function serverUnderTest(): string
     {
-        if (DB::connection()->getDriverName() !== 'mysql') {
-            $this->markTestSkipped('Needs the MySQL test connection.');
+        $driver = DB::connection()->getDriverName();
+        if (! in_array($driver, ['mysql', 'mariadb'], true)) {
+            $this->markTestSkipped('Needs the MySQL or MariaDB test connection.');
         }
+
+        return $driver;
+    }
+
+    private function assertProbed(string $expected, ?DatabaseServer $server): void
+    {
+        $this->assertNotNull($server);
+        $this->assertSame([$expected === 'mariadb', true], [$server->mariaDb, $server->supported()]);
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\StoresTimesInUtc;
 use App\Services\PresetProfileService;
 use App\Support\Visibility;
 use App\Support\VisibilityChoices;
@@ -20,6 +21,8 @@ class Profile extends Model
 {
     /** @use HasFactory<ProfileFactory> */
     use HasFactory;
+
+    use StoresTimesInUtc;
 
     /** The lang codes OpenPNE 3's Doctrine I18n tables use. */
     private const TRANSLATION_LANG = ['ja' => 'ja_JP', 'en' => 'en'];
@@ -48,7 +51,7 @@ class Profile extends Model
     /** @return HasMany<ProfileOption, $this> */
     public function options(): HasMany
     {
-        return $this->hasMany(ProfileOption::class, 'profile_id')->orderBy('sort_order');
+        return $this->hasMany(ProfileOption::class, 'profile_id')->orderBy('sort_order')->orderBy('id');
     }
 
     public function isPreset(): bool

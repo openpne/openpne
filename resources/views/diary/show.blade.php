@@ -29,7 +29,7 @@
         {{-- The entry itself is a one-row dl: the stacked timestamp in the dt column, title and
              body in the dd, images ahead of the body text. --}}
         <dl>
-            <dt>@foreach (\App\Support\LocalizedDate::dateTimeLines($diary->created_at) as $line){{ $line }}@if (! $loop->last)<br />@endif@endforeach</dt>
+            <dt>@foreach (\App\Support\LocalizedDate::dateTimeLines($diary->created_at) as $line)@if (! $loop->first)<br />@endif{{ $line }}@endforeach</dt>
             <dd>
                 @if (\App\Features\Diary\DiaryTitle::own($diary) !== '')
                     <div class="title">
@@ -39,8 +39,7 @@
                 <div class="body">
                     @include('group-topic._images', ['images' => $diary->images])
                     @include('group-topic._files', ['images' => $diary->images])
-                    <x-user-text :value="$diary->body" :format="$diary->format" />
-                    <x-link-card :record="$diary" />
+                    <x-classic.body-with-cards :record="$diary" />
                 </div>
                 <x-classic.reactions :item="$diary" :chips="$diaryReactions" :friends="$diaryFriendReactors" :vocabulary="$reactionVocabulary" route="diary.reactions" :params="$diary" :can-react="true" :can-list="true" />
             </dd>
@@ -51,6 +50,14 @@
                 <form action="{{ route('diary.edit', $diary) }}">
                     <ul class="moreInfo button">
                         <li><input type="submit" class="input_submit" value="{{ __('Edit this %diary%') }}"></li>
+                    </ul>
+                </form>
+            </div>
+        @elseif (auth()->user() !== null && \App\Features\Diary\DiaryAccess::canDelete(auth()->user(), $diary))
+            <div class="operation">
+                <form action="{{ route('diary.delete.show', $diary) }}">
+                    <ul class="moreInfo button">
+                        <li><input type="submit" class="input_submit" value="{{ __('Delete') }}"></li>
                     </ul>
                 </form>
             </div>
@@ -88,9 +95,9 @@
             @endif
 
             @foreach ($thread->comments as $comment)
-                <dl>
+                <dl id="comment-{{ $comment->getKey() }}">
                     {{-- XDateTimeJaBr, as the entry's own dt: year / date / time stacked. --}}
-                    <dt>@foreach (\App\Support\LocalizedDate::dateTimeLines($comment->created_at) as $line){{ $line }}@if (! $loop->last)<br />@endif@endforeach</dt>
+                    <dt>@foreach (\App\Support\LocalizedDate::dateTimeLines($comment->created_at) as $line)@if (! $loop->first)<br />@endif{{ $line }}@endforeach</dt>
                     <dd>
                         <div class="title">
                             <p class="heading">
@@ -100,7 +107,7 @@
                                 @else
                                     {{ __('%Withdrawn_member%') }}
                                 @endif
-                                @if ($comment->isDeletableBy(auth()->user()))
+                                @if ($comment->offersDeleteTo(auth()->user()))
                                     <a href="{{ route('diary.comment.delete.show', $comment) }}">{{ __('Delete') }}</a>
                                 @endif
                             </p>
@@ -109,7 +116,7 @@
                         <div class="body">
                             @include('group-topic._images', ['images' => $comment->images])
                             @include('group-topic._files', ['images' => $comment->images])
-                            <p class="text"><x-user-text :value="$comment->body" /></p>
+                            <p class="text">@if ($comment->pictureSticker?->file)<x-classic.picture-sticker :message="$comment" />@else<x-user-text :value="$comment->body" />@endif</p>
                             <x-link-card :record="$comment" />
                         </div>
                         <x-classic.reactions :item="$comment" :chips="$commentReactions[$comment->getKey()] ?? []" :friends="$commentFriendReactors[$comment->getKey()] ?? []" :vocabulary="$reactionVocabulary" route="diary.comment.reactions" :params="$comment" :can-react="true" :can-list="true" />

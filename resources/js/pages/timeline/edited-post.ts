@@ -6,7 +6,7 @@ interface PostProps {
     posts?: { data: TimelinePostEntry[] };
     entries?: { data: { id: number }[] };
     post?: TimelinePostEntry;
-    replies?: TimelinePostEntry[];
+    replies?: { data: TimelinePostEntry[] };
 }
 
 /** The card is read again after the answer, so the one already drawn stays where the first link is still its own. */
@@ -14,12 +14,19 @@ function isStillFor(body: string, link: string | undefined): boolean {
     return link !== undefined && /https?:\/\/\S+/.exec(body)?.[0] === link;
 }
 
+/** A thread's props without one reply. */
+export function withoutReply<P extends object>(props: P, id: number): P {
+    const { replies } = props as PostProps;
+
+    return replies === undefined ? props : { ...props, replies: { ...replies, data: replies.data.filter((reply) => reply.id !== id) } };
+}
+
 /**
  * The page's props with the edited words in place. The rest of the row stays as drawn: the answer to an
  * edit counts neither the replies nor the reactions.
  */
 export function withEditedPost<P extends object>(props: P, edited: TimelinePostEntry): P {
-    const { body, mentions, tags, videos, editedAt } = edited;
+    const { body, sticker, stickerPicture, mentions, tags, videos, editedAt } = edited;
     const put = <R extends { id: number; linkCard?: LinkCardData | null; linkCardControl?: LinkCardControl | null }>(row: R): R => {
         if (row.id !== edited.id) {
             return row;
@@ -27,7 +34,7 @@ export function withEditedPost<P extends object>(props: P, edited: TimelinePostE
         // A card its author took off has only the control left, which says what link it is about.
         const from = edited.linkCard == null && edited.linkCardControl == null && isStillFor(body, row.linkCard?.url ?? row.linkCardControl?.link) ? row : edited;
 
-        return { ...row, body, mentions, tags, videos, editedAt, linkCard: from.linkCard ?? null, linkCardControl: from.linkCardControl ?? null };
+        return { ...row, body, sticker, stickerPicture, mentions, tags, videos, editedAt, linkCard: from.linkCard ?? null, linkCardControl: from.linkCardControl ?? null };
     };
     const held = props as PostProps;
 
@@ -36,6 +43,6 @@ export function withEditedPost<P extends object>(props: P, edited: TimelinePostE
         ...(held.posts !== undefined && { posts: { ...held.posts, data: held.posts.data.map(put) } }),
         ...(held.entries !== undefined && { entries: { ...held.entries, data: held.entries.data.map(put) } }),
         ...(held.post !== undefined && { post: put(held.post) }),
-        ...(held.replies !== undefined && { replies: held.replies.map(put) }),
+        ...(held.replies !== undefined && { replies: { ...held.replies, data: held.replies.data.map(put) } }),
     };
 }

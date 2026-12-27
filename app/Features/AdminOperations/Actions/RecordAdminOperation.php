@@ -13,6 +13,7 @@ use App\Support\SecurityLog;
 /**
  * Called after the operation is durable. It then no longer matters to the caller whether the record
  * could be written, so a failure is reported, not thrown (docs/internals/administrators.md, "Operation history").
+ * Log a security event of the operation's own after this call, with nothing around it: SecurityLog::event() does not throw.
  */
 class RecordAdminOperation
 {
@@ -29,19 +30,6 @@ class RecordAdminOperation
         ?int $subjectId = null,
         array $details = [],
     ): void {
-        if (! $type->hasOwnSecurityEvent()) {
-            rescue(fn () => SecurityLog::event('admin.operation', [
-                'operation' => $type->value,
-                'actor' => $actor === null ? 'cli' : (int) $actor->getKey(),
-                'member_id' => $memberId,
-                'subject' => $subject?->value,
-                'subject_id' => $subjectId,
-                'screen' => $details['screen'] ?? null,
-                'items' => isset($details['items']) ? implode(' ', $details['items']) : null,
-                'count' => $details['count'] ?? null,
-            ]));
-        }
-
         rescue(fn () => AdminOperation::create([
             'actor_id' => $actor?->getKey(),
             'operation' => $type,
@@ -50,5 +38,18 @@ class RecordAdminOperation
             'subject_id' => $subjectId,
             'details' => $details === [] ? null : $details,
         ]));
+
+        if (! $type->hasOwnSecurityEvent()) {
+            SecurityLog::event('admin.operation', [
+                'operation' => $type->value,
+                'actor' => $actor === null ? 'cli' : (int) $actor->getKey(),
+                'member_id' => $memberId,
+                'subject' => $subject?->value,
+                'subject_id' => $subjectId,
+                'screen' => $details['screen'] ?? null,
+                'items' => isset($details['items']) ? implode(' ', $details['items']) : null,
+                'count' => $details['count'] ?? null,
+            ]);
+        }
     }
 }

@@ -8,10 +8,10 @@ use App\Upgrade\Column;
 use App\Upgrade\UpgradeStep;
 
 /**
- * OpenPNE 3 `navigation` → OpenPNE 4 `navigations`, normalizing `uri` to the URL the Classic renderer
+ * OpenPNE 3 `navigation` → OpenPNE `navigations`, normalizing `uri` to the URL the Classic renderer
  * expects and keeping the original in `source_uri` for DOM-id compatibility. An unresolved value
  * stays verbatim for the renderer to hide, `community` lands as `group`, and RENAMED_URLS points a
- * moved route at its OpenPNE 4 canonical rather than a redirect.
+ * moved route at its OpenPNE canonical rather than a redirect.
  */
 class NavigationUpgrade extends UpgradeStep
 {
@@ -19,11 +19,11 @@ class NavigationUpgrade extends UpgradeStep
 
     protected string $target = 'navigations';
 
-    /** OpenPNE 4 navigation type => the OpenPNE 3 `navigation.type` it is copied from. */
+    /** OpenPNE navigation type => the OpenPNE 3 `navigation.type` it is copied from. */
     private const SOURCE_TYPES = ['group' => 'community'];
 
     /**
-     * Inventory URLs whose OpenPNE 4 canonical moved; the normalization would otherwise emit the
+     * Inventory URLs whose OpenPNE canonical moved; the normalization would otherwise emit the
      * OpenPNE 3 URL, now only a redirect. `:id` marks where the renderer threads the context id in,
      * where OpenPNE 3 spelled some of these as a bare path plus `?id=`.
      */
@@ -103,7 +103,7 @@ class NavigationUpgrade extends UpgradeStep
         return array_map(static fn (string $t): string => self::SOURCE_TYPES[$t] ?? $t, Navigation::TYPES);
     }
 
-    /** The source type mapped onto the OpenPNE 4 vocabulary; an unrenamed type passes through. */
+    /** The source type mapped onto the OpenPNE vocabulary; an unrenamed type passes through. */
     private function typeExpr(): string
     {
         $whens = [];
@@ -115,18 +115,26 @@ class NavigationUpgrade extends UpgradeStep
     }
 
     /** The normalization CASE over the source `uri`/`type`. */
-    private function uriExpr(): string
+    public function uriExpr(): string
     {
         $byName = $this->whenClauses($this->routeNameMap());
         $withId = $this->whenClauses($this->moduleActionMap(idBearing: true));
         $noId = $this->whenClauses($this->moduleActionMap(idBearing: false));
 
+        // An item may name one record itself (`community/home?id=3`), whose id then outranks the page's.
+        $address = "SUBSTRING_INDEX(`uri`, '?', 1)";
+        $query = 'SUBSTRING(`uri`, CHAR_LENGTH('.$address.') + 1)';
+        $ownId = "`uri` REGEXP '^[^?]*[?]id=[0-9]+$'";
+        $url = "CASE WHEN `uri` LIKE '@%' THEN CASE {$address} {$byName} ELSE NULL END"
+            ." WHEN `type` IN ('friend', 'community') OR {$ownId} THEN CASE {$address} {$withId} ELSE NULL END"
+            ." ELSE CASE {$address} {$noId} ELSE NULL END END";
+
         return implode("\n", [
             'CASE',
             "    WHEN `uri` LIKE '/%' OR `uri` LIKE '%://%' THEN `uri`",
-            "    WHEN `uri` LIKE '@%' THEN COALESCE(CASE `uri` {$byName} ELSE NULL END, `uri`)",
-            "    WHEN `type` IN ('friend', 'community') THEN COALESCE(CASE `uri` {$withId} ELSE NULL END, `uri`)",
-            "    ELSE COALESCE(CASE `uri` {$noId} ELSE NULL END, `uri`)",
+            "    WHEN `uri` NOT LIKE '%?%' THEN COALESCE({$url}, `uri`)",
+            "    WHEN {$ownId} AND {$url} LIKE '%:id%' THEN REPLACE({$url}, ':id', SUBSTRING({$query}, 5))",
+            "    ELSE COALESCE(CONCAT({$url}, CASE WHEN {$url} LIKE '%?%' THEN '&' ELSE '?' END, SUBSTRING({$query}, 2)), `uri`)",
             'END',
         ]);
     }

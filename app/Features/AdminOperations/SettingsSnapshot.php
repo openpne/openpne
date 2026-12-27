@@ -50,8 +50,9 @@ final class SettingsSnapshot
      * Records nothing when nothing changed.
      *
      * @param  class-string|null  $screen  the settings page, or null from the command line
+     * @param  array<string, mixed>  $by  what led to it
      */
-    public function record(?string $screen, ?Member $actor): void
+    public function record(?string $screen, ?Member $actor, array $by = []): void
     {
         $after = ($this->read)();
         $changed = array_values(array_filter(
@@ -66,6 +67,7 @@ final class SettingsSnapshot
         app(RecordAdminOperation::class)(AdminOperationType::SettingsChanged, $actor, details: [
             ...($screen === null ? [] : ['screen' => class_basename($screen)]),
             'items' => $changed,
+            ...$by,
         ]);
     }
 }

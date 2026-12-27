@@ -3,12 +3,15 @@ import type { Page } from '@playwright/test';
 /** A name or title cut to less room than this many full-width characters tells nobody what it is. */
 const FEWEST_CHARACTERS = 3;
 
+/** More empty height than this between two things in a row of a list is a hole, not spacing. */
+const WIDEST_GAP = 32;
+
 /**
  * What a reader could not read on the page as it stands: text past the edge of the screen, text cut
- * to almost nothing, and text lying over other text or an icon.
+ * to almost nothing, text lying over other text or an icon, and a row of a list pulled apart.
  */
 export function unreadable(page: Page, fewest = FEWEST_CHARACTERS): Promise<string[]> {
-    return page.evaluate(async (fewest) => {
+    return page.evaluate(async ([fewest, widestGap]) => {
         // A component that asks for the width from a script answers a new one a frame later.
         await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
 
@@ -68,8 +71,8 @@ export function unreadable(page: Page, fewest = FEWEST_CHARACTERS): Promise<stri
                 faults.add(`${name(text)} is cut to ${Math.round(left)}px`);
             }
         }
-        for (const icon of document.querySelectorAll('svg')) {
-            if (shown(icon) && !layered(icon)) boxes.push({ of: icon, label: `the icon ${icon.getAttribute('class') ?? ''}`, rect: visiblePart(icon, icon.getBoundingClientRect()) });
+        for (const icon of document.querySelectorAll('svg, img')) {
+            if (shown(icon) && !layered(icon)) boxes.push({ of: icon, label: `the ${icon.tagName === 'IMG' ? 'picture' : 'icon'} ${icon.getAttribute('class') ?? ''}`, rect: visiblePart(icon, icon.getBoundingClientRect()) });
         }
 
         boxes.sort((a, b) => a.rect.top - b.rect.top);
@@ -85,6 +88,17 @@ export function unreadable(page: Page, fewest = FEWEST_CHARACTERS): Promise<stri
             }
         });
 
+        // The boxes are in order from the top by now.
+        for (const row of document.querySelectorAll('main li:not(:has(li))')) {
+            let above: (typeof boxes)[number] | undefined;
+            for (const box of boxes) {
+                if (!row.contains(box.of)) continue;
+                const gap = above ? box.rect.top - above.rect.bottom : 0;
+                if (above && gap > widestGap) faults.add(`${Math.round(gap)}px of nothing between ${above.label} and ${box.label}`);
+                if (!above || box.rect.bottom > above.rect.bottom) above = box;
+            }
+        }
+
         return [...faults];
-    }, fewest);
+    }, [fewest, WIDEST_GAP] as const);
 }

@@ -6,6 +6,7 @@ namespace Tests\Feature\Admin;
 
 use App\Admin\Content\ContentKind;
 use App\Admin\Content\ContentScreen;
+use App\Admin\Members\MemberListScreen;
 use App\Models\Diary;
 use App\Models\DiaryComment;
 use App\Models\DiaryCommentImage;
@@ -22,6 +23,12 @@ use App\Models\GroupTopicComment;
 use App\Models\GroupTopicCommentImage;
 use App\Models\GroupTopicImage;
 use App\Models\Member;
+use App\Models\Poll;
+use App\Models\TimelinePost;
+use App\Models\TimelinePostImage;
+use App\Services\SnsSettingService;
+use App\Support\BodyFormat;
+use App\Support\SnsSettingKey;
 use App\Support\Visibility;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -57,7 +64,7 @@ class ContentScreenTest extends TestCase
         }
         $rows = $this->rows($kind);
         $this->assertContains($made->getKey(), array_column($rows, 'id'));
-        $this->assertSame($kind->model()::query()->count(), count($rows));
+        $this->assertSame($kind->query()->count(), count($rows));
 
         $count = $this->queriesOf(fn () => $this->rows($kind));
         for ($i = 0; $i < 3; $i++) {
@@ -113,6 +120,135 @@ class ContentScreenTest extends TestCase
         }
     }
 
+    /** @return array<string, array{ContentKind, class-string<Model>, string}> a picture of each kind, and its key to the post */
+    public static function read(): array
+    {
+        return [
+            'diary' => [ContentKind::Diaries, DiaryImage::class, 'diary_id'],
+            'diary comment' => [ContentKind::DiaryComments, DiaryCommentImage::class, 'diary_comment_id'],
+            'timeline post' => [ContentKind::Timeline, TimelinePostImage::class, 'timeline_post_id'],
+            'timeline reply' => [ContentKind::TimelineReplies, TimelinePostImage::class, 'timeline_post_id'],
+            'topic' => [ContentKind::Topics, GroupTopicImage::class, 'post_id'],
+            'topic comment' => [ContentKind::TopicComments, GroupTopicCommentImage::class, 'post_id'],
+            'event' => [ContentKind::Events, GroupEventImage::class, 'post_id'],
+            'event comment' => [ContentKind::EventComments, GroupEventCommentImage::class, 'post_id'],
+        ];
+    }
+
+    /** @param  class-string<Model>  $picture */
+    #[DataProvider('read')]
+    public function test_a_post_is_read_whole_with_its_pictures(ContentKind $kind, string $picture, string $key): void
+    {
+        $body = "First line\n\nhttps://example.com/x <b>as typed</b> ".str_repeat('long ', 15).'end';
+        $record = $this->make($kind, ['body' => $body]);
+        $image = $picture::factory()->create([$key => $record]);
+        [$row] = $this->rows($kind);
+
+        $this->getJson($row['readUrl'])->assertOk()
+            ->assertHeader('Cache-Control', 'no-store, no-transform, private')
+            ->assertJsonPath('body', $body)
+            ->assertJsonPath('title', $record->title ?? $record->name)
+            ->assertJsonPath('pictures', [route('admin.file.raw', ['file' => $image->file_id])]);
+    }
+
+    public function test_a_markdown_body_is_read_as_text_that_shows_where_its_links_lead(): void
+    {
+        $diary = Diary::factory()->create(['body' => '**Bold** [here](https://example.com/bait)', 'format' => BodyFormat::Markdown]);
+
+        $this->getJson("/admin/posts/diaries/{$diary->id}")->assertOk()->assertJsonPath('body', 'Bold here (https://example.com/bait)');
+    }
+
+    public function test_what_was_written_beside_the_body_is_read_too(): void
+    {
+        $event = GroupEvent::factory()->create(['open_date' => '2026-08-14', 'open_time' => '19:30', 'open_date_comment' => 'after work', 'area' => 'The old mill']);
+        $poll = Poll::query()->create(['pollable_type' => $event->getMorphClass(), 'pollable_id' => $event->id, 'question' => 'Which way?', 'is_multiple' => false, 'shows_names' => false]);
+        $poll->options()->createMany([['number' => 1, 'label' => 'Train'], ['number' => 2, 'label' => 'Bus']]);
+
+        $this->getJson("/admin/posts/events/{$event->id}")->assertOk()->assertJsonPath('details', [
+            ['label' => 'Event Date', 'text' => '2026-08-14 19:30 (after work)'],
+            ['label' => 'Area', 'text' => 'The old mill'],
+            ['label' => 'Poll', 'text' => "Which way?\n- Train\n- Bus"],
+        ]);
+    }
+
+    public function test_what_only_its_author_can_open_is_not_read(): void
+    {
+        $private = Diary::factory()->create(['title' => '', 'body' => 'Dear me', 'visibility' => Visibility::Private]);
+        $comment = DiaryComment::factory()->create(['diary_id' => $private, 'body' => 'Note to self']);
+        $friends = Diary::factory()->create(['visibility' => Visibility::Friends]);
+
+        $rows = array_column($this->rows(ContentKind::Diaries), null, 'id');
+        $this->assertNull($rows[$private->id]['readUrl']);
+        $this->assertSame('Untitled', $rows[$private->id]['text']);
+        $this->assertNotNull($rows[$friends->id]['readUrl']);
+        [$row] = $this->rows(ContentKind::DiaryComments);
+        $this->assertSame(['Comment', null], [$row['text'], $row['readUrl']]);
+        GroupEventMember::factory()->create();
+        $this->assertNull($this->rows(ContentKind::Participants)[0]['readUrl']);
+
+        $this->getJson("/admin/posts/diaries/{$private->id}")->assertNotFound();
+        $this->getJson("/admin/posts/diary-comments/{$comment->id}")->assertNotFound();
+        $this->getJson('/admin/posts/participants/'.GroupEventMember::query()->value('id'))->assertNotFound();
+        $this->getJson('/admin/posts/diaries/999999')->assertNotFound();
+        $this->getJson("/admin/posts/diaries/{$friends->id}")->assertOk();
+    }
+
+    public function test_the_search_does_not_tell_what_is_in_a_diary_only_its_author_can_open(): void
+    {
+        $made = [];
+        foreach ([Visibility::Private, Visibility::Friends] as $visibility) {
+            $diary = Diary::factory()->create(['title' => 'Holiday', 'body' => 'the Needle', 'visibility' => $visibility]);
+            $comment = DiaryComment::factory()->create(['diary_id' => $diary, 'body' => 'a Thread', 'member_id' => Member::factory()->create(['name' => 'Writer'.$visibility->name])]);
+            $made[$visibility->value] = [$diary->id, $comment->id];
+        }
+        $found = fn (ContentKind $kind, string $q): array => collect($this->rows($kind, ['q' => $q]))->pluck('id')->sort()->values()->all();
+        [[$hiddenDiary, $hiddenComment], [$diary, $comment]] = array_values($made);
+
+        $this->assertSame([$diary], $found(ContentKind::Diaries, 'needle'));
+        $this->assertSame([$diary], $found(ContentKind::Diaries, 'holiday needle'));
+        $this->assertSame([$comment], $found(ContentKind::DiaryComments, 'needle'));
+        $this->assertSame([$comment], $found(ContentKind::DiaryComments, 'thread'));
+
+        // The title is in the list, and so is the writer.
+        $this->assertSame([$hiddenDiary, $diary], $found(ContentKind::Diaries, 'holiday'));
+        $this->assertSame([$hiddenComment, $comment], $found(ContentKind::DiaryComments, 'holiday'));
+        $this->assertSame([$hiddenComment], $found(ContentKind::DiaryComments, 'WriterPrivate'));
+    }
+
+    public function test_a_timeline_post_closed_to_the_administrator_is_read_unless_it_is_its_authors_alone(): void
+    {
+        $friends = TimelinePost::factory()->friends()->create(['body' => 'friends Needle']);
+        $private = TimelinePost::factory()->private()->create(['body' => 'private Needle']);
+        $reply = TimelinePost::factory()->replyTo($friends)->create(['body' => 'a Thread']);
+        $hidden = TimelinePost::factory()->replyTo($private)->create(['body' => 'a hidden Thread']);
+
+        $rows = array_column($this->rows(ContentKind::Timeline), null, 'id');
+        $this->assertSame(['friends Needle', 1, __('%Activity% post'), null], [$rows[$friends->id]['text'], $rows[$friends->id]['comments']['count'], $rows[$private->id]['text'], $rows[$private->id]['readUrl']]);
+        $this->assertSame([$reply->id], array_column($this->rowsAt($rows[$friends->id]['comments']['url']), 'id'));
+        [$row] = $this->rows(ContentKind::TimelineReplies);
+        $this->assertSame([$hidden->id, __('%Activity% reply'), __('%Activity% post'), null], [$row['id'], $row['text'], $row['parent']['name'], $row['readUrl']]);
+
+        $this->assertSame([$friends->id], array_column($this->rows(ContentKind::Timeline, ['q' => 'needle']), 'id'));
+        foreach (['needle', 'thread'] as $word) {
+            $this->assertSame([$reply->id], array_column($this->rows(ContentKind::TimelineReplies, ['q' => $word]), 'id'));
+        }
+        $this->assertSame([$private->id], array_column($this->rows(ContentKind::Timeline, ['visibility' => (string) Visibility::Private->value]), 'id'));
+
+        $this->getJson("/admin/posts/timeline/{$friends->id}")->assertOk()->assertJsonPath('body', 'friends Needle');
+        foreach (["timeline/{$private->id}", "timeline-replies/{$hidden->id}", "timeline/{$reply->id}", "timeline-replies/{$friends->id}"] as $closed) {
+            $this->getJson("/admin/posts/{$closed}")->assertNotFound();
+        }
+        $this->remove(ContentKind::Timeline, $private, url('/admin/posts'))->assertSessionHas('status');
+        $this->assertModelMissing($hidden);
+    }
+
+    public function test_a_member_without_the_role_reads_nothing_through_the_panel(): void
+    {
+        $diary = Diary::factory()->create();
+
+        $this->actingAs($diary->member, 'member')->getJson("/admin/posts/diaries/{$diary->id}")->assertForbidden();
+    }
+
     public function test_it_reaches_a_private_diary_and_filters_by_visibility(): void
     {
         $private = Diary::factory()->create(['visibility' => Visibility::Private]);
@@ -121,6 +257,15 @@ class ContentScreenTest extends TestCase
         $rows = $this->rows(ContentKind::Diaries, ['visibility' => (string) Visibility::Private->value]);
         $this->assertSame([[$private->id, __(Visibility::Private->label())]], array_map(fn (array $row): array => [$row['id'], $row['visibility']], $rows));
         $this->assertCount(2, $this->rows(ContentKind::Diaries, ['visibility' => 'nonsense']));
+    }
+
+    public function test_a_timeline_post_stored_as_open_counts_as_one_for_all_members(): void
+    {
+        $open = TimelinePost::factory()->create(['visibility' => Visibility::Open]);
+        TimelinePost::factory()->create(['visibility' => Visibility::Friends]);
+
+        $rows = $this->rows(ContentKind::Timeline, ['visibility' => (string) Visibility::Members->value]);
+        $this->assertSame([[$open->id, __(Visibility::Members->label())]], array_map(fn (array $row): array => [$row['id'], $row['visibility']], $rows));
     }
 
     public function test_a_post_leads_to_what_hangs_on_it_and_back(): void
@@ -137,8 +282,30 @@ class ContentScreenTest extends TestCase
 
         $this->assertEqualsCanonicalizing($comments->pluck('id')->all(), array_column($this->rowsAt($row['comments']['url']), 'id'));
         [$found] = $this->rowsAt($row['participants']['url']);
-        $this->assertSame([$participant->id, $participant->member->name], [$found['id'], $found['member']]);
+        $this->assertSame([$participant->id, ['name' => $participant->member->name, 'url' => MemberListScreen::urlFor($participant->member)]], [$found['id'], $found['member']]);
         $this->assertSame([$event->id], array_column($this->rowsAt($found['parent']['url']), 'id'));
+    }
+
+    public function test_what_one_member_wrote_is_looked_through_tab_by_tab(): void
+    {
+        $writer = Member::factory()->create();
+        $diary = Diary::factory()->for($writer)->create();
+        $comment = DiaryComment::factory()->for($writer)->create();
+        $this->make(ContentKind::Diaries);
+
+        $list = $this->propsAt('/admin/members?member='.$writer->id)['list']['rows'][0];
+        $this->assertSame(route('member.profile.show', $writer), $list['profileUrl']);
+        $props = $this->propsAt($list['postsUrl']);
+        $this->assertSame([$diary->id], array_column($props['list']['rows'], 'id'));
+        $this->assertSame(['1', '1', '0'], array_map(static fn (array $tab): string => (string) preg_replace('/.*\((\d+)\)$/', '$1', $tab['label']), array_slice($props['tabs'], 0, 3)));
+        $this->assertSame([$comment->id], array_column($this->rowsAt($props['tabs'][1]['href']), 'id'));
+    }
+
+    public function test_it_says_what_is_deleted_elsewhere_while_the_site_has_it(): void
+    {
+        $this->assertStringContainsString('said in talk', $this->props(ContentKind::Diaries)['note']);
+        app(SnsSettingService::class)->put(SnsSettingKey::FeatureGroupTalkEnabled, false);
+        $this->assertNull($this->props(ContentKind::Diaries)['note']);
     }
 
     public function test_participants_have_a_tab_only_while_shown(): void
@@ -213,6 +380,17 @@ class ContentScreenTest extends TestCase
 
                 return [$comment, [$file(DiaryCommentImage::factory()->create(['diary_comment_id' => $comment]))]];
             }],
+            'timeline post' => [ContentKind::Timeline, static function () use ($file): array {
+                $post = TimelinePost::factory()->create();
+                $reply = TimelinePost::factory()->replyTo($post)->create();
+
+                return [$post, [$reply, $file(TimelinePostImage::factory()->create(['timeline_post_id' => $post])), $file(TimelinePostImage::factory()->create(['timeline_post_id' => $reply]))]];
+            }],
+            'timeline reply' => [ContentKind::TimelineReplies, static function () use ($file): array {
+                $reply = TimelinePost::factory()->replyTo(TimelinePost::factory()->create())->create();
+
+                return [$reply, [$file(TimelinePostImage::factory()->create(['timeline_post_id' => $reply]))]];
+            }],
             'topic' => [ContentKind::Topics, static function () use ($file): array {
                 $topic = GroupTopic::factory()->create();
                 $comment = GroupTopicComment::factory()->create(['group_topic_id' => $topic]);
@@ -281,7 +459,9 @@ class ContentScreenTest extends TestCase
     /** @param  array<string, mixed>  $attributes */
     private function make(ContentKind $kind, array $attributes = []): Model
     {
-        return $kind->model()::factory()->create($attributes);
+        $factory = $kind->model()::factory();
+
+        return ($kind === ContentKind::TimelineReplies ? $factory->replyTo(TimelinePost::factory()->create()) : $factory)->create($attributes);
     }
 
     private function remove(ContentKind $kind, Model $record, string $from): TestResponse

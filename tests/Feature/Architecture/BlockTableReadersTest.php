@@ -29,6 +29,8 @@ class BlockTableReadersTest extends TestCase
         'Features/Block/Queries/ListBlocks.php',
         // The relation definitions themselves.
         'Models/Member.php',
+        // Names each table with the columns that hold a time.
+        'Database/InstantColumns.php',
         // Imports OpenPNE 3 rows, which name no AI account.
         'Upgrade/Steps/MemberBlockUpgrade.php',
     ];

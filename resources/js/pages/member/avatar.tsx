@@ -1,19 +1,16 @@
-import type { CSSProperties } from 'react';
 import { Head, useForm, usePage } from '@inertiajs/react';
-import { Check } from 'lucide-react';
+import { ColorSwatch } from '@/components/color-swatch';
 import { CoverImageSection } from '@/components/cover-image-section';
 import { InitialBadge } from '@/components/initial-badge';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { Heading } from '@/components/ui/heading';
-import { headingVariants } from '@/components/ui/heading';
+import {  } from '@/components/ui/heading';
 import { Panel } from '@/components/ui/surface';
 import { useCroppedPick } from '@/components/cropped-pick';
 import { SingleImageInput } from '@/components/single-image-input';
 import { useT } from '@/lib/i18n';
 import { AVATAR_CROP } from '@/lib/image-crop';
-import { pickReadableTextColor } from '@/lib/identity-mark';
-import { cn } from '@/lib/utils';
 import type { AuthUser, PageProps } from '@/types';
 
 interface AvatarImage {
@@ -40,7 +37,7 @@ export default function MemberAvatar() {
     const { avatar, cover, auth, badgeColor } = usePage<AvatarProps>().props;
 
     const upload = useForm<{ image: File | null }>({ image: null });
-    const image = useCroppedPick(upload.data.image, (file) => upload.setData('image', file), AVATAR_CROP);
+    const image = useCroppedPick(upload.data.image, (file) => upload.setData('image', file), AVATAR_CROP, { send: true });
     const remove = useForm({});
     // Picking a swatch only updates the previews; the choice persists on the explicit save below.
     const color = useForm<{ avatar_color: string | null }>({ avatar_color: badgeColor.value });
@@ -52,8 +49,7 @@ export default function MemberAvatar() {
             <Head title={t('Profile and header images')} />
             <Heading variant="page">{t('Profile and header images')}</Heading>
 
-            <Panel bodyClassName="space-y-4">
-                <h2 className={headingVariants({ variant: 'section' })}>{t('Profile image')}</h2>
+            <Panel title={t('Profile image')} bodyClassName="space-y-4">
                 {avatar ? (
                     <img src={avatar.thumbnailUrl} alt={t('Profile image')} className="size-32 rounded-full object-cover" />
                 ) : (
@@ -112,7 +108,7 @@ export default function MemberAvatar() {
 
             <CoverImageSection cover={cover} action="/member/cover" />
 
-            <Panel bodyClassName="space-y-3">
+            <Panel title={t('Badge color')}>
                 <form
                     onSubmit={(e) => {
                         e.preventDefault();
@@ -123,8 +119,7 @@ export default function MemberAvatar() {
                         });
                     }}
                 >
-                    <fieldset className="space-y-3">
-                        <legend className={headingVariants({ variant: 'section' })}>{t('Badge color')}</legend>
+                    <fieldset aria-label={t('Badge color')} className="space-y-3">
                         <p className="text-sm text-muted-foreground">{t('Shown in place of your photo when no profile image is set.')}</p>
 
                         {/* The badge as others would see it with the tentative color — visible even
@@ -134,14 +129,16 @@ export default function MemberAvatar() {
                         {/* The default fills the light-gray cell, so the grid is exactly 9 families ×
                             2 tiers, which the column-major flow turns into one column per family. */}
                         <div className="grid w-fit grid-cols-6 gap-3 sm:grid-cols-none sm:grid-flow-col sm:grid-rows-2" role="presentation">
-                            <Swatch
+                            <ColorSwatch
+                                name="avatar_color"
                                 checked={color.data.avatar_color === null}
                                 onSelect={() => color.setData('avatar_color', null)}
                                 ariaLabel={t('None (gray)')}
                                 hex={null}
                             />
                             {badgeColor.options.map((option) => (
-                                <Swatch
+                                <ColorSwatch
+                                name="avatar_color"
                                     key={option.value}
                                     checked={color.data.avatar_color === option.value}
                                     onSelect={() => color.setData('avatar_color', option.value)}
@@ -159,24 +156,5 @@ export default function MemberAvatar() {
                 </form>
             </Panel>
         </>
-    );
-}
-
-/** A real radio (arrow-key group navigation) behind a colored disc, with a checkmark so it never
- *  reads by color alone. size-11 keeps the touch target at 44px. */
-function Swatch({ checked, onSelect, ariaLabel, hex }: { checked: boolean; onSelect: () => void; ariaLabel: string; hex: string | null }) {
-    return (
-        <label
-            className={cn(
-                'relative inline-flex size-11 cursor-pointer items-center justify-center rounded-full',
-                hex === null ? 'bg-muted-foreground/20' : 'bg-(--swatch-color)',
-                checked && 'ring-2 ring-selected ring-offset-2 ring-offset-card',
-                'has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-card',
-            )}
-            style={hex ? ({ '--swatch-color': hex } as CSSProperties) : undefined}
-        >
-            <input type="radio" name="avatar_color" className="sr-only" checked={checked} onChange={onSelect} aria-label={ariaLabel} />
-            {checked && <Check aria-hidden className={cn('size-5', hex ? pickReadableTextColor(hex) : 'text-foreground/75')} strokeWidth={3} />}
-        </label>
     );
 }

@@ -1,5 +1,5 @@
 import { http, router } from '@inertiajs/react';
-import { beforeEach, expect, test } from 'vitest';
+import { beforeEach, expect, test, vi } from 'vitest';
 import { isPageLanding, pageLanded, trackPageLanding } from './page-landing';
 
 // Against the real router, in the vitest lane for its DOM: what is pinned here is Inertia's own
@@ -22,6 +22,9 @@ let hold: { arrive: () => void } | null = null;
 let holdNext = false;
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+/** The router takes longer than settle() on a machine at work with other tests. */
+const until = (check: () => void) => vi.waitFor(check, { timeout: 4000, interval: 5 });
+const untilHeld = () => until(() => expect(hold).not.toBeNull());
 
 router.init({
     initialPage: page('start') as never,
@@ -50,10 +53,13 @@ http.setClient({
 
 beforeEach(async () => {
     holdNext = false;
+    shown = '';
     router.visit('/start');
+    await until(() => {
+        expect(shown).toBe('start');
+        expect(isPageLanding()).toBe(false);
+    });
     await settle();
-    expect(shown).toBe('start');
-    expect(isPageLanding()).toBe(false);
     hold = null;
     holdNext = true;
 });
@@ -77,6 +83,7 @@ const departures: Record<string, () => Promise<void>> = {
 for (const [name, leave] of Object.entries(departures)) {
     test(`${name} is shown at its own address when a write waits for it to land`, async () => {
         await leave();
+        await untilHeld();
         await settle();
         expect(shown).toBe('start');
         expect(isPageLanding()).toBe(true);
@@ -84,9 +91,9 @@ for (const [name, leave] of Object.entries(departures)) {
         const written = pageLanded().then(() => router.replaceProp('unread', 5));
         hold?.arrive();
         await written;
+        await until(() => expect(shown).toBe('next'));
         await settle();
 
-        expect(shown).toBe('next');
         expect(unread).toBe(5);
         expect(window.location.pathname).toBe('/next');
         expect(isPageLanding()).toBe(false);
@@ -95,6 +102,7 @@ for (const [name, leave] of Object.entries(departures)) {
 
 test('a write that does not wait cancels the visit, which is why the wait exists', async () => {
     router.visit('/next');
+    await untilHeld();
     await settle();
     router.replaceProp('unread', 5);
     hold?.arrive();

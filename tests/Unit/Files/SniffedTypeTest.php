@@ -46,13 +46,6 @@ class SniffedTypeTest extends TestCase
         $this->assertNull($sniffed->guessMimeType(__FILE__));
     }
 
-    public function test_raw_names_are_added_only_beside_the_type_they_read_as(): void
-    {
-        $this->assertSame(['image/jpeg', 'image/png', 'image/apng'], SniffedType::withRawNames(['image/jpeg', 'image/png']));
-        $this->assertSame(['image/jpeg', 'image/gif'], SniffedType::withRawNames(['image/jpeg', 'image/gif']));
-        $this->assertSame('image/webp', SniffedType::readAs('image/webp'));
-    }
-
     private function guesser(bool $supported, ?string $answer): MimeTypeGuesserInterface
     {
         return new class($supported, $answer) implements MimeTypeGuesserInterface

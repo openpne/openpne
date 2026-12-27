@@ -9,8 +9,10 @@ import type { PageProps } from '@/types';
 export function installDocumentLocale(router: Pick<typeof inertiaRouter, 'on'>): void {
     const follow = (props: unknown) => {
         const { locale } = props as Partial<PageProps>;
-        if (locale) {
-            document.documentElement.lang = locale.replace('_', '-');
+        const lang = locale?.replace('_', '-');
+        // Written again, though the same, it has the browser work out the style of the whole page once more.
+        if (lang && document.documentElement.lang !== lang) {
+            document.documentElement.lang = lang;
         }
     };
     router.on('navigate', (event) => follow(event.detail.page.props));

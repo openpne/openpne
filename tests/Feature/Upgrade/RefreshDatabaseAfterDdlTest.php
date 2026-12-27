@@ -13,8 +13,8 @@ class RefreshDatabaseAfterDdlTest extends TestCase
 
     public function test_ddl_on_mysql_makes_the_next_test_migrate(): void
     {
-        if (DB::connection()->getDriverName() !== 'mysql') {
-            $this->markTestSkipped('The once-migrated trait this is held for runs on MySQL only.');
+        if (! in_array(DB::connection()->getDriverName(), ['mysql', 'mariadb'], true)) {
+            $this->markTestSkipped('The once-migrated trait this is held for runs on MySQL and MariaDB only.');
         }
 
         DB::statement('CREATE TABLE refresh_database_after_ddl (id INT)');

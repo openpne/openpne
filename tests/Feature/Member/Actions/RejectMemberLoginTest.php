@@ -49,7 +49,7 @@ class RejectMemberLoginTest extends TestCase
 
         DB::table('sessions')->insert([
             'id' => 'member-device', 'user_id' => $member->getKey(),
-            'payload' => base64_encode('{}'), 'last_activity' => time(),
+            'payload' => base64_encode('{}'), 'last_activity' => now()->getTimestamp(),
         ]);
 
         $this->reject($member);
@@ -90,7 +90,7 @@ class RejectMemberLoginTest extends TestCase
         $primary->forceFill(['is_login_rejected' => false])->save();
         DB::table('sessions')->insert([
             'id' => 'primary-device', 'user_id' => $primary->getKey(),
-            'payload' => base64_encode('{}'), 'last_activity' => time(),
+            'payload' => base64_encode('{}'), 'last_activity' => now()->getTimestamp(),
         ]);
 
         try {

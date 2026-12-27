@@ -9,22 +9,23 @@ use App\Features\Diary\Queries\ListRecentDiaries;
 use App\Features\Diary\Queries\RecentMemberDiaries;
 use App\Features\DirectMessage\Queries\CountUnreadDirectMessages;
 use App\Features\Group\Queries\PendingJoinRequestCounts;
-use App\Features\GroupEvent\Queries\JoinedEventsAhead;
 use App\Features\Home\Actions\PublishDueHomeIssue;
 use App\Features\Home\Queries\AdjacentHomeIssues;
 use App\Features\Home\Queries\FirstSteps;
 use App\Features\Home\Queries\JoinedGroupActivity;
 use App\Features\Home\Queries\RecentPosts;
 use App\Features\Home\Queries\ShowHomeIssue;
+use App\Features\Home\Queries\YearReview;
 use App\Features\Home\Serializers\HomeIssueSerializer;
 use App\Features\Home\Serializers\HomeSerializer;
+use App\Features\PasswordHelp\PasswordHelp;
+use App\Features\PasswordHelp\PasswordHelpers;
+use App\Features\Polls\Queries\ListPolls;
 use App\Features\Profile\Queries\BirthdaysOn;
-use App\Features\Reactions\Queries\ReactionAggregates;
 use App\Features\Timeline\Queries\HomeFeed;
 use App\Http\Controllers\Controller;
 use App\Models\Group;
 use App\Models\Member;
-use App\Models\TimelinePost;
 use App\Services\GadgetService;
 use App\Services\SnsSettingService;
 use App\Support\Feature;
@@ -36,6 +37,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -90,6 +92,8 @@ class HomeController extends Controller
             'unread' => $unread->for($viewer),
             // Counted apart from the Modern badge's conversations: this caution links into the
             // mailbox, where the number it announces is the rows waiting there.
+            'passwordUnprepared' => PasswordHelp::unprepared($viewer),
+            'passwordHelpNotice' => PasswordHelpers::notice($viewer),
             'unreadMessages' => Feature::DirectMessage->enabled() ? $unreadMessages($viewer) : 0,
         ]);
     }
@@ -129,9 +133,8 @@ class HomeController extends Controller
 
         return Inertia::render('home/issue', [
             ...$page,
-            'firstSteps' => $this->firstSteps($viewer, $now, ModernHome::Issue),
-            'joinedEvents' => $this->joinedEvents($viewer, $now, ModernHome::Issue),
             'birthdays' => HomeSerializer::birthdays($birthdays($viewer, $now), $now),
+            'yearReview' => app(YearReview::class)->invitation($viewer, $now),
             'notice' => $notice,
             'blocks' => HomeBlocks::of(ModernHome::Issue),
         ]);
@@ -143,7 +146,7 @@ class HomeController extends Controller
         DiaryCommentHistory $commented,
         UnreadCounts $unread,
         PendingJoinRequestCounts $pendingApprovals,
-        ReactionAggregates $reactions,
+        ListPolls $polls,
     ): Response {
         /** @var Member $viewer */
         $viewer = $request->user();
@@ -154,10 +157,9 @@ class HomeController extends Controller
         $groupOn = Feature::Group->enabled();
         $friendOn = Feature::Friend->enabled();
 
-        $timeline = Feature::Timeline->enabled() ? (new HomeFeed)->take($viewer, self::PREVIEW) : collect();
+        $timeline = Feature::Timeline->enabled() ? (new HomeFeed)->summaries($viewer, self::PREVIEW) : collect();
 
         return Inertia::render('dashboard', [...HomeSerializer::dashboard(
-            $viewer,
             $diaryOn && $friendOn ? (new ListFriendDiaries)->take($viewer, self::PREVIEW) : collect(),
             $diaryOn ? (new ListRecentDiaries)->take($viewer, self::PREVIEW) : collect(),
             $diaryOn ? $commented->summaries($viewer, self::PREVIEW) : collect(),
@@ -171,8 +173,8 @@ class HomeController extends Controller
             ($friendOn || $groupOn)
                 && ! ($friendOn && $viewer->friendships()->exists())
                 && ! ($groupOn && $viewer->groupMemberships()->exists()),
-            $reactions($viewer, TimelinePost::class, $timeline->map(fn (TimelinePost $post): int => (int) $post->getKey())->all()),
-        ), 'firstSteps' => $this->firstSteps($viewer, CarbonImmutable::now(), ModernHome::WhatsNew), 'joinedEvents' => $this->joinedEvents($viewer, CarbonImmutable::now(), ModernHome::WhatsNew), 'notice' => $this->notice(ModernHome::WhatsNew), 'blocks' => HomeBlocks::of(ModernHome::WhatsNew)]);
+            $groupOn && Feature::Polls->enabled() ? $polls->awaiting($viewer, self::PREVIEW) : [collect(), 0],
+        ), 'firstSteps' => app(FirstSteps::class)($viewer, CarbonImmutable::now()), 'notice' => $this->notice(ModernHome::WhatsNew), 'blocks' => HomeBlocks::of(ModernHome::WhatsNew)]);
     }
 
     /**
@@ -189,39 +191,12 @@ class HomeController extends Controller
         }
 
         $body = (string) $settings->get(SnsSettingKey::HomeNotice);
-        if (trim($body) === '') {
+        if (Str::trim($body) === '') {
             return null;
         }
         $html = MarkdownText::renderOperator($body)->toHtml();
 
-        return trim($html) === '' ? null : ['body' => $body, 'bodyHtml' => $html];
-    }
-
-    /**
-     * Only on the page `/` serves, as the notice is (docs/internals/home-issues.md, "First steps").
-     *
-     * @return list<string>
-     */
-    private function firstSteps(Member $viewer, CarbonImmutable $now, ModernHome $page): array
-    {
-        return app(SnsSettingService::class)->get(SnsSettingKey::ModernHome) === $page
-            ? app(FirstSteps::class)($viewer, $now)
-            : [];
-    }
-
-    /**
-     * The viewer's own events, only on the page `/` serves, as the notice is
-     * (docs/internals/home-issues.md, "The reader's events").
-     *
-     * @return list<array>
-     */
-    private function joinedEvents(Member $viewer, CarbonImmutable $now, ModernHome $page): array
-    {
-        if (app(SnsSettingService::class)->get(SnsSettingKey::ModernHome) !== $page || ! Feature::GroupEvent->enabled()) {
-            return [];
-        }
-
-        return app(JoinedEventsAhead::class)($viewer, $now)->map([HomeSerializer::class, 'activityEntry'])->values()->all();
+        return Str::trim($html) === '' ? null : ['body' => $body, 'bodyHtml' => $html];
     }
 
     /** Rows shown on the community activity page — the dashboard digest's full "View all" target. */

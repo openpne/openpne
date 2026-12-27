@@ -10,9 +10,9 @@ use App\Features\Notifications\ConsumeNotificationRows;
 use App\Models\Group;
 use App\Models\GroupMessage;
 use App\Models\Member;
+use App\Models\Vendor\DatabaseNotification;
 use App\Notifications\GroupTalk\GroupTalkMentionedNotification;
 use Carbon\CarbonImmutable;
-use Illuminate\Notifications\DatabaseNotification;
 
 class MarkTalkRead
 {

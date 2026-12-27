@@ -4,13 +4,19 @@ declare(strict_types=1);
 
 namespace App\Admin\Lists;
 
+use App\Admin\Content\ContentKind;
+use App\Admin\Content\ContentList;
+use App\Admin\Content\ContentScreen;
+use App\Admin\Members\MemberListScreen;
 use App\Admin\Members\MemberOperation;
 use App\Features\AdminOperations\AdminOperationText;
+use App\Features\AiProposals\ProposalLeave;
+use App\Features\Block\BlockLookup;
 use App\Features\Member\ListedSecondFactor;
-use App\Filament\Support\CollatedSearch;
-use App\Filament\Support\IdSearch;
+use App\Features\Profile\AdministratorEdits;
 use App\Models\Member;
 use App\Support\Database\SearchCollation;
+use App\Support\ViewerRelations;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
@@ -24,12 +30,14 @@ final class MemberList extends AdminList
 
     protected function query(): Builder
     {
+        app(ViewerRelations::class)->warmEveryBlockOf($this->actor);
+
         return Member::query()->withExists('passkeys')->with(['inviter', 'owner']);
     }
 
     protected function searches(): array
     {
-        return [IdSearch::exact(), CollatedSearch::on('name'), CollatedSearch::on('email')];
+        return [IdSearch::exact(), CollatedSearch::on('name'), CollatedSearch::on('email'), CollatedSearch::on('login_id')];
     }
 
     protected function sorts(): array
@@ -62,13 +70,20 @@ final class MemberList extends AdminList
             'id' => (int) $record->getKey(),
             'name' => (string) $record->name,
             'email' => $record->email,
+            'loginId' => $record->login_id,
+            'isMailed' => $record->isReachedByMail(),
             'isAdministrator' => $record->isAdministrator(),
             'isLoginRejected' => (bool) $record->is_login_rejected,
             'aiOwner' => $record->isAiAccount() ? AdminOperationText::member($record->owner, (int) $record->owner_member_id) : null,
+            'proposes' => $record->mayPropose(ProposalLeave::Posts),
+            'proposesSettings' => $record->mayPropose(ProposalLeave::Settings),
             'hasTwoFactor' => ListedSecondFactor::held($record),
             'createdAt' => self::time($record->created_at),
             'lastLoginAt' => self::time($record->last_login_at),
             'inviter' => $record->inviter_id === null ? null : AdminOperationText::member($record->inviter, (int) $record->inviter_id),
+            'profileUrl' => BlockLookup::ownerBlocksViewer($record, $this->actor) ? null : route('member.profile.show', $record),
+            'postsUrl' => ContentScreen::urlFor(ContentKind::Diaries, [ContentList::MEMBER_FILTER => $record->getKey()]),
+            'editUrl' => AdministratorEdits::allowed() ? MemberListScreen::getUrl().'/'.$record->getKey().'/edit' : null,
             'operations' => array_column(MemberOperation::offered($record, $this->actor), 'value'),
         ];
     }

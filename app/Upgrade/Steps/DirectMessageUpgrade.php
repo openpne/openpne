@@ -2,12 +2,13 @@
 
 namespace App\Upgrade\Steps;
 
+use App\Upgrade\ActiveMember;
 use App\Upgrade\Column;
 use App\Upgrade\SourceRef;
 use App\Upgrade\UpgradeStep;
 
 /**
- * OpenPNE 3 `message` (opMessagePlugin) → OpenPNE 4 `direct_messages`, every message type: each
+ * OpenPNE 3 `message` (opMessagePlugin) → OpenPNE `direct_messages`, every message type: each
  * type is one sender's letter (subject, body) to the members listed in message_send_list, the
  * request and invitation types included. A draft's recipient is folded from its message_send_list
  * row onto draft_recipient_id, and OpenPNE 3's trash (message.is_deleted plus a deleted_message
@@ -23,7 +24,7 @@ class DirectMessageUpgrade extends UpgradeStep
     {
         return [
             'id' => Column::source('id'),
-            'sender_id' => Column::source('member_id'),
+            'sender_id' => Column::expr(ActiveMember::knownMember('message', 'member_id'), uses: ['member_id']),
             'draft_recipient_id' => Column::expr($this->draftRecipientExpr(), uses: ['is_send', 'id']),
             'subject' => Column::source('subject'),
             'body' => Column::source('body'),
@@ -48,7 +49,7 @@ class DirectMessageUpgrade extends UpgradeStep
     {
         return [
             'message_type_id' => 'OpenPNE 3 letter kind (personal message, community message, friend / join / take-over / sub-admin request, community / event invitation, or a third-party type). Every kind is a letter with a subject and body, so all migrate alike with the stored text; OpenPNE 3 wrapped the non-personal kinds in a per-type template naming the sender and the community or event, and gave them an accept button — neither is carried, and a nomination or community invitation still open is lost with it (community_member_position / community_admin_invited_* dispositions).',
-            'foreign_id' => 'What the letter was about: 0 on a personal message, the community on a community message (shown by OpenPNE 3 as "<community> 参加者" in place of the recipient list), the request, community or event on the other kinds. Not carried: OpenPNE 4 keeps the letter as text and shows the sender and the recipients.',
+            'foreign_id' => 'What the letter was about: 0 on a personal message, the community on a community message (shown by OpenPNE 3 as "<community> 参加者" in place of the recipient list), the request, community or event on the other kinds. Not carried: OpenPNE keeps the letter as text and shows the sender and the recipients.',
         ];
     }
 
@@ -73,7 +74,7 @@ class DirectMessageUpgrade extends UpgradeStep
     private function draftRecipientExpr(): string
     {
         return 'CASE WHEN `is_send` = 0 THEN '
-            .'(SELECT `message_send_list`.`member_id` FROM '.SourceRef::table('message_send_list').' `message_send_list` '
+            .'(SELECT '.ActiveMember::knownMember('message_send_list', 'member_id').' FROM '.SourceRef::table('message_send_list').' `message_send_list` '
             .'WHERE `message_send_list`.`message_id` = `message`.`id` AND '.self::draftRecipientRowSelector().' LIMIT 1) '
             .'ELSE NULL END';
     }

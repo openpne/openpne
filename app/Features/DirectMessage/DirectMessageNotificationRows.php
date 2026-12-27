@@ -7,8 +7,8 @@ namespace App\Features\DirectMessage;
 use App\Features\Notifications\ConsumeNotificationRows;
 use App\Models\DirectMessageRecipient;
 use App\Models\Member;
+use App\Models\Vendor\DatabaseNotification;
 use App\Notifications\DirectMessage\DirectMessageReceivedNotification;
-use Illuminate\Notifications\DatabaseNotification;
 
 /**
  * Rows are matched against `read_at` after the fact rather than against the ids the caller believes

@@ -5,7 +5,6 @@ namespace App\Features\GroupTalk\Queries;
 use App\Features\GroupTalk\UnreadTalkScope;
 use App\Models\Member;
 use Illuminate\Database\Query\Builder;
-use Illuminate\Database\Query\Expression;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -21,18 +20,9 @@ class CountGroupsWithUnreadTalk
         return DB::table('group_members')
             ->where('member_id', $viewerId)
             ->where(fn (Builder $level) => TalkNotifyLevelScope::notQuiet($level))
-            // The newest by anyone settles a caught-up group from the index alone, which the second
-            // cannot: it reads the row for its author. A group without such a message compares
-            // against NULL and is left out.
-            ->where($this->cursor(), '<', $this->newest())
-            ->where($this->cursor(), '<', $this->newest()->tap(fn (Builder $messages) => UnreadTalkScope::byOthers($messages, $viewerId)))
+            // A group without such a message compares against NULL and is left out.
+            ->where(DB::raw('(talk_read_at, talk_read_message_id)'), '<', $this->newest()->tap(fn (Builder $messages) => UnreadTalkScope::byOthers($messages, $viewerId)))
             ->count();
-    }
-
-    /** @return Expression<string> */
-    private function cursor(): Expression
-    {
-        return DB::raw('(talk_read_at, talk_read_message_id)');
     }
 
     private function newest(): Builder

@@ -40,8 +40,10 @@ enum NotificationKind: string
     case GroupEventRelatedNewPost = 'group_event_related_new_post';
     case GroupEventArrangementsChanged = 'group_event_arrangements_changed';
     case GroupEventParticipation = 'group_event_participation';
+    case GroupEventPlaceGiven = 'group_event_place_given';
 
     case GroupTalkMention = 'group_talk_mention';
+    case GroupTalkReply = 'group_talk_reply';
     case GroupTalkNewMessage = 'group_talk_new_message';
 
     case FriendLinkConfirm = 'friend_link_confirm';
@@ -180,10 +182,21 @@ enum NotificationKind: string
                 caption: 'Members joining or canceling events you created',
                 isWired: true,
             ),
+            // OpenPNE 3 had no waiting list.
+            self::GroupEventPlaceGiven => new NotificationKindDefinition(
+                category: NotificationCategory::GroupEvent,
+                caption: 'Getting a place in an event you waited for',
+                isWired: true,
+            ),
             // OpenPNE 3 had no group chat, so there is no stored preference to import.
             self::GroupTalkMention => new NotificationKindDefinition(
                 category: NotificationCategory::GroupTalk,
                 caption: 'When you are mentioned in a %community% talk message (except in a %community% whose talk notifications you set to none)',
+                isWired: true,
+            ),
+            self::GroupTalkReply => new NotificationKindDefinition(
+                category: NotificationCategory::GroupTalk,
+                caption: 'When your message in %community% talk is replied to (except in a %community% whose talk notifications you set to none)',
                 isWired: true,
             ),
             self::GroupTalkNewMessage => new NotificationKindDefinition(
@@ -277,8 +290,8 @@ enum NotificationKind: string
         return match ($this) {
             self::GroupTalkNewMessage => $channel === NotificationChannel::Web
                 && app(GroupTalkNotifyDefault::class)->mode() === GroupTalkNotifyMode::All,
-            // One mail per member would fill the organizer's mailbox.
-            self::GroupEventParticipation => $channel === NotificationChannel::Web,
+            // One mail per member would fill the organizer's mailbox, and one per line that of whoever talks.
+            self::GroupEventParticipation, self::GroupTalkReply => $channel === NotificationChannel::Web,
             default => true,
         };
     }
@@ -333,7 +346,7 @@ enum NotificationKind: string
         $name = $this->definition()->op3Name;
 
         if ($name === null) {
-            throw new LogicException("{$this->value} is an OpenPNE 4 native kind and has no OpenPNE 3 config name.");
+            throw new LogicException("{$this->value} is a new kind and has no OpenPNE 3 config name.");
         }
 
         return match ($channel) {

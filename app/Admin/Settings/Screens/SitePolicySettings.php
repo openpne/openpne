@@ -9,14 +9,11 @@ use App\Admin\Settings\SettingSection;
 use App\Admin\Settings\SettingsScreen;
 use App\Support\SettingGroup;
 use App\Support\SnsSettingKey;
-use Filament\Support\Icons\Heroicon;
 
 /** The terms of service and the privacy policy: Markdown that the public pages render as a member's body, never as operator HTML. */
 final class SitePolicySettings extends SettingsScreen
 {
     protected static int $navigationSort = 5;
-
-    protected static Heroicon $navigationIcon = Heroicon::OutlinedDocumentText;
 
     public static function getNavigationLabel(): string
     {

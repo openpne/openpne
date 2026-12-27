@@ -67,9 +67,9 @@ class TimelineReactionController extends Controller
         return ReactionResponse::written($request, $post, fn () => $reactions->of($this->viewer(), $post), $this->screen($post));
     }
 
-    /** A reply's own URL only redirects to its thread, so a page answer goes to the thread directly. */
+    /** A reply's own URL only redirects into its thread, so a page answer goes there directly. */
     private function screen(TimelinePost $post): string
     {
-        return route('timeline.show', ['timelinePost' => $post->in_reply_to_id ?? $post->getKey()]);
+        return ReplyWindow::address($post);
     }
 }

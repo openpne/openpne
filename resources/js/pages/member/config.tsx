@@ -34,7 +34,9 @@ interface ConfigForm {
     diary?: { value: string; options: Option[] };
     // Absent unless the site policy lets each member choose their profile page's audience.
     profileVisibility?: { value: string; options: Option[] };
-    email: { value: string };
+    email: { value: string; reached: boolean; changeable: boolean };
+    loginId: string | null;
+    passwordHelp: boolean;
     passkeys: { count: number };
     // False while blocking is switched off and this member has no block to lift.
     blockList: boolean;
@@ -43,10 +45,14 @@ interface ConfigForm {
     locale: { value: string; options: Option[] };
     // Absent for a member the site neither offers AI accounts to nor has given one already.
     ai?: { count: number };
+    // False while the site has no keys for an AI to sign in with, or its MCP server is switched off.
+    connectAi: boolean;
     // Absent while nothing is connected over OAuth.
     connections?: { items: Connection[] };
     // Absent under modern_only and classic_only — the picker is only served while both surfaces are.
     surface?: { value: string; description: string; options: Option[] };
+    /** Absent where the site has no review. */
+    lookBack?: { value: string; options: Option[] };
     // Absent while the image processor drops frames (GD): nothing animates for the switch to stop.
     autoplayAnimations?: { value: string; options: Option[] };
 }
@@ -59,6 +65,10 @@ interface Connection {
     /** Null when the connection speaks for the member themselves. */
     actor: { id: number; name: string; isAi: boolean } | null;
     readOnly: boolean;
+    withoutMessages: boolean;
+    settingsOnly: boolean;
+    /** Granted before the tools that comment, react and edit, which it does not reach. */
+    older: boolean;
     lastRenewedAt: string | null;
 }
 
@@ -149,15 +159,16 @@ export default function MemberConfig() {
     const locale = useForm({ locale: form.locale.value });
     const surface = useForm({ preferred_surface: form.surface?.value ?? '' });
     const autoplay = useSavedChoice('autoplay_animations', form.autoplayAnimations?.value ?? '', '/member/config/autoplay');
+    const lookBack = useSavedChoice('look_back', form.lookBack?.value ?? '', '/member/config/look-back');
     const confirm = useConfirm();
     const { absolute } = useDateFormat();
     const [ending, setEnding] = useState<string | null>(null);
     const endConnection = async (c: Connection) => {
         if (
             await confirm({
-                title: t('End this connection?'),
+                title: t('Disconnect this app?'),
                 description: t('The app stops reaching this site at once.'),
-                confirmLabel: t('End'),
+                confirmLabel: t('Disconnect'),
                 danger: true,
             })
         ) {
@@ -214,63 +225,81 @@ export default function MemberConfig() {
                 </SettingsGroup>
             )}
 
-            {(diaryField || profileField || form.blockList) && (
-                <SettingsGroup title={t('Privacy')}>
-                    {diaryField && (
-                        <GroupItem>
-                            <FormSection
-                                title={t('Default audience for new %diaries%')}
-                                headingLevel="h3"
-                                description={t('Applies to %diaries% you write from now on. Existing %diaries% keep their audience.')}
-                            >
-                                <InstantRadioGroup
-                                    legend={t('Default audience for new %diaries%')}
-                                    name="diary_default_visibility"
-                                    options={diaryField.options.map((opt) => ({ value: opt.value, label: t(opt.label) }))}
-                                    value={diary.value}
-                                    onChoose={diary.choose}
-                                    disabled={diary.saving}
-                                    error={diary.error}
-                                />
-                                <SavedIndicator show={diary.justSaved} />
-                            </FormSection>
-                        </GroupItem>
-                    )}
-                    {profileField && (
-                        <GroupItem>
-                            <FormSection
-                                title={t('Who can see your profile page')}
-                                headingLevel="h3"
-                                description={t('Each field on it still keeps its own audience.')}
-                            >
-                                <InstantRadioGroup
-                                    legend={t('Who can see your profile page')}
-                                    name="profile_visibility"
-                                    options={profileField.options.map((opt) => ({ value: opt.value, label: t(opt.label) }))}
-                                    value={profile.value}
-                                    onChoose={profile.choose}
-                                    disabled={profile.saving}
-                                    error={profile.error}
-                                />
-                                <SavedIndicator show={profile.justSaved} />
-                            </FormSection>
-                        </GroupItem>
-                    )}
-                    {/* Age visibility is edited next to the birthday it derives from, on the profile-edit page. */}
-                    {form.blockList && (
-                        <GroupItem>
-                            <DetailRow
-                                title={t('Blocked members')}
-                                action={
-                                    <ActionLink href="/block/list" variant="outline" size="sm">
-                                        {t('Manage')}
-                                    </ActionLink>
-                                }
+            <SettingsGroup title={t('Privacy')}>
+                {diaryField && (
+                    <GroupItem>
+                        <FormSection
+                            title={t('Default audience for new %diaries%')}
+                            headingLevel="h3"
+                            description={t('Applies to %diaries% you write from now on. Existing %diaries% keep their audience.')}
+                        >
+                            <InstantRadioGroup
+                                legend={t('Default audience for new %diaries%')}
+                                name="diary_default_visibility"
+                                options={diaryField.options.map((opt) => ({ value: opt.value, label: t(opt.label) }))}
+                                value={diary.value}
+                                onChoose={diary.choose}
+                                disabled={diary.saving}
+                                error={diary.error}
                             />
-                        </GroupItem>
-                    )}
-                </SettingsGroup>
-            )}
+                            <SavedIndicator show={diary.justSaved} />
+                        </FormSection>
+                    </GroupItem>
+                )}
+                    {profileField && (
+                    <GroupItem>
+                        <FormSection
+                            title={t('Who can see your profile page')}
+                            headingLevel="h3"
+                            description={t('Each field on it still keeps its own audience.')}
+                        >
+                            <InstantRadioGroup
+                                legend={t('Who can see your profile page')}
+                                name="profile_visibility"
+                                options={profileField.options.map((opt) => ({ value: opt.value, label: t(opt.label) }))}
+                                value={profile.value}
+                                onChoose={profile.choose}
+                                disabled={profile.saving}
+                                error={profile.error}
+                            />
+                            <SavedIndicator show={profile.justSaved} />
+                        </FormSection>
+                    </GroupItem>
+                )}
+                {form.lookBack && (
+                    <GroupItem>
+                        <FormSection
+                            title={t('Your posts in the year in review')}
+                            headingLevel="h3"
+                            description={t('At the end of the year, posts and talk of each month are gathered on one page. Only what every member can already see is used.')}
+                        >
+                            <InstantRadioGroup
+                                legend={t('Your posts in the year in review')}
+                                name="look_back"
+                                options={form.lookBack.options.map((opt) => ({ value: opt.value, label: t(opt.label) }))}
+                                value={lookBack.value}
+                                onChoose={lookBack.choose}
+                                disabled={lookBack.saving}
+                                error={lookBack.error}
+                            />
+                            <SavedIndicator show={lookBack.justSaved} />
+                        </FormSection>
+                    </GroupItem>
+                )}
+                {/* Age visibility is edited next to the birthday it derives from, on the profile-edit page. */}
+                {form.blockList && (
+                    <GroupItem>
+                        <DetailRow
+                            title={t('Blocked members')}
+                            action={
+                                <ActionLink href="/block/list" variant="outline" size="sm">
+                                    {t('Manage')}
+                                </ActionLink>
+                            }
+                        />
+                    </GroupItem>
+                )}
+            </SettingsGroup>
 
             <SettingsGroup title={t('Display & language')}>
                 <GroupItem>
@@ -371,7 +400,11 @@ export default function MemberConfig() {
                 <GroupItem>
                     <DetailRow
                         title={t('Notifications')}
-                        value={t(push ? 'Choose which notifications you receive, in-app, by email, and by push.' : 'Choose which notifications you receive, in-app and by email.')}
+                        value={
+                            !form.email.reached
+                                ? t('Choose which notifications you receive.')
+                                : t(push ? 'Choose which notifications you receive, in-app, by email, and by push.' : 'Choose which notifications you receive, in-app and by email.')
+                        }
                         action={
                             <ActionLink href="/member/config/notifications" variant="outline" size="sm">
                                 {t('Edit')}
@@ -397,6 +430,22 @@ export default function MemberConfig() {
                 </SettingsGroup>
             )}
 
+            {form.connectAi && (
+                <SettingsGroup title={t('Your own AI')}>
+                    <GroupItem>
+                        <DetailRow
+                            title={t('Connect your AI')}
+                            value={t('Lets the AI you use read this site for you, and post for you if you allow it.')}
+                            action={
+                                <ActionLink href="/member/config/connections" variant="outline" size="sm">
+                                    {t('How to connect')}
+                                </ActionLink>
+                            }
+                        />
+                    </GroupItem>
+                </SettingsGroup>
+            )}
+
             {form.connections && (
                 <SettingsGroup title={t('Connected apps')}>
                     {form.connections.items.map((c) => (
@@ -405,7 +454,7 @@ export default function MemberConfig() {
                                 title={c.host || c.clientName}
                                 value={
                                     <>
-                                        {`“${c.clientName}” · `}
+                                        {`${t('“:name”', { name: c.clientName })} · `}
                                         {c.actor ? t('As :name', { name: c.actor.name }) : t('As yourself')}
                                         {c.actor?.isAi && (
                                             <>
@@ -413,13 +462,16 @@ export default function MemberConfig() {
                                                 <AiChip isAi />
                                             </>
                                         )}
+                                        {c.settingsOnly && ` · ${t('Site settings only')}`}
                                         {c.readOnly && ` · ${t('Read-only')}`}
-                                        {c.lastRenewedAt && ` · ${t('Renewed :date', { date: absolute(c.lastRenewedAt) })}`}
+                                        {c.withoutMessages && ` · ${t('Without direct messages')}`}
+                                        {c.older && ` · ${t('Connect again to use the newer tools')}`}
+                                        {c.lastRenewedAt && ` · ${t('Last connected :date', { date: absolute(c.lastRenewedAt) })}`}
                                     </>
                                 }
                                 action={
                                     <Button type="button" variant="outline" size="sm" loading={ending === `${c.client}:${c.subject}`} onClick={() => endConnection(c)}>
-                                        {t('End')}
+                                        {t('Disconnect')}
                                     </Button>
                                 }
                             />
@@ -434,11 +486,13 @@ export default function MemberConfig() {
                 <GroupItem>
                     <DetailRow
                         title={t('Email address')}
-                        value={form.email.value}
+                        value={form.email.value || t('Not set up')}
                         action={
-                            <ActionLink href="/member/config/email" variant="outline" size="sm">
-                                {t('Change')}
-                            </ActionLink>
+                            form.email.changeable && (
+                                <ActionLink href="/member/config/email" variant="outline" size="sm">
+                                    {form.email.value ? t('Change') : t('Add')}
+                                </ActionLink>
+                            )
                         }
                     />
                 </GroupItem>
@@ -463,6 +517,19 @@ export default function MemberConfig() {
                         }
                     />
                 </GroupItem>
+                {form.passwordHelp && (
+                    <GroupItem>
+                        <DetailRow
+                            title={t('If you forget your password')}
+                            value={form.loginId ? t('Login ID: :id', { id: form.loginId }) : undefined}
+                            action={
+                                <ActionLink href="/member/config/password-help" variant="outline" size="sm">
+                                    {t('Manage')}
+                                </ActionLink>
+                            }
+                        />
+                    </GroupItem>
+                )}
                 <GroupItem>
                     <DetailRow
                         title={t('Authenticator app')}

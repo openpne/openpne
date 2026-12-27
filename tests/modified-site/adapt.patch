@@ -1,0 +1,278 @@
+diff --git a/SITE-CHANGES.md b/SITE-CHANGES.md
+index 3d25eb05..5308b00d 100644
+--- a/SITE-CHANGES.md
++++ b/SITE-CHANGES.md
+@@ -5,8 +5,8 @@ ## A page of links
+ - **What**: `/our-links` lists the links the office keeps, on Modern and Classic. The phone's menu and
+   the foot of the Classic pages have a link to it, the admin panel a screen to edit them.
+ - **Why**: members kept asking the office for them.
+-- **Files**: `app/Site/`, `app/Filament/Resources/SiteLinks/`, `resources/views/site/links.blade.php`,
+-  `resources/js/pages/site/links.tsx`, a route in `routes/web.php`, an `<a>` in
++- **Files**: `app/Site/`, `resources/views/site/links.blade.php`, `resources/js/pages/site/links.tsx`,
++  `resources/js/site/link-form.tsx` with a line in `resources/js/admin.tsx`, a line in `AdminApp::ITEMS`, a route in `routes/web.php`, an `<a>` in
+   `resources/js/components/nav-drawer.tsx` and one in `resources/views/layouts/classic.blade.php`,
+   the table `site_links`.
+ - **If it conflicts**: the page has to stay. Where its links sit does not matter.
+diff --git a/app/Admin/AdminApp.php b/app/Admin/AdminApp.php
+index c5331445..8678651c 100644
+--- a/app/Admin/AdminApp.php
++++ b/app/Admin/AdminApp.php
+@@ -53,6 +53,7 @@ final class AdminApp
+         Items\GroupCategories::class,
+         Items\SiteReactions::class,
+         Items\SiteStickers::class,
++        \App\Site\SiteLinks::class,
+     ];
+ 
+     /** @var list<class-string<FormScreen>> */
+diff --git a/app/Filament/Resources/SiteLinks/Pages/ListSiteLinks.php b/app/Filament/Resources/SiteLinks/Pages/ListSiteLinks.php
+deleted file mode 100644
+index dd1b0676..00000000
+--- a/app/Filament/Resources/SiteLinks/Pages/ListSiteLinks.php
++++ /dev/null
+@@ -1,19 +0,0 @@
+-<?php
+-
+-declare(strict_types=1);
+-
+-namespace App\Filament\Resources\SiteLinks\Pages;
+-
+-use App\Filament\Resources\Pages\ListPage;
+-use App\Filament\Resources\SiteLinks\SiteLinkResource;
+-use Filament\Actions\CreateAction;
+-
+-class ListSiteLinks extends ListPage
+-{
+-    protected static string $resource = SiteLinkResource::class;
+-
+-    protected function getHeaderActions(): array
+-    {
+-        return [CreateAction::make()];
+-    }
+-}
+diff --git a/app/Filament/Resources/SiteLinks/SiteLinkResource.php b/app/Filament/Resources/SiteLinks/SiteLinkResource.php
+deleted file mode 100644
+index 9e0206be..00000000
+--- a/app/Filament/Resources/SiteLinks/SiteLinkResource.php
++++ /dev/null
+@@ -1,42 +0,0 @@
+-<?php
+-
+-declare(strict_types=1);
+-
+-namespace App\Filament\Resources\SiteLinks;
+-
+-use App\Filament\Resources\SiteLinks\Pages\ListSiteLinks;
+-use App\Site\SiteLink;
+-use Filament\Actions\DeleteAction;
+-use Filament\Actions\EditAction;
+-use Filament\Forms\Components\TextInput;
+-use Filament\Resources\Resource;
+-use Filament\Schemas\Schema;
+-use Filament\Tables\Columns\TextColumn;
+-use Filament\Tables\Table;
+-
+-class SiteLinkResource extends Resource
+-{
+-    protected static ?string $model = SiteLink::class;
+-
+-    protected static bool $shouldSkipAuthorization = true;
+-
+-    public static function form(Schema $schema): Schema
+-    {
+-        return $schema->components([
+-            TextInput::make('title')->required()->maxLength(100),
+-            TextInput::make('url')->required()->url()->maxLength(255),
+-        ]);
+-    }
+-
+-    public static function table(Table $table): Table
+-    {
+-        return $table
+-            ->columns([TextColumn::make('title'), TextColumn::make('url')])
+-            ->recordActions([EditAction::make(), DeleteAction::make()]);
+-    }
+-
+-    public static function getPages(): array
+-    {
+-        return ['index' => ListSiteLinks::route('/')];
+-    }
+-}
+diff --git a/app/Site/LinksController.php b/app/Site/LinksController.php
+index a52a302a..baea64d3 100644
+--- a/app/Site/LinksController.php
++++ b/app/Site/LinksController.php
+@@ -18,7 +18,7 @@ class LinksController extends Controller
+ 
+     public function __invoke(Request $request): View|Response
+     {
+-        $links = SiteLink::query()->orderBy('id')->get(['id', 'title', 'url']);
++        $links = SiteLink::query()->orderBy('sort_order')->orderBy('id')->get(['id', 'title', 'url']);
+ 
+         return $this->respondWith($request, 'site_links', [
+             SurfaceResolver::CLASSIC => fn () => view('site.links', ['links' => $links]),
+diff --git a/app/Site/SiteLinks.php b/app/Site/SiteLinks.php
+new file mode 100644
+index 00000000..2bb463d6
+--- /dev/null
++++ b/app/Site/SiteLinks.php
+@@ -0,0 +1,77 @@
++<?php
++
++declare(strict_types=1);
++
++namespace App\Site;
++
++use App\Admin\Items\ItemRow;
++use App\Admin\Items\ItemsScreen;
++use Illuminate\Database\Eloquent\Model;
++
++/**
++ * The admin screen of the links, at /admin/site-links.
++ *
++ * @extends ItemsScreen<SiteLink>
++ */
++final class SiteLinks extends ItemsScreen
++{
++    protected static int $navigationSort = 100;
++
++    public static function getNavigationGroup(): string
++    {
++        return __('Content');
++    }
++
++    public static function getNavigationLabel(): string
++    {
++        return 'Our links';
++    }
++
++    public static function itemLabel(): string
++    {
++        return 'Link';
++    }
++
++    public static function model(): string
++    {
++        return SiteLink::class;
++    }
++
++    public static function formPage(): string
++    {
++        return 'site-link-form';
++    }
++
++    public function blank(string $tab): Model
++    {
++        return new SiteLink(['title' => '', 'url' => '', 'sort_order' => $this->lastPlace()]);
++    }
++
++    protected function row(Model $item): ItemRow
++    {
++        return new ItemRow($item->title, lines: [$item->url]);
++    }
++
++    protected function values(Model $item): array
++    {
++        return $item->only(['title', 'url']);
++    }
++
++    public function rules(Model $item, array $values): array
++    {
++        return [
++            'title' => ['required', 'string', 'max:100'],
++            'url' => ['required', 'string', 'url:http,https', 'max:255'],
++        ];
++    }
++
++    public function attributes(): array
++    {
++        return ['title' => __('Title'), 'url' => 'URL'];
++    }
++
++    public function save(Model $item, array $values, array $changed): void
++    {
++        $item->fill($values)->save();
++    }
++}
+diff --git a/database/migrations/2026_12_24_120000_add_sort_order_to_site_links_table.php b/database/migrations/2026_12_24_120000_add_sort_order_to_site_links_table.php
+new file mode 100644
+index 00000000..73ee076d
+--- /dev/null
++++ b/database/migrations/2026_12_24_120000_add_sort_order_to_site_links_table.php
+@@ -0,0 +1,24 @@
++<?php
++
++declare(strict_types=1);
++
++use Illuminate\Database\Migrations\Migration;
++use Illuminate\Database\Schema\Blueprint;
++use Illuminate\Support\Facades\Schema;
++
++return new class extends Migration
++{
++    public function up(): void
++    {
++        Schema::table('site_links', function (Blueprint $table) {
++            $table->integer('sort_order')->nullable();
++        });
++    }
++
++    public function down(): void
++    {
++        Schema::table('site_links', function (Blueprint $table) {
++            $table->dropColumn('sort_order');
++        });
++    }
++};
+diff --git a/resources/js/admin.tsx b/resources/js/admin.tsx
+index daccda73..94a7907e 100644
+--- a/resources/js/admin.tsx
++++ b/resources/js/admin.tsx
+@@ -37,6 +37,7 @@ import { installKeepFocus } from '@/lib/keep-focus';
+ import { installRevalidateOnRestore } from '@/lib/revalidate-on-restore';
+ import { installUnsavedGuard } from '@/lib/unsaved-guard';
+ import { installViewportPan } from '@/lib/viewport-pan';
++import SiteLinkFormPage from '@/site/link-form';
+ 
+ const pages = {
+     'base-settings': BaseSettingsPage,
+@@ -64,6 +65,7 @@ const pages = {
+     'profile-form': ProfileFormPage,
+     'reaction-form': ReactionFormPage,
+     'sticker-form': StickerFormPage,
++    'site-link-form': SiteLinkFormPage,
+ };
+ 
+ installUnsavedGuard(router);
+diff --git a/resources/js/site/link-form.tsx b/resources/js/site/link-form.tsx
+new file mode 100644
+index 00000000..6960e817
+--- /dev/null
++++ b/resources/js/site/link-form.tsx
+@@ -0,0 +1,26 @@
++import { ItemForm, useItemForm, type ItemFormProps } from '@/admin/components/item-form';
++import { Field } from '@/components/ui/field';
++import { Input } from '@/components/ui/input';
++import { Panel } from '@/components/ui/surface';
++import { useT } from '@/lib/i18n';
++
++/** App\Site\SiteLinks */
++export default function SiteLinkFormPage(props: ItemFormProps<{ title: string; url: string }>) {
++    const t = useT();
++    const form = useItemForm(props);
++
++    return (
++        <ItemForm page={props} form={form}>
++            <Panel>
++                <div className="space-y-6">
++                    <Field label={t('Title')} error={form.errors.title} required>
++                        <Input {...form.field('title')} />
++                    </Field>
++                    <Field label="URL" error={form.errors.url} required>
++                        <Input type="url" {...form.field('url')} />
++                    </Field>
++                </div>
++            </Panel>
++        </ItemForm>
++    );
++}

@@ -8,6 +8,7 @@ use App\Features\Diary\DiaryTitle;
 use App\Features\Member\Serializers\MemberRefSerializer;
 use App\Features\Polls\Serializers\McpPollSerializer;
 use App\Features\Reactions\Serializers\McpReactionSerializer;
+use App\Features\Stickers\StickerKind;
 use App\Models\Diary;
 use App\Models\DiaryComment;
 use App\Models\Member;
@@ -18,6 +19,7 @@ use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\ObjectType;
 use Illuminate\JsonSchema\Types\Type;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 
 /**
  * What the MCP diary tools put on the wire (docs/internals/mcp.md, "Diaries"). A separate shape from
@@ -27,14 +29,16 @@ use Illuminate\Support\Collection;
 class McpDiarySerializer
 {
     /**
-     * @return array{diaryId: int, title: string, excerpt: string, visibility: string, commentCount: int, imageCount: int, fileCount: int, hasPoll: bool, authorId: int, authorName: string, authorIsAi: bool, createdAt: string}
+     * @return array{diaryId: int, title: string, excerpt: string, excerptIsWhole: bool, visibility: string, commentCount: int, imageCount: int, fileCount: int, hasPoll: bool, authorId: int, authorName: string, authorIsAi: bool, createdAt: string}
      */
     public static function summary(Diary $diary): array
     {
         return [
             'diaryId' => (int) $diary->getKey(),
             'title' => DiaryTitle::own($diary),
-            'excerpt' => BodyRenderer::excerpt($diary->body, $diary->format),
+            'excerpt' => $excerpt = BodyRenderer::excerpt($diary->body, $diary->format),
+            // Cut without a mark, and without the addresses of links, which read-diary gives.
+            'excerptIsWhole' => strlen((string) $diary->body) < 2000 && Str::squish($excerpt) === Str::squish(BodyRenderer::plainText($diary->body, $diary->format)),
             // A slug, never the stored int: Open is 0, and a raw 0 reads as "no audience".
             'visibility' => $diary->visibility->slug(),
             ...self::counts($diary),
@@ -74,7 +78,7 @@ class McpDiarySerializer
      * plain text it is stored as.
      *
      * @param  list<array{emoji: string, count: int, mine: bool}>  $reactions
-     * @return array{id: int, number: int, body: string, poll: array<string, mixed>|null, imageCount: int, fileCount: int, authorId: int|null, authorName: string|null, authorIsAi: bool|null, createdAt: string, reactions: list<array<string, mixed>>}
+     * @return array{id: int, number: int, body: string, sticker: string|null, poll: array<string, mixed>|null, imageCount: int, fileCount: int, authorId: int|null, authorName: string|null, authorIsAi: bool|null, createdAt: string, reactions: list<array<string, mixed>>}
      */
     public static function comment(DiaryComment $comment, Member $viewer, array $reactions): array
     {
@@ -84,6 +88,7 @@ class McpDiarySerializer
             'id' => (int) $comment->getKey(),
             'number' => (int) $comment->number,
             'body' => $comment->body,
+            'sticker' => StickerKind::of($comment)?->value,
             'poll' => McpPollSerializer::of($comment, $viewer),
             'imageCount' => (int) ($comment->pictures_count ?? $comment->loadCount('pictures')->pictures_count),
             'fileCount' => (int) ($comment->non_pictures_count ?? $comment->loadCount('nonPictures')->non_pictures_count),
@@ -190,6 +195,7 @@ class McpDiarySerializer
             'diaryId' => $schema->integer()->required(),
             'title' => $schema->string()->required()->description('Empty when the entry was posted without one.'),
             'excerpt' => $schema->string()->required(),
+            'excerptIsWhole' => $schema->boolean()->required()->description('Whether the excerpt is all of the text, so that read-diary would add only its pictures, poll and comments.'),
             'hasPoll' => $schema->boolean()->required()->description('Whether a poll goes with it, which read-diary shows.'),
             ...self::entrySchema($schema),
         ]);
@@ -249,6 +255,7 @@ class McpDiarySerializer
             'id' => $schema->integer()->required(),
             'number' => $schema->integer()->required(),
             'body' => $schema->string()->required(),
+            'sticker' => StickerKind::schema($schema)->required(),
             'poll' => McpPollSerializer::schema($schema)->nullable()->required(),
             'imageCount' => $schema->integer()->required(),
             'fileCount' => $schema->integer()->required(),

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Http\Middleware\SetLocale;
+use App\Support\StoredRows;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -60,7 +61,7 @@ class TermService
             return [];
         }
 
-        return Cache::memo()->remember("terms.{$locale}", self::CACHE_TTL, function () use ($locale): array {
+        return StoredRows::remember("terms.{$locale}", self::CACHE_TTL, function () use ($locale): array {
             $defaults = self::defaults($locale);
             $overrides = DB::table('term_overrides')
                 ->where('locale', $locale)

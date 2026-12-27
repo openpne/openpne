@@ -38,21 +38,10 @@ final class SniffedType implements MimeTypeGuesserInterface
         return is_string($mime) ? self::readAs($mime) : null;
     }
 
-    /** Also for an upload's getMimeType(), which a Livewire upload answers by its own sniff rather than through Symfony. */
+    /** Also for an upload's getMimeType(). */
     public static function readAs(string $mime): string
     {
         return self::READ_AS[$mime] ?? $mime;
-    }
-
-    /**
-     * $mimes and every raw answer read as one of them, for a Filament field's accepted types, which are held against Livewire's own sniff.
-     *
-     * @param  list<string>  $mimes
-     * @return list<string>
-     */
-    public static function withRawNames(array $mimes): array
-    {
-        return [...$mimes, ...array_keys(array_intersect(self::READ_AS, $mimes))];
     }
 
     public function isGuesserSupported(): bool

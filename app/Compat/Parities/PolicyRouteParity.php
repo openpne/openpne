@@ -80,9 +80,9 @@ class PolicyRouteParity extends RouteParity
     {
         return [
             new ScreenElement('policy body', L::One, S::Partial, "op_include_box('{$boxId}', nl2br(\$op_config['{$setting}']))",
-                'OpenPNE 3 emitted the stored value as raw HTML; OpenPNE 4 renders it as Markdown through the body sanitizer, and the upgrade rewrites the OpenPNE 3 text (App\Upgrade\Runner\Op3PolicyMarkdown)'),
+                'OpenPNE 3 emitted the stored value as raw HTML; OpenPNE renders it as Markdown through the body sanitizer, and the upgrade rewrites the OpenPNE 3 text (App\Upgrade\Runner\Op3PolicyMarkdown)'),
             new ScreenElement('box id', L::Two, S::Ported, "op_include_box('{$boxId}', …)"),
-            new ScreenElement('heading', L::Three, S::Ported, 'none', 'OpenPNE 4 addition: the OpenPNE 3 screen had no heading at all'),
+            new ScreenElement('heading', L::Three, S::Ported, 'none', 'added since OpenPNE 3: the OpenPNE 3 screen had no heading at all'),
             new ScreenElement('footer link', L::Two, S::Ported, "_footer.php link_to('@{$setting}')"),
         ];
     }

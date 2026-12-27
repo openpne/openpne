@@ -6,6 +6,7 @@ use App\Auth\Reauth\ReauthProof;
 use App\Features\Member\Actions\DeleteMemberPasskey;
 use App\Features\Member\Actions\RegisterMemberPasskey;
 use App\Models\Member;
+use App\Models\Vendor\Passkey;
 use App\Notifications\Member\PasskeyRegisteredNotification;
 use App\Notifications\Member\PasskeyRemovedNotification;
 use Illuminate\Contracts\Session\Session;
@@ -20,7 +21,6 @@ use Laravel\Fortify\Actions\EnableTwoFactorAuthentication;
 use Laravel\Passkeys\Actions\DeletePasskey;
 use Laravel\Passkeys\Actions\GenerateRegistrationOptions;
 use Laravel\Passkeys\Actions\StorePasskey;
-use Laravel\Passkeys\Passkey;
 use Laravel\Passkeys\Support\WebAuthn;
 use ParagonIE\ConstantTime\Base64UrlSafe;
 use PragmaRX\Google2FA\Google2FA;
@@ -108,7 +108,7 @@ class MemberPasskeyManagementTest extends TestCase
         config(['session.driver' => 'database']);
         DB::table('sessions')->insert([
             'id' => 'other-device-session', 'user_id' => $member->getKey(),
-            'payload' => base64_encode('{}'), 'last_activity' => time(),
+            'payload' => base64_encode('{}'), 'last_activity' => now()->getTimestamp(),
         ]);
     }
 
@@ -427,7 +427,7 @@ class MemberPasskeyManagementTest extends TestCase
         config(['session.driver' => 'database']);
         [$thisDevice, $otherDevice] = [Str::random(40), Str::random(40)];
         foreach ([$thisDevice, $otherDevice] as $id) {
-            DB::table('sessions')->insert(['id' => $id, 'user_id' => $member->getKey(), 'payload' => base64_encode('{}'), 'last_activity' => time()]);
+            DB::table('sessions')->insert(['id' => $id, 'user_id' => $member->getKey(), 'payload' => base64_encode('{}'), 'last_activity' => now()->getTimestamp()]);
         }
         $session = app('session.store');
         $session->setId($thisDevice);

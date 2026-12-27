@@ -11,7 +11,7 @@ use App\Upgrade\SourceRef;
 use App\Upgrade\UpgradeStep;
 
 /**
- * OpenPNE 3 `member_config` rows → OpenPNE 4 `member_preferences`, for the names
+ * OpenPNE 3 `member_config` rows → OpenPNE `member_preferences`, for the names
  * PreferenceKey::upgradableCases() derive, latest row per (member_id, name) since member_config has
  * no such unique. Every PreferenceKey value is on OpenPNE 3's public_flag scale (SNS=1, friend=2,
  * private=3, web=4) with no is_open companion, so one value CASE serves all keys.

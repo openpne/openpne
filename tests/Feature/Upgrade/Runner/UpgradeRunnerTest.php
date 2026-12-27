@@ -79,7 +79,7 @@ class UpgradeRunnerTest extends TestCase
 
     public function test_the_guards_still_print_the_json_report(): void
     {
-        $cases = [['--source-prefix' => 'bad-prefix!'], ['--source-database' => 'bad db']];
+        $cases = [['--source-prefix' => 'bad-prefix!'], ['--source-database' => 'bad db'], ['--processes' => '0'], ['--processes' => 'all']];
         if (DB::connection()->getDriverName() !== 'mysql') {
             $cases[] = [];
         }
@@ -307,6 +307,7 @@ class UpgradeRunnerTest extends TestCase
         $issue = DB::table('home_issues')->insertGetId(['number' => 1, 'issue_date' => '2026-11-01', 'window_start' => now(), 'published_at' => now()]);
         DB::table('home_issue_items')->insert(['home_issue_id' => $issue, 'section' => 'diaries', 'rank' => 1, 'source_type' => 'diary', 'source_id' => 1, 'score' => 1, 'stats' => '{}']);
 
+        DB::table('look_back_omissions')->insert(['source_type' => 'diary', 'source_id' => 1]);
         $poll = DB::table('polls')->insertGetId(['pollable_type' => 'diary', 'pollable_id' => 1, 'question' => 'q', 'is_multiple' => false, 'shows_names' => true]);
         $option = DB::table('poll_options')->insertGetId(['poll_id' => $poll, 'number' => 1, 'label' => 'a']);
         DB::table('poll_votes')->insert(['poll_id' => $poll, 'poll_option_id' => $option, 'member_id' => $id, 'created_at' => now()]);
@@ -317,7 +318,7 @@ class UpgradeRunnerTest extends TestCase
 
         (new UpgradeRunner(new InsertSelectCompiler, [new MemberUpgrade]))->reset();
 
-        $seeded = ['passkeys', 'personal_access_tokens', 'email_change_requests', 'oauth_access_tokens', 'oauth_refresh_tokens', 'oauth_auth_codes', 'oauth_device_codes', 'notifications', 'password_reset_tokens', 'push_subscriptions', 'home_issues', 'home_issue_items', 'member_covers', 'polls', 'poll_options', 'poll_votes'];
+        $seeded = ['passkeys', 'personal_access_tokens', 'email_change_requests', 'oauth_access_tokens', 'oauth_refresh_tokens', 'oauth_auth_codes', 'oauth_device_codes', 'notifications', 'password_reset_tokens', 'push_subscriptions', 'home_issues', 'home_issue_items', 'look_back_omissions', 'member_covers', 'polls', 'poll_options', 'poll_votes'];
         foreach ($seeded as $table) {
             $this->assertDatabaseCount($table, 0);
         }
@@ -329,7 +330,7 @@ class UpgradeRunnerTest extends TestCase
         $targets = (new UpgradeRunner(new InsertSelectCompiler))->targetTables();
         // Holding an id nothing reads: an OAuth client's owner, which dynamic registration leaves empty.
         $inert = ['oauth_clients'];
-        $cleared = [(string) config('session.table'), 'registration_tokens', 'home_issue_items', ...UpgradeRunner::MEMBER_OWNED_TABLES, ...$inert];
+        $cleared = [(string) config('session.table'), 'registration_tokens', 'home_issue_items', 'look_back_omissions', ...UpgradeRunner::MEMBER_OWNED_TABLES, ...$inert];
         $missed = [];
 
         foreach (Schema::getTableListing(schemaQualified: false) as $table) {

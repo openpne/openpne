@@ -9,7 +9,7 @@ use App\Upgrade\SourceRef;
 use App\Upgrade\UpgradeStep;
 
 /**
- * OpenPNE 3 `notification_mail_translation` → OpenPNE 4 `mail_template_translations`, keyed by the
+ * OpenPNE 3 `notification_mail_translation` → OpenPNE `mail_template_translations`, keyed by the
  * notification_mail id (mail_template_id) and restricted to the templates MailTemplateUpgrade
  * imports. The body copies verbatim so a migrated template renders byte-for-byte; the subject does
  * too except that an empty title becomes NULL.
@@ -58,7 +58,7 @@ class MailTemplateTranslationUpgrade extends UpgradeStep
 
     public function targetDefaults(): array
     {
-        // `id` is OpenPNE 4's own surrogate key and created_at / updated_at have no OpenPNE 3 source,
+        // `id` is OpenPNE's own surrogate key and created_at / updated_at have no OpenPNE 3 source,
         // so all three rely on the schema default.
         return ['id', 'created_at', 'updated_at'];
     }

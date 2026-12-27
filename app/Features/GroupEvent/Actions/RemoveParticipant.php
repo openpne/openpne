@@ -2,15 +2,16 @@
 
 namespace App\Features\GroupEvent\Actions;
 
+use App\Features\GroupEvent\EventWaitingList;
 use App\Features\GroupEvent\Notifications\EventParticipationRow;
 use App\Models\GroupEvent;
 use App\Models\GroupEventMember;
 use Illuminate\Support\Facades\DB;
 
-/** An administrator's removal: tells nobody, and works on a closed or past event too. */
+/** An administrator's removal: tells nobody but who gets the place from the waiting list, and works on a closed or past event too. */
 class RemoveParticipant
 {
-    public function __construct(private readonly EventParticipationRow $row) {}
+    public function __construct(private readonly EventParticipationRow $row, private readonly EventWaitingList $waiting) {}
 
     public function __invoke(GroupEventMember $participation): void
     {
@@ -22,5 +23,6 @@ class RemoveParticipant
                 $this->row->forget($event, $member);
             }
         });
+        $this->waiting->fill((int) $participation->group_event_id);
     }
 }

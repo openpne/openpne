@@ -21,14 +21,29 @@ icon to keep. A `public/favicon.ico` left over from an earlier release shadows t
 `try_files`, so a deploy that overlays a release must remove it, and a web-server rule that answers
 `/favicon.ico` or image extensions itself hides the routes the same way.
 
+## One picture for all of them
+
+The look editor takes a picture of any shape and makes the square PNG that is stored, in the administrator's browser
+([`look-pictures.ts`](../../resources/js/admin/look-pictures.ts)): 512×512, continued with the plain color or the
+transparency of its edges, or cropped to the middle where they have neither, as in a photo. A square PNG of 512 to 1024
+within the cap goes up as picked. A picture under 192 is not enlarged: it stays the tab icon, and the sizes it cannot fill
+fall back to the generated icon, which the editor says.
+
+[`IconLooks`](../../resources/js/admin/components/icon-looks.tsx) draws the result beside the field, where members meet it.
+It repeats the rules of this page in CSS, so a change to one of them has to be made there too.
+
+The manifest lists the generated icon as `maskable` as well: it fills its square and keeps the letter in the middle, so
+Android cuts it to its own shape. An upload carries no such promise, and Android sets it on white, smaller.
+
 ## The generated icon
 
 [`GeneratedIcon`](../../app/Files/GeneratedIcon.php) draws the SVG from the brand color (the
 built-in one when unset) and the initial of the site name, by the same rule as the Modern brand mark
 ([`Initial`](../../app/Support/Initial.php) is the server twin of `computeInitial` in
 `resources/js/lib/identity-mark.ts`). A raster letter needs a font, and none is shipped, so the raster
-forms — the ICO and the home-screen PNGs — are drawn by an administrator's browser: a body-end hook on
-every admin page (`resources/views/partials/site-icon-raster.blade.php`) draws the SVG onto a canvas
+forms — the ICO and the home-screen PNGs — are drawn by an administrator's browser: every admin page
+carries what to draw while a raster is missing (`iconRaster`), the answer to a save included, and
+[`draw-icon-raster.ts`](../../resources/js/admin/draw-icon-raster.ts) draws the SVG onto a canvas
 in each size with the fonts of that administrator's machine and posts the PNGs to
 `/admin/site-icon/raster`, which [`GeneratedIconRaster`](../../app/Files/GeneratedIconRaster.php)
 keeps on the image cache disk. The 32 px one keeps the rounded corners and
@@ -40,5 +55,5 @@ rather than a day. The `none` state draws too: its home screen shows the generat
 Every generated URL carries `v`, the icon's version. The one exception is an upload that cannot fill
 a size (too small, refused, or the processor down), which answers with the generated icon under the
 upload's own URL for the day it is cached; a changed brand color or a later draw replaces it in
-place. The hook therefore draws while a favicon is uploaded too: the save that stores the upload discards
+place. The panel therefore draws while a favicon is uploaded too: the save that stores the upload discards
 the drawn rasters, the next admin page draws them again, and the save that takes the upload away keeps them.

@@ -22,12 +22,12 @@ const SPOKEN_MESSAGES = 3;
 const STANDS_MS = 5_000;
 
 /**
- * Says what others write while the conversation is open: the rows it adds are silent to a screen
- * reader. Not a live region around the list itself, which would also read out every older page loaded
+ * Says what others write while the conversation is open, and that a message sent from here went out (`sent` counts
+ * them): the rows it adds are silent to a screen reader, and the emptied field says nothing either. Not a live region around the list itself, which would also read out every older page loaded
  * above. `live` is false while the list does not stand at the newest message or is still catching up,
  * and `generation` tells a list that was replaced: in neither case has anything arrived.
  */
-export function ChatArrivals({ messages, live, generation }: { messages: readonly Arrival[]; live: boolean; generation: number }) {
+export function ChatArrivals({ messages, live, generation, sent = 0 }: { messages: readonly Arrival[]; live: boolean; generation: number; sent?: number }) {
     const t = useT();
     const [spoken, setSpoken] = useState({ turn: 0, text: '' });
     // By id, not by the newest row alone: what was written before the reader's own message can land after it.
@@ -62,6 +62,14 @@ export function ChatArrivals({ messages, live, generation }: { messages: readonl
                       .join('\n');
         setSpoken(({ turn }) => ({ turn: turn + 1, text }));
     }, [messages, live, generation, t]);
+
+    const saidSent = useRef(sent);
+    useEffect(() => {
+        if (sent !== saidSent.current) {
+            saidSent.current = sent;
+            setSpoken(({ turn }) => ({ turn: turn + 1, text: t('The message was sent successfully.') }));
+        }
+    }, [sent, t]);
 
     useEffect(() => {
         if (spoken.text === '') {

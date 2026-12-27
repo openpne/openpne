@@ -6,7 +6,7 @@ namespace App\Features\Notifications;
 
 use App\Features\Notifications\Queries\VisibleNotifications;
 use App\Models\Member;
-use Illuminate\Notifications\DatabaseNotification;
+use App\Models\Vendor\DatabaseNotification;
 use Illuminate\Support\Collection;
 
 /**

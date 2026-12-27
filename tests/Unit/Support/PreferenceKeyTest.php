@@ -27,7 +27,7 @@ class PreferenceKeyTest extends TestCase
 
     public function test_native_keys_have_no_op3_source_and_are_not_upgradable(): void
     {
-        // PreferredSurface and ComposeEditor are OpenPNE 4-native: no member_config source, so they
+        // PreferredSurface and ComposeEditor are new since OpenPNE 3: no member_config source, so they
         // never enter the upgrade.
         $this->assertNull(PreferenceKey::PreferredSurface->op3SourceName());
         $this->assertNotContains(PreferenceKey::PreferredSurface, PreferenceKey::upgradableCases());

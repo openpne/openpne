@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\StoresTimesInUtc;
 use Database\Factories\GroupMessageImageFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -14,6 +15,8 @@ class GroupMessageImage extends Model
 {
     /** @use HasFactory<GroupMessageImageFactory> */
     use HasFactory;
+
+    use StoresTimesInUtc;
 
     public $timestamps = false;
 

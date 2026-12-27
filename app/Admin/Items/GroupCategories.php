@@ -5,15 +5,12 @@ declare(strict_types=1);
 namespace App\Admin\Items;
 
 use App\Models\GroupCategory;
-use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Model;
 
 /** @extends ItemsScreen<GroupCategory> */
 final class GroupCategories extends ItemsScreen
 {
     protected static int $navigationSort = 16;
-
-    protected static Heroicon $navigationIcon = Heroicon::OutlinedRectangleStack;
 
     public static function getNavigationGroup(): string
     {

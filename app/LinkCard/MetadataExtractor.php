@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace App\LinkCard;
 
-use DOMDocument;
-use DOMElement;
-use Masterminds\HTML5;
 use Throwable;
 
 /**
@@ -22,9 +19,11 @@ final class MetadataExtractor
      */
     public function extract(string $html, ?string $charset, string $url): LinkMetadata
     {
-        $document = $this->parse(Encoding::toUtf8($html, $charset));
-
-        if ($document === null) {
+        // A hostile or merely broken page must not take the fetch down with it, so a failure is
+        // "this page said nothing" rather than an exception.
+        try {
+            $document = PageElements::of(Encoding::toUtf8($html, $charset));
+        } catch (Throwable) {
             return new LinkMetadata;
         }
 
@@ -34,7 +33,7 @@ final class MetadataExtractor
         $base = $this->baseHref($document, $url) ?? $url;
 
         return new LinkMetadata(
-            title: $meta['og:title'] ?? $meta['twitter:title'] ?? $this->titleElement($document),
+            title: $meta['og:title'] ?? $meta['twitter:title'] ?? $document->title(),
             description: $meta['og:description'] ?? $meta['twitter:description'] ?? $meta['description'] ?? null,
             // Falling back to the host gives every card a provenance line, which is the part a reader
             // uses to decide whether to follow the link at all.
@@ -46,32 +45,19 @@ final class MetadataExtractor
     }
 
     /**
-     * A hostile or merely broken page must not take the fetch down with it, so a parse failure is
-     * "this page said nothing" rather than an exception.
-     */
-    private function parse(string $html): ?DOMDocument
-    {
-        try {
-            return (new HTML5(['disable_html_ns' => true]))->loadHTML($html);
-        } catch (Throwable) {
-            return null;
-        }
-    }
-
-    /**
      * Per ogp.me a structured property (`og:image:secure_url`) belongs to the most recent root
      * `og:image`, and the first object listed is the page's preferred one. Flattening the tags by
      * name and then preferring `secure_url` would pick the second image's secure URL over the first
      * image, so the tags are walked in document order and only the first group is considered.
      */
-    private function imageReference(DOMDocument $document, array $meta): ?string
+    private function imageReference(PageElements $document, array $meta): ?string
     {
         $group = [];
         $inGroup = false;
 
-        foreach ($document->getElementsByTagName('meta') as $element) {
-            $key = strtolower(trim($element->getAttribute('property')));
-            $content = trim($element->getAttribute('content'));
+        foreach ($document->named('meta') as $element) {
+            $key = strtolower(trim($element['property'] ?? ''));
+            $content = trim($element['content'] ?? '');
 
             if ($content === '') {
                 continue;
@@ -112,13 +98,13 @@ final class MetadataExtractor
      *
      * @return array<string, string>
      */
-    private function metaContent(DOMDocument $document): array
+    private function metaContent(PageElements $document): array
     {
         $found = [];
 
-        foreach ($document->getElementsByTagName('meta') as $element) {
-            $key = strtolower(trim($element->getAttribute('property') ?: $element->getAttribute('name')));
-            $content = trim($element->getAttribute('content'));
+        foreach ($document->named('meta') as $element) {
+            $key = strtolower(trim(($element['property'] ?? '') ?: ($element['name'] ?? '')));
+            $content = trim($element['content'] ?? '');
 
             if ($key !== '' && $content !== '' && ! isset($found[$key])) {
                 $found[$key] = $content;
@@ -128,23 +114,16 @@ final class MetadataExtractor
         return $found;
     }
 
-    private function titleElement(DOMDocument $document): ?string
-    {
-        $titles = $document->getElementsByTagName('title');
-
-        return $titles->length > 0 ? $titles->item(0)?->textContent : null;
-    }
-
     /**
      * The document's declared base for relative references, if it sets a usable one.
      *
      * The document base is the first `<base>` that carries an href — not the first `<base>` element,
      * which may set only `target` and leave the href to a later one.
      */
-    private function baseHref(DOMDocument $document, string $url): ?string
+    private function baseHref(PageElements $document, string $url): ?string
     {
-        foreach ($document->getElementsByTagName('base') as $element) {
-            $href = trim($element->getAttribute('href'));
+        foreach ($document->named('base') as $element) {
+            $href = trim($element['href'] ?? '');
 
             if ($href !== '') {
                 return LinkUrl::resolve($href, $url);
@@ -160,15 +139,15 @@ final class MetadataExtractor
      * The spec also defines an XML flavour, which this app has no reader for; a page offering only
      * that is treated as offering none rather than being fetched and discarded.
      */
-    private function oembedHref(DOMDocument $document): ?string
+    private function oembedHref(PageElements $document): ?string
     {
-        foreach ($document->getElementsByTagName('link') as $element) {
+        foreach ($document->named('link') as $element) {
             if (! $this->hasRel($element, 'alternate')) {
                 continue;
             }
 
-            $type = strtolower(trim($element->getAttribute('type')));
-            $href = trim($element->getAttribute('href'));
+            $type = strtolower(trim($element['type'] ?? ''));
+            $href = trim($element['href'] ?? '');
 
             if ($href !== '' && ($type === 'application/json+oembed' || $type === 'text/json+oembed')) {
                 return $href;
@@ -183,10 +162,12 @@ final class MetadataExtractor
      *
      * rel is a space-separated token list, so this is an exact match against the tokens rather than a
      * substring test — `rel="notalternate"` contains "alternate" but is not it.
+     *
+     * @param  array<string, string>  $element
      */
-    private function hasRel(DOMElement $element, string $token): bool
+    private function hasRel(array $element, string $token): bool
     {
-        $tokens = preg_split('/\s+/', strtolower(trim($element->getAttribute('rel')))) ?: [];
+        $tokens = preg_split('/\s+/', strtolower(trim($element['rel'] ?? ''))) ?: [];
 
         return in_array($token, $tokens, true);
     }

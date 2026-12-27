@@ -10,7 +10,6 @@ use App\Models\Member;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia;
-use Livewire\Mechanisms\HandleRequests\EndpointResolver;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PragmaRX\Google2FA\Google2FA;
 use Tests\Concerns\CapturesSecurityLog;
@@ -81,7 +80,6 @@ class RequiredSecondFactorTest extends TestCase
             ->assertDontSee('name="current_password"', false);
         $this->get(route('member.admin_entry', ['again' => 1]))->assertOk()->assertSee(__(self::LEAD));
 
-        $this->post(EndpointResolver::updatePath(), ['components' => []], ['X-Livewire' => '1'])->assertRedirect(route('member.admin_entry'));
         $this->post('/admin/locale/session', [], ['Sec-Fetch-Dest' => 'empty', 'Sec-Fetch-Mode' => 'cors'])->assertForbidden();
 
         $this->get('/')->assertOk();
@@ -144,6 +142,7 @@ class RequiredSecondFactorTest extends TestCase
         $this->setUpApp($admin);
 
         $this->assertSame('second_factor_setup', $this->assertOneSecurityEvent('admin.entered')['via']);
+        $this->get('/member/config?category=recoveryCodes')->assertOk()->assertSee(__('Open the admin panel'));
         $this->get('/admin')->assertOk();
     }
 
@@ -153,6 +152,9 @@ class RequiredSecondFactorTest extends TestCase
         $this->get('/admin/members');
 
         $this->setUpPasskey();
+        // The passkeys page moves on to the codes, and they lead to the page asked for.
+        $this->followingRedirects()->get('/member/config?category=passkey')->assertOk()
+            ->assertSee('href="'.url('/admin/members').'"', false);
         $this->get('/admin')->assertOk();
 
         $admin->passkeys()->delete();
@@ -180,6 +182,7 @@ class RequiredSecondFactorTest extends TestCase
         $this->setUpApp($admin);
 
         $this->assertNull(session(AdminEntry::SESSION_KEY));
+        $this->get('/member/config?category=recoveryCodes')->assertOk()->assertDontSee(__('Open the admin panel'));
         $this->get('/admin')->assertRedirect(route('member.admin_entry'));
         $this->get(route('member.admin_entry'))->assertOk()->assertDontSee(__(self::LEAD))->assertSee('name="current_password"', false);
     }
@@ -211,7 +214,7 @@ class RequiredSecondFactorTest extends TestCase
         $this->setUpApp($admin);
         $this->get('/admin')->assertOk();
 
-        $this->artisan('openpne:member:disable-mfa', ['email' => $admin->email])->assertSuccessful();
+        $this->artisan('openpne:member:disable-mfa', ['member' => $admin->email])->assertSuccessful();
         $this->flushSession();
         auth('member')->forgetUser();
 

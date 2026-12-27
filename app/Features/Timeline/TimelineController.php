@@ -10,6 +10,7 @@ use App\Features\Notifications\ConsumeNotificationRows;
 use App\Features\Notifications\NotificationTarget;
 use App\Features\Reactions\Queries\ReactionAggregates;
 use App\Features\Reactions\ReactionVocabulary;
+use App\Features\Stickers\WordSticker;
 use App\Features\Timeline\Actions\CreateReply;
 use App\Features\Timeline\Actions\CreateTimelinePost;
 use App\Features\Timeline\Actions\DeleteTimelinePost;
@@ -31,6 +32,7 @@ use App\Http\Requests\Timeline\StoreTimelinePostRequest;
 use App\Http\Requests\Timeline\UpdateTimelinePostRequest;
 use App\LinkCard\LinkCardSync;
 use App\Models\Member;
+use App\Models\Sticker;
 use App\Models\TimelinePost;
 use App\Support\Stream\StreamCursor;
 use App\Support\Stream\StreamPage;
@@ -46,6 +48,7 @@ use Illuminate\Http\Response;
 use Illuminate\View\View;
 use Inertia\Inertia;
 use Inertia\Response as InertiaResponse;
+use Inertia\ScrollMetadata;
 use Inertia\ScrollProp;
 
 class TimelineController extends Controller
@@ -62,7 +65,7 @@ class TimelineController extends Controller
         }
         $viewer = $this->viewer();
         $before = StreamRequest::before($request);
-        $page = $query($viewer, $before);
+        $page = $query($viewer, $before, StreamRequest::rows($request, RowsPage::DEFAULT));
         $pollUrl = $this->pollUrl($page, $before, 'timeline.index.rows');
 
         return $this->feed($request, 'all', $page, $before, $pollUrl, $pollUrl, $recentReplies, $reactions, $rowReactions);
@@ -80,7 +83,7 @@ class TimelineController extends Controller
         $viewer = $this->viewer();
         $before = StreamRequest::before($request);
         $floor = FriendFeed::pollFloor();
-        $page = $query($viewer, $before);
+        $page = $query($viewer, $before, StreamRequest::rows($request, RowsPage::DEFAULT));
         $classicPollUrl = $before === null ? route('timeline.friend.rows', ['after' => (string) FriendFeed::pollStart($page, RowsPage::DEFAULT, $floor)]) : null;
 
         return $this->feed($request, 'friends', $page, $before, $classicPollUrl, $this->pollUrl($page, $before, 'timeline.friend.rows'), $recentReplies, $reactions, $rowReactions);
@@ -105,7 +108,6 @@ class TimelineController extends Controller
                 'pollUrl' => $classicPollUrl,
             ]),
             SurfaceResolver::MODERN => fn () => Inertia::render('timeline/index', [
-                'viewerId' => $viewer->getKey(),
                 'variant' => $variant,
                 'posts' => $this->stream($page, $before, $viewer, $reactions),
                 'reactionVocabulary' => ReactionVocabulary::offered(),
@@ -126,7 +128,7 @@ class TimelineController extends Controller
             return $redirect;
         }
         $before = StreamRequest::before($request);
-        $page = $query($viewer, $owner, $before);
+        $page = $query($viewer, $owner, $before, StreamRequest::rows($request, RowsPage::DEFAULT));
 
         return $this->respondWith($request, 'timeline', [
             SurfaceResolver::CLASSIC => fn () => view('timeline.member', [
@@ -144,7 +146,6 @@ class TimelineController extends Controller
                     'owner' => MemberRefSerializer::ref($owner),
                     'isOwner' => $viewer->is($owner),
                     'canPost' => TimelinePosting::enabled(),
-                    'viewerId' => $viewer->getKey(),
                     'posts' => $this->stream($page, $before, $viewer, $reactions),
                     'reactionVocabulary' => ReactionVocabulary::offered(),
                     'streamGeneration' => StreamProps::generation(),
@@ -168,7 +169,7 @@ class TimelineController extends Controller
         $viewer = $this->viewer();
         $normalized = HashtagParser::normalize($tag);
         $before = StreamRequest::before($request);
-        $page = $query($viewer, $tag, $before);
+        $page = $query($viewer, $tag, $before, StreamRequest::rows($request, RowsPage::DEFAULT));
 
         return $this->respondWith($request, 'timeline', [
             SurfaceResolver::CLASSIC => fn () => view('timeline.tag', [
@@ -180,7 +181,6 @@ class TimelineController extends Controller
                 'pollUrl' => $this->pollUrl($page, $before, 'timeline.tag.rows', ['tag' => $normalized]),
             ]),
             SurfaceResolver::MODERN => fn () => Inertia::render('timeline/tag', [
-                'viewerId' => $viewer->getKey(),
                 'tag' => $normalized,
                 'posts' => $this->stream($page, $before, $viewer, $reactions),
                 'reactionVocabulary' => ReactionVocabulary::offered(),
@@ -197,10 +197,10 @@ class TimelineController extends Controller
         $post = $query($viewer, $timelinePost);
         abort_if($post === null, 404);
 
-        // A reply permalink re-centered to its thread root; send it to the root's canonical URL so a
-        // thread has one address.
+        // A reply permalink re-centered to its thread root: a thread has one address, opened here
+        // at that reply.
         if ($post->getKey() !== $timelinePost) {
-            return redirect()->route('timeline.show', ['timelinePost' => $post->getKey()]);
+            return redirect()->to(ReplyWindow::address(TimelinePost::query()->findOrFail($timelinePost)));
         }
 
         // ShowTimelinePost already gated the block (null → 404 above); record what the page is
@@ -208,34 +208,36 @@ class TimelineController extends Controller
         $this->markLocalNavSubject($post->member);
         // Every relation a reply renders is loaded here: leaving one out costs a query per reply,
         // and an images load that comes back empty still costs it.
-        $post->load([
-            'member.avatar.file', 'replies.member.avatar.file', 'replies.images.file',
-            'replies.mentions', 'replies.tags', 'replies.linkCard.image',
-        ]);
+        $window = $this->replyWindow($request, $post);
         // The thread, not only its root — a reply is a body of its own, read on this page — and
         // placed after the reply-permalink redirect, so a request that never renders queues nothing.
         $linkCards->ensure($post);
         // Two calls rather than one over a combined collection: `prepend` on a loaded relation
         // mutates it in place, which put the root into the page's own reply list.
         $linkCards->ensureAll($post->replies);
-        // The whole thread, as the clearance above was read against it: a row about a reply is spent
-        // by reading the page that reply is on, and this is that page.
+        // The replies drawn here and no others: a row about a reply is spent by reading the page
+        // that reply is on.
         $feedRows->markTargetsRead(
             (int) $viewer->getKey(),
             NotificationTarget::timelinePost((int) $post->getKey()),
-            ...$post->replies->map(fn (TimelinePost $reply): NotificationTarget => NotificationTarget::timelinePost((int) $reply->getKey()))->all(),
+            ...self::targets($window),
         );
 
         return $this->respondWith($request, 'timeline', [
-            SurfaceResolver::CLASSIC => fn () => view('timeline.show', ['post' => $post, ...$rowReactions($viewer, [$post])]),
-            SurfaceResolver::MODERN => function () use ($post, $viewer, $reactions) {
+            SurfaceResolver::CLASSIC => fn () => view('timeline.show', ['post' => $post, 'window' => $window, ...$rowReactions($viewer, [$post])]),
+            SurfaceResolver::MODERN => function () use ($request, $post, $window, $viewer, $reactions) {
                 $chips = $reactions($viewer, TimelinePost::class, [(int) $post->getKey(), ...$post->replies->modelKeys()]);
 
                 return Inertia::render('timeline/show', [
                     'post' => TimelinePostSerializer::entry($post, $viewer, $chips[$post->getKey()] ?? []),
-                    'replies' => array_map(fn (TimelinePost $reply): array => TimelinePostSerializer::entry($reply, $viewer, $chips[$reply->getKey()] ?? []), $post->replies->all()),
-                    'viewerId' => $viewer->getKey(),
+                    // Read both ways from wherever the reader landed; the URL stays where they landed.
+                    'replies' => Inertia::scroll(
+                        fn () => ['data' => array_map(fn (TimelinePost $reply): array => TimelinePostSerializer::entry($reply, $viewer, $chips[$reply->getKey()] ?? []), $window->rows->all())],
+                        metadata: new ScrollMetadata(ReplyWindow::PARAM, $window->earlier, $window->later, $window->at),
+                    ),
+                    'landedOn' => ReplyWindow::requested($request),
                     'canPost' => TimelinePosting::enabled(),
+                    'stickers' => TimelinePosting::enabled() ? WordSticker::offered() : null,
                     'reactionVocabulary' => ReactionVocabulary::offered(),
                     'renderGeneration' => StreamProps::generation(),
                 ]);
@@ -297,7 +299,8 @@ class TimelineController extends Controller
         // the same clearance/block gate, so a reply always attaches to a viewable top-level post.
         $root = $query($viewer, $timelinePost);
         abort_if($root === null, 404);
-        $reply = $action($viewer, $root, $request->validated('body'), $request->toMentions(), $request->pollDraft());
+        $sticker = $request->sticker();
+        $reply = $action($viewer, $root, $sticker instanceof Sticker ? $sticker->name : $request->validated('body'), $request->toMentions(), $request->pollDraft(), $sticker);
 
         // The Classic row's inline form: the answer is the row to put where the form is, so the
         // page never has to guess what the server made of what was typed.
@@ -386,17 +389,45 @@ class TimelineController extends Controller
         return $this->rows($page, $rowReactions, 'timeline.tag.rows', ['tag' => HashtagParser::normalize($tag), 'per_page' => $perPage]);
     }
 
-    public function replies(int $timelinePost, ShowTimelinePost $query, ClassicRowReactions $rowReactions): Response
+    public function replies(Request $request, int $timelinePost, ShowTimelinePost $query, ConsumeNotificationRows $feedRows, ClassicRowReactions $rowReactions): Response
     {
         $post = $query($this->viewer(), $timelinePost);
         // A reply's id addresses no list of its own: ShowTimelinePost would re-center it to the
         // root, and answering with the root's list would leak which thread that id belongs to.
         abort_if($post === null || $post->getKey() !== $timelinePost, 404);
-        $post->load(['replies.member.avatar.file', 'replies.mentions', 'replies.tags', 'replies.linkCard.image']);
+        // A page opened before the script asked for a window would take one for the whole thread;
+        // refused, its control becomes the link to the thread.
+        abort_if($request->query(ReplyWindow::PARAM) === null, 404);
+        $window = $this->replyWindow($request, $post);
+        $feedRows->markTargetsRead((int) $this->viewer()->getKey(), ...self::targets($window));
+        $links = [];
+        foreach (['prev' => $window->earlier, 'next' => $window->later] as $rel => $position) {
+            if ($position !== null) {
+                $links[] = '<'.route('timeline.replies', ['timelinePost' => $post, ReplyWindow::PARAM => $position]).">; rel=\"{$rel}\"";
+            }
+        }
 
-        return response()
-            ->view('timeline._replies', ['replies' => $post->replies, ...$rowReactions($this->viewer(), $post->replies)])
+        $response = response()
+            ->view('timeline._replies', ['replies' => $window->rows, ...$rowReactions($this->viewer(), $window->rows)])
             ->header('Cache-Control', 'private, no-store');
+
+        return $links === [] ? $response : $response->header('Link', implode(', ', $links));
+    }
+
+    /** @return list<NotificationTarget> */
+    private static function targets(ReplyWindow $window): array
+    {
+        return array_values($window->rows->map(fn (TimelinePost $reply): NotificationTarget => NotificationTarget::timelinePost((int) $reply->getKey()))->all());
+    }
+
+    /** The replies this request reads, with all a row draws, as the post's own list. */
+    private function replyWindow(Request $request, TimelinePost $post): ReplyWindow
+    {
+        $window = ReplyWindow::fromRequest($post, $request);
+        $window->rows->load([...RecentReplies::WITH, 'images.file']);
+        $post->setRelation('replies', $window->rows);
+
+        return $window;
     }
 
     public function edit(Request $request, TimelinePost $timelinePost): View|RedirectResponse
@@ -405,7 +436,7 @@ class TimelineController extends Controller
 
         // Modern edits in a dialog over the row, so this address is only its thread's.
         if (SurfaceResolver::resolve($request, 'timeline') === SurfaceResolver::MODERN) {
-            return redirect()->route('timeline.show', ['timelinePost' => $timelinePost->in_reply_to_id ?? $timelinePost->getKey()]);
+            return redirect()->to(ReplyWindow::address($timelinePost));
         }
 
         return $this->classicPage('timeline.edit', ['post' => $timelinePost]);
@@ -426,7 +457,7 @@ class TimelineController extends Controller
         }
 
         return redirect()
-            ->route('timeline.show', ['timelinePost' => $post->in_reply_to_id ?? $post->getKey()])
+            ->to(ReplyWindow::address($post))
             ->with('status', __('Saved.'));
     }
 
@@ -436,7 +467,7 @@ class TimelineController extends Controller
 
         // Modern confirms delete inline (Radix AlertDialog) — send a Modern viewer to the post's thread.
         if (SurfaceResolver::resolve($request, 'timeline') === SurfaceResolver::MODERN) {
-            return redirect()->route('timeline.show', ['timelinePost' => $timelinePost->in_reply_to_id ?? $timelinePost->getKey()]);
+            return redirect()->to(ReplyWindow::address($timelinePost));
         }
 
         return $this->classicPage('timeline.delete', ['post' => $timelinePost]);
@@ -451,7 +482,7 @@ class TimelineController extends Controller
         $authorId = $timelinePost->member_id;
         $action($timelinePost);
 
-        if (! $this->viewer()->is($timelinePost->member)) {
+        if (TimelineAccess::deletesAsAdministrator($this->viewer(), $timelinePost)) {
             app(RecordAdminOperation::class)(
                 AdminOperationType::ContentDeleted,
                 $this->viewer(),
@@ -469,7 +500,7 @@ class TimelineController extends Controller
 
         if ($parentId !== null) {
             return redirect()
-                ->route('timeline.show', ['timelinePost' => $parentId])
+                ->to(ReplyWindow::addressAfterDeleting((int) $parentId, (int) $timelinePost->getKey()))
                 ->with('status', __('Reply deleted.'));
         }
 

@@ -1,10 +1,14 @@
 import { usePage } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 import { FlashMessage } from '@/components/flash-message';
+import { PasswordHelpNotice } from '@/components/password-help-notice';
+import { PasswordUnprepared } from '@/components/password-unprepared';
 import { LayoutHook } from '@/components/layout-hook';
 import { PageHeading } from '@/components/page-heading';
 import { PageTabs } from '@/components/page-tabs';
 import { PlaceBar } from '@/components/place-bar';
+import { TalkNotifyInBar } from '@/components/talk-notify-menu';
+import { ReadOnlyNotice } from '@/components/read-only-notice';
 import { ActionLink } from '@/components/ui/action-link';
 import { hasPlaceBar, headerOf } from '@/lib/member-chrome';
 import type { Chrome, ChromeLabel } from '@/lib/member-chrome';
@@ -17,7 +21,6 @@ import type { PageProps } from '@/types';
 
 const GAP: Record<Chrome['gap'], string> = {
     '4': 'space-y-4',
-    '6': 'space-y-6',
     '8': 'space-y-8',
 };
 
@@ -49,7 +52,7 @@ export function MemberFrame({ chrome, children }: { chrome: Chrome; children: Re
         </ActionLink>
     );
     const heading = chrome.mode !== 'embedded' && chrome.title && (
-        <PageHeading title={label(chrome.title)} className={hub ? 'sr-only' : undefined} action={hub ? undefined : actionLink} />
+        <PageHeading title={label(chrome.title)} className={hub ? 'sr-only' : 'lg:min-h-11'} action={hub ? undefined : actionLink} />
     );
     const tabs = props.auth.user ? chrome.tabs : chrome.tabs?.filter((tab) => tab.openToGuest);
 
@@ -61,7 +64,7 @@ export function MemberFrame({ chrome, children }: { chrome: Chrome; children: Re
                 'outline-none',
                 // 12px below sm only: the frame is the outermost of three paddings on the same line
                 // (frame → card body → field box) and gives up 4px of the usual 16 to the inner two.
-                'mx-auto px-3 py-8 sm:px-4',
+                'mx-auto px-3 py-8 max-lg:pt-4 sm:px-4',
                 hasPlaceBar(header) && 'lg:pt-(--modern-top-offset)',
                 chrome.width === 'narrow' ? 'max-w-md' : STANDARD_COLUMN,
                 GAP[chrome.gap],
@@ -87,6 +90,11 @@ export function MemberFrame({ chrome, children }: { chrome: Chrome; children: Re
                             {findLink}
                             {actionLink}
                         </div>
+                    ) : chrome.roomNotify && props.auth.user ? (
+                        <div className="flex items-center gap-2">
+                            <TalkNotifyInBar look="desk" />
+                            {findLink}
+                        </div>
                     ) : (
                         (hub && actionLink) || findLink
                     )
@@ -109,6 +117,9 @@ export function MemberFrame({ chrome, children }: { chrome: Chrome; children: Re
                     })}
                 />
             )}
+            <ReadOnlyNotice />
+            <PasswordHelpNotice />
+            <PasswordUnprepared />
             {props.flash.status && <FlashMessage>{props.flash.status}</FlashMessage>}
             {props.flash.error && <FlashMessage variant="error">{props.flash.error}</FlashMessage>}
             {/* Keyed on the URL because the frame itself persists across visits. */}

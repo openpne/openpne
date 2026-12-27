@@ -8,6 +8,9 @@
             @csrf
             <input type="hidden" name="id" value="{{ $group->getKey() }}">
             <div class="block">{{ __('Leave :name?', ['name' => $group->name]) }}</div>
+            @if ($leavingAiAccounts !== [])
+                <div class="block">{{ __('Your AI accounts leave with you: :names', ['names' => implode(__(', '), $leavingAiAccounts)]) }}</div>
+            @endif
             {{-- quitSuccess.php's firstRow: the form kind's table carries no fields here, only the
                  preview of what is being left. --}}
             <table>

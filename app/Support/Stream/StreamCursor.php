@@ -2,6 +2,7 @@
 
 namespace App\Support\Stream;
 
+use App\Database\StoredTime;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Model;
@@ -25,7 +26,7 @@ final readonly class StreamCursor
             throw new LogicException(sprintf('%s #%s has no %s to take a cursor from.', $row::class, $row->getKey(), $column));
         }
 
-        return new self($at instanceof DateTimeInterface ? CarbonImmutable::instance($at) : CarbonImmutable::parse($at), $row->getKey());
+        return new self($at instanceof DateTimeInterface ? CarbonImmutable::instance($at) : StoredTime::parse((string) $at), $row->getKey());
     }
 
     /** Sorts before every row, so everything a query reads after it is newer. */
@@ -51,8 +52,7 @@ final readonly class StreamCursor
         }
 
         try {
-            // Normalized to the site timezone: the query binds a DateTime by its own offset, so a
-            // cursor carrying a different one would slice at the wrong wall-clock instant.
+            // On the site's clock as the times of rows are, so the same position is written one way.
             $parsed = CarbonImmutable::createFromFormat(DateTimeInterface::ATOM, $at)->setTimezone(date_default_timezone_get());
         } catch (Throwable) {
             return null;

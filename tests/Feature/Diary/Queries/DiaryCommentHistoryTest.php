@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Diary\Queries;
 
+use App\Database\StoredTime;
 use App\Features\Diary\Queries\DiaryCommentHistory;
 use App\Models\Diary;
 use App\Models\DiaryComment;
@@ -69,8 +70,8 @@ class DiaryCommentHistoryTest extends TestCase
         $result = (new DiaryCommentHistory)($viewer);
 
         $this->assertSame([$a->getKey(), $b->getKey()], $result->pluck('id')->all());
-        $this->assertSame('2026-03-01 10:00:00', $result->firstWhere('id', $a->getKey())->last_comment_time);
-        $this->assertSame('2026-01-02 10:00:00', $result->firstWhere('id', $b->getKey())->last_comment_time);
+        $this->assertSame('2026-03-01 10:00:00', StoredTime::parse($result->firstWhere('id', $a->getKey())->last_comment_time)->toDateTimeString());
+        $this->assertSame('2026-01-02 10:00:00', StoredTime::parse($result->firstWhere('id', $b->getKey())->last_comment_time)->toDateTimeString());
     }
 
     public function test_a_withdrawn_authors_null_comment_still_counts_as_non_owner(): void
@@ -92,7 +93,7 @@ class DiaryCommentHistoryTest extends TestCase
         $result = (new DiaryCommentHistory)($viewer);
 
         $this->assertSame([$a->getKey(), $b->getKey()], $result->pluck('id')->all());
-        $this->assertSame('2026-03-01 10:00:00', $result->firstWhere('id', $a->getKey())->last_comment_time);
+        $this->assertSame('2026-03-01 10:00:00', StoredTime::parse($result->firstWhere('id', $a->getKey())->last_comment_time)->toDateTimeString());
     }
 
     public function test_visibility_gate(): void

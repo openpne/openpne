@@ -10,17 +10,23 @@ use App\Http\Middleware\RefuseLongMcpBody;
 use App\Http\Middleware\ThrottleMcpByIp;
 use App\Mcp\Servers\OpenPneServer;
 use App\Models\Member;
+use App\Models\Vendor\PersonalAccessToken;
 use App\Support\Feature;
 use Illuminate\Auth\Middleware\Authenticate;
 use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Routing\Router;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Testing\TestResponse;
+use Laravel\Mcp\Response;
 use Laravel\Mcp\Server\Middleware\ValidateMcpHeaders;
 use Laravel\Mcp\Server\Middleware\ValidateOrigin;
+use Laravel\Mcp\Server\Tool;
+use Laravel\Mcp\Server\Tools\ToolSearch;
 use Laravel\Sanctum\Http\Middleware\CheckForAnyAbility;
 use ReflectionProperty;
+use RuntimeException;
 use Tests\Concerns\CapturesSecurityLog;
 
 /**
@@ -65,10 +71,14 @@ class McpEndpointTest extends McpTestCase
     public function test_the_tool_list_is_one_page(): void
     {
         $registered = (new ReflectionProperty(OpenPneServer::class, 'tools'))->getDefaultValue();
+        // No account has every tool: this one lacks those only a person answers for.
+        $ai = Member::factory()->aiAccount()->create();
+        $ai->forceFill(['proposes_since' => now(), 'proposes_settings_since' => now()])->save();
+        $offered = array_filter($registered, static fn (string $tool): bool => ! app($tool)->onlyAsThePerson());
 
-        $this->rpc($this->token(Member::factory()->create()), 'tools/list')
+        $this->rpc($this->token($ai), 'tools/list')
             ->assertOk()
-            ->assertJsonCount(count($registered), 'result.tools')
+            ->assertJsonCount(count($offered), 'result.tools')
             ->assertJsonMissingPath('result.nextCursor');
     }
 
@@ -255,6 +265,67 @@ class McpEndpointTest extends McpTestCase
         $this->postJson('/mcp', $this->envelope('tools/list'))->assertStatus(429);
     }
 
+    public function test_members_who_share_an_address_do_not_spend_each_others_requests(): void
+    {
+        config(['openpne.throttle.mcp_ip' => 2, 'openpne.throttle.mcp' => 3]);
+        [$first, $second] = [$this->token(Member::factory()->create()), $this->token(Member::factory()->create())];
+
+        for ($i = 0; $i < 3; $i++) {
+            $this->rpcAnew($first, 'tools/list')->assertOk();
+            $this->rpcAnew($second, 'tools/list')->assertOk();
+        }
+        // Refused by its own limit, which is no refusal for the token.
+        $this->rpcAnew($first, 'tools/list')->assertStatus(429);
+        $this->rpcAnew($first, 'tools/list')->assertStatus(429);
+        $this->rpcAnew($this->token(Member::factory()->create()), 'tools/list')->assertOk();
+    }
+
+    public function test_an_address_that_spent_its_refusals_is_refused_before_the_token_is_read(): void
+    {
+        config(['openpne.throttle.mcp_ip' => 2]);
+        $token = $this->token(Member::factory()->create());
+
+        $this->rpcAnew('1|wrong', 'tools/list')->assertUnauthorized();
+        $this->rpcAnew($token, 'tools/list')->assertOk();
+        $this->rpcAnew('1|wrong', 'tools/list')->assertUnauthorized();
+        $this->rpcAnew('1|wrong', 'tools/list')->assertStatus(429)->assertHeader('Retry-After');
+        $this->rpcAnew($token, 'tools/list')->assertStatus(429);
+
+        $this->travel(61)->seconds();
+        $this->rpcAnew($token, 'tools/list')->assertOk();
+    }
+
+    public function test_a_fault_of_the_site_counts_as_no_refusal(): void
+    {
+        config(['openpne.throttle.mcp_ip' => 1]);
+        $token = $this->token(Member::factory()->create());
+        $fail = true;
+        PersonalAccessToken::retrieved(function () use (&$fail): void {
+            throw_if($fail, new RuntimeException('The database is away.'));
+        });
+
+        $this->rpcAnew($token, 'tools/list')->assertInternalServerError();
+        $fail = false;
+        $this->rpcAnew($token, 'tools/list')->assertOk();
+    }
+
+    public function test_a_token_that_may_not_read_counts_as_refused(): void
+    {
+        config(['openpne.throttle.mcp_ip' => 1]);
+        $token = Member::factory()->create()->createToken('no read', ['other'])->plainTextToken;
+
+        $this->rpcAnew($token, 'tools/list')->assertForbidden();
+        $this->rpcAnew($token, 'tools/list')->assertStatus(429);
+    }
+
+    /** A guard keeps the member of the request before, which only a test makes in one process. */
+    private function rpcAnew(string $token, string $method): TestResponse
+    {
+        Auth::forgetGuards();
+
+        return $this->rpc($token, $method);
+    }
+
     public function test_the_per_token_cap_applies_once_a_credential_is_accepted(): void
     {
         $this->captureSecurityLog();
@@ -263,7 +334,9 @@ class McpEndpointTest extends McpTestCase
         $token = $this->token($member);
 
         $this->rpc($token, 'tools/list')->assertOk();
-        $this->rpc($token, 'tools/list')->assertStatus(429);
+        $refused = $this->rpc($token, 'tools/list')->assertStatus(429)->assertHeader('Retry-After');
+        $this->assertStringContainsString("Wait {$refused->headers->get('Retry-After')} seconds", (string) $refused->json('message'));
+        $this->assertStringContainsString('1 are taken in a minute', (string) $refused->json('message'));
         // The bearer's member, though no member session guard resolved it.
         $this->assertEquals($member->getKey(), $this->assertOneSecurityEvent('throttle.hit')['member_id']);
     }
@@ -302,5 +375,28 @@ class McpEndpointTest extends McpTestCase
         }
 
         $this->assertSame(3, $seen, 'Mcp::web should register a GET, a DELETE and a POST');
+    }
+
+    public function test_a_tool_a_site_adds_made_already_or_in_a_group_is_called_beside_the_others(): void
+    {
+        $tool = fn (string $name): Tool => new class($name) extends Tool
+        {
+            public function __construct(protected string $name) {}
+
+            public function handle(): Response
+            {
+                return Response::text("this is {$this->name}");
+            }
+        };
+        $this->app->resolving(OpenPneServer::class, function (OpenPneServer $server) use ($tool): void {
+            (function () use ($tool): void {
+                $this->tools = [...$this->tools, $tool('site-made'), ToolSearch::class => [$tool('site-grouped')]];
+            })->call($server);
+        });
+        $token = $this->token(Member::factory()->create());
+
+        $this->rpc($token, 'tools/call', ['name' => 'site-made', 'arguments' => []])->assertOk()->assertJsonPath('result.content.0.text', 'this is site-made');
+        $this->rpc($token, 'tools/call', ['name' => 'list-talk-rooms', 'arguments' => []])->assertOk()->assertJsonPath('result.isError', false);
+        $this->rpc($token, 'tools/call', ['name' => 'search_tools', 'arguments' => ['query' => 'grouped']])->assertOk()->assertSee('site-grouped');
     }
 }

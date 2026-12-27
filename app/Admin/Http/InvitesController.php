@@ -17,6 +17,7 @@ use App\Models\InviteLink;
 use App\Models\Member;
 use App\Rules\NewEmailAddress;
 use App\Support\SameOriginReferer;
+use App\Support\SiteMail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
@@ -26,6 +27,9 @@ use Inertia\Response;
 
 final class InvitesController extends Controller
 {
+    /** How many addresses a message names; the rest are counted. */
+    private const int NAMED = 5;
+
     public function __construct(private readonly RecordAdminOperation $record) {}
 
     public function index(Request $request): Response
@@ -38,31 +42,36 @@ final class InvitesController extends Controller
     public function send(Request $request, IssueRegistrationToken $issue): RedirectResponse
     {
         $this->authorizeScreen();
+        abort_unless(SiteMail::enabled(), 404);
         $input = $request->validate(['emails' => ['required', 'string']], attributes: ['emails' => __('Email addresses')]);
 
         [$valid, $invalid] = self::partitionAddresses($input['emails']);
         $sent = 0;
-        $skipped = 0;
-        $unseated = 0;
+        $members = [];
+        $unseated = [];
         foreach ($valid as $email) {
             match ($issue($email, RegistrationTokenSource::AdminInvite)) {
                 IssueResult::Issued => $sent++,
-                IssueResult::AlreadyMember => $skipped++,
-                IssueResult::CapacityFull => $unseated++,
+                IssueResult::AlreadyMember => $members[] = $email,
+                IssueResult::CapacityFull => $unseated[] = $email,
             };
         }
         if ($sent > 0) {
             ($this->record)(AdminOperationType::InvitationsSent, $this->actor($request), details: ['count' => $sent]);
         }
 
-        $message = __(':sent sent, :skipped already registered, :invalid invalid.', ['sent' => $sent, 'skipped' => $skipped, 'invalid' => $invalid]);
-        if ($unseated > 0) {
-            $message .= ' '.($unseated === 1
-                ? __('1 not sent: the site reached the member capacity.')
-                : __(':count not sent: the site reached the member capacity.', ['count' => $unseated]));
-        }
+        $unsent = [...$invalid, ...$unseated];
+        $lines = [
+            $sent > 0 ? __('Invitations sent: :count', ['count' => $sent]) : __('No invitation was sent.'),
+            $members === [] ? null : __('Already members, so not sent: :emails', ['emails' => self::named($members)]),
+            $invalid === [] ? null : __('Not an email address, so not sent: :lines', ['lines' => self::named($invalid)]),
+            $unseated === [] ? null : __('Not sent, as the site reached the member capacity: :emails', ['emails' => self::named($unseated)]),
+            $unsent === [] ? null : __('What can be put right is left in the box.'),
+        ];
 
-        return redirect(InviteMembers::getUrl(), 303)->with($sent > 0 && $unseated === 0 ? 'status' : 'error', $message);
+        return redirect(InviteMembers::getUrl(), 303)
+            ->with($sent > 0 && $unsent === [] ? 'status' : 'error', implode("\n", array_filter($lines)))
+            ->with(InviteMembers::UNSENT, $unsent);
     }
 
     /** By the ids chosen: a link that left the list meanwhile counts as not revoked. */
@@ -107,27 +116,64 @@ final class InvitesController extends Controller
     }
 
     /**
-     * The unique lowercased valid addresses, and how many other lines there are.
+     * The unique lowercased valid addresses, and the other lines.
      *
-     * @return array{list<string>, int}
+     * @return array{list<string>, list<string>}
      */
     private static function partitionAddresses(string $input): array
     {
         $valid = [];
         $invalid = [];
         foreach (preg_split('/\r\n|\r|\n/', $input) ?: [] as $line) {
-            $line = Str::trim($line);
-            if ($line === '') {
-                continue;
-            }
-            if (Validator::make(['email' => $line], ['email' => NewEmailAddress::rules()])->fails()) {
-                $invalid[$line] = true;
-            } else {
-                $valid[Str::lower($line)] = true;
+            foreach (self::isNewAddress(Str::trim($line)) ? [$line] : self::pieces($line) as $piece) {
+                $piece = Str::trim($piece);
+                $address = self::namedAddress($piece) ?? $piece;
+                if ($piece === '') {
+                    continue;
+                }
+                if (self::isNewAddress($address)) {
+                    $valid[Str::lower($address)] = true;
+                } else {
+                    $invalid[$piece] = true;
+                }
             }
         }
 
-        return [array_map(strval(...), array_keys($valid)), count($invalid)];
+        return [array_map(strval(...), array_keys($valid)), array_map(strval(...), array_keys($invalid))];
+    }
+
+    private static function isNewAddress(string $address): bool
+    {
+        return ! Validator::make(['email' => $address], ['email' => ['required', ...NewEmailAddress::rules()]])->fails();
+    }
+
+    /**
+     * The address of an entry as a mail program copies it: Hanako <hanako@example.com>. Null when what stands before
+     * it may be more than a name, such as another entry with no comma between, which must not be lost.
+     */
+    private static function namedAddress(string $piece): ?string
+    {
+        if (preg_match('/^("[^"]*"\s*|[^"<>]*)<([^<>]+)>$/u', $piece, $entry) !== 1) {
+            return null;
+        }
+        [, $name, $address] = array_map(fn (string $part): string => Str::trim($part, " \t\"'"), $entry);
+
+        return str_contains($name, '@') && Str::lower($name) !== Str::lower($address) ? null : $address;
+    }
+
+    /** @return list<string> a line at its commas and semicolons, except those within a quoted name */
+    private static function pieces(string $line): array
+    {
+        return preg_split('/[,;、，；](?=(?:[^"]*"[^"]*")*[^"]*$)/u', $line) ?: [$line];
+    }
+
+    /** @param  non-empty-list<string>  $lines */
+    private static function named(array $lines): string
+    {
+        $named = implode(', ', array_map(static fn (string $line): string => Str::limit($line, 60, '…'), array_slice($lines, 0, self::NAMED)));
+        $more = count($lines) - self::NAMED;
+
+        return $more > 0 ? __(':names and :count more', ['names' => $named, 'count' => $more]) : $named;
     }
 
     private function toList(Request $request): RedirectResponse

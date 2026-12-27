@@ -105,6 +105,23 @@ characters) and as much of the error messages, leaving out a value that does not
 error bag whose name is over 100 bytes. A signed-in member's input is kept whole, since a long diary
 entry has to come back.
 
+## What is flashed for the next page
+
+The framework drops what was flashed (the errors of a refused form and its input, a status such as "Saved") at the end
+of the first request after the one that flashed it, whichever that is. A page also asks for things in the background:
+the count of unread items, a picture, the text of a preview. One of those between a form's answer and the page it
+leads to would take the errors, and the page would then show a refused save as one that went through.
+[`StartSession`](../../app/Http/Middleware/StartSession.php) therefore keeps the flash past a request that asks for
+JSON, that says it is an XHR without being an Inertia visit, or that is for a picture, a script or a frame. A fetch of
+HTML that says neither still uses it up, as it cannot be told from a page where the browser sends no Fetch Metadata.
+Over plain HTTP, where none is sent, so do a script and a frame; a picture is known there by its `Accept`.
+
+That covers a request that read the session after the flash was stored. One that read it before is harmless only while it
+changes nothing ("A request that changed nothing does not store the session", above), so a request in the background should
+leave the session's values as they are. On another driver, and with `SESSION_ENCRYPT`, every request stores the session: there such
+a request stores what it finds at its end and not what it read at its start, or a flash that the page has used up
+meanwhile would come back.
+
 ## A 404 for a new visitor
 
 A scanner asks for one missing URL after another and keeps no cookie, so each request would insert a
@@ -234,7 +251,11 @@ session's URL only for a page the visitor is on. Its check of the response is wh
 without Fetch Metadata from recording an image, a stylesheet, the manifest or a JSON poll. What it
 cannot tell apart is an HTML fragment (the Classic timeline's rows and replies): those are 2xx
 `text/html`, and stay out only because their scripts send `X-Requested-With`; a fragment endpoint
-fetched without it would be recorded for such a client.
+fetched without it would be recorded for such a client. A page the Modern menu fetches on a press is not
+recorded, since the visit may never follow, and when it does it sends nothing: the session then holds an older
+page. The `Referer` is what names the right one, so
+[`referrer-policy.ts`](../../resources/js/lib/referrer-policy.ts) lifts the login screen's `no-referrer`, which a
+client-side visit would otherwise carry into every page until a full load.
 
 It is swapped in by container binding (`AppServiceProvider`), not by replacing the class in the `web`
 group, so the middleware priority list still finds the session middleware under the framework's name.

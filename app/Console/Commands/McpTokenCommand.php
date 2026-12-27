@@ -24,6 +24,8 @@ class McpTokenCommand extends Command
         {email? : The member email address}
         {--id= : The member id, for an account that has no email address}
         {--read-only : Issue a token that may read but not write}
+        {--without-messages : Issue a token that does not reach the direct messages}
+        {--settings-only : Issue a token for an AI account that reaches the settings of the site and nothing a member wrote}
         {--revoke : Delete the member MCP tokens instead of issuing one}';
 
     protected $description = 'Issue or revoke a member MCP access token';
@@ -43,8 +45,22 @@ class McpTokenCommand extends Command
     {
         $member = $selector->member();
 
+        if ($member->isAiAccount() && $this->option('without-messages')) {
+            $this->error('An AI account always reaches its own direct messages.');
+
+            return self::FAILURE;
+        }
+
+        if ($this->option('settings-only') && (! $member->isAiAccount() || $this->option('read-only'))) {
+            $this->error($member->isAiAccount()
+                ? 'A token for the settings alone changes nothing by itself: leave out --read-only.'
+                : 'Only an AI account can propose changes of the settings: name one by --id.');
+
+            return self::FAILURE;
+        }
+
         try {
-            $token = $issue($selector, (bool) $this->option('read-only'));
+            $token = $issue($selector, (bool) $this->option('read-only'), messages: ! $this->option('without-messages'), settingsOnly: (bool) $this->option('settings-only'));
         } catch (AiAccountActionException $e) {
             $this->error($this->failureMessage($member, $e->reason));
 
@@ -53,13 +69,13 @@ class McpTokenCommand extends Command
 
         // Logged and printed only after the Action's transaction committed, so a rolled-back issue
         // is never reported as one.
+        app(RecordAdminOperation::class)(AdminOperationType::TokenIssued, null, (int) $member->getKey());
         SecurityLog::event('token.issued', [
             'member_id' => (int) $member->getKey(),
             'name' => McpAbilities::TOKEN_NAME,
             'abilities' => implode(' ', $token->accessToken->abilities),
             'via' => 'cli',
         ]);
-        app(RecordAdminOperation::class)(AdminOperationType::TokenIssued, null, (int) $member->getKey());
 
         // The only moment the credential is legible: the row keeps a SHA-256 of it and no log carries it.
         $this->info("Token issued for member [{$this->label($member)}]. Copy it now — it is not shown again.");
@@ -79,15 +95,15 @@ class McpTokenCommand extends Command
             return self::FAILURE;
         }
 
+        if ($deleted > 0) {
+            app(RecordAdminOperation::class)(AdminOperationType::TokenRevoked, null, (int) $member->getKey());
+        }
         SecurityLog::event('token.revoked', [
             'member_id' => (int) $member->getKey(),
             'name' => McpAbilities::TOKEN_NAME,
             'count' => $deleted,
             'via' => 'cli',
         ]);
-        if ($deleted > 0) {
-            app(RecordAdminOperation::class)(AdminOperationType::TokenRevoked, null, (int) $member->getKey());
-        }
 
         $this->info("Revoked {$deleted} MCP token(s) for member [{$this->label($member)}].");
 

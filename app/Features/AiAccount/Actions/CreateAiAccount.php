@@ -13,6 +13,7 @@ use App\Support\SecurityLog;
 use Closure;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 
 /**
  * Every precondition is re-read under an X lock on the owner row, never from the caller's snapshot
@@ -24,7 +25,7 @@ class CreateAiAccount
 
     public function __invoke(Member $owner, string $name): Member
     {
-        $name = trim($name);
+        $name = Str::trim($name);
 
         // Held to the same rule an ordinary member's name is, here and not only in the form, so no
         // caller can persist a nameless or over-long member.

@@ -3,6 +3,8 @@
 namespace App\Http\Requests\GroupEvent;
 
 use App\Features\GroupEvent\Data\GroupEventFormData;
+use App\Features\GroupEvent\Data\SlotData;
+use App\Features\GroupEvent\EventSlots;
 use App\Features\GroupEvent\GroupEventAccess;
 use App\Features\Polls\PollDraft;
 use App\Files\CopiedUpload;
@@ -85,7 +87,10 @@ class StoreEventRequest extends FormRequest
             // Date-only (no time): OpenPNE 3's form is a date widget, and isClosed/isExpired add a
             // whole day, so a time component would shift the join window.
             'application_deadline' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:today'],
-            'capacity' => ['nullable', 'integer', 'min:0'],
+            // The column's own ceiling.
+            'capacity' => ['nullable', 'integer', 'min:0', 'max:2147483647'],
+            'accepts_waiting' => ['sometimes', 'nullable', 'boolean'],
+            ...EventSlots::rules(),
             // op3 is never author-able: it exists only on bodies migrated from OpenPNE 3, and on what is
             // made from one. The form names it, so the body keeps it when that event has gone since.
             'format' => ['sometimes', Rule::in([
@@ -114,7 +119,7 @@ class StoreEventRequest extends FormRequest
         $validator->after(function (Validator $validator): void {
             $openDate = $this->input('open_date');
             $deadline = $this->input('application_deadline');
-            if ($openDate && $deadline && strtotime((string) $deadline) > strtotime((string) $openDate)) {
+            if ($openDate && $deadline && ! $validator->errors()->hasAny(['open_date', 'application_deadline']) && strtotime($deadline) > strtotime($openDate)) {
                 $validator->errors()->add('application_deadline', __('The application deadline must be on or before the open date.'));
             }
             if ($this->copiedImages()->count() + count((array) $this->file('images', [])) > PostImages::MAX_IMAGES) {
@@ -142,6 +147,8 @@ class StoreEventRequest extends FormRequest
             capacity: isset($v['capacity']) ? (int) $v['capacity'] : null,
             format: isset($v['format']) ? BodyFormat::from($v['format']) : null,
             open_time: array_key_exists('open_time', $v) ? (string) $v['open_time'] : null,
+            slots: array_key_exists('slots', $v) ? SlotData::listOf($v['slots'] ?? []) : null,
+            accepts_waiting: isset($v['accepts_waiting']) ? (bool) $v['accepts_waiting'] : null,
         );
     }
 
@@ -209,6 +216,8 @@ class StoreEventRequest extends FormRequest
             'area' => __('Area'),
             'application_deadline' => __('Application deadline'),
             'capacity' => __('Capacity'),
+            'accepts_waiting' => __('Waiting list'),
+            ...EventSlots::attributes(),
             ...PostImageRules::attributes(),
             ...PollRules::attributes(),
         ];

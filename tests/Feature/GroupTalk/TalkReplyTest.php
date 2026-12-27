@@ -151,7 +151,7 @@ class TalkReplyTest extends TalkTestCase
         // SQLite table rebuild kept the rest of the definition.
         $this->assertContains(['group_id'], $keys->all());
         $this->assertContains(['member_id'], $keys->all());
-        $this->assertContains(['group_id', 'created_at', 'id'], $indexes->all());
+        $this->assertContains(['group_id', 'created_at', 'id', 'member_id'], $indexes->all());
     }
 
     public function test_a_reference_into_another_group_reads_as_deleted(): void

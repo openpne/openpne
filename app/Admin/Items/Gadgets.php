@@ -16,7 +16,6 @@ use App\Support\OperatorContent;
 use App\Support\OperatorContentConversion;
 use App\Support\OperatorLink;
 use App\Support\SurfaceResolver;
-use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
@@ -39,8 +38,6 @@ final class Gadgets extends ItemsScreen
     protected const bool UNPLACED_LAST = true;
 
     protected static int $navigationSort = 2;
-
-    protected static Heroicon $navigationIcon = Heroicon::OutlinedSquares2x2;
 
     public static function getNavigationLabel(): string
     {

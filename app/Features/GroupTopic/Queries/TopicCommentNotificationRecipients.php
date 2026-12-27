@@ -2,13 +2,10 @@
 
 namespace App\Features\GroupTopic\Queries;
 
-use App\Features\Block\BlockLookup;
-use App\Features\GroupTopic\GroupTopicAccess;
+use App\Features\Group\GroupBoardNotificationEligibility;
 use App\Models\GroupTopic;
 use App\Models\GroupTopicComment;
 use App\Models\Member;
-use App\Notifications\CoCommenters;
-use App\Notifications\CommentReason;
 
 /**
  * One entry per recipient, Reply winning when both apply. GroupTopicAccess checks membership only,
@@ -17,37 +14,24 @@ use App\Notifications\CommentReason;
  */
 class TopicCommentNotificationRecipients
 {
-    /** @return list<array{0: Member, 1: CommentReason}> */
-    public function __invoke(GroupTopic $topic, Member $commenter): array
+    /** Who hears of it as a reply: the one whose topic it is. */
+    public function author(GroupTopic $topic, Member $commenter): ?Member
     {
-        $coCommenterIds = GroupTopicComment::query()
+        $author = $topic->member;
+
+        return $author !== null && ! $author->is($commenter) && GroupBoardNotificationEligibility::canReceive($author, $topic, $commenter) ? $author : null;
+    }
+
+    /** @return list<int> who hears of it as related, before anybody's block, ban or access is looked at */
+    public function coCommenterIds(GroupTopic $topic, Member $commenter): array
+    {
+        return GroupTopicComment::query()
             ->where('group_topic_id', $topic->getKey())
             ->whereNotNull('member_id')
             ->where('member_id', '!=', $commenter->getKey())
             ->when($topic->member_id !== null, fn ($query) => $query->where('member_id', '!=', $topic->member_id))
             ->distinct()
-            ->pluck('member_id');
-
-        $recipients = [];
-
-        $author = $topic->member;
-        if ($author !== null && ! $author->is($commenter) && $this->canReceive($author, $topic, $commenter)) {
-            $recipients[] = [$author, CommentReason::Reply];
-        }
-
-        foreach (CoCommenters::reachedBy($coCommenterIds, $commenter) as $member) {
-            if (GroupTopicAccess::canViewTopic($topic, $member)) {
-                $recipients[] = [$member, CommentReason::Related];
-            }
-        }
-
-        return $recipients;
-    }
-
-    private function canReceive(Member $recipient, GroupTopic $topic, Member $commenter): bool
-    {
-        return ! $recipient->is_login_rejected
-            && GroupTopicAccess::canViewTopic($topic, $recipient)
-            && ! BlockLookup::hasAnyBlockBetween($recipient, $commenter);
+            ->pluck('member_id')
+            ->map(intval(...))->all();
     }
 }

@@ -21,7 +21,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('list-diary-comments')]
 #[Title('List new diary comments')]
-#[Description('Comments on the diary entries open to the whole membership, across every author and old entries included, oldest first. Hand lastDiaryCommentId back as after_diary_comment_id to get the comments added since, and call again at once while hasMore is true; without it you get the latest ones, as a place to start, except those of the last '.SettledFeed::SETTLE_SECONDS.' seconds, which the next call sends. '.SettledFeed::WAIT.' A walk never goes back below its position, so a comment there that becomes readable to you only later (an entry opened up afterwards) is not sent. As in list-diaries, entries for friends only or private are not included, not even your own.')]
+#[Description('The latest comments on the diaries open to all members, oldest first. To follow what is written from now on, hand lastDiaryCommentId back as after_diary_comment_id, again at once while hasMore is true. '.SettledFeed::WAIT)]
 #[IsReadOnly]
 class ListDiaryCommentsTool extends DiaryTool
 {
@@ -57,7 +57,7 @@ class ListDiaryCommentsTool extends DiaryTool
     {
         return [
             'after_diary_comment_id' => $schema->integer()->min(0)
-                ->description('The lastDiaryCommentId of your previous call; omit on the first. A comment id from read-diary is not a position here.'),
+                ->description('The lastDiaryCommentId of your previous call, not a comment id from read-diary; omit on the first.'),
         ];
     }
 

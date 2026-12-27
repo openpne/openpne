@@ -30,7 +30,7 @@ final class GroupTopicCommentThread
         $lastPage = max(1, (int) ceil($total / self::SIZE));
         $page = max(1, min((int) ($page ?: 1), $lastPage));
 
-        $comments = $topic->comments()->with(['member.avatar.file', 'images.file', 'linkCard.image'])
+        $comments = $topic->comments()->with(['member.avatar.file', 'images.file', 'linkCard.image', 'pictureSticker.file'])
             ->orderBy('id', $ascending ? 'asc' : 'desc')
             ->forPage($page, self::SIZE)
             ->get();
@@ -41,6 +41,24 @@ final class GroupTopicCommentThread
         $comments->each->setRelation('topic', $topic);
 
         return new self($topic, $comments, $total, $ascending, $page, $lastPage);
+    }
+
+    /**
+     * The page, in the order a thread opens with, that a comment is on; none for the first.
+     *
+     * @return array{page?: int}
+     */
+    public static function pageOf(GroupTopicComment $comment): array
+    {
+        $newer = GroupTopicComment::where('group_topic_id', $comment->group_topic_id)->where('id', '>', $comment->getKey())->count();
+
+        return $newer < self::SIZE ? [] : ['page' => intdiv($newer, self::SIZE) + 1];
+    }
+
+    /** Where a comment is read, at the comment itself. */
+    public static function addressOf(GroupTopicComment $comment): string
+    {
+        return route('group.topics.show', ['topic' => $comment->group_topic_id, ...self::pageOf($comment)], absolute: false)."#comment-{$comment->getKey()}";
     }
 
     public function hasPages(): bool

@@ -1,4 +1,6 @@
 import { AiChip } from '@/components/ai-chip';
+import { speakerName } from '@/components/speaker-name';
+import { cn } from '@/lib/utils';
 import { Avatar } from '@/components/avatar';
 import { Timestamp } from '@/components/timestamp';
 import { useT } from '@/lib/i18n';
@@ -35,7 +37,7 @@ export function PostByline({ author, href, at, edited = false, menu }: Props) {
             <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
                     {author && target ? (
-                        <Link href={target} className="min-w-0 truncate text-link hover:underline">
+                        <Link href={target} className={cn(speakerName, 'min-w-0 truncate hover:underline')}>
                             {author.name}
                         </Link>
                     ) : (

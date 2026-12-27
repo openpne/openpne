@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models\Concerns;
 
+use App\LinkCard\AttachedCard;
 use App\Models\LinkCard;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -44,6 +45,29 @@ trait HasLinkCard
     public function hidesLinkCard(): bool
     {
         return $this->link_card_id !== null && (int) $this->hidden_link_card_id === (int) $this->link_card_id;
+    }
+
+    /**
+     * Every card this body holds, by its URL: that of its first link and, in a long body, those of its lines. A line's
+     * card stays through an edit, so until the job has read the new body one of these may be of a line that is gone.
+     *
+     * @return array<string, AttachedCard>
+     */
+    public function attachedCards(): array
+    {
+        $cards = [];
+        if ($this instanceof CarriesLinkCards) {
+            foreach ($this->loadMissing('linkCards')->getRelation('linkCards') as $card) {
+                $cards[$card->url] = new AttachedCard($card, (bool) $card->pivot->is_hidden);
+            }
+        }
+
+        $first = $this->link_card_id === null ? null : $this->loadMissing('linkCard')->getRelation('linkCard');
+        if ($first instanceof LinkCard) {
+            $cards[$first->url] = new AttachedCard($first, $this->hidesLinkCard());
+        }
+
+        return $cards;
     }
 
     public function hasSyncedLinkCard(): bool

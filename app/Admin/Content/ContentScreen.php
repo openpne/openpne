@@ -6,7 +6,7 @@ namespace App\Admin\Content;
 
 use App\Admin\Screen;
 use App\Admin\Settings\Screens\DiarySettings;
-use Filament\Support\Icons\Heroicon;
+use App\Support\Feature;
 use Illuminate\Http\Request;
 
 /** What members wrote, for moderation: also what an administrator cannot open on the member pages, such as a private diary. */
@@ -16,8 +16,6 @@ final class ContentScreen extends Screen
     public const string TAB = 'kind';
 
     protected static int $navigationSort = 2;
-
-    protected static Heroicon $navigationIcon = Heroicon::OutlinedChatBubbleBottomCenterText;
 
     public static function slug(): string
     {
@@ -40,6 +38,11 @@ final class ContentScreen extends Screen
         return self::getUrl().'?'.http_build_query([self::TAB => $kind->value, ...$query]);
     }
 
+    public function note(): ?string
+    {
+        return Feature::GroupTalk->enabled() ? __('What is said in talk is deleted by the administrators of the %community%.') : null;
+    }
+
     public function links(): array
     {
         return [DiarySettings::class];
@@ -51,12 +54,16 @@ final class ContentScreen extends Screen
         $kind = $request->query(self::TAB);
         $kind = (is_string($kind) ? ContentKind::tryFrom($kind) : null) ?? ContentKind::Diaries;
         $list = new ContentList($kind);
+        // What one member wrote is looked through tab by tab.
+        $member = $request->query(ContentList::MEMBER_FILTER);
+        $kept = is_string($member) && $member !== '' ? [ContentList::MEMBER_FILTER => $member] : [];
 
         return [
             ...$this->head(),
             'kind' => $kind->value,
+            'kindLabel' => $kind->label(),
             'tabs' => array_values(array_map(
-                static fn (ContentKind $tab): array => ['label' => $tab->label(), 'href' => self::urlFor($tab), 'active' => $tab === $kind],
+                static fn (ContentKind $tab): array => ['label' => $tab->label().($kept === [] ? '' : ' ('.(new ContentList($tab))->countBy($member).')'), 'href' => self::urlFor($tab, $kept), 'active' => $tab === $kind],
                 // Participants are reached from their event.
                 array_filter(ContentKind::cases(), static fn (ContentKind $tab): bool => $tab !== ContentKind::Participants || $tab === $kind),
             )),

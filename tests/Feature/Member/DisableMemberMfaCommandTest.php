@@ -29,11 +29,11 @@ class DisableMemberMfaCommandTest extends TestCase
 
         DB::table('sessions')->insert([
             'id' => 'device', 'user_id' => $member->getKey(),
-            'payload' => base64_encode('{}'), 'last_activity' => time(),
+            'payload' => base64_encode('{}'), 'last_activity' => now()->getTimestamp(),
         ]);
 
         // The email argument is canonicalized like the login form's (stored emails are lowercase).
-        $this->artisan('openpne:member:disable-mfa', ['email' => 'AMY@example.com'])
+        $this->artisan('openpne:member:disable-mfa', ['member' => 'AMY@example.com'])
             ->expectsOutputToContain('their sessions revoked')
             ->assertSuccessful();
 
@@ -49,7 +49,7 @@ class DisableMemberMfaCommandTest extends TestCase
         config(['session.driver' => 'file']);
         $member = Member::factory()->create(['email' => 'amy@example.com']);
 
-        $this->artisan('openpne:member:disable-mfa', ['email' => 'amy@example.com'])
+        $this->artisan('openpne:member:disable-mfa', ['member' => 'amy@example.com'])
             ->expectsOutputToContain('their sessions revoked')
             ->assertSuccessful();
 
@@ -58,7 +58,7 @@ class DisableMemberMfaCommandTest extends TestCase
 
     public function test_it_fails_for_an_unknown_email(): void
     {
-        $this->artisan('openpne:member:disable-mfa', ['email' => 'ghost@example.com'])->assertFailed();
+        $this->artisan('openpne:member:disable-mfa', ['member' => 'ghost@example.com'])->assertFailed();
     }
 
     public function test_it_alerts_the_member_when_a_live_factor_was_removed(): void
@@ -68,7 +68,7 @@ class DisableMemberMfaCommandTest extends TestCase
         app(EnableTwoFactorAuthentication::class)($member, force: true);
         $member->forceFill(['two_factor_confirmed_at' => now()])->save();
 
-        $this->artisan('openpne:member:disable-mfa', ['email' => 'amy@example.com'])->assertSuccessful();
+        $this->artisan('openpne:member:disable-mfa', ['member' => 'amy@example.com'])->assertSuccessful();
 
         Notification::assertSentTo($member, MfaDisabledNotification::class);
     }
@@ -79,7 +79,7 @@ class DisableMemberMfaCommandTest extends TestCase
         $member = Member::factory()->create(['email' => 'amy@example.com']);
         app(EnableTwoFactorAuthentication::class)($member, force: true);
 
-        $this->artisan('openpne:member:disable-mfa', ['email' => 'amy@example.com'])->assertSuccessful();
+        $this->artisan('openpne:member:disable-mfa', ['member' => 'amy@example.com'])->assertSuccessful();
 
         Notification::assertNotSentTo($member, MfaDisabledNotification::class);
     }
@@ -91,7 +91,7 @@ class DisableMemberMfaCommandTest extends TestCase
         app(EnableTwoFactorAuthentication::class)($member, force: true);
         $member->forceFill(['two_factor_confirmed_at' => now()])->save();
 
-        $this->artisan('openpne:member:disable-mfa', ['email' => 'amy@example.com'])->assertSuccessful();
+        $this->artisan('openpne:member:disable-mfa', ['member' => 'amy@example.com'])->assertSuccessful();
 
         $context = $this->assertOneSecurityEvent('mfa.disabled');
         $this->assertSame('cli', $context['via']);
@@ -107,10 +107,10 @@ class DisableMemberMfaCommandTest extends TestCase
 
         DB::table('sessions')->insert([
             'id' => 'device', 'user_id' => $member->getKey(),
-            'payload' => base64_encode('{}'), 'last_activity' => time(),
+            'payload' => base64_encode('{}'), 'last_activity' => now()->getTimestamp(),
         ]);
 
-        $this->artisan('openpne:member:disable-mfa', ['email' => 'amy@example.com'])->assertSuccessful();
+        $this->artisan('openpne:member:disable-mfa', ['member' => 'amy@example.com'])->assertSuccessful();
 
         $this->assertDatabaseMissing('sessions', ['id' => 'device']);
     }
@@ -124,7 +124,7 @@ class DisableMemberMfaCommandTest extends TestCase
         $member->passkeys()->create(['name' => 'b', 'credential_id' => Str::random(16), 'credential' => []]);
         $member->forceFill(['two_factor_recovery_codes' => encrypt(json_encode(['aaaa-bbbb']))])->save();
 
-        $this->artisan('openpne:member:disable-mfa', ['email' => 'amy@example.com'])->assertSuccessful();
+        $this->artisan('openpne:member:disable-mfa', ['member' => 'amy@example.com'])->assertSuccessful();
 
         $this->assertSame(0, $member->passkeys()->count());
         $this->assertNull($member->fresh()->getAttribute('two_factor_recovery_codes'));

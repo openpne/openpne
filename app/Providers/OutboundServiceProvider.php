@@ -45,6 +45,6 @@ class OutboundServiceProvider extends ServiceProvider
      */
     private function userAgent(): string
     {
-        return sprintf('OpenPNE/4 (+%s)', rtrim((string) config('app.url'), '/'));
+        return sprintf('OpenPNE (+%s)', rtrim((string) config('app.url'), '/'));
     }
 }

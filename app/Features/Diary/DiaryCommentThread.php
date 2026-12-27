@@ -36,7 +36,7 @@ final class DiaryCommentThread
         $page = max(1, min((int) ($page ?: 1), $lastPage));
 
         $direction = $ascending ? 'asc' : 'desc';
-        $comments = $diary->comments()->with(['member.avatar.file', 'images.file', 'linkCard.image'])
+        $comments = $diary->comments()->with(['member.avatar.file', 'images.file', 'linkCard.image', 'pictureSticker.file'])
             ->orderBy('number', $direction)
             ->orderBy('id', $direction)
             ->forPage($page, $size)
@@ -47,6 +47,26 @@ final class DiaryCommentThread
         }
 
         return new self($diary, $comments, $total, $size, $ascending, $page, $lastPage);
+    }
+
+    /**
+     * The page, in the order and size a thread opens with, that a comment is on; none for the first.
+     *
+     * @return array{page?: int}
+     */
+    public static function pageOf(DiaryComment $comment): array
+    {
+        $newer = DiaryComment::where('diary_id', $comment->diary_id)->where(fn ($newer) => $newer
+            ->where('number', '>', $comment->number)
+            ->orWhere(fn ($tied) => $tied->where('number', $comment->number)->where('id', '>', $comment->getKey())))->count();
+
+        return $newer < self::SIZES[0] ? [] : ['page' => intdiv($newer, self::SIZES[0]) + 1];
+    }
+
+    /** Where a comment is read, at the comment itself. */
+    public static function addressOf(DiaryComment $comment): string
+    {
+        return route('diary.show', ['diary' => $comment->diary_id, ...self::pageOf($comment)], absolute: false)."#comment-{$comment->getKey()}";
     }
 
     public function hasPages(): bool

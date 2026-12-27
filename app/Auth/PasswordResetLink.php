@@ -11,7 +11,7 @@ use SensitiveParameter;
  * A reset link read before the transaction and spent inside it, so the hash comparison never runs
  * under SQLite's write lock. The broker checks the lifetime before the reset reaches this.
  */
-final readonly class PasswordResetLink
+final readonly class PasswordResetLink implements PasswordAuthority
 {
     private function __construct(private string $tokenHash) {}
 

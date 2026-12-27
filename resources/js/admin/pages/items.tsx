@@ -136,7 +136,7 @@ function Row({ item, handle, url, deleteNote }: { item: ItemRow; handle: ReactNo
                     <Link
                         href={`${url}/${item.id}/edit`}
                         aria-label={drawn ? `${item.name} ${item.lines[0]}` : undefined}
-                        className="min-w-0 break-words hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+                        className={cn('min-w-0 break-words hover:underline focus-visible:outline-2 focus-visible:outline-ring', drawn && 'break-keep')}
                     >
                         {drawn ? item.lines[0] : item.name}
                     </Link>
@@ -204,7 +204,7 @@ function RowMenu({ item, url, deleteNote }: { item: ItemRow; url: string; delete
                 {item.deletable && (
                     <DropdownMenuItem
                         variant="destructive"
-                        onSelect={() => void askDelete({ name: item.name, note: deleteNote, url: `${url}/${item.id}`, opener: trigger.current })}
+                        onSelect={() => void askDelete({ name: item.name, note: deleteNote, url: `${url}/${item.id}`, opener: trigger.current, fromList: true })}
                     >
                         {t('Delete')}
                     </DropdownMenuItem>
@@ -218,9 +218,21 @@ export function useDelete() {
     const t = useT();
     const confirm = useConfirm();
 
-    return async ({ name, note, url, opener }: { name: string; note: string | null; url: string; opener: HTMLElement | null }) => {
+    return async ({
+        name,
+        note,
+        url,
+        opener,
+        fromList = false,
+    }: {
+        name: string;
+        note: string | null;
+        url: string;
+        opener: HTMLElement | null;
+        fromList?: boolean;
+    }) => {
         if (await confirm({ title: t('Delete :name?', { name }), description: note, confirmLabel: t('Delete'), danger: true, whole: true, opener })) {
-            router.delete(url);
+            router.delete(url, { preserveScroll: fromList });
         }
     };
 }

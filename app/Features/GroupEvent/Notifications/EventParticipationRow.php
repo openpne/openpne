@@ -6,11 +6,11 @@ namespace App\Features\GroupEvent\Notifications;
 
 use App\Models\GroupEvent;
 use App\Models\Member;
+use App\Models\Vendor\DatabaseNotification;
 use App\Notifications\GroupEvent\EventParticipationNotification;
 use App\Notifications\Settings\NotificationChannel;
 use App\Notifications\Settings\NotificationKind;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
-use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Str;
 
 /**

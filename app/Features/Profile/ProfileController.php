@@ -4,7 +4,7 @@ namespace App\Features\Profile;
 
 use App\Admin\Members\MemberListScreen;
 use App\Features\AiAccount\OwnerDisclosure;
-use App\Features\Block\BlockLookup;
+use App\Features\Friend\FriendStatus;
 use App\Features\Notifications\ConsumeNotificationRows;
 use App\Features\Notifications\NotificationTarget;
 use App\Features\Profile\Actions\SaveMemberProfile;
@@ -20,13 +20,11 @@ use App\Http\Requests\Profile\UpdateProfileRequest;
 use App\Models\Member;
 use App\Models\Profile;
 use App\Services\GadgetService;
-use App\Support\Feature;
 use App\Support\GuestLoginRedirect;
 use App\Support\PreferenceKey;
 use App\Support\SurfaceResolver;
 use App\Support\ViewerRelations;
 use App\Support\Visibility;
-use Filament\Facades\Filament;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -37,14 +35,17 @@ class ProfileController extends Controller
 {
     use RespondsWithSurface;
 
-    public function show(Request $request, Member $member, ShowProfile $query, GadgetService $gadgets, VisibleAge $visibleAge, ConsumeNotificationRows $feedRows): View|InertiaResponse|RedirectResponse
+    public function show(Request $request, string $member, ShowProfile $query, GadgetService $gadgets, VisibleAge $visibleAge, ConsumeNotificationRows $feedRows): View|InertiaResponse|RedirectResponse
     {
         /** @var Member|null $viewer */
         $viewer = $request->user();
 
-        if ($viewer === null && ! ProfileAccess::isWebPublic($member)) {
+        // Read here, not by route binding: a guest gets the same answer, headers included, whether the id is a member's or no one's.
+        $member = Member::find($member);
+        if ($viewer === null && ($member === null || ! ProfileAccess::isWebPublic($member))) {
             return GuestLoginRedirect::response();
         }
+        abort_if($member === null, 404);
 
         if ($viewer !== null && ! $viewer->is($member)) {
             $relations = app(ViewerRelations::class);
@@ -60,18 +61,9 @@ class ProfileController extends Controller
         $isSelf = $viewer?->is($member) ?? false;
         $age = $visibleAge($viewer, $member);
 
-        // memberSubject only 404s the owner→viewer block, and the friend form refuses either
-        // direction, so a viewer who blocks the owner gets no entry either.
-        $friendStatus = (Feature::Friend->enabled() && $viewer !== null && ! $isSelf && ! BlockLookup::hasAnyBlockBetween($viewer, $member)) ? match (true) {
-            $viewer->isFriendsWith($member) => 'friend',
-            $member->hasPendingRequestFrom($viewer) => 'sent',
-            $viewer->hasPendingRequestFrom($member) => 'received',
-            // Nothing signs in as an AI account to answer a request, so none is offered.
-            $member->isAiAccount() => null,
-            default => 'none',
-        } : null;
+        $friendStatus = FriendStatus::between($viewer, $member);
 
-        $adminUrl = $viewer !== null && ! $isSelf && $viewer->canAccessPanel(Filament::getPanel('admin'))
+        $adminUrl = $viewer !== null && ! $isSelf && $viewer->canAccessAdmin()
             ? MemberListScreen::urlFor($member)
             : null;
 
@@ -114,6 +106,7 @@ class ProfileController extends Controller
             ]),
             SurfaceResolver::MODERN => fn () => Inertia::render('member/edit-profile', [
                 'form' => ProfileFormSerializer::form($viewer->name, $fields, $lang, $this->ageBlock($viewer, $birthdayExists)),
+                'administratorsEdit' => AdministratorEdits::allowed(),
             ]),
         ]);
     }

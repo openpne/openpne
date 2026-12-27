@@ -10,7 +10,7 @@ use App\Upgrade\SourceRef;
 use App\Upgrade\UpgradeStep;
 
 /**
- * OpenPNE 3 `member` → OpenPNE 4 `members`, activated members only (ActiveMember). The login email,
+ * OpenPNE 3 `member` → OpenPNE `members`, activated members only (ActiveMember). The login email,
  * password hash, profile-page visibility and locale live in the `member_config` KV table, so they
  * are pulled in by correlated subquery, latest row per name; the password lands as the bare MD5 for
  * PasswordWrap, since INSERT...SELECT bypasses the `hashed` cast.
@@ -41,10 +41,10 @@ class MemberUpgrade extends UpgradeStep
     public function targetDefaults(): array
     {
         // No OpenPNE 3 source: PasswordWrap sets password_scheme, a member sets up MFA after the move,
-        // and the rest are OpenPNE 4-native (no migrated member is an AI account, an administrator or mid-withdrawal).
+        // and the rest are new since OpenPNE 3 (no migrated member is an AI account, an administrator or mid-withdrawal).
         return ['email_verified_at', 'password_scheme', 'remember_token',
             'two_factor_secret', 'two_factor_recovery_codes', 'two_factor_confirmed_at',
-            'avatar_color', 'owner_member_id', 'admin_granted_at', 'admin_generation', 'session_generation', 'mfa_setup_version', 'withdrawal_started_at'];
+            'avatar_color', 'owner_member_id', 'admin_granted_at', 'admin_generation', 'session_generation', 'mfa_setup_version', 'withdrawal_started_at', 'proposes_since', 'proposes_settings_since', 'is_callable_by_ai', 'login_id'];
     }
 
     /** NULL is a member who never saved the choice; the page offered only these two tiers (docs/internals/member-profile.md, "Profile page audience"). */
@@ -87,21 +87,22 @@ class MemberUpgrade extends UpgradeStep
     /** The latest `member_config` value for a name (no (member_id, name) unique exists), else NULL. */
     private function memberConfigValueLatest(string $name): string
     {
-        return $this->memberConfigLatest('value', $name);
+        return $this->memberConfigLatest('`value`', $name);
     }
 
     /**
      * The typed `value_datetime` of the latest row, not the free-text `value` copy OpenPNE 3 writes
-     * beside it: strict sql_mode would abort the step on a malformed text date.
+     * beside it: strict sql_mode would abort the step on a malformed text date. A site converted from OpenPNE 2
+     * holds the zero date for a member who never signed in.
      */
     private function memberConfigDatetimeLatest(string $name): string
     {
-        return $this->memberConfigLatest('value_datetime', $name);
+        return $this->memberConfigLatest(Column::zeroDateAsNull('`value_datetime`'), $name);
     }
 
-    private function memberConfigLatest(string $column, string $name): string
+    private function memberConfigLatest(string $select, string $name): string
     {
-        return "(SELECT `{$column}` FROM ".SourceRef::table('member_config')." WHERE `member_id` = `member`.`id` AND `name` = '{$name}' ORDER BY `id` DESC LIMIT 1)";
+        return "(SELECT {$select} FROM ".SourceRef::table('member_config')." WHERE `member_id` = `member`.`id` AND `name` = '{$name}' ORDER BY `id` DESC LIMIT 1)";
     }
 
     /**

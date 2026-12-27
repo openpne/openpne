@@ -5,7 +5,7 @@ site's members is in [Changing the database engine](../changing-database-engine.
 
 ## Stored text
 
-On MySQL every OpenPNE 4 table and its text columns are `utf8mb4_0900_bin` (the `mysql` connection's
+On MySQL every OpenPNE table and its text columns are `utf8mb4_0900_bin` (the `mysql` connection's
 default, which needs MySQL 8.0.17), apart from the identifiers below and `push_subscriptions.endpoint`,
 which is `ascii_bin`; SQLite compares `BINARY`. An `=`, an `IN`, a join, a
 `GROUP BY` and a unique index compare code points on each engine, and `utf8mb4_0900_bin` is NO PAD,
@@ -15,8 +15,8 @@ the same comparisons ([MariaDB](#mariadb)).
 
 ## Identifiers
 
-Five columns hold what a person signs in with or is reached at, and compare without case through
-[`IdentifierCollation`](../../app/Support/Database/IdentifierCollation.php): `members.email`,
+Six columns hold what a person signs in with or is reached at, and compare without case through
+[`IdentifierCollation`](../../app/Support/Database/IdentifierCollation.php): `members.email`, `members.login_id`,
 `registration_tokens.email`, `password_reset_tokens.email`, `email_change_requests.new_email` and
 `admin_role_invites.email`. MySQL uses `utf8mb4_0900_as_ci`, which also treats as one hiragana and
 katakana, small and full-size kana, full- and half-width forms, compatibility forms (`①` is `1`) and
@@ -31,6 +31,13 @@ spaces such as U+3000: `TrimStrings` on a request, and the console commands, the
 the actions that write these columns on their own. A stored value with whitespace at either end
 therefore matches nothing anyone can type. The OpenPNE 3 upgrade and `openpne:copy-database` carry
 values as they are; the upgrade warns about such a login.
+
+A limit that counts by such a value counts by `IdentifierCollation::key()`, which is one for all the
+spellings the column matches; the login limit does. Texts over 2 KB share a key of their own. A
+column in another collation, on a site that sets `DB_COLLATION`, may match more than the key does.
+
+A login ID is ASCII ([`NewLoginId`](../../app/Rules/NewLoginId.php)) and stored lowercased, and full-width letters typed for it are read
+as the ASCII ones, at registration and at sign-in.
 
 A new email address, one a person registers, is invited under or changes to, must pass
 [`NewEmailAddress`](../../app/Rules/NewEmailAddress.php): the HTML Living Standard's "valid e-mail
@@ -90,19 +97,16 @@ itself. `ensureVaried` bounds that over all the terms of a search, by how much t
 repeat as the engine's collation compares them (`SearchCollation::characterKeys`): 19 of one
 character pass and 20 do not.
 
-### Filament
+### The admin panel
 
-Filament's own search SQL compares through the column's collation, and told to fold case it lowers
-the column in SQL and the term in PHP, which disagree for some letters (`İstanbul`, `ΟΣ`) so that a
-name would not find itself. Filament also requires every word of the term, each in any column. The
-panel does not use its SQL: each searchable text column passes a `searchable(query:)` built on
-`CollatedSearch` or `SearchCollation`, and an ID column matches whole numbers exactly (`IdSearch`). The
-lists of `app/Admin` name the same two in `searches()`.
+A list of the panel names how each of its columns is searched in `AdminList::searches()`: text through
+[`CollatedSearch`](../../app/Admin/Lists/CollatedSearch.php) or `SearchCollation`, and an ID as a whole
+number ([`IdSearch`](../../app/Admin/Lists/IdSearch.php)). Every word of the term has to match, each in any
+of them.
 
 ### Guards
 
-`SearchCollationSeamTest` fails on a `LIKE` outside the helper or a `searchable()` without `query:`,
-unless listed with a reason.
+`SearchCollationSeamTest` fails on a `LIKE` outside the helper, unless listed with a reason.
 A name order that skips the helper is not caught; it falls back to the column's own order.
 
 ## MariaDB
@@ -123,7 +127,7 @@ A site made before the switch has `utf8mb4_unicode_ci` tables.
 too, where it changes the identifier columns and the columns that name a collation of their own, and
 on SQLite rebuilds the tables its `IDENTIFIERS` names.
 
-- **Which tables.** The OpenPNE 4 tables it names, not the database: an upgraded site keeps
+- **Which tables.** The OpenPNE tables it names, not the database: an upgraded site keeps
   OpenPNE 3's tables beside them, and the upgrade reads those as OpenPNE 3 compared them. `file_bin`
   is left out, since on such a site it is OpenPNE 3's own table. Each named table's default changes
   too, so a column a later migration adds inherits the binary collation.

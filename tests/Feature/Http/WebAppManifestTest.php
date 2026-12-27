@@ -30,7 +30,9 @@ class WebAppManifestTest extends TestCase
                 'scope' => '/',
                 'start_url' => '/',
             ])
-            ->assertJsonCount(2, 'icons')
+            ->assertJsonCount(4, 'icons')
+            // Full-bleed, so Android may cut it to its own shape.
+            ->assertJsonPath('icons.3', ['src' => $this->tileUrl(512), 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'maskable'])
             ->assertJson(['theme_color' => '#2563eb'])
             ->assertJson(['icons' => [['src' => $this->tileUrl(192)], ['src' => $this->tileUrl(512)]]]);
     }
@@ -59,6 +61,9 @@ class WebAppManifestTest extends TestCase
 
         $this->get('/manifest.webmanifest')
             ->assertOk()
+            // Nothing says that a picture may be cut.
+            ->assertJsonCount(2, 'icons')
+            ->assertJsonMissingPath('icons.0.purpose')
             ->assertJson(['icons' => [
                 ['src' => route('app_icon', ['token' => $file->name, 'size' => 192])],
                 ['src' => route('app_icon', ['token' => $file->name, 'size' => 512])],

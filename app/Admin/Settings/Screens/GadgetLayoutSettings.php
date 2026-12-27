@@ -12,7 +12,6 @@ use App\Gadgets\GadgetLayout;
 use App\Services\GadgetService;
 use App\Support\SettingGroup;
 use App\Support\SnsSettingKey;
-use Filament\Support\Icons\Heroicon;
 
 /** Which zones each Classic page has. */
 final class GadgetLayoutSettings extends SettingsScreen
@@ -23,8 +22,6 @@ final class GadgetLayoutSettings extends SettingsScreen
     private const array SELECTABLE = ['layoutA', 'layoutB', 'layoutC'];
 
     protected static int $navigationSort = 1;
-
-    protected static Heroicon $navigationIcon = Heroicon::OutlinedRectangleGroup;
 
     public static function getNavigationLabel(): string
     {

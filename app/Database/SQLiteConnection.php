@@ -10,6 +10,8 @@ use Throwable;
 /** See docs/internals/runtime.md, "Row ids". */
 class SQLiteConnection extends BaseSQLiteConnection
 {
+    use BindsTimesInUtc;
+
     public function getSchemaBuilder()
     {
         if (is_null($this->schemaGrammar)) {

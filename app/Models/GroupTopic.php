@@ -3,9 +3,11 @@
 namespace App\Models;
 
 use App\Files\PostAttachments;
-use App\Models\Concerns\HasLinkCard;
+use App\Models\Concerns\CarriesLinkCards;
+use App\Models\Concerns\HasLinkCards;
 use App\Models\Concerns\HasPoll;
 use App\Models\Concerns\HasReactions;
+use App\Models\Concerns\StoresTimesInUtc;
 use App\Support\BodyFormat;
 use Database\Factories\GroupTopicFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -15,14 +17,15 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable(['group_id', 'member_id', 'name', 'body', 'bumped_at', 'edited_at', 'format'])]
-class GroupTopic extends Model
+class GroupTopic extends Model implements CarriesLinkCards
 {
     /** @use HasFactory<GroupTopicFactory> */
     use HasFactory;
 
-    use HasLinkCard;
+    use HasLinkCards;
     use HasPoll;
     use HasReactions;
+    use StoresTimesInUtc;
 
     protected function casts(): array
     {
@@ -44,6 +47,18 @@ class GroupTopic extends Model
     public function member(): BelongsTo
     {
         return $this->belongsTo(Member::class);
+    }
+
+    /** @return BelongsTo<GroupMessage, $this> the last of them, which names the topic */
+    public function talkTo(): BelongsTo
+    {
+        return $this->belongsTo(GroupMessage::class, 'talk_to_id');
+    }
+
+    /** @return BelongsTo<GroupMessage, $this> the first of the talk messages it was made from (docs/internals/group-talk.md, "Keeping what was said") */
+    public function talkFrom(): BelongsTo
+    {
+        return $this->belongsTo(GroupMessage::class, 'talk_from_id');
     }
 
     /** @return HasMany<GroupTopicComment, $this> */

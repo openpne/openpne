@@ -6,6 +6,7 @@ use App\Support\Visibility;
 use App\Upgrade\InsertSelectCompiler;
 use App\Upgrade\Steps\TimelinePostUpgrade;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Tests\Concerns\SeedsSourceActivities;
 use Tests\Concerns\SeedsSourceMembers;
@@ -41,7 +42,7 @@ class TimelinePostUpgradeSqlTest extends UpgradeSqlTestCase
                 'in_reply_to_id' => null,
                 'body' => "flag {$visibility->value}",
                 'visibility' => $visibility->value,
-                'created_at' => '2015-05-06 07:08:09',
+                'created_at' => Carbon::parse('2015-05-06 07:08:09'),
             ]);
         }
     }

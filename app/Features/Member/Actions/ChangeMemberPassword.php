@@ -2,7 +2,7 @@
 
 namespace App\Features\Member\Actions;
 
-use App\Auth\PasswordResetLink;
+use App\Auth\PasswordAuthority;
 use App\Auth\PasswordResetLinkUnusable;
 use App\Auth\Reauth\ReauthGrantRefused;
 use App\Auth\Reauth\ReauthGrants;
@@ -11,6 +11,7 @@ use App\Auth\SessionCredential;
 use App\Auth\SessionRevocation;
 use App\Features\AiAccount\AiAccountTokens;
 use App\Features\AiAccount\MemberTokens;
+use App\Features\PasswordHelp\PasswordHelpers;
 use App\Models\Member;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Contracts\Session\Session;
@@ -30,7 +31,7 @@ class ChangeMemberPassword
      * @throws ReauthGrantRefused
      * @throws PasswordResetLinkUnusable
      */
-    public function __invoke(Member $member, string $password, Session|PasswordResetLink $authority, mixed $grant = null): void
+    public function __invoke(Member $member, string $password, Session|PasswordAuthority $authority, mixed $grant = null): void
     {
         // Hashed before the transaction, which takes SQLite's write lock at BEGIN.
         $hash = Hash::make($password);
@@ -39,7 +40,7 @@ class ChangeMemberPassword
 
         $fresh = DB::transaction(function () use ($member, $hash, $authority, $keep, $grant): Member {
             $locked = Member::whereKey($member->getKey())->lockForUpdate()->firstOrFail();
-            if ($authority instanceof PasswordResetLink) {
+            if ($authority instanceof PasswordAuthority) {
                 $authority->spend($locked);
             } else {
                 if (! SessionCredential::stillHolds($authority, $locked)) {
@@ -49,6 +50,7 @@ class ChangeMemberPassword
                 ReauthGrants::claim($authority, $locked, ReauthPurpose::PasswordChange, null, $grant);
             }
             $locked->forceFill(['password' => $hash])->save();
+            PasswordHelpers::settle($locked, $authority);
 
             SessionRevocation::revokeMember($locked, $keep);
 
@@ -58,7 +60,7 @@ class ChangeMemberPassword
             MemberTokens::deleteOAuth($locked);
 
             return $locked;
-        });
+        }, attempts: 3);
 
         $this->syncCaller($member, $fresh);
     }

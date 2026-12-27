@@ -22,7 +22,7 @@ class RouteParityBodyIdTest extends TestCase
         $this->assertSame('page_diary_listFriend', $parity->bodyId('diary.list_friend'));
         $this->assertSame('page_diary_new', $parity->bodyId('diary.new'));
         $this->assertSame('page_diary_edit', $parity->bodyId('diary.edit'));
-        // The two values OpenPNE 4 previously hand-wrote wrong.
+        // The two values OpenPNE previously hand-wrote wrong.
         $this->assertSame('page_diary_listMember', $parity->bodyId('diary.list_member'));
         // The calendar archive is the same listMember action, so it keeps that body id.
         $this->assertSame('page_diary_listMember', $parity->bodyId('diary.list_member.archive'));
@@ -55,7 +55,7 @@ class RouteParityBodyIdTest extends TestCase
 
         $this->assertSame('page_friend_list', $parity->bodyId('friend.list'));
         $this->assertSame('page_friend_manage', $parity->bodyId('friend.manage'));
-        // The pending-request queues are OpenPNE 4-native; their id must never borrow the manage hook.
+        // The pending-request queues are new since OpenPNE 3; their id must never borrow the manage hook.
         $this->assertSame('page_friend_requests', $parity->bodyId('friend.requests'));
         $this->assertSame('page_friend_unlink', $parity->bodyId('friend.unlink.show'));
         // friend.link.show has no named OpenPNE 3 route (fallback-reached) but still carries
@@ -71,7 +71,7 @@ class RouteParityBodyIdTest extends TestCase
     public function test_derives_block_body_ids_for_the_native_feature(): void
     {
         // Block has no OpenPNE 3 module; the body id is still page_{module}_{action} keyed on
-        // the OpenPNE 4 action, the hook a theme would target on the new Classic page.
+        // the OpenPNE action, the hook a theme would target on the new Classic page.
         $parity = new BlockRouteParity;
 
         $this->assertSame('page_block_list', $parity->bodyId('block.list'));

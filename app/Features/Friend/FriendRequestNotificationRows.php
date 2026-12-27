@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Features\Friend;
 
 use App\Features\Notifications\ConsumeNotificationRows;
+use App\Models\Vendor\DatabaseNotification;
 use App\Notifications\Friend\FriendRequestedNotification;
-use Illuminate\Notifications\DatabaseNotification;
 
 /**
  * Answering one requester spends that requester's rows only; the answerer's other pending requests

@@ -4,12 +4,14 @@ namespace Tests;
 
 use App\Auth\Reauth\ReauthGrants;
 use App\Auth\Reauth\ReauthPurpose;
+use App\Database\StoredTime;
 use App\Features\Profile\ProfileVisibilityPolicy;
 use App\Files\FileOwners;
 use App\Files\ImageCache;
 use App\Models\Member;
 use App\Services\SnsSettingService;
 use App\Support\SnsSettingKey;
+use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Contracts\Session\Session;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Foundation\Application;
@@ -17,8 +19,11 @@ use Illuminate\Foundation\Bootstrap\LoadConfiguration;
 use Illuminate\Foundation\Support\Providers\RouteServiceProvider;
 use Illuminate\Foundation\Testing\CachedState;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
+use Illuminate\Foundation\Testing\WithCachedCommands;
 use Illuminate\Foundation\Testing\WithCachedConfig;
+use Illuminate\Foundation\Testing\WithCachedEvents;
 use Illuminate\Foundation\Testing\WithCachedRoutes;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Routing\RouteCollection;
@@ -30,12 +35,15 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Passport\Passport;
 use Tests\Concerns\ActsAsAdmin;
+use Tests\Support\MigratedSchema;
 use Tests\Support\PassportTestKeys;
 
 abstract class TestCase extends BaseTestCase
 {
     use ActsAsAdmin;
+    use WithCachedCommands;
     use WithCachedConfig;
+    use WithCachedEvents;
     use WithCachedRoutes;
 
     /** What the cached configuration and routes were built from. */
@@ -58,7 +66,11 @@ abstract class TestCase extends BaseTestCase
         // Taken here and not in setUp, where ParallelTesting has written this process's names into the
         // configuration of some tests and not of others.
         CachedState::$cachedConfig ??= $app->make('config')->all();
-        CachedState::$cachedRoutes ??= $this->compiledRoutes($app);
+        if (CachedState::$cachedRoutes === null) {
+            CachedState::$cachedRoutes = $this->compiledRoutes($app);
+            // The first test of a process runs on the kept routes as well, not on the ones they were made from.
+            $app->make('router')->setCompiledRoutes(CachedState::$cachedRoutes);
+        }
 
         return $app;
     }
@@ -71,7 +83,10 @@ abstract class TestCase extends BaseTestCase
         // has to fail here too.
         $routes = new RouteCollection;
         foreach ($app->make('router')->getRoutes()->getRoutes() as $route) {
-            $routes->add(clone $route);
+            $copy = clone $route;
+            // As `route:cache` does. A closure is then found again by the line it begins on, and where two begin there the wrong one may be kept.
+            $copy->prepareForSerialization();
+            $routes->add($copy);
         }
         $compiled = $routes->compile();
         foreach ($compiled['attributes'] as $name => $attributes) {
@@ -105,6 +120,9 @@ abstract class TestCase extends BaseTestCase
 
         $this->withoutVite();
 
+        // A refused login otherwise takes 200 ms, so that its time tells nothing of the account.
+        config(['auth.timebox_duration' => 0]);
+
         // Every raster upload publishes a canonical, so the cache disk is faked for the whole suite.
         Storage::fake('image_cache');
 
@@ -114,17 +132,21 @@ abstract class TestCase extends BaseTestCase
         // Seeded only for RefreshDatabase tests, which own an isolated per-process database; the others
         // share the base database across parallel processes and none depend on the seed.
         if ($this->usesRefreshDatabase() && Schema::hasTable('sns_settings')) {
-            $this->setSnsSetting(SnsSettingKey::RegistrationMode, 'open');
-            $this->setSnsSetting(SnsSettingKey::CaptchaEnabled, false);
-            // A member's stored Open means a web-public page only under this policy; the shipped
-            // members-only default is pinned by ProfileVisibilityPolicyTest itself.
-            $this->setSnsSetting(SnsSettingKey::ProfileVisibilityPolicy, ProfileVisibilityPolicy::MemberChoice);
+            $this->setSnsSettings([
+                [SnsSettingKey::RegistrationMode, 'open'],
+                [SnsSettingKey::CaptchaEnabled, false],
+                // A member's stored Open means a web-public page only under this policy; the shipped
+                // members-only default is pinned by ProfileVisibilityPolicyTest itself.
+                [SnsSettingKey::ProfileVisibilityPolicy, ProfileVisibilityPolicy::MemberChoice],
+            ]);
         }
     }
 
     protected function tearDown(): void
     {
         (new Filesystem)->deleteDirectory($this->imageLockDirectory());
+        // A `migrate` that a test gave a --path of its own ends without the migration that puts this back.
+        StoredTime::inZone(null);
 
         parent::tearDown();
     }
@@ -137,8 +159,7 @@ abstract class TestCase extends BaseTestCase
     /**
      * A request sent through here starts and ends with an empty memoized cache and no noted file
      * owners, as in production where both live for one request; the test container outlives the
-     * request, so the scope is closed by hand (Livewire's test requests go through its own broker and
-     * keep theirs).
+     * request, so the scope is closed by hand.
      */
     public function call($method, $uri, $parameters = [], $cookies = [], $files = [], $server = [], $content = null)
     {
@@ -178,7 +199,8 @@ abstract class TestCase extends BaseTestCase
 
     /**
      * The site day's one housekeeping tick (TickHousekeeping) lands on whichever request is first;
-     * it is not the page's cost, so its statements are left out with the cache store's.
+     * it is not the page's cost, so its statements are left out with the cache store's, and so is the
+     * one question of whether the stored times have moved.
      *
      * @return list<array{query: string, bindings: array<int, mixed>, time: float}>
      */
@@ -193,13 +215,17 @@ abstract class TestCase extends BaseTestCase
             return array_values(array_filter(
                 DB::getQueryLog(),
                 fn (array $query): bool => preg_match('/["`]cache(_locks)?["`]/', $query['query']) !== 1
-                    && preg_match('/^delete from ["`](registration_tokens|email_change_requests|second_factor_undos)["`] where ["`]created_at["`] < \?$/', $query['query']) !== 1
+                    && preg_match('/^delete from ["`](registration_tokens|password_help_requests|email_change_requests|second_factor_undos|group_message_sends|mcp_writes)["`] where ["`]created_at["`] < \?$/', $query['query']) !== 1
+                    && preg_match('/^delete from ["`]ai_proposals["`]/', $query['query']) !== 1
+                    && preg_match('/^delete from ["`]ai_call(s|_destinations)["`]/', $query['query']) !== 1
                     && preg_match('/^delete from ["`]admin_role_invites["`] where ["`]expires_at["`] < \?$/', $query['query']) !== 1
                     && preg_match('/^delete from ["`]reauth_(grants|endings)["`] where ["`]expires_at["`] <= \?$/', $query['query']) !== 1
                     && preg_match('/^delete from ["`]known_browsers["`] where ["`]last_used_at["`] <= \?$/', $query['query']) !== 1
                     && preg_match('/^delete from ["`]oauth_(auth_codes|refresh_tokens|access_tokens)["`] where \(["`]revoked["`] = \? or ["`]expires_at["`] < \?\)/', $query['query']) !== 1
                     && preg_match('/^delete from ["`]oauth_clients["`] where ["`]used_at["`] is null/', $query['query']) !== 1
-                    && preg_match('/^select ["`]id["`], ["`]read_at["`], ["`]created_at["`] from ["`]notifications["`] where ["`]id["`] > \?/', $query['query']) !== 1,
+                    && preg_match('/^select ["`]id["`], ["`]read_at["`], ["`]created_at["`] from ["`]notifications["`] where ["`]id["`] > \?/', $query['query']) !== 1
+                    // WaitForTimesInUtc asks in every request.
+                    && preg_match('/^select exists\(select \* from ["`]migrations["`] where ["`]migration["`] = \?\)/', $query['query']) !== 1,
             ));
         } finally {
             DB::disableQueryLog();
@@ -211,6 +237,33 @@ abstract class TestCase extends BaseTestCase
         foreach (array_keys((array) config('cache.stores')) as $store) {
             $this->app->forgetInstance("cache.__memoized:{$store}");
         }
+    }
+
+    protected function setUpTraits()
+    {
+        if ($this->usesRefreshDatabase()) {
+            $this->migrateServerOnce();
+        }
+
+        return parent::setUpTraits();
+    }
+
+    /** MySQL and MariaDB with what the migrations make, run once in a process; a test that ends its transaction has it put back. */
+    protected function migrateServerOnce(): void
+    {
+        $connection = DB::connection();
+        if (! in_array($connection->getDriverName(), ['mysql', 'mariadb'], true) || RefreshDatabaseState::$migrated) {
+            return;
+        }
+
+        if (MigratedSchema::kept() === null) {
+            $this->artisan('migrate:fresh');
+            $this->app[Kernel::class]->setArtisan(null);
+            MigratedSchema::keep($connection);
+        } else {
+            MigratedSchema::kept()->putBack($connection);
+        }
+        RefreshDatabaseState::$migrated = true;
     }
 
     /** Whether this test isolates the database per process (and so may safely seed it). */
@@ -323,8 +376,17 @@ abstract class TestCase extends BaseTestCase
     /** Persist a global SNS setting for the test and refresh the cached map. */
     protected function setSnsSetting(SnsSettingKey $key, mixed $value): void
     {
+        $this->setSnsSettings([[$key, $value]]);
+    }
+
+    /** @param  list<array{SnsSettingKey, mixed}>  $settings */
+    private function setSnsSettings(array $settings): void
+    {
         DB::table('sns_settings')->upsert(
-            [['key' => $key->value, 'value' => $key->encode($key->coerce($value))]],
+            array_map(static fn (array $setting): array => [
+                'key' => $setting[0]->value,
+                'value' => $setting[0]->encode($setting[0]->coerce($setting[1])),
+            ], $settings),
             ['key'],
             ['value'],
         );

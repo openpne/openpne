@@ -19,15 +19,11 @@ export default function MailTemplatesPage({ title, url, note, links, testAddress
     const t = useT();
     const confirm = useConfirm();
     const [sending, setSending] = useState(false);
-    /** The rows are links under the dialog's Send: the second click of a double click would leave the page. */
-    const [locked, setLocked] = useState(false);
 
     const sendTest = async () => {
-        setLocked(true);
         if (await confirm({ title: t('Send a test mail'), description: t('It goes to your own address, :email.', { email: testAddress }), confirmLabel: t('Send') })) {
             router.post(`${url}/test`, {}, { onStart: () => setSending(true), onFinish: () => setSending(false) });
         }
-        window.setTimeout(() => setLocked(false), 500);
     };
 
     return (
@@ -41,7 +37,7 @@ export default function MailTemplatesPage({ title, url, note, links, testAddress
                 )}
             </ScreenHead>
             <Panel flush>
-                <ul inert={locked} className="divide-y divide-border text-sm">
+                <ul className="divide-y divide-border text-sm">
                     {templates.map((template) => (
                         <li key={template.key} className="relative px-4 py-3 hover:bg-muted">
                             <Link

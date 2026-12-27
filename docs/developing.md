@@ -23,12 +23,23 @@ it):
 composer test-frontend
 ```
 
+`ReleasedNamesTest` fails when something the last release had is gone: a page's address, an AI tool or one of its
+arguments, an id or class of Classic, a command or option, a setting read from `.env`. Members' links, sites' CSS and
+other programs may hold those names. The message says how to remove one on purpose.
+
 ## Browser tests
 
-`tests/e2e` drives the main screens in a real Chromium: registering, writing, joining, talking,
+`tests/e2e` drives the main screens in a real Chromium: registering, writing, joining, talking, searching,
 events, polls, stickers, reactions, the settings, the Classic look and the admin panel. Two more tests open each main screen with long
 names on it, at six widths and with the text at twice its size on a phone, and fail where a text is
 cut to nothing, overlaps another or leaves the screen.
+
+The same two ask [axe-core](https://github.com/dequelabs/axe-core) what each screen does against WCAG 2.2 A and AA, in
+light colours and on a phone in dark ones too, and another asks it of every React screen in the admin panel's menu. Others walk through the
+fullest screens with the Tab key and fail where a bar hides what it stands on, and send forms that are refused, to see
+the focus go to the field to put right. All this is only what a program can judge. Whether a name says the right thing is
+for a reader to find out.
+
 Every test also fails on a script error or a request that failed.
 
 They need PHP and Node on the host ([Without Docker](#without-docker)), and a site already running
@@ -38,12 +49,37 @@ built files are what is tested.
 
 ```bash
 npx playwright install chromium   # once; or name one you have in OPENPNE_E2E_CHROMIUM
-npm run build                     # again after each change to resources/js or resources/css
+npm run build                     # again after each change to resources/js, css or views
 npm run e2e
 ```
 
 A failed test leaves a screenshot and a trace in `tests/e2e/.results/8123`, and the site's own log is
 under `tests/e2e/.site/8123/storage/logs`. A new main screen goes in the list in `layout.spec.ts`.
+
+## Mistakes a check finds
+
+A mistake made twice gets a check, at the first of these that can hold it: a design in which it cannot be made, a
+type, the linter, a test. Break the rule once on purpose, or put back an old mistake, to see the check fail. An exception
+stands in the check with its reason. A rule only a reader can keep is the last resort.
+
+| Rule | What holds it |
+| --- | --- |
+| A log line about a change never undoes or stops it | `SecurityLog::event()` does not throw |
+| A migration cut off midway can be run again | `SQLiteSchemaBuilder` runs a Blueprint whole or not at all; `InterruptedMigrationTest` |
+| An AI account's name is marked | the `isAi` prop of `Avatar` on Modern; `ClassicAiMarkTest` |
+| What people wrote is trimmed with `Str::trim()` | `MembersTextTrimTest` |
+| Rows in order of a time, or of a place someone gave them, have a second key | `TimeOrderTiebreakTest` |
+| A notice of something deleted meanwhile is dropped, not left as a failed job | `GatedByFeature`; `FeatureNotificationCoverageTest` |
+| A new way to write is given a limit, or is said to need none | `WriteThrottleRoutesTest` |
+| A posted picture on Classic has a text | `ClassicPictureAltTest` |
+| A unique row is written in one statement, not with `updateOrInsert()` | `UpdateOrInsertTest` |
+| No redirect to an unchecked `Referer` | `RefererRedirectTest` |
+| A time is stored as `DATETIME`, never `TIMESTAMP` | `DateTimeColumnTypeTest` |
+| Nothing the last release had is gone unannounced | `ReleasedNamesTest` |
+| A test of events neither waits nor reads the machine's clock | `WaitlessTestsTest` |
+| What a member can do on a screen is decided for an AI client too | `AiReachTest` ([mcp.md](internals/mcp.md#when-a-feature-is-added)) |
+
+The other tests in `tests/Feature/Architecture` hold a rule each, and say why at the top.
 
 ## Notes
 
@@ -79,7 +115,6 @@ php artisan key:generate
 touch database/database.sqlite
 php artisan openpne:install              # schema + the initial data of a new site
 php artisan openpne:admin:invite you@example.com   # prints the registration link of the first member, an administrator
-php artisan passport:keys  # optional: lets AI clients sign in to the MCP server
 
 php artisan serve         # http://localhost:8000
 npm run dev               # Vite dev server on :5173 (HMR)

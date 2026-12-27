@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Security;
 
 use Illuminate\Support\Env;
+use Illuminate\Support\Facades\Log;
 use Tests\TestCase;
 
 /**
@@ -39,6 +40,20 @@ class SecurityLogChannelTest extends TestCase
             if ($original !== null) {
                 $repository->set('LOG_STACK', $original);
             }
+        }
+    }
+
+    public function test_a_line_carries_the_utc_offset_of_its_time(): void
+    {
+        foreach (['security', 'daily', 'single'] as $name) {
+            $path = tempnam(sys_get_temp_dir(), 'log');
+            $channel = Log::build(['path' => $path, 'driver' => 'single'] + config("logging.channels.{$name}"));
+
+            $channel->info('probe', ['n' => 1]);
+
+            $line = (string) file_get_contents($path);
+            unlink($path);
+            $this->assertMatchesRegularExpression('/^\[\d{4}-\d\d-\d\d \d\d:\d\d:\d\d[+-]\d\d:\d\d\] \S+\.INFO: probe \{"n":1\}\s*$/', $line, $name);
         }
     }
 }

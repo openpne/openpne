@@ -98,7 +98,7 @@ class PruneLinkCardsCommand extends Command
     }
 
     /**
-     * The tables come from CardContext and nothing else: a filter meant for serving one record would
+     * The tables of bodies come from CardContext and nothing else: a filter meant for serving one record would
      * read a row still holding a card as no reference at all.
      *
      * `unionAll`, not `union`: this only asks whether a row exists, and de-duplicating the matches
@@ -106,7 +106,7 @@ class PruneLinkCardsCommand extends Command
      */
     private function anyReference($query): void
     {
-        $tables = array_map(fn (CardContext $context): string => $context->table(), CardContext::cases());
+        $tables = [...array_map(fn (CardContext $context): string => $context->table(), CardContext::cases()), 'body_link_cards'];
 
         $query->select(DB::raw('1'))->from($tables[0])->whereColumn($tables[0].'.link_card_id', 'link_cards.id');
 

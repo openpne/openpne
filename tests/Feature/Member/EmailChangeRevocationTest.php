@@ -13,13 +13,13 @@ use App\Features\Member\Actions\RejectMemberLogin;
 use App\Features\Member\Actions\RequestEmailChange;
 use App\Models\EmailChangeRequest;
 use App\Models\Member;
+use App\Models\Vendor\Passkey;
 use App\Notifications\Member\EmailChangeConfirmationNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Password;
 use Laravel\Fortify\Actions\EnableTwoFactorAuthentication;
-use Laravel\Passkeys\Passkey;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PragmaRX\Google2FA\Google2FA;
 use Tests\Concerns\CapturesSecurityLog;
@@ -248,7 +248,7 @@ class EmailChangeRevocationTest extends TestCase
         match ($revocation) {
             'ban' => app(RejectMemberLogin::class)($member, Member::factory()->administrator()->create()),
             'panel-mfa-removal' => app(DisableMemberMfaByAdministrator::class)($member, Member::factory()->administrator()->create()),
-            'cli-mfa-removal' => $this->artisan('openpne:member:disable-mfa', ['email' => $member->email])->assertSuccessful(),
+            'cli-mfa-removal' => $this->artisan('openpne:member:disable-mfa', ['member' => $member->email])->assertSuccessful(),
             'mfa-disable' => $this->logInMember($member)
                 ->post('/member/config/mfa/disable', ['current_password' => 'password', 'code' => $this->currentOtp($member)])
                 ->assertRedirect('/member/config?category=mfa'),

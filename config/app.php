@@ -59,9 +59,9 @@ return [
     | Application Timezone
     |--------------------------------------------------------------------------
     |
-    | The site's timezone, as an IANA name. Stored and displayed wall-clock time both use it, so
-    | changing it on a live site reinterprets every DATETIME already in the database — treat it as
-    | fixed at deploy time (docs/internals/runtime.md). Validated at boot by AppServiceProvider.
+    | The site's timezone, as an IANA name: the clock every time is shown and typed in, and whose
+    | days "today" and a birthday are. The database holds UTC whatever this is
+    | (docs/internals/runtime.md, "Site timezone"). Validated at boot by AppServiceProvider.
     |
     */
 

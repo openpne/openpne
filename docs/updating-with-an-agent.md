@@ -11,12 +11,18 @@ To hand the job over, a person gives the agent this:
 > beside the site, not over it, and follow `docs/updating-with-an-agent.md` inside it. Keep the changes
 > made to this site's source.
 
+The newest release may be marked as a pre-release on GitHub, whose "latest" then names an older one or none: take the one at the top of the list.
+
+Before handing it over, know that an agent that runs commands on the server can read the site's database, and what it reads goes to the
+company that runs it. [Another way](ai-help-without-members-data.md#updating-or-changing-the-source) keeps it off the server.
+
 `OLD` is the version the site runs. Everything up to step 6 leaves the site running and unchanged.
 
 **Stop and ask the person** before you stop the site (step 6), when a change of the site and a change
 of the release cannot both be kept, and when a release asks for a choice that is theirs. Never print
 `.env`, copy it off the server or commit it, and do the same for the database and `storage/`: they
-hold the site's keys and its members' data.
+hold the site's keys and its members' data. An agent that is not to reach that data at all works off the server
+([ai-help-without-members-data.md](ai-help-without-members-data.md#updating-or-changing-the-source)).
 
 ## 1. Learn what you are updating
 
@@ -76,6 +82,9 @@ update is not blamed for it. Tell the person about it at the end; repair it only
 This needs git, PHP, Composer and Node ([developing.md](developing.md#without-docker) names the
 versions). It can be any machine, and need not be the server.
 
+Merge, rather than write the changes again on `NEW` from their description: what is written again tends to lose
+the limits, checks and orders that nobody wrote down. Write a part again where it stands on something the release took away.
+
 Work in a directory of its own, `work` below, **never in the site's**: a merge there replaces the code
 that is running.
 
@@ -87,6 +96,9 @@ git clone --branch BRANCH /path/or/url/of/the/repository work
 cd work
 git fetch https://github.com/openpne/openpne.git tag vOLD tag vNEW
 ```
+
+If `git rev-parse --is-shallow-repository` prints `true`, the merge below may say `refusing to merge unrelated histories`. Run
+`git fetch --unshallow` in the repository it was cloned from, if that one is shallow too, and then `git fetch --unshallow origin` in `work`.
 
 **Otherwise** make a repository that starts at the release the site runs. On the server, pack the source
 without the site's keys and data. The patterns are for GNU tar:
@@ -131,12 +143,19 @@ release on another:
 git rev-parse 'vNEW^{commit}'
 grep '^sha=' /path/to/openpne-NEW/RELEASE
 git branch site-OLD
-git switch -c site-NEW
-git merge vNEW
+git switch -c release-NEW vNEW
+git merge -s ours -m "NEW, which follows OLD" vOLD
+git switch -c site-NEW site-OLD
+git merge -m "The site's changes on NEW" release-NEW   # not git merge vNEW, see below
 ```
 
+The first merge, `-s ours`, changes no file: `release-NEW` holds the release as it is. It tells git that
+`NEW` comes after `OLD`, which the tags alone may not say: a release can carry copies of fixes that the next
+one has in another form. `git merge vNEW` would then report conflicts in files the site never changed.
+
 For each conflict, read the site's reason for its change and the release's (`git log -p vOLD..vNEW --
-<file>`), and keep both. For `composer.lock` and `package-lock.json`, take the release's file, and add
+<file>`), and keep both. For `lang/ja.json`, whose sorted lines collide wherever both sides added some, take the release's file, put
+the site's own keys back and run `php artisan i18n:check --sort=lang/ja.json`. For `composer.lock` and `package-lock.json`, take the release's file, and add
 the site's own packages again with `composer require` and `npm install`. Then commit the merge: the
 commands of step 4 compare commits.
 
@@ -155,7 +174,13 @@ uses a class the release removed merges cleanly and fails when it is opened. Do 
    ```
 
    Search the first list for the class, view, component and route names of the second.
-3. **Compare what PHPStan says before and after.** It is not part of OpenPNE, so install it outside
+3. **Hold each rule of the site against what `NEW` adds.** Where a change keeps something from somebody (a member not yet
+   approved, a memo for administrators), go through the release notes for new ways to the same thing: another way to
+   register or sign in, a new list or count, a tool for AI clients. The site's code knows nothing of them, and neither git nor a test finds them.
+4. **See whether `NEW` has a setting for it now**, as a link in the Modern menu has since 4.0.0-alpha.6. The setting serves
+   the site better than the source: the administrator can change it, and the next update has less to carry. Where it does all the
+   change did, drop the change, and have the setting made at step 6.
+5. **Compare what PHPStan says before and after.** It is not part of OpenPNE, so install it outside
    the tree. It knows nothing of Laravel, so only what is new after the merge matters: a class or a
    method that does not exist, arguments that no longer fit. `PAO_DISABLE=1` keeps a development package
    of OpenPNE from rewriting the output when an agent runs the command. The advice on fixing errors that
@@ -176,14 +201,20 @@ uses a class the release removed merges cleanly and fails when it is opened. Do 
    diff ../work-old.txt ../work.txt
    ```
 
-4. **Check the frontend**, where the site changed anything in `resources/js` or `resources/css`:
+6. **Check the frontend**, where the site changed anything in `resources/js` or `resources/css`:
 
    ```bash
    npm ci
    npm run type-check
+   npm run lint
    ```
 
-5. **Open every page the site changed.** Run the merged source as a new site with an empty database
+   Nothing reports a style that no longer fits. Where the site has colors or sizes of its own, read
+   `git diff vOLD vNEW -- resources/css`: a variable the release changed is overridden by the site's old value.
+
+7. **Run the tests** as [changing-the-source.md](changing-the-source.md#try-it) says, on `vNEW` as well if one fails that has nothing to do with
+   the site's changes.
+8. **Open every page the site changed.** Run the merged source as a new site with an empty database
    ([developing.md](developing.md#without-docker)), put a row or two in the site's own tables, and sign
    in. A new site is `modern_only`: `php artisan openpne:surface-mode classic_default` opens Classic. Go
    through each entry of `SITE-CHANGES.md` by its "How to check". Reach a page by the link members press,
@@ -206,7 +237,7 @@ GitHub and npm:
 ```
 
 The first writes `openpne-NEW-site.1.tar.gz`, a `.zip` and `SHA256SUMS` into `../out`. The second
-installs them as a new site in a temporary directory and asks it for its pages. Copy the `.tar.gz` and
+installs them as a new site in a temporary directory and asks it for its pages, on port 8141 unless `ARCHIVE_PORT` names another. Copy the `.tar.gz` and
 `SHA256SUMS` to the server, beside the site, check them there with `sha256sum --check --ignore-missing
 SHA256SUMS`, and unpack.
 

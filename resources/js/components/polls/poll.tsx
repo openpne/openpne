@@ -1,8 +1,9 @@
 import { Check, Copy, Ellipsis, Lock, LockOpen, Send, Trash2 } from 'lucide-react';
-import { type CSSProperties, useContext, useState } from 'react';
+import { type CSSProperties, useContext, useRef, useState } from 'react';
 import { Avatar } from '@/components/avatar';
 import { useConfirm } from '@/components/confirm-dialog';
 import { VotersDialog } from '@/components/polls/voters-dialog';
+import { inZone } from '@/components/timestamp';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useT } from '@/lib/i18n';
 import { PostHere } from '@/lib/polls/post-here';
@@ -71,7 +72,7 @@ function Poll({ rendered, className }: { rendered: PollData; className?: string 
             <div className="mt-2 flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground">
                 <p>
                     {poll.voters === 0 ? t('No votes yet') : poll.voters === 1 ? t('1 person voted') : t(':count people voted', { count: poll.voters })}
-                    {poll.ended ? <> · {t('Ended')}</> : poll.closesAt !== null && <> · {t('Until :time', { time: date.absolute(poll.closesAt) })}</>}
+                    {poll.ended ? <> · {t('Ended')}</> : poll.closesAt !== null && <> · {t('Until :time', { time: date.absolute(poll.closesAt) + inZone(date.zoneName(poll.closesAt)) })}</>}
                 </p>
                 {poll.showsNames && poll.needs !== 'signIn' && poll.voters > 0 && (
                     <button type="button" className="min-h-9 text-link hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" onClick={() => setShowsVoters(true)}>
@@ -158,6 +159,7 @@ function PollMenu({ poll, onNote, onClose, onReopen, onRemove }: { poll: PollDat
     const t = useT();
     const confirm = useConfirm();
     const postHere = useContext(PostHere);
+    const trigger = useRef<HTMLButtonElement>(null);
 
     const copy = async () => {
         try {
@@ -169,7 +171,7 @@ function PollMenu({ poll, onNote, onClose, onReopen, onRemove }: { poll: PollDat
         }
     };
     const remove = async () => {
-        if (await confirm({ title: t('Delete this poll?'), description: t('Its votes are deleted too. The post stays.'), confirmLabel: t('Delete'), danger: true })) {
+        if (await confirm({ title: t('Delete this poll?'), description: t('Its votes are deleted too. The post stays.'), confirmLabel: t('Delete'), danger: true, opener: trigger.current })) {
             await onRemove();
         }
     };
@@ -177,6 +179,7 @@ function PollMenu({ poll, onNote, onClose, onReopen, onRemove }: { poll: PollDat
     return (
         <DropdownMenu>
             <DropdownMenuTrigger
+                ref={trigger}
                 aria-label={t('Poll actions')}
                 title={t('Poll actions')}
                 className="-mt-1.5 -mr-1.5 flex size-9 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"

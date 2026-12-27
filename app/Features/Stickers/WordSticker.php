@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Features\Stickers;
 
+use App\Features\Group\GroupMembership;
 use App\Models\Group;
+use App\Models\Member;
 use App\Services\SnsSettingService;
 use App\Support\Feature;
 use App\Support\SnsSettingKey;
@@ -37,8 +39,8 @@ final class WordSticker
     }
 
     /**
-     * What a composer offers, words and pictures; null while the unit is off. `$group` is the one whose
-     * talk it writes in, and `$manageUrl` where the sender may register that group's pictures.
+     * What a composer or a comment form offers, words and pictures; null while the unit is off. `$group` is the
+     * one it writes in, and `$manageUrl` where the sender may register that group's pictures.
      *
      * @return array{words: list<string>, looks: list<string>, maxLength: int, pictures: array{site: list<array{id: int, name: string, imageUrl: string}>, group: list<array{id: int, name: string, imageUrl: string}>}, manageUrl: string|null}|null
      */
@@ -56,6 +58,16 @@ final class WordSticker
             'pictures' => PictureSticker::offered($group),
             'manageUrl' => $manageUrl,
         ];
+    }
+
+    /**
+     * What is offered to a member who writes in a group, on its board or in its talk.
+     *
+     * @return array{words: list<string>, looks: list<string>, maxLength: int, pictures: array{site: list<array{id: int, name: string, imageUrl: string}>, group: list<array{id: int, name: string, imageUrl: string}>}, manageUrl: string|null}|null
+     */
+    public static function offeredIn(Group $group, Member $viewer): ?array
+    {
+        return self::offered($group, GroupMembership::canManage($group, $viewer) ? route('group.stickers.index', $group, absolute: false) : null);
     }
 
     /**

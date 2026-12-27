@@ -1,5 +1,5 @@
 import { router } from '@inertiajs/react';
-import type { ReactNode } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import { CommentPager } from '@/components/comment-pager';
 import { useConfirm } from '@/components/confirm-dialog';
 import { ReactorsDialog } from '@/components/reactions/reactors-dialog';
@@ -11,6 +11,7 @@ import { commentsPhrase } from '@/lib/count-phrase';
 import { useT } from '@/lib/i18n';
 import { rowReactions } from '@/lib/reactions/row';
 import { type ReactionEndpoints, useReactions } from '@/lib/reactions/use-reactions';
+import { useLandedRow } from '@/lib/use-landed-row';
 import { useRowActionsHint } from '@/lib/use-row-actions-hint';
 import type { TopicThread } from '@/pages/community/types';
 import { BoardCommentRow } from '@/pages/group/board-comment-row';
@@ -24,6 +25,8 @@ interface BoardCommentsProps {
     canComment: boolean;
     /** The comment form's post is on its way. */
     sending: boolean;
+    /** Holds the rows, for the page to find one. */
+    rows: RefObject<HTMLUListElement | null>;
     reactionEndpoints: ReactionEndpoints;
     reactionVocabulary: ReactionOption[];
     renderGeneration: string;
@@ -32,11 +35,12 @@ interface BoardCommentsProps {
 }
 
 /** A topic's comments and an event's: the list with its pager, the reactions on a row, and its actions. */
-export function BoardComments({ board, postId, thread, canComment, sending, reactionEndpoints, reactionVocabulary, renderGeneration, children }: BoardCommentsProps) {
+export function BoardComments({ board, postId, thread, canComment, sending, rows, reactionEndpoints, reactionVocabulary, renderGeneration, children }: BoardCommentsProps) {
     const t = useT();
     const confirm = useConfirm();
     const sheet = useRowSheet();
     const hint = useRowActionsHint();
+    const landed = useLandedRow();
     const reactions = hint.learnedFrom(useReactions(reactionEndpoints, renderGeneration));
 
     // Mirror the OpenPNE 3 pager URL: order dropped when default (desc), page dropped when 1.
@@ -64,11 +68,12 @@ export function BoardComments({ board, postId, thread, canComment, sending, reac
                 {thread.comments.length === 0 ? (
                     <p className="px-4 py-4 text-sm text-muted-foreground sm:px-5">{t('No comments yet.')}</p>
                 ) : (
-                    <List>
+                    <List ref={rows}>
                         {thread.comments.map((comment) => (
                             <BoardCommentRow
                                 key={comment.id}
                                 comment={comment}
+                                highlighted={landed === `comment-${comment.id}`}
                                 onDelete={deleteComment}
                                 reactions={rowReactions(comment.id, comment.reactions, reactionVocabulary, canComment ? reactions : null)}
                                 onOpenActions={(row) => {

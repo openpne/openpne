@@ -76,6 +76,8 @@ class MemberCsv
             'ID', __('Name'), __('Email'), __('Created At'), __('Last login'),
             __('Login rejected'), __('Administrator'), __('Two-factor authentication'),
             ...$this->profiles->map(fn (Profile $profile): string => $profile->getCaption($this->lang))->all(),
+            // Last, so that the others stay where a sheet made before looks for them.
+            __('Login ID'),
         ];
     }
 
@@ -94,6 +96,7 @@ class MemberCsv
             $member->isAdministrator() ? '1' : '0',
             ListedSecondFactor::held($member) ? '1' : '0',
             ...$this->profiles->map(fn (Profile $profile): string => $this->profileValue($profile, $values->get($profile->getKey())))->all(),
+            (string) $member->login_id,
         ];
     }
 

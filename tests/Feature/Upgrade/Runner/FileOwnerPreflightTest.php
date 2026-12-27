@@ -19,7 +19,6 @@ class FileOwnerPreflightTest extends UpgradeSqlTestCase
         return [
             'member',
             ...self::ACTIVITY_SOURCE_TABLES,
-            'file',
             'member_image',
             'diary_image',
             'diary_comment_image',
@@ -48,6 +47,7 @@ class FileOwnerPreflightTest extends UpgradeSqlTestCase
         $this->seedActivityImage(3, 2, 41);
         $this->seedActivityImage(4, 2, 42);
         DB::table('diary_image')->insert(['id' => 2, 'diary_id' => 9, 'file_id' => 43, 'number' => 2]);
+        $this->seedReferencedRows();
 
         $this->assertSame(FileOwnerPreflight::sharedFileOwnerMessage(2, [40, 41]), (new FileOwnerPreflight)->inspect('', null, (new FileUpgrade)->readSourceTables()));
 
@@ -63,6 +63,7 @@ class FileOwnerPreflightTest extends UpgradeSqlTestCase
         $this->seedActivity(1, $member->id);
         $this->seedActivityImage(1, 1, 44);
         $this->seedActivityImage(2, 1, 44);
+        $this->seedReferencedRows();
 
         $this->assertNull((new FileOwnerPreflight)->inspect('', null, (new FileUpgrade)->readSourceTables()));
     }

@@ -7,7 +7,7 @@ use App\Upgrade\SourceRef;
 use App\Upgrade\UpgradeStep;
 
 /**
- * OpenPNE 3 `navigation_translation` → OpenPNE 4 `navigation_translations` (localised caption per
+ * OpenPNE 3 `navigation_translation` → OpenPNE `navigation_translations` (localised caption per
  * (id, lang); id is the navigation id). Restricted to the source types NavigationUpgrade copies, in
  * the source's own vocabulary, so every copied navigations row keeps its captions and no other does.
  */

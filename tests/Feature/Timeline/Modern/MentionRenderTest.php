@@ -69,7 +69,7 @@ class MentionRenderTest extends TestCase
         $this->actingAs($author)->get("/timeline/{$post->getKey()}")
             ->assertInertia(fn ($page) => $page
                 ->where('post.mentions', [['memberId' => $alice->getKey(), 'offset' => 3, 'length' => 6]])
-                ->where('replies.0.mentions', [['memberId' => $alice->getKey(), 'offset' => 4, 'length' => 6]])
+                ->where('replies.data.0.mentions', [['memberId' => $alice->getKey(), 'offset' => 4, 'length' => 6]])
                 ->etc()
             );
     }

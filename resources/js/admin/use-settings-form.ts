@@ -17,7 +17,8 @@ export function sameValue(a: FormValue, b: FormValue): boolean {
 export function useSettingsForm(url: string, stored: Record<string, FormValue>) {
     const form = useForm<Record<string, FormValue>>({});
     const formRef = useRef<HTMLFormElement>(null);
-    useUnsavedGuard(Object.keys(form.data).length > 0);
+    const unsaved = Object.keys(form.data).length > 0;
+    useUnsavedGuard(unsaved);
     useSaveKey(formRef);
 
     const save = () => {
@@ -48,6 +49,7 @@ export function useSettingsForm(url: string, stored: Record<string, FormValue>) 
         valueOf: (name: string): FormValue => form.data[name] ?? stored[name] ?? null,
         errors: form.errors as Partial<Record<string, string>>,
         saving: form.processing,
+        unsaved,
         change: (name: string, value: FormValue) =>
             form.setData((data) => {
                 const changes = { ...data, [name]: value };

@@ -10,12 +10,12 @@
     @include('timeline._scripts')
     {{-- OpenPNE 3's showSuccess.php emits a bare partsHeading over a .timeline-large div its themes
          alias to the box treatment, so there is no kind to reproduce; the frame keeps the heading
-         inside the box and the OpenPNE 4 id stands. --}}
+         inside the box and the OpenPNE id stands. --}}
     <x-classic.parts id="timeline_show" :hand-written="true" :title="$title">
         {{-- OpenPNE 3 showSuccess.php's div.timeline-large > div#timeline-list shell around the
              thread root, which renders as the shared row; its comment link is a same-page jump
-             to the reply form below. The row carries the whole thread here, oldest first
-             (OpenPNE 3 reads by id), and no inline form — this page's own is that. --}}
+             to the reply form below. The row carries a window of the thread here, oldest
+             first (OpenPNE 3 reads by id), and no inline form — this page's own is that. --}}
         <div class="timeline-large">
             <div id="timeline-list">
                 @include('timeline._post', ['post' => $post, 'thread' => true, 'canPost' => $canPost])

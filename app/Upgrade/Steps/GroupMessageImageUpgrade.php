@@ -2,7 +2,7 @@
 
 namespace App\Upgrade\Steps;
 
-/** OpenPNE 3 `activity_image` of a talk-landing activity → OpenPNE 4 `group_message_images`. */
+/** OpenPNE 3 `activity_image` of a talk-landing activity → OpenPNE `group_message_images`. */
 class GroupMessageImageUpgrade extends ActivityImageUpgrade
 {
     protected string $target = 'group_message_images';

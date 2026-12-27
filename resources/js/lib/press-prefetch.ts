@@ -1,6 +1,6 @@
 import { router } from '@inertiajs/react';
 import type { MouseEvent } from 'react';
-import { pageModules, pagePath } from '@/lib/page-modules';
+import { fetchAhead } from '@/lib/page-modules';
 
 /** Long enough to span a press and its click, short enough that no later visit is answered from it. */
 const HOLD = '2s';
@@ -36,7 +36,9 @@ function prefetch(href: string): void {
             onPrefetched: (response) => {
                 const component = componentOf((response as { data?: unknown }).data);
                 // Inertia caches the page data only; the page module would otherwise load after the click.
-                void (component === null ? undefined : pageModules[pagePath(component)])?.();
+                if (component !== null) {
+                    void fetchAhead(component);
+                }
             },
         },
         { cacheFor: HOLD },

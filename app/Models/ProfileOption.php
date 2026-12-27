@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\StoresTimesInUtc;
 use Database\Factories\ProfileOptionFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -16,6 +17,8 @@ class ProfileOption extends Model
 {
     /** @use HasFactory<ProfileOptionFactory> */
     use HasFactory;
+
+    use StoresTimesInUtc;
 
     protected $fillable = ['profile_id', 'sort_order'];
 

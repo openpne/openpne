@@ -125,7 +125,7 @@ build() {
   # whatever a hook goes on to do.
   composer install --no-dev --optimize-autoloader --no-scripts --no-interaction --no-progress
   php artisan package:discover
-  php artisan filament:assets
+  if has_filament .; then php artisan filament:assets; fi
 
   step "the frontend"
   npm ci --no-audit --no-fund
@@ -157,11 +157,15 @@ PY
   ls -l "$out"
 }
 
+# has_filament <site>: releases up to 4.0.0-alpha.5 draw the admin panel with it, and one of those may still be built from here.
+has_filament() { [ -d "$1/vendor/filament" ]; }
+
 # check_tree <site> <sha>: what an archive has to hold, and what it must not.
 check_tree() {
-  local site=$1 sha=$2 path failed=0
+  local site=$1 sha=$2 path failed=0 filament=()
+  if has_filament "$site"; then filament=(public/js/filament public/css/filament); fi
   for path in .env.example .htaccess artisan RELEASE tests/release-archive-probe.php public/index.php public/.htaccess public/robots.txt \
-    public/build/manifest.json public/build/.vite/license.md public/js/filament public/css/filament \
+    public/build/manifest.json public/build/.vite/license.md "${filament[@]}" \
     vendor/autoload.php bootstrap/cache/packages.php bootstrap/cache/services.php \
     storage/app/private storage/app/public storage/framework/cache/data storage/framework/sessions \
     storage/framework/views storage/logs database/migrations; do
@@ -216,7 +220,7 @@ verify() {
     php artisan optimize
     expect 200 /login
     expect 302 /admin
-    expect 200 /js/filament/filament/app.js
+    if has_filament .; then expect 200 /js/filament/filament/app.js; fi
     asset=$(php -r 'echo array_values(json_decode(file_get_contents("public/build/manifest.json"), true))[0]["file"];')
     expect 200 "/build/$asset"
     cd "$work"
@@ -327,7 +331,7 @@ update() {
   php artisan route:clear
   php artisan view:clear
   php artisan event:clear
-  php artisan filament:optimize-clear
+  if has_filament .; then php artisan filament:optimize-clear; fi
 
   step "unpack $new_version beside the site and carry the site's own files into it"
   new=$(unpack "$new_dir/openpne-$new_version.tar.gz" "$root/unpacked")

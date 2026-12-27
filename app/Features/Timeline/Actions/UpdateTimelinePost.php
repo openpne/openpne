@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Timeline\Actions;
 
+use App\Features\Stickers\WordSticker;
 use App\Features\Timeline\HashtagParser;
 use App\Features\Timeline\TimelineThreadLock;
 use App\Models\Member;
@@ -38,6 +39,9 @@ class UpdateTimelinePost
                 return $post;
             }
 
+            if (! WordSticker::fits($body)) {
+                $post->sticker = null;
+            }
             EditedBody::write($post, $body);
 
             $post->mentions()->delete();

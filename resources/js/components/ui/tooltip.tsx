@@ -59,6 +59,7 @@ function nothingHovers(): boolean {
 export function Tip({
     label,
     silent = false,
+    keys,
     children,
 }: {
     label: string;
@@ -67,6 +68,8 @@ export function Tip({
      * panel held back.
      */
     silent?: boolean;
+    /** The key that does the same, shown after the label and no part of the name. */
+    keys?: string;
     children: ReactElement<{ 'aria-label'?: string }>;
 }) {
     // Read once and never again: changing the wrapper under a mounted control rebuilds it, and the
@@ -87,7 +90,7 @@ export function Tip({
             <TooltipTrigger asChild onFocus={holdUnlessFocusVisible}>
                 <KeepOwnDescription>{cloneElement(children, { 'aria-label': label })}</KeepOwnDescription>
             </TooltipTrigger>
-            {!silent && <TooltipContent>{label}</TooltipContent>}
+            {!silent && <TooltipContent>{keys === undefined ? label : `${label} (${keys})`}</TooltipContent>}
         </Tooltip>
     );
 }

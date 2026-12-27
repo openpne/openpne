@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\StoresTimesInUtc;
 use Database\Factories\StickerFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -17,6 +18,8 @@ class Sticker extends Model
 {
     /** @use HasFactory<StickerFactory> */
     use HasFactory;
+
+    use StoresTimesInUtc;
 
     protected $attributes = ['is_enabled' => true];
 

@@ -4,13 +4,20 @@ namespace App\Providers;
 
 use App\Auth\MemberUserProvider;
 use App\Auth\PassportGuard;
+use App\Auth\PasswordBrokers;
 use App\Auth\SessionGuard;
+use App\Cache\DatabaseStore;
 use App\Captcha\AltchaCaptcha;
 use App\Captcha\Captcha;
 use App\Captcha\ConfigurableCaptcha;
+use App\Database\MariaDbConnection;
+use App\Database\MySqlConnection;
 use App\Database\PatientConnector;
 use App\Database\SQLiteConnection;
+use App\Database\SQLiteConnector;
+use App\Database\TimesToUtc;
 use App\Features\GroupTalk\GroupTalkNotifyDefault;
+use App\Features\Home\Queries\YearReview;
 use App\Features\Home\UnreadCounts;
 use App\Features\Polls\Queries\PollReader;
 use App\Features\Reactions\ClassicPicker;
@@ -18,6 +25,7 @@ use App\Files\FileOwners;
 use App\Files\SniffedType;
 use App\Http\Middleware\PrefixSessionCookie;
 use App\Http\Middleware\StartSession;
+use App\Http\Middleware\ThrottleMcpByIp;
 use App\LinkCard\InternalCardResolver;
 use App\LinkCard\LinkCardSettings;
 use App\Listeners\Http\DeclareContentLength;
@@ -28,6 +36,7 @@ use App\Mcp\OAuth\ConsentPage;
 use App\Mcp\OAuth\LockedAccessTokenRepository;
 use App\Mcp\OAuth\SingleUseAuthCodeRepository;
 use App\Mcp\OAuth\SingleUseRefreshTokenRepository;
+use App\Mcp\WrittenOnce;
 use App\Models\BannerImage;
 use App\Models\Diary;
 use App\Models\DiaryComment;
@@ -43,9 +52,17 @@ use App\Models\Member;
 use App\Models\SiteReaction;
 use App\Models\Sticker;
 use App\Models\TimelinePost;
+use App\Models\Vendor\OAuthAccessToken;
+use App\Models\Vendor\OAuthAuthCode;
+use App\Models\Vendor\OAuthClient;
+use App\Models\Vendor\OAuthDeviceCode;
+use App\Models\Vendor\OAuthRefreshToken;
+use App\Models\Vendor\Passkey;
+use App\Models\Vendor\PersonalAccessToken;
 use App\Observers\MemberObserver;
 use App\Policies\FilePolicy;
 use App\Policies\MemberPolicy;
+use App\Queue\DeferredCallbacks;
 use App\Queue\DeferredConnector;
 use App\Rules\MaxBytes;
 use App\Rules\NotCommonPassword;
@@ -55,24 +72,41 @@ use App\Services\SnsSettingService;
 use App\Services\TermService;
 use App\Session\MemberSessionLifetime;
 use App\Session\RealmDatabaseSessionHandler;
+use App\Support\BootCaches;
 use App\Support\ClassicOnlyResponseFactory;
+use App\Support\MemberBudget;
+use App\Support\ReadOnlySite;
+use App\Support\SchedulerMark;
+use App\Support\SiteMail;
 use App\Support\SiteTimezone;
+use App\Support\ThrottleAddress;
 use App\Support\ViewerRelations;
 use App\Translation\TermTranslator;
 use Closure;
+use DateInterval;
+use Illuminate\Auth\Passwords\PasswordBrokerManager;
+use Illuminate\Cache\CacheManager;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Cache\Repository;
+use Illuminate\Console\Events\CommandStarting;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Auth\StatefulGuard;
 use Illuminate\Contracts\Cache\Factory as CacheFactory;
+use Illuminate\Contracts\Events\Dispatcher;
+use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Database\Connection;
 use Illuminate\Database\Connectors\MariaDbConnector;
 use Illuminate\Database\Connectors\MySqlConnector;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Database\Events\MigrationsStarted;
 use Illuminate\Foundation\Http\Events\RequestHandled;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\Paginator;
+use Illuminate\Queue\Events\Looping;
 use Illuminate\Queue\QueueManager;
 use Illuminate\Session\Middleware\StartSession as FrameworkStartSession;
 use Illuminate\Session\SessionManager;
+use Illuminate\Support\Defer\DeferredCallbackCollection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
@@ -80,17 +114,19 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Support\Str;
 use Illuminate\Translation\Translator;
 use Illuminate\Validation\Rules\Password;
 use Inertia\ResponseFactory as InertiaResponseFactory;
 use InvalidArgumentException;
 use Laravel\Mcp\Server\Registrar;
+use Laravel\Passkeys\Passkeys;
 use Laravel\Passport\AccessToken;
 use Laravel\Passport\Bridge\AccessTokenRepository;
 use Laravel\Passport\Bridge\AuthCodeRepository;
 use Laravel\Passport\Bridge\RefreshTokenRepository;
 use Laravel\Passport\Passport;
-use Laravel\Sanctum\PersonalAccessToken;
+use Laravel\Sanctum\Sanctum;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -102,12 +138,33 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        // Registered before any connection is made, so migrations get it too (docs/internals/runtime.md, "Row ids").
+        // Registered before any connection is made, so migrations get them too (docs/internals/runtime.md, "Row ids" and "Site timezone").
         Connection::resolverFor('sqlite', fn ($pdo, $database, $prefix, $config) => new SQLiteConnection($pdo, $database, $prefix, $config));
+        Connection::resolverFor('mysql', fn ($pdo, $database, $prefix, $config) => new MySqlConnection($pdo, $database, $prefix, $config));
+        Connection::resolverFor('mariadb', fn ($pdo, $database, $prefix, $config) => new MariaDbConnection($pdo, $database, $prefix, $config));
+        // Before a package's provider asks for a store.
+        $this->callAfterResolving('cache', function (CacheManager $cache): void {
+            $cache->extend('database', function ($app, array $config): Repository {
+                $store = new DatabaseStore(
+                    $app['db']->connection($config['connection'] ?? null),
+                    $config['table'],
+                    $config['prefix'] ?? $app['config']->get('cache.prefix'),
+                    $config['lock_table'] ?? 'cache_locks',
+                    $config['lock_lottery'] ?? [2, 100],
+                    $config['lock_timeout'] ?? 86400,
+                    $app['config']->get('cache.serializable_classes'),
+                );
+
+                return $app['cache']->repository($store->setLockConnection($app['db']->connection($config['lock_connection'] ?? $config['connection'] ?? null)), $config);
+            });
+        });
+        $this->app->bind('db.connector.sqlite', SQLiteConnector::class);
         $this->app->bind('db.connector.mysql', fn () => new PatientConnector(new MySqlConnector));
         $this->app->bind('db.connector.mariadb', fn () => new PatientConnector(new MariaDbConnector));
 
         SniffedType::install();
+
+        $this->app->scoped(DeferredCallbackCollection::class, DeferredCallbacks::class);
 
         $this->app->singleton(TermService::class);
         // Rebinds the package singleton: app providers register after package ones.
@@ -116,6 +173,13 @@ class AppServiceProvider extends ServiceProvider
         // Before Passport boots: its routes are replaced by the subset in routes/ai.php and
         // routes/web.php (docs/internals/mcp.md, "Signing in from a client").
         Passport::ignoreRoutes();
+        Passport::useTokenModel(OAuthAccessToken::class);
+        Passport::useRefreshTokenModel(OAuthRefreshToken::class);
+        Passport::useAuthCodeModel(OAuthAuthCode::class);
+        Passport::useClientModel(OAuthClient::class);
+        Passport::useDeviceCodeModel(OAuthDeviceCode::class);
+        Passkeys::usePasskeyModel(Passkey::class);
+        Sanctum::usePersonalAccessTokenModel(PersonalAccessToken::class);
         $this->app->bind(AccessTokenRepository::class, LockedAccessTokenRepository::class);
         $this->app->bind(RefreshTokenRepository::class, SingleUseRefreshTokenRepository::class);
         $this->app->bind(AuthCodeRepository::class, SingleUseAuthCodeRepository::class);
@@ -143,7 +207,10 @@ class AppServiceProvider extends ServiceProvider
         // Same scope, same reason it is not static: it holds records read for this page's internal
         // cards, and a worker serves many jobs (see InternalCardResolver).
         $this->app->scoped(InternalCardResolver::class);
+        $this->app->scoped(YearReview::class);
         $this->app->scoped(PollReader::class);
+        // One listener for the process; what it knows of a call ends with the call.
+        $this->app->singleton(WrittenOnce::class);
         $this->app->scoped(ClassicPicker::class);
 
         // Scoped for the same reason as LinkCardSettings.
@@ -177,6 +244,8 @@ class AppServiceProvider extends ServiceProvider
         // Extended, not bound: the framework's deferred provider would bind its own over ours.
         $this->app->extend('mail.manager', MailManager::replacing(...));
 
+        $this->app->extend('auth.password', fn (PasswordBrokerManager $brokers, Application $app): PasswordBrokers => new PasswordBrokers($app));
+
         $this->app->extend('queue', function (QueueManager $queues): QueueManager {
             $queues->addConnector('deferred', fn (): DeferredConnector => new DeferredConnector);
 
@@ -201,8 +270,12 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         SiteTimezone::assertUsable((string) config('app.timezone'));
+        Event::listen(MigrationsStarted::class, TimesToUtc::whenMigrating(...));
+        SiteMail::obeyServer();
+        BootCaches::listen($this->app->make(Dispatcher::class), $this->app);
+        SchedulerMark::listen($this->app->make(Dispatcher::class));
 
-        // Registered after the package providers' listeners (Livewire's asset injection among them), so it measures the body they leave.
+        // Registered after the package providers' listeners so it measures the body they leave.
         Event::listen(RequestHandled::class, DeclareContentLength::class);
 
         if (config('openpne.security.force_https')) {
@@ -216,6 +289,17 @@ class AppServiceProvider extends ServiceProvider
         // another, holding no credential of its own — is not retrievable by session id, remember-me
         // cookie or credentials (see MemberUserProvider).
         Auth::provider('member-eloquent', fn ($app, array $config): MemberUserProvider => new MemberUserProvider($app['hash'], $config['model']));
+
+        // The scheduler and a queue worker wait, as in maintenance mode: a copy of the database already taken lacks what
+        // they write. Once the command starts, so that a site's own tasks are among them.
+        Event::listen(CommandStarting::class, function (CommandStarting $event): void {
+            if ($event->command === 'schedule:run') {
+                foreach ($this->app->make(Schedule::class)->events() as $task) {
+                    $task->skip(ReadOnlySite::declared(...));
+                }
+            }
+        });
+        Event::listen(Looping::class, fn (): ?bool => ReadOnlySite::declared() ? false : null);
 
         // Must not ask the guard: it would re-enter the driver being built.
         Session::extend('database', fn ($app): RealmDatabaseSessionHandler => new RealmDatabaseSessionHandler(
@@ -233,7 +317,8 @@ class AppServiceProvider extends ServiceProvider
         // The one password policy; the guessability rules are gated so a dev environment can opt out
         // (docs/internals/security.md).
         Password::defaults(function (): Password {
-            $rules = [new MaxBytes(72)];
+            // bcrypt takes no NUL byte.
+            $rules = [new MaxBytes(72), 'not_regex:/\0/'];
             if (config('openpne.password.blocklist')) {
                 $rules[] = new NotCommonPassword;
                 $rules[] = new NotContextWord;
@@ -292,7 +377,7 @@ class AppServiceProvider extends ServiceProvider
     }
 
     /**
-     * Scopes carry the same two abilities the personal tokens do, so the `/mcp` gate reads both
+     * Scopes carry the same abilities the personal tokens do, so the `/mcp` gate reads both
      * kinds alike; `mcp:use` is the one the client asks for (docs/internals/mcp.md, "Signing in
      * from a client").
      */
@@ -302,9 +387,13 @@ class AppServiceProvider extends ServiceProvider
             Registrar::OAUTH_SCOPE => 'Use the MCP server',
             McpAbilities::READ => 'Read as this member',
             McpAbilities::WRITE => 'Write as this member',
+            McpAbilities::MEMBER => 'Take part as this member does on the screens',
+            McpAbilities::MESSAGES => 'Read and write this member\'s direct messages',
+            McpAbilities::SETTINGS => 'Read the settings of the site and propose changes, and nothing else',
         ]);
-        Passport::tokensExpireIn(now()->addHour());
-        Passport::refreshTokensExpireIn(now()->addDays(30));
+        // Intervals: Passport makes one of a time by its wall clock, an hour off where the clocks are set back.
+        Passport::tokensExpireIn(new DateInterval('PT1H'));
+        Passport::refreshTokensExpireIn(new DateInterval('P30D'));
         Passport::authorizationView(fn (array $params) => $this->app->make(ConsentPage::class)->render($params));
     }
 
@@ -316,16 +405,16 @@ class AppServiceProvider extends ServiceProvider
      */
     private function configureRateLimiting(): void
     {
-        RateLimiter::for('posting', $this->writeLimiter('posting', 'posting', 'posting_ip'));
+        foreach ([MemberBudget::Posting, MemberBudget::DirectMessage, MemberBudget::Reaction] as $budget) {
+            RateLimiter::for($budget->limiter(), $this->budgetLimiter($budget));
+        }
         RateLimiter::for('preview', $this->writeLimiter('preview', 'preview', 'preview_ip'));
         RateLimiter::for('mention-search', $this->writeLimiter('mention-search', 'mention_search', 'mention_search_ip'));
-        RateLimiter::for('direct-message-send', $this->writeLimiter('direct-message', 'direct_message', 'direct_message_ip'));
         RateLimiter::for('friend-request', $this->writeLimiter('friend', 'friend', 'friend_ip'));
         RateLimiter::for('group-join', $this->writeLimiter('group', 'group', 'group_ip'));
-        RateLimiter::for('reaction', $this->writeLimiter('reaction', 'reaction', 'reaction_ip'));
         RateLimiter::for('reaction-read', $this->writeLimiter('reaction-read', 'reaction_read', 'reaction_read_ip'));
-        $search = $this->writeLimiter('search', 'search', 'search_ip');
-        RateLimiter::for('search', fn (Request $request): array|Limit => self::isUnfilteredMemberArchive($request) ? Limit::none() : $search($request));
+        $search = $this->budgetLimiter(MemberBudget::Search);
+        RateLimiter::for(MemberBudget::Search->limiter(), fn (Request $request): array|Limit => self::isUnfilteredMemberArchive($request) ? Limit::none() : $search($request));
         RateLimiter::for('mcp', $this->tokenLimiter());
     }
 
@@ -337,7 +426,7 @@ class AppServiceProvider extends ServiceProvider
         }
         $keyword = $request->query('keyword');
 
-        return ! is_string($keyword) || trim($keyword) === '';
+        return ! is_string($keyword) || Str::trim($keyword) === '';
     }
 
     /**
@@ -348,6 +437,7 @@ class AppServiceProvider extends ServiceProvider
     private function tokenLimiter(): Closure
     {
         return function (Request $request): Limit {
+            $request->attributes->set(ThrottleMcpByIp::HAS_TOKEN_LIMIT, true);
             $perMinute = max(0, (int) config('openpne.throttle.mcp'));
             if ($perMinute === 0) {
                 return Limit::none();
@@ -361,9 +451,15 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute($perMinute)->by('mcp|'.match (true) {
                 $token instanceof PersonalAccessToken => $token->getKey(),
                 $token instanceof AccessToken => 'oauth:'.$token->oauth_access_token_id,
-                default => $request->ip(),
+                default => ThrottleAddress::of($request),
             });
         };
+    }
+
+    /** A budget the MCP tools spend too, so its keys are MemberBudget's. */
+    private function budgetLimiter(MemberBudget $budget): Closure
+    {
+        return $this->writeLimiter($budget->prefix(), $budget->value, $budget->value.'_ip');
     }
 
     /**
@@ -379,10 +475,10 @@ class AppServiceProvider extends ServiceProvider
 
             $limits = [];
             if ($perMember > 0) {
-                $limits[] = Limit::perMinute($perMember)->by($prefix.'|'.($request->user()?->getKey() ?? $request->ip()));
+                $limits[] = Limit::perMinute($perMember)->by($prefix.'|'.($request->user()?->getKey() ?? ThrottleAddress::of($request)));
             }
             if ($perIp > 0) {
-                $limits[] = Limit::perMinute($perIp)->by($prefix.'-ip|'.$request->ip());
+                $limits[] = Limit::perMinute($perIp)->by($prefix.'-ip|'.ThrottleAddress::of($request));
             }
 
             return $limits === [] ? Limit::none() : $limits;

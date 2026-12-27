@@ -63,6 +63,10 @@ class FeatureNotificationCoverageTest extends TestCase
                     class_uses_recursive($class),
                     "{$class} must use ".GatedByFeature::class.': declaring the unit without shouldSend() leaves the notification ungated (via() is re-read too early to help).',
                 );
+                $this->assertTrue(
+                    (new \ReflectionClass($class))->getDefaultProperties()['deleteWhenMissingModels'] ?? false,
+                    "{$class} would leave a failed job when the post or member it tells of is deleted before it is sent.",
+                );
                 $this->assertSame(
                     $feature,
                     $class::feature(),

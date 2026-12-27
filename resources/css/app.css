@@ -8,6 +8,8 @@
 /* Class-based dark mode: `dark:` responds to a `.dark` class on <html> (set by lib/color-mode.ts and
    the pre-paint script in app.blade.php), not prefers-color-scheme, so a member can choose the mode. */
 @custom-variant dark (&:where(.dark, .dark *));
+/* A phone or a tablet: nothing hovers and the finger is the pointer. */
+@custom-variant handheld (@media (hover: none) and (pointer: coarse));
 
 @theme inline {
     --font-sans: ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',
@@ -50,6 +52,12 @@
        overrides --primary / --primary-foreground only (inline on <html>), because an arbitrary admin
        color carries no AA guarantee as selection or text accent. */
     --color-selected: var(--selected);
+    /* The same accent as a fill behind text, at any strength. A site's own look (App\Support\SiteLook) sets these fills
+       apart from the accent, so that what stands on them can still be read. */
+    --color-tint: var(--look-tint, var(--selected));
+    --color-destructive-tint: var(--look-destructive-tint, var(--destructive));
+    --color-initials: var(--look-initials, color-mix(in oklab, var(--muted-foreground) 20%, transparent));
+    --color-initials-foreground: var(--look-initials-foreground, color-mix(in oklab, var(--foreground) 75%, transparent));
     --color-sunday: var(--sunday);
     --color-saturday: var(--saturday);
     /* Form-field surface: bg-field is the recessed control fill (background-only — no text-field),
@@ -57,10 +65,9 @@
        well. Asymmetric by mode: light = near-white raised, dark = darker-than-card recessed. */
     --color-field: var(--field);
     --color-field-border: var(--field-border);
-    /* Named radius scale (additive — leaves the raw rounded-md the rest of the app uses untouched). */
-    --radius-field: 0.5rem;
-    --radius-card: 0.875rem;
-    --radius-tile: 1.25rem;
+    /* The --look-* are a site's own (App\Support\SiteLook). Named radius scale (additive — leaves the raw rounded-md the rest of the app uses untouched). */
+    --radius-field: var(--look-field, 0.5rem);
+    --radius-card: var(--look-card, 0.875rem);
     /* Two steps under text-xs; neither sets a line-height, so a site keeps the one it inherits. */
     --text-2xs: 0.6875rem;
     --text-3xs: 0.625rem;
@@ -174,6 +181,25 @@
     }
 }
 
+/* The icon of a date or time field on a phone (components/ui/input.tsx). A background cannot take currentColor, so each mode
+   has a grey that stands out from its field, one that a site's own look tints included. */
+@utility picker-icon {
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23696969' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 2v4M16 2v4M3 10h18'/%3E%3Crect width='18' height='18' x='3' y='4' rx='2'/%3E%3C/svg%3E") no-repeat right 0.75rem center / 1.25rem;
+    background-color: var(--color-field);
+
+    &[type='time'] {
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23696969' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M12 6v6l4 2'/%3E%3C/svg%3E");
+    }
+
+    @variant dark {
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a0a0a0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 2v4M16 2v4M3 10h18'/%3E%3Crect width='18' height='18' x='3' y='4' rx='2'/%3E%3C/svg%3E");
+
+        &[type='time'] {
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a0a0a0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M12 6v6l4 2'/%3E%3C/svg%3E");
+        }
+    }
+}
+
 /* Every utility below is registered in lib/utils.ts, so cn() merges it like the built-in one it extends. */
 @utility pt-safe {
     padding-top: env(safe-area-inset-top);
@@ -234,6 +260,50 @@
 @utility inset-screen {
     inset: var(--viewport-pan, 0px) 0 calc(-1 * var(--viewport-pan, 0px));
 }
+/* What a conversation scrolls in: the seen part of the screen, which ends at the phone's keyboard while its composer is
+   written in (lib/viewport-pan.ts). The page around it has no height, so no browser moves it to show the field. */
+@utility page-box {
+    position: fixed;
+    inset: var(--seen-top, var(--viewport-pan, 0px)) 0 calc(-1 * var(--viewport-pan, 0px));
+    height: var(--seen-height, auto);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+    /* Paper takes the conversation whole. */
+    @media print {
+        position: static;
+        height: auto;
+        overflow: visible;
+    }
+}
+/* A part of a conversation far from what is seen (components/chat-list.tsx): not drawn, its height the one it had when it last was.
+   Where anchors are known, which leaves out the Safari (before 26) whose search in the page misses what is not drawn. */
+@utility chat-awake {
+    /* As a part at rest is, which holds its first row's margin inside. */
+    display: flow-root;
+    contain-intrinsic-block-size: auto 100vh;
+}
+@utility chat-at-rest {
+    display: flow-root;
+    contain-intrinsic-block-size: auto 100vh;
+    @supports (anchor-name: --any) {
+        :not([data-measuring]) > & {
+            content-visibility: auto;
+        }
+    }
+}
+/* Room for a finger around a small link or label, outside its box: nothing moves and nothing is drawn. `touch-room-3` adds
+   12px above and below, and 8px at the sides whatever the number; two of them one above the other must not overlap. */
+@utility touch-room-* {
+    @media (pointer: coarse) {
+        position: relative;
+        &::after {
+            content: '';
+            position: absolute;
+            inset: calc(--spacing(--value(number)) * -1) -0.5rem;
+        }
+    }
+}
 /* The strip a bar reserves on its edge (--modern-top-offset / --modern-bottom-offset) plus spacing. */
 @utility top-offset-* {
     top: calc(--spacing(--value(number)) + var(--modern-top-offset) + var(--viewport-pan, 0px));
@@ -244,8 +314,19 @@
 @utility scroll-mt-below-place-* {
     scroll-margin-top: calc(--spacing(--value(number)) + var(--modern-top-offset) + var(--modern-place-bar, 0px));
 }
+@utility scroll-mb-above-foot-* {
+    scroll-margin-bottom: calc(--spacing(--value(number)) + var(--modern-bottom-offset));
+}
 @utility bottom-offset-* {
-    bottom: calc(--spacing(--value(number)) + var(--modern-bottom-offset) - var(--viewport-pan, 0px));
+    bottom: calc(
+        --spacing(--value(number)) + var(--modern-bottom-offset) - var(--viewport-pan, 0px)
+    );
+}
+/* Over the bar a message is written in, however tall its draft, attachments or stickers make it (lib/chat/use-composer-height.ts). */
+@utility bottom-composer-* {
+    bottom: calc(
+        --spacing(--value(number)) + var(--modern-composer, --spacing(15) + var(--modern-bottom-offset)) - var(--viewport-pan, 0px)
+    );
 }
 @utility mb-offset-* {
     margin-bottom: calc(--spacing(--value(number)) + var(--modern-bottom-offset));
@@ -356,10 +437,10 @@
         border-color: var(--color-border);
     }
     /* Focus scrolls a control, ring included, out from under the bars that stay put (WCAG 2.2 2.4.11): the phone's header
-       and tabs, the desk's place bar, a conversation's composer. Not one inside a `sticky` element, which while stuck the scroll would not move.
+       and tabs, the desk's place bar, a conversation's composer. Not one inside a `sticky` element, which while stuck the scroll would not move; a cell stuck to the side of its table moves with its row.
        What floats above those at the foot counts too: the action button, and the pill to the latest message.
        Outside the shell its variables are unset and the margins 0. */
-    main :focus:not(.sticky *) {
+    main :focus:not(.sticky:not(td) *) {
         scroll-margin-top: calc(var(--modern-top-offset) + var(--modern-place-bar, 0px) + --spacing(2));
         scroll-margin-bottom: calc(max(var(--modern-bottom-offset), var(--modern-composer, 0px)) + var(--modern-over-foot, 0px) + --spacing(2));
     }
@@ -374,8 +455,9 @@ html {
     scrollbar-gutter: stable;
 }
 
-/* The look editor fills the window and never scrolls it. */
-html:has([data-fills-window]) {
+/* The look editor fills the window and never scrolls it; a conversation scrolls in a box with a gutter of its own. */
+html:has([data-fills-window]),
+html:has([data-page-box]) {
     scrollbar-gutter: auto;
 }
 
@@ -593,10 +675,10 @@ html body[data-scroll-locked] {
 }
 /* Stands in for the native selection while a UI that acts on it holds the editor (heldSelection
    plugin): the "More" sheet blurs on purpose to drop the keyboard, and blurring clears the range.
-   Translucent so the text keeps its own contrast, from --color-selected — the chosen-state accent,
+   Translucent so the text keeps its own contrast, from --color-tint — the chosen-state accent,
    which follows the link blue across the light/dark switch. */
 .ProseMirror .held-selection {
-    background: color-mix(in oklab, var(--color-selected) 30%, transparent);
+    background: color-mix(in oklab, var(--color-tint) 30%, transparent);
 }
 
 /* The member frame's ground (AppShell sets `member-ground` on <html> beside `dark`, and clears it for the
@@ -620,4 +702,69 @@ html.member-ground:not(.dark) {
 [data-admin].dark {
     --primary: #fbbf24;
     --primary-foreground: #1c1917;
+}
+
+/* What was pressed, until the page it asked for is there (lib/visit-mark.ts). The shade lies over the element's own
+   background, and a link stretched over its row shades the row. At once, whatever the element animates otherwise. */
+[data-visiting],
+[data-visiting]::after {
+    transition: none;
+}
+[data-visiting]:not(.stretched-link, :disabled) {
+    box-shadow: inset 0 0 0 100vmax color-mix(in oklab, currentcolor 12%, transparent);
+}
+/* A picture or a tile in the link lies over that shade. */
+a[data-visiting]:not(.stretched-link) > * {
+    opacity: 0.65;
+}
+[data-visiting].stretched-link::after {
+    background-color: color-mix(in oklab, currentcolor 12%, transparent);
+}
+@media (forced-colors: active) {
+    [data-visiting] {
+        outline: 2px solid Highlight;
+        outline-offset: -2px;
+    }
+}
+#visit-bar {
+    position: fixed;
+    inset: calc(var(--viewport-pan, 0px) + env(safe-area-inset-top)) 0 auto;
+    width: 100%;
+    max-width: none;
+    height: 4px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    overflow: hidden;
+    pointer-events: none;
+    /* Over the site-color line: the line empties and fills again. */
+    background: color-mix(in oklab, var(--site-color, var(--primary)) 25%, var(--background));
+    animation: visit-bar-in 1ms linear 100ms backwards;
+}
+@media (min-width: 64rem) {
+    #visit-bar {
+        top: var(--viewport-pan, 0px);
+    }
+}
+#visit-bar > div {
+    height: 100%;
+    background: var(--site-color, var(--primary));
+    transform-origin: left;
+    transform: scaleX(0.95);
+    animation: visit-bar-fill 12s cubic-bezier(0.1, 0.7, 0.2, 1) 100ms backwards;
+}
+#visit-bar.uploading > div {
+    transform: scaleX(var(--sent));
+    animation: none;
+    transition: transform 200ms linear;
+}
+@keyframes visit-bar-in {
+    from {
+        opacity: 0;
+    }
+}
+@keyframes visit-bar-fill {
+    from {
+        transform: scaleX(0.08);
+    }
 }

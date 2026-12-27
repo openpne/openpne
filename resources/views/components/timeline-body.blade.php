@@ -15,6 +15,10 @@
     // EntityText walks one ascending list. The two sets never intersect (the parser drops a
     // candidate overlapping a mention), so ordering by offset is all the merge needs.
     ->sortBy('offset')->values()->all())
+@if ($post->pictureSticker?->file)
+<x-classic.picture-sticker :message="$post" />
+@else
 {{-- EntityText::render returns already-escaped, safe HTML (links, line breaks, one anchor per
      entity); raw output is intentional, as in <x-user-text>. --}}
 {!! \App\Support\EntityText::render($post->body, $entities) !!}
+@endif

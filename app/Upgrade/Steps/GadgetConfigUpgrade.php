@@ -8,7 +8,7 @@ use App\Upgrade\SourceRef;
 use App\Upgrade\UpgradeStep;
 
 /**
- * OpenPNE 3 `gadget_config` → OpenPNE 4 `gadget_configs` (a gadget's name/value settings). Restricted
+ * OpenPNE 3 `gadget_config` → OpenPNE `gadget_configs` (a gadget's name/value settings). Restricted
  * to configs of the gadgets GadgetUpgrade keeps, so a config never references a dropped gadget.
  */
 class GadgetConfigUpgrade extends UpgradeStep
@@ -46,8 +46,8 @@ class GadgetConfigUpgrade extends UpgradeStep
     public function gaps(): array
     {
         return [
-            'created_at' => 'OpenPNE 3 gadget_config row timestamp; the OpenPNE 4 config KV does not track per-row timestamps.',
-            'updated_at' => 'OpenPNE 3 gadget_config row timestamp; the OpenPNE 4 config KV does not track per-row timestamps.',
+            'created_at' => 'OpenPNE 3 gadget_config row timestamp; the OpenPNE config KV does not track per-row timestamps.',
+            'updated_at' => 'OpenPNE 3 gadget_config row timestamp; the OpenPNE config KV does not track per-row timestamps.',
         ];
     }
 }

@@ -34,10 +34,13 @@ enum PreferenceKey: string
     /** Whether a new member's home still offers what to do first (App\Support\FirstStepsCard); default Shown. */
     case FirstSteps = 'first_steps';
 
+    /** Whether what the member wrote may be in the review of a year (App\Support\LookBackPosts); default Shown. */
+    case LookBack = 'look_back';
+
     /** Whether an administrator's Classic pages carry the administrator's bar (App\Support\ClassicAdminBar); default Shown. */
     case ClassicAdminBar = 'classic_admin_bar';
 
-    /** The OpenPNE 3 `member_config.name` this preference upgrades from, or null if it is OpenPNE 4-native. */
+    /** The OpenPNE 3 `member_config.name` this preference upgrades from, or null if it is new since OpenPNE 3. */
     public function op3SourceName(): ?string
     {
         return match ($this) {
@@ -49,13 +52,14 @@ enum PreferenceKey: string
             self::AutoplayAnimations => null,
             self::RowActionsHint => null,
             self::FirstSteps => null,
+            self::LookBack => null,
             self::ClassicAdminBar => null,
         };
     }
 
     /**
      * Cases that migrate from `member_config` (those with an OpenPNE 3 source name). The single
-     * derivation point for the upgrade's name set, so an OpenPNE 4-native key never leaks an empty
+     * derivation point for the upgrade's name set, so a key new since OpenPNE 3 never leaks an empty
      * name into the upgrade SQL.
      *
      * @return list<self>
@@ -70,7 +74,7 @@ enum PreferenceKey: string
      * Visibility keys carry a concrete fallback; PreferredSurface is tri-state, so its default is
      * null — "no member choice, defer to SurfaceResolver's mode default".
      */
-    public function default(): Visibility|Surface|ComposeEditor|PushDelivery|Autoplay|RowActionsHint|FirstStepsCard|ClassicAdminBar|null
+    public function default(): Visibility|Surface|ComposeEditor|PushDelivery|Autoplay|RowActionsHint|FirstStepsCard|LookBackPosts|ClassicAdminBar|null
     {
         return match ($this) {
             self::DiaryDefaultVisibility => Visibility::Members,
@@ -83,12 +87,13 @@ enum PreferenceKey: string
             self::AutoplayAnimations => Autoplay::On,
             self::RowActionsHint => RowActionsHint::Shown,
             self::FirstSteps => FirstStepsCard::Shown,
+            self::LookBack => LookBackPosts::Shown,
             self::ClassicAdminBar => ClassicAdminBar::Shown,
         };
     }
 
     /** Decode the stored string `value` to the typed value; an absent/invalid value is the default. */
-    public function decode(?string $value): Visibility|Surface|ComposeEditor|PushDelivery|Autoplay|RowActionsHint|FirstStepsCard|ClassicAdminBar|null
+    public function decode(?string $value): Visibility|Surface|ComposeEditor|PushDelivery|Autoplay|RowActionsHint|FirstStepsCard|LookBackPosts|ClassicAdminBar|null
     {
         return match ($this) {
             self::DiaryDefaultVisibility, self::AgeVisibility => $this->decodeVisibility($value),
@@ -101,12 +106,14 @@ enum PreferenceKey: string
             // A corrupt row shows the hint once more: the only value ever written is Dismissed.
             self::RowActionsHint => $value === null ? RowActionsHint::Shown : (RowActionsHint::tryFrom($value) ?? RowActionsHint::Shown),
             self::FirstSteps => $value === null ? FirstStepsCard::Shown : (FirstStepsCard::tryFrom($value) ?? FirstStepsCard::Shown),
+            // A corrupt row reads as left out: nothing comes back that its author may have refused.
+            self::LookBack => $value === null ? LookBackPosts::Shown : (LookBackPosts::tryFrom($value) ?? LookBackPosts::LeftOut),
             self::ClassicAdminBar => $value === null ? ClassicAdminBar::Shown : (ClassicAdminBar::tryFrom($value) ?? ClassicAdminBar::Shown),
         };
     }
 
     /** Encode a typed value to the stored string `value`. */
-    public function encode(Visibility|Surface|ComposeEditor|PushDelivery|Autoplay|RowActionsHint|FirstStepsCard|ClassicAdminBar $value): string
+    public function encode(Visibility|Surface|ComposeEditor|PushDelivery|Autoplay|RowActionsHint|FirstStepsCard|LookBackPosts|ClassicAdminBar $value): string
     {
         return (string) $value->value;
     }

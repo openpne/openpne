@@ -1,4 +1,5 @@
 import { useState, type CSSProperties } from 'react';
+import { SaveBar } from '@/admin/components/save-bar';
 import { ScreenHead } from '@/admin/components/screen-head';
 import { SettingControl, type SettingValue } from '@/admin/components/setting-control';
 import { Toggle } from '@/admin/components/toggle';
@@ -6,7 +7,6 @@ import type { SettingsProps } from '@/admin/pages/settings';
 import { useSettingsForm } from '@/admin/use-settings-form';
 import { useShrunkPick } from '@/components/images-field';
 import { SingleImageInput } from '@/components/single-image-input';
-import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { Heading } from '@/components/ui/heading';
 import { Panel } from '@/components/ui/surface';
@@ -88,9 +88,7 @@ export default function ThemeSettingsPage({ title, url, note, links, sections, l
                         )}
                     </div>
                 </Panel>
-                <Button type="submit" loading={form.saving}>
-                    {t('Save')}
-                </Button>
+                <SaveBar unsaved={form.unsaved} saving={form.saving} />
             </form>
         </div>
     );

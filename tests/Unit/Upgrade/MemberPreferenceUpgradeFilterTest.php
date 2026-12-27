@@ -7,7 +7,7 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * The upgrade derives its source-name set from PreferenceKey::upgradableCases(), so an
- * OpenPNE 4-native key (null op3SourceName, e.g. preferred_surface) must never leak an empty
+ * key new since OpenPNE 3 (null op3SourceName, e.g. preferred_surface) must never leak an empty
  * name into the WHERE ... IN (...) — which would migrate stray rows or match nothing oddly.
  */
 class MemberPreferenceUpgradeFilterTest extends TestCase

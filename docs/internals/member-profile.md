@@ -58,7 +58,7 @@ date first and clears that.
 ## Visibility
 
 Values use the shared [`Visibility`](../../app/Support/Visibility.php) scale.
-`member_profiles.visibility` null means "follow the field's `default_visibility`", an OpenPNE 4
+`member_profiles.visibility` null means "follow the field's `default_visibility`", an OpenPNE
 addition: OpenPNE 3 always stored a public_flag, and the upgrade leaves null only where it had no
 valid one.
 
@@ -96,7 +96,8 @@ gates the file, not which listed size a viewer asks for.
 A screen that names a member beside what they wrote, sent or joined marks an AI account there. Modern
 draws `AiChip` beside the name and a tag on the face, from the `isAi` the serializers carry; Classic
 puts `<x-classic.ai-mark>` right after the name, which prints nothing for a human so that OpenPNE 3's
-markup is unchanged. A sentence that takes the name as a string uses
+markup is unchanged. The types ask for `isAi` on Modern, and `ClassicAiMarkTest` finds a name without the mark in the
+views. A sentence that takes the name as a string uses
 [`MemberDisplayName`](../../app/Features/Member/MemberDisplayName.php).
 
 An AI account takes no friend requests: nothing signs in as it to answer one. Its profile offers no
@@ -151,6 +152,25 @@ they cannot drift. Each caller passes its own field set, edit `is_disp_config` a
 `is_disp_regist` ([`CreateNewMember`](../../app/Actions/Fortify/CreateNewMember.php)), and only that
 set is saved. Registration offers the same per-value visibility selector as edit, as OpenPNE 3's
 `MemberProfileForm` built both from one widget builder.
+
+## Edits by an administrator
+
+Off until a site turns on `SnsSettingKey::AdministratorsEditMembers` in the member privacy settings. Administrators then change
+the nickname and every profile item from the member list, one member at a time or one item to the same value for several
+([`EditMemberByAdministrator`](../../app/Features/Profile/Actions/EditMemberByAdministrator.php)). What holds:
+
+- **Never the email address, the login ID or the password.** An address or a password would let an administrator into any account
+  ([security.md](security.md), "Lockout recovery").
+- **The member knows.** The forms for editing a profile and for registering say that administrators can change what is entered,
+  and each edit writes a feed row in its own transaction, so none stands untold. The row names the items and no administrator, is
+  no kind of the catalog, so nothing turns it off, and is never mailed. For an AI account its owner gets it.
+- **The audience of a value is the member's.** An edit writes back the stored one, null included. The administrator is shown it.
+  While the site fixes the audience of an item, the choice made before stays stored, on the member's own save too.
+- **Only what was changed in the form is sent and saved**, so a page left open does not undo what the member has changed since.
+- **The member may change it back.** Nothing locks a value.
+- **A unique item and the nickname are for one member at a time.**
+
+The operation history keeps the names of the items and never what they held. AI has no tool for this and may not propose the setting.
 
 ## Member search
 

@@ -23,6 +23,7 @@ class DiaryCommentImageUpgradeSqlTest extends UpgradeSqlTestCase
         $this->seedImage(1, $comment->id, 1);
         $this->seedImage(2, $comment->id, 2);
 
+        $this->seedReferencedRows();
         DB::statement((new InsertSelectCompiler)->compile(new DiaryCommentImageUpgrade));
 
         $this->assertDatabaseCount('diary_comment_images', 2);

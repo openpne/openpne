@@ -12,7 +12,7 @@ class RevokeAdministratorCommand extends Command
 {
     use FindsMemberArgument;
 
-    protected $signature = 'openpne:admin:revoke {member : The member\'s email address or id}';
+    protected $signature = 'openpne:admin:revoke {member : The member\'s id, email address or login ID}';
 
     protected $description = 'Take the administrator role from a member';
 

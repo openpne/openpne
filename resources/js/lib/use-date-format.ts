@@ -18,6 +18,8 @@ import {
     siteCurrentYear,
     siteDay,
     siteDayOffset,
+    siteHour,
+    siteZoneName,
 } from '@/lib/date';
 import { useT } from '@/lib/i18n';
 import type { PageProps } from '@/types';
@@ -35,10 +37,13 @@ export function useDateFormat(): {
     relativeDeadline: (iso: string, now?: Date) => number | null;
     /** The site's calendar day for an instant, as `Y-m-d`; null when the value is not a date. */
     siteDay: (iso: string) => string | null;
+    siteHour: (at: Date) => number;
     dayHeading: (iso: string, now?: Date) => string;
     dayHeadingTitle: (iso: string) => string;
     civilDate: (value: string, weekday?: boolean) => string;
     civilMonthDay: (value: string, weekday?: boolean) => string;
+    /** Under a heading of `year`, which only a day of another one has to name. */
+    civilDayUnder: (value: string, year: string) => string;
     civilDaySpan: (from: string, to: string) => { from: string; to: string };
     /** 1 for the site's yesterday; null when the value is not a date. */
     civilDaysAgo: (value: string, now?: Date) => number | null;
@@ -47,6 +52,8 @@ export function useDateFormat(): {
     /** `weekday` counts from Sunday, 0 to 6. */
     weekday: (weekday: number, width?: 'short' | 'long') => string;
     exact: (iso: string) => string;
+    /** The site's zone by name, or null where the reader's device keeps the same clock then. */
+    zoneName: (at: string) => string | null;
     currentYear: () => number;
 } {
     const { locale, timezone } = usePage<PageProps>().props;
@@ -60,6 +67,7 @@ export function useDateFormat(): {
         relative: (iso, now) => relativeLabel(iso, context, t, now),
         relativeDeadline: (iso, now) => relativeDeadline(iso, context.timeZone, now),
         siteDay: (iso) => siteDay(iso, context.timeZone),
+        siteHour: (at) => siteHour(at, context.timeZone),
         dayHeading: (iso, now) => dayHeadingLabel(iso, context, t, now),
         // Through the civil-date formatter rather than a shape of its own, year included: a title
         // exists to say what the visible text left out.
@@ -70,12 +78,14 @@ export function useDateFormat(): {
         },
         civilDate: (value, weekday) => formatCivilDate(value, context, weekday),
         civilMonthDay: (value, weekday) => formatCivilMonthDay(value, context, weekday),
+        civilDayUnder: (value, year) => formatCivilMonthDay(value, context, true, new Date(`${year}-07-01T00:00:00Z`)),
         civilDaySpan: (from, to) => formatCivilDaySpan(from, to, context),
         civilDaysAgo: (value, now) => civilDaysAgo(value, context.timeZone, now),
         civilMonth: (year, month) => formatCivilMonth(year, month, context),
         civilMonthShort: (month) => formatCivilMonthShort(month, context),
         weekday: (weekday, width) => formatWeekday(weekday, context, width),
         exact: (iso) => formatExact(iso, context),
+        zoneName: (at) => siteZoneName(at, context),
         currentYear: () => siteCurrentYear(context),
     };
 }

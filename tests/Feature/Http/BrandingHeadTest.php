@@ -143,6 +143,14 @@ class BrandingHeadTest extends TestCase
             ->assertDontSee('--primary:', false);
     }
 
+    public function test_a_modern_page_has_the_ground_its_shell_gives_it_from_the_start(): void
+    {
+        $this->modern()->assertSee('<html class="member-ground"', false);
+
+        auth()->guard('member')->logout();
+        $this->get('/login')->assertOk()->assertSee('<html lang=', false);
+    }
+
     private function generatedUrl(string $route, ?int $size = null): string
     {
         $parameters = ['v' => app(GeneratedIcon::class)->version()];

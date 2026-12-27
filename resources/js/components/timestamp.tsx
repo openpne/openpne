@@ -1,4 +1,5 @@
 import { usePage } from '@inertiajs/react';
+import { useT } from '@/lib/i18n';
 import { useDateFormat } from '@/lib/use-date-format';
 import { useRelativeRefresh } from '@/lib/use-relative-refresh';
 import { useSiteDay } from '@/lib/use-site-day';
@@ -63,6 +64,28 @@ export function CivilDate({ value, time = null, weekday = false, className }: { 
         <time dateTime={time ? `${value}T${time}` : value} className={className}>
             {date.civilDate(value, weekday)}
             {time && ` ${time}`}
+            {time && <SiteZone at={`${value}T${time}`} />}
         </time>
     );
+}
+
+/**
+ * The site's zone after a time a reader acts on, shown only where their device keeps another clock
+ * (docs/internals/datetime.md, "Naming the zone").
+ */
+export function SiteZone({ at }: { at: string }) {
+    return inZone(useDateFormat().zoneName(at));
+}
+
+/** For a time that goes inside a translated sentence. */
+export function inZone(zone: string | null): string {
+    return zone === null ? '' : ` (${zone})`;
+}
+
+/** What a field for a time says beneath it: the clock that what is typed is read on, where the device keeps another. */
+export function useSiteZoneHint(at: string): string | undefined {
+    const t = useT();
+    const zone = useDateFormat().zoneName(at || new Date().toISOString());
+
+    return zone === null ? undefined : t('Enter this in :zone.', { zone });
 }

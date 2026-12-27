@@ -3,6 +3,7 @@
 namespace App\Policies;
 
 use App\Features\Diary\DiaryAccess;
+use App\Features\Diary\DiaryVisibility;
 use App\Features\DirectMessage\DirectMessageAccess;
 use App\Features\GroupEvent\GroupEventAccess;
 use App\Features\GroupTalk\GroupTalkAccess;
@@ -76,12 +77,17 @@ class FilePolicy extends BasePolicy
             $owner instanceof GroupEvent => $viewer !== null && GroupEventAccess::canViewEvent($owner, $viewer),
             $owner instanceof GroupEventComment => $viewer !== null && $owner->event !== null && GroupEventAccess::canViewEvent($owner->event, $viewer),
             $owner instanceof DirectMessage => $viewer !== null && DirectMessageAccess::canViewMessage($owner, $viewer),
-            $owner instanceof TimelinePost => TimelineAccess::canView($viewer, $owner),
+            // A thread is one audience, judged at its root; a reply's image is also refused to a
+            // viewer the replier blocks.
+            $owner instanceof TimelinePost => ($root = $this->threadRootOf($owner)) !== null
+                && TimelineAccess::canView($viewer, $root)
+                && ($viewer === null || $root->is($owner) || ! $this->ownerBlocksViewer($owner->member, $viewer)),
             // No per-message gate: talk shows every surviving message to whoever may read the group,
             // and its attachments follow.
             $owner instanceof GroupMessage => $viewer !== null && GroupTalkAccess::canView($this->groupOf($owner), $viewer),
-            // A group's sticker is seen only in its talk; the site's own in any talk or direct message.
-            $owner instanceof Sticker => $viewer !== null && ($owner->group_id === null || GroupTalkAccess::canView($this->groupOf($owner), $viewer)),
+            // The site's own is shown to guests in the comments of a web-public diary, and nowhere else. A group's is
+            // seen in its talk and on its board, whose read gates are one.
+            $owner instanceof Sticker => $owner->group_id === null ? ($viewer !== null || (Feature::Diary->enabled() && DiaryVisibility::allowsWebPublic())) : ($viewer !== null && GroupTalkAccess::canView($this->groupOf($owner), $viewer)),
             default => false,
         };
     }
@@ -102,7 +108,7 @@ class FilePolicy extends BasePolicy
             $owner instanceof GroupTopic, $owner instanceof GroupTopicComment => Feature::GroupTopic,
             $owner instanceof GroupEvent, $owner instanceof GroupEventComment => Feature::GroupEvent,
             $owner instanceof GroupMessage => Feature::GroupTalk,
-            $owner instanceof Sticker => $owner->group_id === null ? null : Feature::GroupTalk,
+            $owner instanceof Sticker => $owner->group_id === null ? null : Feature::Group,
             default => null,
         };
     }
@@ -117,6 +123,22 @@ class FilePolicy extends BasePolicy
         $group = app(FileOwners::class)->find(Group::class, (int) $owned->group_id);
 
         return $group instanceof Group ? $group : $owned->group;
+    }
+
+    /** Through the owner memo, so a thread of pictures reads its root once rather than once a reply. */
+    private function threadRootOf(TimelinePost $post): ?TimelinePost
+    {
+        if ($post->in_reply_to_id === null) {
+            return $post;
+        }
+
+        if ($post->relationLoaded('parent')) {
+            return $post->parent;
+        }
+
+        $root = app(FileOwners::class)->find(TimelinePost::class, (int) $post->in_reply_to_id);
+
+        return $root instanceof TimelinePost ? $root : null;
     }
 
     /** Null (unlinked, unknown morph alias, or deleted) denies unless explicit_visibility is 'public'. */

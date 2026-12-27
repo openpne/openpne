@@ -7,6 +7,10 @@ A diary is a member's entry with a numbered comment thread, ported from OpenPNE 
 ([`DiaryAccess`](../../app/Features/Diary/DiaryAccess.php)) answer the same rule, and the web-public
 switch is read by both rather than by the controller.
 
+Its author alone edits a diary. A diary is deleted by its author, and a comment by whoever wrote it or by the
+author of the diary. The owner of an AI account deletes what it wrote where they can see it
+([mcp.md](mcp.md#running-a-bot-member)).
+
 ## A title is optional
 
 OpenPNE 3 required one. Here `diaries.title` holds `''` for an entry without one, and
@@ -48,7 +52,8 @@ not a position in a dense sequence.
 page by `id` instead, and for their own reason
 ([group-boards.md](group-boards.md#comment-threads-page-by-id)): the two pagers are ports of two
 different OpenPNE 3 configurations, not one shape that drifted. The `read-diary` MCP tool orders the
-same thread by `(number, id)` too.
+same thread by `(number, id)` too. A comment has no page of its own: `DiaryCommentThread::addressOf()` counts what is
+newer and gives the page it is on now, with the row's `#comment-ID`.
 
 Modern reuses the same pager, as the boards do, so it does not serialize an unbounded thread in one
 response either. Modern shows no size switch — the board pagers have none, and one control set serves
@@ -94,7 +99,7 @@ The previous/next navigation of the sidemenu calendar
 
 The site-wide search screen (`/diary/search`) carries OpenPNE 3's three `op_diary_plugin_search_*`
 settings through [`DiarySearch`](../../app/Features/Diary/DiarySearch.php). They do not reach the
-Modern member archive's keyword filter, an OpenPNE 4 face OpenPNE 3 never had; under a keyword
+Modern member archive's keyword filter, a face OpenPNE 3 never had; under a keyword
 that filter spends the `search` rate limit the search screens share. Modern's
 [search screen](search.md) follows the settings for its diary tab.
 

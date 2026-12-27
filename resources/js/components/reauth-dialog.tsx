@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/input';
 import { OtpInput } from '@/components/ui/otp-input';
 import { xsrfHeader } from '@/lib/csrf';
 import { useT } from '@/lib/i18n';
+import { useDateFormat } from '@/lib/use-date-format';
 import { wipeOnPageCache } from '@/lib/page-cache-wipe';
 import { PASSKEY_ROUTES, passkeyErrorKey, withConsentToken } from '@/lib/passkeys';
 import { noMethodReason, usableMethods, type ReauthMethod, type ReauthPurpose, type ReauthState } from '@/lib/reauth-methods';
@@ -81,7 +82,10 @@ const RELOGIN_URL = '/login';
 /** One method at a time, the strongest this device can use first (docs/internals/security.md, "Grants"). */
 export function ReauthPanel({ purpose, subject, consentToken, state, onConfirmed, onStale, action, codeHelp, opening, onGone, onClose, initialMethod, initialErrors }: PanelProps) {
     const t = useT();
-    const email = usePage<PageProps>().props.auth.user?.email;
+    const { user } = usePage<PageProps>().props.auth;
+    const hold = usePage<PageProps>().props.passwordHelpNotice;
+    const held = (hold?.refuses?.includes(purpose) && hold.heldUntil) || null;
+    const { absolute } = useDateFormat();
     const supported = useMemo(() => Passkeys.isSupported(), []);
     const usable = usableMethods(state, supported, purpose);
     // New recovery codes take an authenticator code whichever way the member proves themselves.
@@ -303,7 +307,7 @@ export function ReauthPanel({ purpose, subject, consentToken, state, onConfirmed
 
     const others = usable.filter((method) => method !== view);
     const switcher =
-        others.length > 0 && view !== 'chooser' && view !== 'none' && view !== 'gone' ? (
+        held === null && others.length > 0 && view !== 'chooser' && view !== 'none' && view !== 'gone' ? (
             <p className="text-sm">
                 <button type="button" className="text-link hover:underline" onClick={() => switchTo(others.length === 1 ? (others[0] ?? 'chooser') : 'chooser')}>
                     {t('Confirm another way')}
@@ -348,7 +352,18 @@ export function ReauthPanel({ purpose, subject, consentToken, state, onConfirmed
     ) : null;
 
     let body: ReactNode;
-    if (view === 'gone') {
+    if (held) {
+        body = (
+            <div className="space-y-4">
+                <p className="text-sm text-foreground">{t('Your password was set with the help of another member, so this cannot be done until :time.', { time: absolute(held) })}</p>
+                {onClose && (
+                    <Button variant="outline" className="w-full" onClick={onClose}>
+                        {t('Close')}
+                    </Button>
+                )}
+            </div>
+        );
+    } else if (view === 'gone') {
         body = (
             <div className="space-y-4">
                 <p className="text-sm text-foreground" role="status">
@@ -469,7 +484,7 @@ export function ReauthPanel({ purpose, subject, consentToken, state, onConfirmed
                     <p className="text-sm text-foreground">{t('This device cannot use passkeys, so confirm with your password and a recovery code.')}</p>
                 )}
                 {/* Not sent: it tells a password manager which account the password belongs to. */}
-                <input type="email" id="reauth_username" autoComplete="username" value={email ?? ''} readOnly hidden />
+                <input type="text" id="reauth_username" autoComplete="username" value={user?.email ?? user?.loginId ?? ''} readOnly hidden />
                 {password}
                 {view === 'totp' && code}
                 {view === 'recovery' && (
@@ -502,8 +517,6 @@ export function ReauthPanel({ purpose, subject, consentToken, state, onConfirmed
 
 export function ReauthDialog({ open, onOpenChange, lead, notice, goneHref, focusAfter, onStale, ...panel }: Props) {
     const t = useT();
-    // Opened by a press rather than a Radix trigger, which is the only place Radix returns focus to on close.
-    const opener = useRef<HTMLElement | null>(null);
     // Moved on by every close, opening and unmount here (and by the panel's own invalidate), so a check still on its way sends no operation.
     const opening = useRef(0);
     const gone = useRef(false);
@@ -541,21 +554,7 @@ export function ReauthDialog({ open, onOpenChange, lead, notice, goneHref, focus
 
     return (
         <Dialog open={open} onOpenChange={changeOpen}>
-            <DialogContent
-                closeLabel={t('Close')}
-                onOpenAutoFocus={() => {
-                    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-                }}
-                onCloseAutoFocus={(event) => {
-                    if (opener.current?.isConnected) {
-                        event.preventDefault();
-                        opener.current.focus({ preventScroll: true });
-                    } else if (focusAfter?.current) {
-                        event.preventDefault();
-                        focusAfter.current.focus();
-                    }
-                }}
-            >
+            <DialogContent closeLabel={t('Close')} focusAfter={focusAfter}>
                 <div className="space-y-4">
                     <div className="space-y-1 pr-8">
                         <DialogTitle asChild>

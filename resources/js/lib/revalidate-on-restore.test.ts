@@ -104,6 +104,13 @@ test('a restore that resets a stream still asks for every prop, and a page witho
     assert.deepEqual(restoreReloadOptions({ props: { posts: [], pollUrl: 'u', streamGeneration: 'g' }, scrollProps: { posts: {} } }), {
         only: ['posts', 'pollUrl', 'streamGeneration'],
         reset: ['posts'],
+        headers: { 'X-Stream-Held-Rows': '0' },
     });
     assert.deepEqual(restoreReloadOptions({ props: { title: 'x' } }), { only: [], reset: [] });
+});
+
+test('a restore says how many rows of the stream were open, so that as many come back', () => {
+    const page = { props: { posts: { data: [1, 2, 3] }, title: 'x' }, scrollProps: { posts: {} } };
+
+    assert.deepEqual(restoreReloadOptions(page).headers, { 'X-Stream-Held-Rows': '3' });
 });

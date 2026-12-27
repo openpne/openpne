@@ -5,6 +5,7 @@ namespace App\Features\DirectMessage;
 use App\Models\DirectMessage;
 use App\Models\DirectMessageRecipient;
 use App\Models\Member;
+use Closure;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
@@ -27,6 +28,21 @@ class ConversationScope
             ->where(fn (Builder $conversation) => $conversation
                 ->where(fn (Builder $sent) => self::sent($sent, $viewer, $counterpart))
                 ->orWhere(fn (Builder $received) => self::received($received, $viewer, $counterpart)));
+    }
+
+    /**
+     * The same set as two that share no row, for a read that is ordered and cut: asked for either with an OR, an
+     * engine goes through every message the counterpart ever sent, to anyone.
+     *
+     * @param  Closure(): Builder<DirectMessage>  $query  a new one for each
+     * @return list<Builder<DirectMessage>>
+     */
+    public static function arms(Closure $query, Member $viewer, ?Member $counterpart): array
+    {
+        self::sent($sent = $query(), $viewer, $counterpart);
+        self::received($received = $query(), $viewer, $counterpart);
+
+        return [$sent, $received];
     }
 
     /**

@@ -5,7 +5,7 @@ namespace App\Upgrade\Steps;
 use App\Upgrade\Column;
 
 /**
- * OpenPNE 3 `diary_image` → OpenPNE 4 `diary_images`. Same join shape as the community
+ * OpenPNE 3 `diary_image` → OpenPNE `diary_images`. Same join shape as the community
  * PostImageUpgrade steps, but the OpenPNE 3 owner column is `diary_id` (not `post_id`), so
  * columns() is overridden; file_id copies verbatim (FileUpgrade preserves file.id).
  */

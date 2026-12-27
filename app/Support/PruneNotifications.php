@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Support;
 
+use App\Database\StoredTime;
 use Closure;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
@@ -37,8 +38,8 @@ final class PruneNotifications
     {
         $deadline = $seconds === null ? null : microtime(true) + $seconds;
         $start = (string) Str::uuid();
-        $readBefore = now()->subDays(self::READ_DAYS)->toDateTimeString();
-        $unreadBefore = now()->subDays(self::UNREAD_DAYS)->toDateTimeString();
+        $readBefore = StoredTime::format(now()->subDays(self::READ_DAYS));
+        $unreadBefore = StoredTime::format(now()->subDays(self::UNREAD_DAYS));
         $isOld = fn (stdClass $row): bool => $row->read_at === null
             ? $row->created_at !== null && $row->created_at < $unreadBefore
             : $row->read_at < $readBefore;

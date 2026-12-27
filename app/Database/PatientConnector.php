@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Database;
 
+use App\Support\ReadOnlySite;
 use Illuminate\Database\Connectors\ConnectorInterface;
 use Illuminate\Support\Sleep;
 use PDO;
@@ -26,7 +27,12 @@ final readonly class PatientConnector implements ConnectorInterface
     {
         for ($waited = 0; ; $waited += $pause) {
             try {
-                return $this->connector->connect($config);
+                $connection = $this->connector->connect($config);
+                if (ReadOnlySite::guardsConnections()) {
+                    $connection->exec('set session transaction read only');
+                }
+
+                return $connection;
             } catch (PDOException $e) {
                 if ($waited >= self::WAIT_MILLISECONDS || ! self::full($e)) {
                     throw $e;

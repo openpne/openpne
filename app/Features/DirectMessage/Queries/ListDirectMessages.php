@@ -2,6 +2,7 @@
 
 namespace App\Features\DirectMessage\Queries;
 
+use App\Database\StoredTime;
 use App\Features\DirectMessage\DirectMessageBox;
 use App\Features\DirectMessage\DirectMessageListItem;
 use App\Features\DirectMessage\DirectMessageRowStatus;
@@ -86,6 +87,8 @@ class ListDirectMessages
             ->where('sender_id', $viewer->getKey())
             ->where('is_draft', false)
             ->whereIn('parent_id', $messageIds)
+            // An answer is written after what it answers. No index holds parent_id, so all the member sent would be read.
+            ->where('id', '>', min($messageIds))
             ->pluck('parent_id')
             ->map(static fn ($id): int => (int) $id)
             ->all();
@@ -167,7 +170,7 @@ class ListDirectMessages
                 (int) $message->getKey(),
                 $counterparty,
                 (string) $message->subject,
-                Carbon::parse($row->sort_at),
+                Carbon::instance(StoredTime::parse($row->sort_at)),
                 false,
                 // OpenPNE 3 labels a trashed row by the box it came from, not by a read state.
                 match (true) {

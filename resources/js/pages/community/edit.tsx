@@ -12,7 +12,10 @@ import { Panel } from '@/components/ui/surface';
 import { Textarea } from '@/components/ui/textarea';
 import { useCroppedPick } from '@/components/cropped-pick';
 import { SingleImageInput } from '@/components/single-image-input';
+import { enterGoesOn } from '@/lib/enter-goes-on';
 import { useT } from '@/lib/i18n';
+import { spent } from '@/lib/spent-page';
+import { hasCoarsePointer } from '@/lib/use-coarse-pointer';
 import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 import { GROUP_PICTURE_CROP } from '@/lib/image-crop';
 import type { PageProps } from '@/types';
@@ -48,7 +51,7 @@ interface EditProps extends PageProps {
 export default function CommunityEdit() {
     const t = useT();
     const confirm = useConfirm();
-    const { group, categories, policies, topicReadChoices, topicPostChoices, canDelete } = usePage<EditProps>().props;
+    const { group, categories, policies, topicReadChoices, topicPostChoices, canDelete, enabledFeatures } = usePage<EditProps>().props;
     const isEdit = group !== null;
 
     const form = useForm({
@@ -67,7 +70,7 @@ export default function CommunityEdit() {
 
     const submit = (e: FormEvent) => {
         e.preventDefault();
-        form.post(isEdit ? `/groups/edit?id=${group.id}` : '/groups/edit', { forceFormData: true });
+        form.post(isEdit ? `/groups/edit?id=${group.id}` : '/groups/edit', { ...(isEdit ? {} : spent()), forceFormData: true });
     };
 
     const destroy = async () => {
@@ -84,6 +87,10 @@ export default function CommunityEdit() {
         }
     };
 
+    // One choice decides for all of these, so the label names what this site has of them.
+    const boards = [enabledFeatures.groupTopic && t('%Topic%'), enabledFeatures.groupEvent && t('Event'), enabledFeatures.groupCalendar && t('Calendar')].filter((name) => name !== false);
+    const readable = enabledFeatures.groupTalk ? [t('Talk'), ...boards] : boards;
+
     const title = isEdit ? t('Edit %community%') : t('Create a %community%');
 
     return (
@@ -92,10 +99,11 @@ export default function CommunityEdit() {
             <Heading variant="page">{title}</Heading>
 
             <Panel>
-                <form onSubmit={submit} className="space-y-4">
+                <form onSubmit={submit} onKeyDown={enterGoesOn} className="space-y-4">
                     <Field label={t('Name')} htmlFor="name" error={form.errors.name}>
                         <Input
                             id="name"
+                            autoFocus={!isEdit && !hasCoarsePointer()}
                             type="text"
                             maxLength={64}
                             required
@@ -127,33 +135,37 @@ export default function CommunityEdit() {
                         </Select>
                     </Field>
 
-                    <Field label={t('Authority to Read %Topic%')} htmlFor="topic_read_access">
-                        <Select
-                            id="topic_read_access"
-                            value={form.data.topic_read_access}
-                            onChange={(e) => form.setData('topic_read_access', e.target.value)}
-                        >
-                            {topicReadChoices.map((choice) => (
-                                <option key={choice.slug} value={choice.slug}>
-                                    {t(choice.label)}
-                                </option>
-                            ))}
-                        </Select>
-                    </Field>
+                    {readable.length > 0 && (
+                        <Field label={t('Who can read: :sections', { sections: readable.join(t(', ')) })} htmlFor="topic_read_access">
+                            <Select
+                                id="topic_read_access"
+                                value={form.data.topic_read_access}
+                                onChange={(e) => form.setData('topic_read_access', e.target.value)}
+                            >
+                                {topicReadChoices.map((choice) => (
+                                    <option key={choice.slug} value={choice.slug}>
+                                        {t(choice.label)}
+                                    </option>
+                                ))}
+                            </Select>
+                        </Field>
+                    )}
 
-                    <Field label={t('Authority to Create %Topic%')} htmlFor="topic_post_authority">
-                        <Select
-                            id="topic_post_authority"
-                            value={form.data.topic_post_authority}
-                            onChange={(e) => form.setData('topic_post_authority', e.target.value)}
-                        >
-                            {topicPostChoices.map((choice) => (
-                                <option key={choice.slug} value={choice.slug}>
-                                    {t(choice.label)}
-                                </option>
-                            ))}
-                        </Select>
-                    </Field>
+                    {boards.length > 0 && (
+                        <Field label={t('Who can create: :sections', { sections: boards.join(t(', ')) })} htmlFor="topic_post_authority">
+                            <Select
+                                id="topic_post_authority"
+                                value={form.data.topic_post_authority}
+                                onChange={(e) => form.setData('topic_post_authority', e.target.value)}
+                            >
+                                {topicPostChoices.map((choice) => (
+                                    <option key={choice.slug} value={choice.slug}>
+                                        {t(choice.label)}
+                                    </option>
+                                ))}
+                            </Select>
+                        </Field>
+                    )}
 
                     <label className="flex items-center gap-2 text-sm text-foreground">
                         <Checkbox

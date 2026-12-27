@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace App\Admin\Http;
 
 use App\Admin\Files\FileListScreen;
+use App\Admin\Operations\PanelActor;
+use App\Admin\Operations\PanelOperationRecorder;
 use App\Features\AdminOperations\Actions\RecordAdminOperation;
 use App\Features\AdminOperations\AdminOperationSubject;
 use App\Features\AdminOperations\AdminOperationType;
-use App\Filament\Support\PanelActor;
-use App\Filament\Support\PanelOperationRecorder;
 use App\Files\FileUploader;
 use App\Files\ImageProcessingException;
 use App\Files\ImageProcessorUnavailableException;

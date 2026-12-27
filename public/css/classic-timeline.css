@@ -108,3 +108,13 @@ dialog.timeline-lightbox form {
     height: auto;
     width: 100%;
 }
+
+/* The reply a link opened the thread at is not cut at the window's edge. */
+.timeline-post-comment > a[name] {
+    scroll-margin-top: 12px;
+}
+
+/* Below the comments it stands over the page's reply form, not over a list to close up to. */
+.timeline-comment-loadlater {
+    margin-bottom: 8px;
+}

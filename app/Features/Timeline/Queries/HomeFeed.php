@@ -2,6 +2,7 @@
 
 namespace App\Features\Timeline\Queries;
 
+use App\Features\Timeline\Serializers\TimelinePostSerializer;
 use App\Features\Timeline\TimelineFeedScope;
 use App\Models\Member;
 use App\Models\TimelinePost;
@@ -37,12 +38,13 @@ class HomeFeed
 
     /**
      * First $limit posts, unpaginated — for the home dashboard digest, which must not read the host page's `?before=`.
+     * Loads only what {@see TimelinePostSerializer::summary()} reads.
      *
      * @return Collection<int, TimelinePost>
      */
-    public function take(Member $viewer, int $limit): Collection
+    public function summaries(Member $viewer, int $limit): Collection
     {
-        return $this->query($viewer)->limit($limit)->get();
+        return $this->query($viewer)->setEagerLoads([])->with('member.avatar.file')->limit($limit)->get();
     }
 
     /** @return Builder<TimelinePost> */

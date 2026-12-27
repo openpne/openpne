@@ -16,6 +16,7 @@ use App\Models\GroupMessage;
 use App\Models\GroupTopic;
 use App\Models\Member;
 use App\Models\TimelinePost;
+use App\Models\Vendor\DatabaseNotification;
 use App\Notifications\Diary\DiaryCommentedNotification;
 use App\Notifications\Diary\DiaryPostedNotification;
 use App\Notifications\Diary\DiaryReactedNotification;
@@ -26,11 +27,13 @@ use App\Notifications\Friend\FriendRequestedNotification;
 use App\Notifications\Group\AdminTransferRequestedNotification;
 use App\Notifications\Group\GroupJoinedNotification;
 use App\Notifications\Group\GroupJoinRequestedNotification;
+use App\Notifications\Group\JoinRequestApprovedNotification;
 use App\Notifications\Group\SubAdminAppointedNotification;
 use App\Notifications\GroupEvent\EventArrangementsChangedNotification;
 use App\Notifications\GroupEvent\EventCommentBroadcastNotification;
 use App\Notifications\GroupEvent\EventCommentedNotification;
 use App\Notifications\GroupEvent\EventParticipationNotification;
+use App\Notifications\GroupEvent\EventPlaceGivenNotification;
 use App\Notifications\GroupEvent\EventPostedNotification;
 use App\Notifications\GroupEvent\EventReactedNotification;
 use App\Notifications\GroupTalk\GroupTalkMentionedNotification;
@@ -46,7 +49,6 @@ use App\Notifications\Timeline\TimelineReactedNotification;
 use App\Notifications\Timeline\TimelineRepliedNotification;
 use Closure;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -185,6 +187,7 @@ class NotificationTargetReadTest extends TestCase
         return match ($class) {
             AdminTransferRequestedNotification::class => $this->groupScenario($class, $viewer, 'group_admin_transfer_requested'),
             GroupJoinedNotification::class => $this->groupScenario($class, $viewer, 'group_joined'),
+            JoinRequestApprovedNotification::class => $this->groupScenario($class, $viewer, 'group_join_approved'),
             SubAdminAppointedNotification::class => $this->groupScenario($class, $viewer, 'group_sub_admin_appointed'),
             GroupJoinRequestedNotification::class => $this->joinRequestScenario($class, $viewer),
 
@@ -195,6 +198,7 @@ class NotificationTargetReadTest extends TestCase
             EventPostedNotification::class => $this->eventScenario($class, $viewer, 'group_event_posted'),
             EventArrangementsChangedNotification::class => $this->eventScenario($class, $viewer, 'group_event_arrangements_changed'),
             EventParticipationNotification::class => $this->eventScenario($class, $viewer, 'group_event_participation'),
+            EventPlaceGivenNotification::class => $this->eventScenario($class, $viewer, 'group_event_place_given'),
 
             DiaryCommentedNotification::class => $this->diaryScenario($class, $viewer, 'diary_commented'),
             DiaryPostedNotification::class => $this->diaryScenario($class, $viewer, 'diary_posted'),

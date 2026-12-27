@@ -7,7 +7,7 @@ use App\Upgrade\SourceRef;
 use App\Upgrade\UpgradeStep;
 
 /**
- * OpenPNE 3 `message_file` → OpenPNE 4 `direct_message_files`, attachments whose message still
+ * OpenPNE 3 `message_file` → OpenPNE `direct_message_files`, attachments whose message still
  * exists. OpenPNE 3 has no slot column, so `number` is
  * synthesized 1..N by id within the message.
  */
@@ -27,21 +27,11 @@ class DirectMessageFileUpgrade extends UpgradeStep
         ];
     }
 
-    public function filter(): ?string
-    {
-        return DirectMessageUpgrade::parentExists('message_file', 'message_id');
-    }
-
-    public function filterColumns(): array
-    {
-        return ['message_id'];
-    }
-
     public function gaps(): array
     {
         return [
-            'created_at' => 'OpenPNE 4 direct_message_files is a pure join row with no timestamps (the File carries them).',
-            'updated_at' => 'OpenPNE 4 direct_message_files is a pure join row with no timestamps (the File carries them).',
+            'created_at' => 'OpenPNE direct_message_files is a pure join row with no timestamps (the File carries them).',
+            'updated_at' => 'OpenPNE direct_message_files is a pure join row with no timestamps (the File carries them).',
         ];
     }
 

@@ -1,7 +1,7 @@
 import { readdirSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test } from 'vitest';
-import { pageModules, pagePath } from './page-modules';
+import { aFetchAheadFailed, fetchAhead, pageModules, pagePath } from './page-modules';
 
 // In the vitest lane, not the node one: `import.meta.glob` needs Vite's transform.
 
@@ -30,4 +30,16 @@ test('holds every page on disk and nothing else', () => {
 
     expect(onDisk.length).toBeGreaterThan(0);
     expect(Object.keys(pageModules).sort()).toEqual(onDisk.sort());
+});
+
+test('remembers that a page could not be fetched ahead', async () => {
+    const path = pagePath('timeline/index');
+    const load = pageModules[path]!;
+    expect(aFetchAheadFailed()).toBe(false);
+    pageModules[path] = () => Promise.reject(new Error('offline'));
+
+    expect(await fetchAhead('timeline/index')).toBe(false);
+
+    pageModules[path] = load;
+    expect(aFetchAheadFailed()).toBe(true);
 });

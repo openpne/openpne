@@ -32,7 +32,7 @@ class UpdateDiary
             // Serialize concurrent edits of this diary: the free-slot read below and the inserts must
             // not interleave with another edit, or both could claim the same slot (number is not
             // unique) or push past the image cap.
-            Diary::whereKey($diary->getKey())->lockForUpdate()->first();
+            Diary::whereKey($diary->getKey())->lockForUpdate()->firstOrFail();
 
             $attributes = [
                 'title' => $data->title,

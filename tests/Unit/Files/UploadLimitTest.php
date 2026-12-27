@@ -3,8 +3,6 @@
 namespace Tests\Unit\Files;
 
 use App\Files\UploadLimit;
-use App\Providers\FilesServiceProvider;
-use Livewire\Features\SupportFileUploads\FileUploadConfiguration;
 use Tests\TestCase;
 
 class UploadLimitTest extends TestCase
@@ -46,18 +44,6 @@ class UploadLimitTest extends TestCase
 
     public function test_the_config_fallback_and_the_constant_are_one_number(): void
     {
-        // The pinned env, the config fallback and the Livewire rule must be one number.
         $this->assertSame(UploadLimit::DEFAULT_KILOBYTES, (int) config('openpne.images.max_upload_kilobytes'));
-        $this->assertContains('max:'.UploadLimit::DEFAULT_KILOBYTES, FileUploadConfiguration::rules());
-    }
-
-    public function test_the_livewire_temporary_upload_rule_follows_the_cap(): void
-    {
-        // Above Livewire's own 12288 KB, so the shipped rule cannot be what the assertion sees.
-        config()->set('openpne.images.max_upload_kilobytes', 20480);
-
-        (new FilesServiceProvider($this->app))->register();
-
-        $this->assertContains('max:20480', FileUploadConfiguration::rules());
     }
 }

@@ -9,7 +9,7 @@ use App\Upgrade\Steps\TermOverrideUpgrade;
 use App\Upgrade\Steps\WithdrawnMemberTermUpgrade;
 use Tests\TestCase;
 
-/** Driver-agnostic: the name-for-name contract between the OpenPNE 3 seed and the OpenPNE 4 key set. */
+/** Driver-agnostic: the name-for-name contract between the OpenPNE 3 seed and the OpenPNE key set. */
 class TermOverrideUpgradeTest extends TestCase
 {
     public function test_every_source_name_is_a_term_key_in_every_locale(): void

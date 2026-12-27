@@ -9,12 +9,15 @@
     <x-classic.parts id="RegisterForm" name="form" :title="__('Register')">
         <form method="POST" action="{{ route('register.complete', ['token' => $token]) }}">
             @csrf
+            @if (\App\Features\Profile\AdministratorEdits::allowed())
+                <p>{{ __('Administrators can change your %nickname% and profile items. You are told in your notifications when they do.') }}</p>
+            @endif
             <x-classic.required-notice />
             <table>
                 <tr>
-                    <th><label for="register_email">{{ __('Mail Address') }}</label></th>
+                    <th><label for="register_email">{{ ($loginId ?? false) ? __('Login ID') : __('Mail Address') }}</label></th>
                     <td>
-                        <input type="email" class="input_text" id="register_email" value="{{ $email }}" autocomplete="username" readonly>
+                        <input type="{{ ($loginId ?? false) ? 'text' : 'email' }}" class="input_text" id="register_email" value="{{ $email }}" autocomplete="username" readonly>
                     </td>
                 </tr>
                 <tr>

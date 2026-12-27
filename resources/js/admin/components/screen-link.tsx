@@ -1,11 +1,13 @@
 import { Link } from '@inertiajs/react';
 import type { ComponentPropsWithRef } from 'react';
 
-/** App\Admin\AdminApp::link(): `inApp` is a screen of this app; any other is a Filament page, which only a full load can open. */
+/** App\Admin\AdminApp::link(): `inApp` is a screen of this app; any other is a page of the site or of a package, which only a full load can open. */
 export interface ScreenRow {
     label: string;
     url: string;
     inApp: boolean;
+    /** How many things wait there; left out for none. */
+    badge?: number;
 }
 
 export function ScreenLink({ screen, ...props }: { screen: ScreenRow } & Omit<ComponentPropsWithRef<'a'>, 'href' | 'onProgress'>) {

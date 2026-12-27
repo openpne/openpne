@@ -12,7 +12,7 @@ use Tests\TestCase;
 
 /**
  * Pins the seam rule: App\Outbound alone may fetch a URL a member supplied, since SSRF defence is
- * only the property that every such fetch went through the guard; App\Files\Imgproxy dials one operator-configured address, and App\SiteCheck\SiteFetcher the
+ * only the property that every such fetch went through the guard; App\Files\Imgproxy and App\Live\LiveHub each dial one operator-configured address, and App\SiteCheck\SiteFetcher the
  * site's own and its operator-given parent. Stream wrappers and raw sockets are forbidden too, as they
  * dereference a URL just as well.
  */
@@ -27,6 +27,7 @@ class OutboundEgressBoundaryTest extends TestCase
     private const EGRESS_ALLOWLIST = [
         'Outbound',
         'Files/Imgproxy/ImgproxyImageProcessor.php',
+        'Live/LiveHub.php',
         'SiteCheck/SiteFetcher.php',
     ];
 
@@ -61,13 +62,18 @@ class OutboundEgressBoundaryTest extends TestCase
         'Files/FileUploader.php',
         'Files/GdImageProcessor.php',
         'Files/ImageDrawLock.php',
+        'Files/Imgproxy/SidecarPatience.php',
         'Files/ImageFastPath.php',
         'Files/ImageSourceLimit.php',
         'Files/PreparedUpload.php',
         'Http/Controllers/Admin/MemberExportController.php',
+        'SiteCheck/WebCheck.php',
         'Mail/Template/MailTemplateDefaults.php',
         'Setup/PrivateFile.php',
         'Setup/SetupLock.php',
+        'SiteReport/FailedStart.php',
+        'SiteReport/LoggedErrors.php',
+        'Support/BootCaches.php',
         'Support/ClassicThemes.php',
         'Support/CommonPasswordList.php',
         'Support/ReleaseMarker.php',
@@ -350,13 +356,13 @@ class OutboundEgressBoundaryTest extends TestCase
         ));
     }
 
-    /** SiteFetcher checks no address and WebCheck only --parent-url's scheme, so a caller outside the two commands could hand one a member's URL. */
-    public function test_the_site_fetcher_is_reachable_only_from_the_site_check_and_setup_commands(): void
+    /** SiteFetcher checks no address and WebCheck only --parent-url's scheme, so a caller outside these commands could hand one a member's URL. */
+    public function test_the_site_fetcher_is_reachable_only_from_the_commands_of_the_operator(): void
     {
         $offenders = [];
         $allowed = [
             'SiteFetcher' => ['SiteCheck/SiteFetcher.php', 'SiteCheck/WebCheck.php'],
-            'WebCheck' => ['SiteCheck/WebCheck.php', 'Console/Commands/Concerns/RunsWebCheck.php', 'Console/Commands/CheckCommand.php', 'Console/Commands/SetupCommand.php'],
+            'WebCheck' => ['SiteCheck/WebCheck.php', 'Console/Commands/Concerns/RunsWebCheck.php', 'Console/Commands/CheckCommand.php', 'Console/Commands/ReportCommand.php', 'Console/Commands/SetupCommand.php'],
         ];
 
         foreach ($this->appFiles() as $file) {

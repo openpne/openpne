@@ -3,12 +3,13 @@
 namespace App\Http\Middleware;
 
 use App\Admin\Look\LookScreen;
+use App\Support\ScriptPolicy;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Registered in the `web` group and again on the Filament panel stack, which does not inherit `web`.
+ * Global, so an answer outside the `web` group, such as `/up`, carries them too.
  * `Referrer-Policy` and the CSP are set only when absent so a token screen can tighten them
  * (NoReferrer); what is deliberately not set is in docs/internals/security.md.
  */
@@ -32,7 +33,11 @@ class SecurityHeaders
         $headers->set('Cross-Origin-Opener-Policy', 'same-origin');
 
         if (! $headers->has('Content-Security-Policy')) {
-            $headers->set('Content-Security-Policy', 'frame-ancestors '.($preview ? "'self'" : "'none'")."; base-uri 'self'");
+            $headers->set('Content-Security-Policy', implode('; ', array_filter([
+                'frame-ancestors '.($preview ? "'self'" : "'none'"),
+                "base-uri 'self'",
+                ScriptPolicy::directives($response),
+            ])));
         }
 
         if (! $headers->has('Referrer-Policy')) {

@@ -646,7 +646,7 @@ class SafeHttpFetcherTest extends TestCase
         // ~/.netrc stays unread by libcurl's default, and the transport pins that the option bag
         // cannot turn it on, so nothing here needs to turn it off.
         $this->assertSame([CURLOPT_CONNECT_TO], array_keys($options['curl']));
-        $this->assertStringStartsWith('OpenPNE/4', $request->getHeaderLine('User-Agent'));
+        $this->assertStringStartsWith('OpenPNE', $request->getHeaderLine('User-Agent'));
     }
 
     public function test_it_refuses_a_response_that_arrived_from_an_unvalidated_address(): void
@@ -931,7 +931,7 @@ class SafeHttpFetcherTest extends TestCase
                 }
             },
             guard: new PublicIpGuard,
-            userAgent: 'OpenPNE/4 (+https://sns.example.com)',
+            userAgent: 'OpenPNE (+https://sns.example.com)',
             connectTimeout: 3,
             requestTimeout: 8,
             fetchTimeout: 10,

@@ -13,7 +13,7 @@ abstract class RouteParity
 
     /**
      * The OpenPNE 3 module this parity binds to in the route inventory, or null for an
-     * OpenPNE 4-native feature, which the inventory-bound audits skip.
+     * feature new since OpenPNE 3, which the inventory-bound audits skip.
      */
     public function openpne3Module(): ?string
     {

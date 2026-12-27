@@ -16,7 +16,7 @@ enum SurfaceMode: string
     /** Classic only — Modern is not served, a phone client included, and its admin/member surfaces are hidden. */
     case ClassicOnly = 'classic_only';
 
-    /** Classic and Modern coexist; an undecided viewer gets Classic (the OpenPNE 3 → 4 default). */
+    /** Classic and Modern coexist; an undecided viewer gets Classic (the default after an OpenPNE 3 upgrade). */
     case ClassicDefault = 'classic_default';
 
     /** Classic and Modern coexist; an undecided viewer gets Modern. */

@@ -1,25 +1,22 @@
+import { Passkeys } from '@laravel/passkeys';
 import { usePasskeyVerify } from '@laravel/passkeys/react';
 import { KeyRound } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { useT } from '@/lib/i18n';
-import { PASSKEY_ROUTES, passkeyErrorKey } from '@/lib/passkeys';
+import { offerPasskeyLogin, PASSKEY_ROUTES, passkeyErrorKey } from '@/lib/passkeys';
 
 /**
  * Arms the browser's passkey picker on the page's `autocomplete="email webauthn"` field and offers
- * the explicit button; renders nothing where WebAuthn is unsupported.
+ * the explicit button; renders nothing where WebAuthn is unsupported. `disabled` while the password is
+ * on its way, which the button's own request would undo.
  */
-export function PasskeySignIn() {
+export function PasskeySignIn({ disabled = false }: { disabled?: boolean }) {
     const t = useT();
     const [failure, setFailure] = useState<string | null>(null);
     // Arming the picker reports its own failure through the callback a refused ceremony uses.
     const acted = useRef(false);
-    // The client refuses to arm without a field whose autocomplete ends in `webauthn`, and says so in
-    // a message meant for whoever wrote the page.
-    const [anchored, setAnchored] = useState(false);
     useEffect(() => {
-        setAnchored(document.querySelector('input[autocomplete$="webauthn"]') !== null);
-
         const mark = () => {
             acted.current = true;
         };
@@ -31,20 +28,37 @@ export function PasskeySignIn() {
             document.removeEventListener('keydown', mark, true);
         };
     }, []);
-    // The hook's isLoading also covers the armed autofill wait, so the button keeps its own flag.
     const [busy, setBusy] = useState(false);
-    const passkey = usePasskeyVerify({
-        autofill: anchored,
-        routes: PASSKEY_ROUTES.login,
-        onSuccess: (response) => window.location.assign(response.redirect ?? '/'),
-        // Reached from the button and from the armed autofill alike; the client already swallows an
-        // unsupported or dismissed picker, so what arrives here is a refusal worth showing.
-        onError: (error) => {
-            if (acted.current) {
-                setFailure(t(passkeyErrorKey(error)));
-            }
-        },
+    const onSuccess = (response: { redirect?: string }) => window.location.assign(response.redirect ?? '/');
+    // Reached from the button and from the armed picker alike; an unsupported or dismissed picker is
+    // swallowed before, so what arrives here is a refusal worth showing.
+    const onError = (error: unknown) => {
+        if (acted.current) {
+            setFailure(t(passkeyErrorKey(error)));
+        }
+    };
+    const passkey = usePasskeyVerify({ routes: PASSKEY_ROUTES.login, onSuccess, onError });
+
+    const settle = useRef({ onSuccess, onError });
+    useEffect(() => {
+        settle.current = { onSuccess, onError };
     });
+    useEffect(() => {
+        // The browser shows its list only on a field whose autocomplete ends in `webauthn`.
+        if (document.querySelector('input[autocomplete$="webauthn"]') === null) {
+            return;
+        }
+        const left = new AbortController();
+        offerPasskeyLogin(left.signal).then(
+            (response) => response && !left.signal.aborted && settle.current.onSuccess(response),
+            (error: unknown) => left.signal.aborted || settle.current.onError(error),
+        );
+
+        return () => {
+            left.abort();
+            Passkeys.cancel();
+        };
+    }, []);
 
     if (!passkey.isSupported) {
         return null;
@@ -56,6 +70,7 @@ export function PasskeySignIn() {
                 type="button"
                 variant="outline"
                 loading={busy}
+                disabled={disabled}
                 className="w-full"
                 onClick={() => {
                     // Set here too: a click can arrive from a voice command with no pointer or key.

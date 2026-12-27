@@ -20,10 +20,8 @@ class LinkTargetProducersTest extends TestCase
         'app/Support/MarkdownText.php',
         'resources/js/components/body-link.tsx',
         'resources/js/components/rich-body.tsx',
-        // Carve-outs: a photo's full-size link, the lightbox and the footer keep their new tab, and so does an
-        // admin sidebar row that a package registered with one.
+        // Carve-outs: a photo's full-size link, the lightbox and the footer keep their new tab.
         'app/Support/SnsSettingKey.php',
-        'resources/js/admin/admin-layout.tsx',
         'resources/js/components/lightbox.tsx',
         'resources/views/components/classic/photo-rows.blade.php',
         'resources/views/group-event/_images.blade.php',
@@ -41,7 +39,7 @@ class LinkTargetProducersTest extends TestCase
             ->name(['*.php', '*.ts', '*.tsx', '*.js', '*.jsx', '*.json', '*.html'])
             ->notName('*.test.*')
             // Built and published directories (gitignored), not this app's markup.
-            ->exclude(['build', 'storage', 'css/filament', 'fonts/filament', 'js/filament'])
+            ->exclude(['build', 'storage'])
             ->contains('_blank');
 
         $found = [];

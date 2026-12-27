@@ -14,6 +14,7 @@ use App\Features\Diary\Actions\DeleteDiary;
 use App\Features\Diary\DiaryThreadLock;
 use App\Features\Group\Actions\DeleteGroup;
 use App\Features\Group\GroupRole;
+use App\Features\GroupEvent\EventWaitingList;
 use App\Features\Member\Events\MemberWithdrawn;
 use App\Features\Polls\PollSweep;
 use App\Features\Timeline\Actions\DeleteTimelinePost;
@@ -44,6 +45,7 @@ class WithdrawMember
         private readonly DeleteDiary $deleteDiary,
         private readonly DeleteTimelinePost $deleteTimelinePost,
         private readonly DeleteGroup $deleteGroup,
+        private readonly EventWaitingList $waiting,
     ) {}
 
     /** @param  Member|null  $actor  the administrator withdrawing the member from the admin panel; null for the member themselves */
@@ -133,7 +135,8 @@ class WithdrawMember
             ($this->deleteTimelinePost)($post);
         }
 
-        $deleted = $this->deleteMemberRow($member, $actor);
+        $left = [];
+        $deleted = $this->deleteMemberRow($member, $actor, $left);
 
         ViewerRelations::flush();
 
@@ -145,14 +148,18 @@ class WithdrawMember
         // `sessions.user_id` carries no foreign key; the start left every device's row, and a sign-in since adds one.
         rescue(fn () => SessionRevocation::purgeDeletedMemberSessions($memberId));
 
-        // Before the dispatch: enqueueing listeners is fallible and must not suppress the audit record.
+        // Before the dispatch: enqueueing listeners is fallible and must not suppress the audit records.
+        if ($actor !== null) {
+            app(RecordAdminOperation::class)(AdminOperationType::MemberWithdrawn, $actor, $memberId);
+        }
         SecurityLog::event('member.withdrawn', [
             'member_id' => $memberId,
             'actor' => $actor === null ? 'self' : 'admin',
             'admin_member_id' => $actor?->getKey(),
         ]);
-        if ($actor !== null) {
-            app(RecordAdminOperation::class)(AdminOperationType::MemberWithdrawn, $actor, $memberId);
+
+        foreach ($left as $eventId) {
+            $this->waiting->fill($eventId);
         }
 
         MemberWithdrawn::dispatch($memberId, $name, $email, $locale, $wasAiAccount);
@@ -187,9 +194,10 @@ class WithdrawMember
      * would otherwise be FK-cascaded away silently and strand a group admin-less, while an AI account
      * would abort the delete on its RESTRICT foreign key.
      *
+     * @param  list<int>  $left  set to the events that a place came free in
      * @return bool false when another withdrawal had already deleted the row
      */
-    private function deleteMemberRow(Member $member, ?Member $actor): bool
+    private function deleteMemberRow(Member $member, ?Member $actor, array &$left): bool
     {
         $id = $member->getKey();
 
@@ -198,7 +206,7 @@ class WithdrawMember
         for ($attempt = 0; $attempt < 10; $attempt++) {
             // Retried on deadlock: the member's own diary comment or reply from another device holds that content row and waits on this member row.
             $swept = [];
-            $deleted = DB::transaction(function () use ($id, &$swept): ?bool {
+            $deleted = DB::transaction(function () use ($id, &$swept, &$left): ?bool {
                 // While this row is X-locked a concurrent `group_members` insert blocks on InnoDB's
                 // FK parent-row lock until we commit, after which it fails the FK.
                 $locked = Member::whereKey($id)->lockForUpdate()->first();
@@ -221,6 +229,7 @@ class WithdrawMember
                     return null;
                 }
 
+                $left = EventWaitingList::leftBy((int) $id);
                 $swept = $this->sweepTimeline($id) + $this->sweepDiaries($id);
 
                 $locked->delete(); // MemberObserver purges the member's files after this commit
@@ -408,6 +417,8 @@ class WithdrawMember
 
                 $successor = GroupMember::query()
                     ->where('group_id', $group->getKey())
+                    // A person before an AI account, which nobody can sign in to and hand the group over from.
+                    ->orderBy(Member::query()->selectRaw('owner_member_id is not null')->whereColumn('members.id', 'group_members.member_id'))
                     ->orderBy('id') // longest-tenured remaining member
                     ->firstOrFail();
 
