@@ -1,3 +1,5 @@
+import { router } from '@inertiajs/react';
+
 /**
  * A conversation scrolls in a box of its own, laid over the part of the screen that is seen (AppShell,
  * `page-box` in app.css); every other page scrolls the window.
@@ -31,6 +33,26 @@ export function pageScroll(): PageScroll {
         below: () => box.scrollHeight - box.clientHeight - box.scrollTop,
         to: (top) => box.scrollTo({ top }),
         source: box,
+    };
+}
+
+/**
+ * Calls back as Inertia has put the page where the reader left it, on a visit in the history. The `scroll` of that
+ * is told a frame later, and what is drawn before it would find the reader where the page opened.
+ */
+export function onPutBack(callback: () => void): () => void {
+    let frame = 0;
+    // Told of once Inertia has asked for the frame it does it in, so this one comes right behind it.
+    const off = router.on('navigate', ({ detail }) => {
+        if (detail.type === 'history') {
+            cancelAnimationFrame(frame);
+            frame = requestAnimationFrame(callback);
+        }
+    });
+
+    return () => {
+        off();
+        cancelAnimationFrame(frame);
     };
 }
 

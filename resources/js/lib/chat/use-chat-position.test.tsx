@@ -84,10 +84,13 @@ test('what arrives is counted for a reader who left the foot, and followed for o
 });
 
 test('what arrives between Back putting the reader where they were and its scroll event leaves them there', () => {
+    vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame'] });
     height = 5000;
     const { rerender } = position(stream());
     fireEvent.scroll(box);
-    box.scrollTop = 900;
+    requestAnimationFrame(() => (box.scrollTop = 900));
+    document.dispatchEvent(new CustomEvent('inertia:navigate', { detail: { type: 'history' } }));
+    vi.advanceTimersToNextFrame();
     moved.mockClear();
 
     height = 5100;

@@ -66,15 +66,13 @@ afterEach(() => {
 });
 
 test('a reader put further up by Back, as a message lands before the scroll is told of, is left there', () => {
-    top = 700;
+    requestAnimationFrame(() => (top = 700));
+    document.dispatchEvent(new CustomEvent('inertia:navigate', { detail: { type: 'history' } }));
+    vi.advanceTimersToNextFrame();
+
     length = 2100;
     fireEvent.scroll(box);
     observer();
-    expect(top).toBe(700);
-
-    scroll(1500);
-    top = 700;
-    change({ length: 2200 });
     expect(top).toBe(700);
 });
 

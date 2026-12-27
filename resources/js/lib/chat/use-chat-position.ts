@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { pageScroll } from '../page-box.ts';
+import { onPutBack, pageScroll } from '../page-box.ts';
 import { arrivalsAfter, type ChatSeenMark } from './arrivals.ts';
 import type { ChatStreamRow } from './types';
 import type { useChatStream } from './use-chat-stream.ts';
@@ -32,7 +32,7 @@ export function useChatPosition<M extends ChatStreamRow>(stream: ReturnType<type
     const atLatest = stream.window.kind === 'latest';
     const live = useRef(atLatest);
     live.current = atLatest;
-    const putFurtherUp = useFootHeld(live);
+    useFootHeld(live);
 
     const [atBottom, setAtBottom] = useState(true);
     const [seen, setSeen] = useState<ChatSeenMark | null>(null);
@@ -71,7 +71,7 @@ export function useChatPosition<M extends ChatStreamRow>(stream: ReturnType<type
     // row), and what someone wrote just before the reader's own message lands above it.
     const height = useRef(0);
 
-    useEffect(() => {
+    useLayoutEffect(() => {
         const onScroll = () => {
             pinned.current = atFoot();
             // Mirrored into state because the pill and the mark-read follow it; the ref stays because
@@ -80,8 +80,12 @@ export function useChatPosition<M extends ChatStreamRow>(stream: ReturnType<type
         };
         const { source } = pageScroll();
         source.addEventListener('scroll', onScroll, { passive: true });
+        const offPutBack = onPutBack(onScroll);
 
-        return () => source.removeEventListener('scroll', onScroll);
+        return () => {
+            source.removeEventListener('scroll', onScroll);
+            offPutBack();
+        };
     }, []);
 
     useLayoutEffect(() => {
@@ -175,10 +179,10 @@ export function useChatPosition<M extends ChatStreamRow>(stream: ReturnType<type
 
         // Only the live window follows new arrivals: "load newer" appends a page the reader is about
         // to read, and scrolling past it would be the page taking their place away.
-        if ((arrived || grew) && pinned.current && atLatest && !putFurtherUp.current()) {
+        if ((arrived || grew) && pinned.current && atLatest) {
             toFoot();
         }
-    }, [messages, atLatest, generation, rowAttribute, written, putFurtherUp]);
+    }, [messages, atLatest, generation, rowAttribute, written]);
 
     // The move is claimed before the read, since what it lands on may be committed before the read
     // resolves; a read that brings nothing back gives it up again, if it is still the one asked for.

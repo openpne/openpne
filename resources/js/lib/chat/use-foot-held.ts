@@ -1,5 +1,5 @@
-import { type RefObject, useLayoutEffect, useRef } from 'react';
-import { PAGE_BOX, pageScroll } from '../page-box.ts';
+import { type RefObject, useLayoutEffect } from 'react';
+import { onPutBack, PAGE_BOX, pageScroll } from '../page-box.ts';
 
 /** Within this of its foot a conversation still follows what is said. */
 export const NEAR_FOOT_PX = 96;
@@ -19,11 +19,8 @@ const THEIRS_MS = 500;
  * Not under a press, whose click would land on something else.
  *
  * @param live whether the page ends in the newest message; below any other end, more has been asked for
- * @return whether the reader has been put further up with the scroll still to be told of, as Back does a frame ahead
  */
-export function useFootHeld(live: RefObject<boolean>): RefObject<() => boolean> {
-    const putFurtherUp = useRef<() => boolean>(() => false);
-
+export function useFootHeld(live: RefObject<boolean>): void {
     useLayoutEffect(() => {
         const box = document.querySelector<HTMLElement>(PAGE_BOX);
         if (box === null || typeof ResizeObserver === 'undefined') {
@@ -32,7 +29,6 @@ export function useFootHeld(live: RefObject<boolean>): RefObject<() => boolean> 
 
         const page = pageScroll();
         let below = page.below();
-        let top = page.top();
         let height = box.clientHeight;
         let length = box.scrollHeight;
         let pressed = false;
@@ -40,19 +36,10 @@ export function useFootHeld(live: RefObject<boolean>): RefObject<() => boolean> 
         let taken = -Infinity;
         let release: ReturnType<typeof setTimeout> | undefined;
 
-        // Further than the browser itself takes the page up as the heights change.
-        const movedUp = () =>
-            page.top() < Math.min(top, Math.min(length, box.scrollHeight) - Math.max(height, box.clientHeight)) - ROUNDING_PX;
-        putFurtherUp.current = movedUp;
-
         const hold = () => {
             // An observer speaks once as it starts, which may be just after a restored place was taken up.
             if (box.clientHeight === height && box.scrollHeight === length) {
                 return;
-            }
-            if (movedUp()) {
-                below = page.below();
-                top = page.top();
             }
             const resized = box.clientHeight !== height;
             height = box.clientHeight;
@@ -79,8 +66,12 @@ export function useFootHeld(live: RefObject<boolean>): RefObject<() => boolean> 
             if (!owed) {
                 below = page.below();
             }
-            top = page.top();
         };
+        const offPutBack = onPutBack(() => {
+            below = page.below();
+            height = box.clientHeight;
+            length = box.scrollHeight;
+        });
         const onPress = () => {
             clearTimeout(release);
             pressed = true;
@@ -123,6 +114,7 @@ export function useFootHeld(live: RefObject<boolean>): RefObject<() => boolean> 
 
         return () => {
             observer.disconnect();
+            offPutBack();
             clearTimeout(release);
             box.removeEventListener('scroll', onScroll);
             box.removeEventListener('wheel', onTaken);
@@ -133,6 +125,4 @@ export function useFootHeld(live: RefObject<boolean>): RefObject<() => boolean> 
             window.removeEventListener('pointercancel', onTaken, true);
         };
     }, [live]);
-
-    return putFurtherUp;
 }
