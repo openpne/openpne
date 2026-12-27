@@ -36,7 +36,11 @@ export function Input({ className, variant, ...props }: Props) {
                 // iOS Safari gives a date or time field its own minimum width and lays the padding outside the
                 // width, so the field runs past its column. appearance-none puts the box back under this
                 // stylesheet, and the value part is left-aligned to sit like every other input's text.
-                props.type !== undefined && PICKER_TYPES.has(props.type) && 'appearance-none [&::-webkit-date-and-time-value]:text-left',
+                // A phone then shows no icon, and iOS an empty field as a blank box that reads as one to type in, so the field
+                // brings its own; one that the browser of a tablet draws all the same makes way for it.
+                props.type !== undefined &&
+                    PICKER_TYPES.has(props.type) &&
+                    'appearance-none dark:scheme-dark handheld:picker-icon handheld:pr-10 [&::-webkit-date-and-time-value]:text-left handheld:[&::-webkit-calendar-picker-indicator]:opacity-0',
                 className,
             )}
             {...props}

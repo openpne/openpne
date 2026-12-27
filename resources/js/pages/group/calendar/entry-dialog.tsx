@@ -244,7 +244,8 @@ function EntryForm({ shown, onlyDay, onUnsaved, onMoved, onDone }: { shown: Show
             <Field label={t('What is planned')} required error={form.errors.title}>
                 <Input value={form.data.title} maxLength={200} onChange={(e) => form.setData('title', e.target.value)} />
             </Field>
-            <div className="grid grid-cols-2 items-start gap-3">
+            {/* One under another on the narrowest phones, where a date and its icon do not fit side by side. */}
+            <div className="grid items-start gap-3 min-[360px]:grid-cols-2">
                 <Field label={t('Date')} required error={form.errors.start} className="min-w-0">
                     <Input
                         type="date"

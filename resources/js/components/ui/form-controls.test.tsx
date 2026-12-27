@@ -67,7 +67,7 @@ describe('Input, Select and Textarea turn the variant into classes rather than a
 });
 
 // No engine the tests run in lays these out as iOS Safari does, so the class is what can be held to.
-test.each(['date', 'time', 'datetime-local', 'month', 'week'])('a %s field leaves its box to the stylesheet', (type) => {
+test.each(['date', 'time', 'datetime-local', 'month', 'week'])('a %s field leaves its box to the stylesheet and brings its icon on a phone', (type) => {
     const { container } = render(<Input type={type} />);
-    expect(classes(container.querySelector('input')?.className ?? '')).toContain('appearance-none');
+    expect([...classes(container.querySelector('input')?.className ?? '')]).toEqual(expect.arrayContaining(['appearance-none', 'handheld:picker-icon', 'handheld:pr-10']));
 });
