@@ -22,6 +22,7 @@
                             ! $slotFull => ['group.events.participation.store', $isParticipant ? __('Change to this slot') : __('Participate in this slot')],
                             $isParticipant => [null, null],
                             $waitsHere => ['group.events.waiting.delete', __('Leave the waiting list')],
+                            ! $acceptsWaiting => [null, null],
                             default => ['group.events.waiting.store', __('Join the waiting list')],
                         })
                         @if ($route !== null)

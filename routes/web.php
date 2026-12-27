@@ -732,6 +732,7 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
     // Which unit the poll's post belongs to is asked in the controller (docs/internals/polls.md).
     Route::prefix('polls/{poll}')->whereNumber('poll')->middleware(EnsureFeatureEnabled::class.':polls')->controller(PollController::class)->group(function () {
         Route::post('/vote', 'vote')->middleware('throttle:reaction')->name('polls.vote');
+        Route::post('/pass', 'pass')->middleware('throttle:reaction')->name('polls.pass');
         Route::post('/close', 'close')->middleware('throttle:reaction')->name('polls.close');
         Route::post('/reopen', 'reopen')->middleware('throttle:reaction')->name('polls.reopen');
         Route::post('/delete', 'delete')->name('polls.delete');

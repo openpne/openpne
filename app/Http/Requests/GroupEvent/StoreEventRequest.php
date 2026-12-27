@@ -89,6 +89,7 @@ class StoreEventRequest extends FormRequest
             'application_deadline' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:today'],
             // The column's own ceiling.
             'capacity' => ['nullable', 'integer', 'min:0', 'max:2147483647'],
+            'accepts_waiting' => ['sometimes', 'nullable', 'boolean'],
             ...EventSlots::rules(),
             // op3 is never author-able: it exists only on bodies migrated from OpenPNE 3, and on what is
             // made from one. The form names it, so the body keeps it when that event has gone since.
@@ -147,6 +148,7 @@ class StoreEventRequest extends FormRequest
             format: isset($v['format']) ? BodyFormat::from($v['format']) : null,
             open_time: array_key_exists('open_time', $v) ? (string) $v['open_time'] : null,
             slots: array_key_exists('slots', $v) ? SlotData::listOf($v['slots'] ?? []) : null,
+            accepts_waiting: isset($v['accepts_waiting']) ? (bool) $v['accepts_waiting'] : null,
         );
     }
 
@@ -214,6 +216,7 @@ class StoreEventRequest extends FormRequest
             'area' => __('Area'),
             'application_deadline' => __('Application deadline'),
             'capacity' => __('Capacity'),
+            'accepts_waiting' => __('Waiting list'),
             ...EventSlots::attributes(),
             ...PostImageRules::attributes(),
             ...PollRules::attributes(),

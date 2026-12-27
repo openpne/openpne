@@ -64,7 +64,7 @@ return [
         'db_unreadable' => 'The tables could not be read: :reason',
         'site_maintenance' => 'The site is closed for maintenance. :php artisan up opens it.',
         'mcp_keys' => 'AI apps can sign in.',
-        'mcp_keys_missing' => 'Members cannot connect their own AI, as the site has no keys for it to sign in with. As the account the site runs as: :php artisan passport:keys (then :php artisan optimize again, if the site uses it)',
+        'mcp_keys_missing' => 'Members cannot connect their own AI, as the site has no keys for it to sign in with. As the account the site runs as: :php artisan passport:keys (then :php artisan optimize again, if the site uses it). If no AI is to connect to this site, turn off MCP server under Settings > Features in the admin panel, and this warning ends.',
         'mcp_keys_unusable' => 'This account cannot use the keys an AI app signs in with: oauth-private.key or oauth-public.key in :path is missing, empty, or not readable. If the web runs as another account, run this check as that one. Otherwise put both back from a backup or make them readable to it; new ones (:php artisan passport:keys --force) end every connection.',
         'site_optimized' => 'The settings and the routes are kept ready to use.',
         'site_not_optimized' => 'The settings and the routes are read anew for every page. :php artisan optimize makes every page cheaper. Run it again after a change to .env and after an update.',

@@ -18,7 +18,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['group_id', 'member_id', 'name', 'body', 'bumped_at', 'edited_at', 'open_date', 'open_time', 'open_date_comment', 'area', 'application_deadline', 'capacity', 'format'])]
+#[Fillable(['group_id', 'member_id', 'name', 'body', 'bumped_at', 'edited_at', 'open_date', 'open_time', 'open_date_comment', 'area', 'application_deadline', 'capacity', 'accepts_waiting', 'format'])]
 class GroupEvent extends Model implements CarriesLinkCards
 {
     /** @use HasFactory<GroupEventFactory> */
@@ -32,6 +32,8 @@ class GroupEvent extends Model implements CarriesLinkCards
     /** The counts that make up headcount(), for withCount(). */
     public const HEADS = ['participants', 'nonMembers'];
 
+    protected $attributes = ['accepts_waiting' => true];
+
     protected function casts(): array
     {
         return [
@@ -41,6 +43,7 @@ class GroupEvent extends Model implements CarriesLinkCards
             'open_date' => CivilDate::class,
             'application_deadline' => CivilDate::class,
             'capacity' => 'integer',
+            'accepts_waiting' => 'boolean',
             'format' => BodyFormat::class,
         ];
     }

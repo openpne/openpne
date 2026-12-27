@@ -133,7 +133,7 @@ class McpGroupEventSerializer
         return ['eventId' => (int) $event->getKey(), 'groupId' => (int) $event->group_id, 'title' => $event->name, ...self::arrangements($event), 'slots' => self::slots(EventSlots::overview($event))];
     }
 
-    /** @return array{date: string, startTime: string|null, timezone: string, dateNote: string|null, place: string|null, applicationDeadline: string|null, deadlinePassed: bool, capacity: int|null, ended: bool} */
+    /** @return array{date: string, startTime: string|null, timezone: string, dateNote: string|null, place: string|null, applicationDeadline: string|null, deadlinePassed: bool, capacity: int|null, waitingList: bool, ended: bool} */
     private static function arrangements(GroupEvent $event): array
     {
         return [
@@ -146,6 +146,7 @@ class McpGroupEventSerializer
             'applicationDeadline' => $event->application_deadline?->format('Y-m-d'),
             'deadlinePassed' => $event->isExpired(),
             'capacity' => $event->capacity,
+            'waitingList' => $event->accepts_waiting,
             'ended' => $event->isClosed(),
         ];
     }
@@ -251,6 +252,7 @@ class McpGroupEventSerializer
             'applicationDeadline' => $schema->string()->nullable()->required()->description('The last day to join, as YYYY-MM-DD.'),
             'deadlinePassed' => $schema->boolean()->required(),
             'capacity' => $schema->integer()->nullable()->required()->description('How many may take part, null for no limit or where each slot has its own.'),
+            'waitingList' => $schema->boolean()->required()->description('Whether members may wait for a place once it, or a slot of it, is full. A list only fills where there is a capacity.'),
             'ended' => $schema->boolean()->required()->description('Whether it is over, as its page says: once its day is.'),
         ];
     }

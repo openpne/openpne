@@ -133,7 +133,7 @@ class TakePartToolsTest extends McpTestCase
             ->assertStructuredContent(['event' => [
                 'eventId' => GroupEvent::query()->sole()->getKey(), 'groupId' => $this->group->getKey(), 'title' => 'Picnic',
                 'date' => '2026-06-20', 'startTime' => '10:30', 'timezone' => config('app.timezone'), 'dateNote' => 'to noon', 'place' => 'Park',
-                'applicationDeadline' => '2026-06-18', 'deadlinePassed' => false, 'capacity' => 5, 'ended' => false, 'slots' => [],
+                'applicationDeadline' => '2026-06-18', 'deadlinePassed' => false, 'capacity' => 5, 'waitingList' => true, 'ended' => false, 'slots' => [],
             ]]);
 
         $this->assertSame(0, GroupEvent::query()->sole()->participants()->count());
@@ -314,6 +314,8 @@ class TakePartToolsTest extends McpTestCase
         $full->participants()->attach($this->other);
 
         $join($full)->assertHasErrors([__('This event is full.').' wait_if_full puts you on its waiting list.']);
+        $full->update(['accepts_waiting' => false]);
+        $join($full)->assertHasErrors([__('This event is full.').' It has no waiting list.']);
         $join($this->announced(['application_deadline' => '2026-06-01']))->assertHasErrors([__('The application deadline has passed.')]);
         $join($this->announced(['open_date' => '2026-06-01', 'application_deadline' => null]))->assertHasErrors([__('This event has closed.')]);
         $join($this->announced(['group_id' => $this->group()->getKey()]))->assertHasErrors([self::NO_EVENT]);

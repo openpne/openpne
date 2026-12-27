@@ -183,7 +183,11 @@ class CommentStickerTest extends TestCase
         $this->get("/diary/{$diary->getKey()}")->assertInertia(fn (Assert $page) => $page
             ->where('stickers', null)
             ->has('thread.comments.0.stickerPicture.fitSources'));
-        $this->assertTrue(app('Illuminate\Contracts\Auth\Access\Gate')->forUser(null)->allows('view', $sticker->file->refresh()));
+        $guestMay = fn (): bool => app('Illuminate\Contracts\Auth\Access\Gate')->forUser(null)->allows('view', $sticker->file->refresh());
+        $this->assertTrue($guestMay());
+
+        $this->setSnsSetting(SnsSettingKey::DiaryAllowWebPublic, false);
+        $this->assertFalse($guestMay());
     }
 
     public function test_an_edited_reply_stays_a_sticker_while_its_words_fit_and_a_picture_is_not_edited(): void
