@@ -116,8 +116,8 @@ export function TalkNotifyMenu({ groupId, name, level: pageLevel, newMessagesNot
                     : t('Follows your notification settings, which now do not notify you of new messages.'),
         },
         { value: 'all', label: t('Every message'), description: t('Every message here is notified, whatever your notification settings say.') },
-        { value: 'mentions', label: t('Only mentions'), description: t('You are notified only when mentioned, and this %community% is not counted in the badge.') },
-        { value: 'none', label: t('None'), description: t('Nothing is notified, not even a mention, and this %community% is not counted in the badge.') },
+        { value: 'mentions', label: t('Only mentions and replies'), description: t('You are notified only when mentioned or replied to, and this %community% is not counted in the badge.') },
+        { value: 'none', label: t('None'), description: t('Nothing is notified, not even a mention or a reply, and this %community% is not counted in the badge.') },
     ];
     const chosen = level ?? FOLLOW;
     const Icon = level === 'mentions' || level === 'none' ? BellOff : Bell;
