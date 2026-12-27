@@ -60,7 +60,7 @@ class ProposeStoppingLoginTool extends ProposalTool
             'posts' => $schema->array()->min(1)->max(MakeProposal::MAX_POSTS)->required()
                 ->items($schema->object([
                     ...parent::arguments($schema, $kinds),
-                    'quote' => $schema->string()->max(MakeProposal::MAX_QUOTE)->description('The passage at issue, copied character for character.'),
+                    'quote' => $schema->string()->max(MakeProposal::MAX_QUOTE)->description('The passage at issue, copied character for character. Give one for every post that has text: once a post is deleted by an approved proposal, it counts here only by its quote, and with none left to count this proposal can no longer be approved.'),
                 ]))
                 ->description('The posts that show it, all by this member.'),
             ...self::reasonsSchema($schema),
