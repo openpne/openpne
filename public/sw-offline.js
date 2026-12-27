@@ -762,52 +762,54 @@ self.addEventListener('sync', (event) => {
 });
 
 let written = 0;
-const ANSWERS = {
-    refresh: ({ memberId, force }) => refresh(memberId, force),
-    'keep-room': ({ memberId, props }) => keepRoom(memberId, props),
-    'forget-all': () => forgetAll(),
-    /** For a page of another member: theirs is not to be found here. */
-    'forget-others': ({ memberId }) => forgetOthers(memberId),
-    /** Not after the device was emptied: the page of who signed out tells of its field once more as it goes. */
-    'keep-draft': async ({ memberId, at, body }) =>
-        (await kept('shell'))?.memberId === memberId && store('drafts', 'readwrite', (rows) => (body.trim() === '' ? rows.delete(at) : rows.put({ at, memberId, body, keptAt: Date.now() }))).then(() => null),
-    draft: async ({ memberId, at }) => {
-        const held = await store('drafts', 'readonly', (rows) => rows.get(at));
-        return held?.memberId === memberId && Date.now() - held.keptAt <= KEEP_DAYS * DAY ? held.body : null;
-    },
-    outbox: async ({ memberId }) => {
-        const now = Date.now();
-        const items = await outbox();
-        for (const item of items.filter((one) => now - one.at > KEEP_DAYS * DAY)) {
-            await store('outbox', 'readwrite', (rows) => rows.delete(item.key));
-        }
-        return items.filter((item) => item.memberId === memberId && now - item.at <= KEEP_DAYS * DAY);
-    },
-    write: async ({ item }) => {
-        await store('outbox', 'readwrite', (rows) => rows.put({ ...item, at: Date.now(), order: written++, state: 'waiting', failures: 0 }));
-        await sendLater();
-    },
-    flush: async ({ xsrf }) => {
-        await flush(xsrf);
-        const waiting = (await outbox()).filter((item) => item.state === 'waiting').length;
-        if (waiting > 0) {
+const ANSWERS = new Map(
+    Object.entries({
+        refresh: ({ memberId, force }) => refresh(memberId, force),
+        'keep-room': ({ memberId, props }) => keepRoom(memberId, props),
+        'forget-all': () => forgetAll(),
+        /** For a page of another member: theirs is not to be found here. */
+        'forget-others': ({ memberId }) => forgetOthers(memberId),
+        /** Not after the device was emptied: the page of who signed out tells of its field once more as it goes. */
+        'keep-draft': async ({ memberId, at, body }) =>
+            (await kept('shell'))?.memberId === memberId && store('drafts', 'readwrite', (rows) => (body.trim() === '' ? rows.delete(at) : rows.put({ at, memberId, body, keptAt: Date.now() }))).then(() => null),
+        draft: async ({ memberId, at }) => {
+            const held = await store('drafts', 'readonly', (rows) => rows.get(at));
+            return held?.memberId === memberId && Date.now() - held.keptAt <= KEEP_DAYS * DAY ? held.body : null;
+        },
+        outbox: async ({ memberId }) => {
+            const now = Date.now();
+            const items = await outbox();
+            for (const item of items.filter((one) => now - one.at > KEEP_DAYS * DAY)) {
+                await store('outbox', 'readwrite', (rows) => rows.delete(item.key));
+            }
+            return items.filter((item) => item.memberId === memberId && now - item.at <= KEEP_DAYS * DAY);
+        },
+        write: async ({ item }) => {
+            await store('outbox', 'readwrite', (rows) => rows.put({ ...item, at: Date.now(), order: written++, state: 'waiting', failures: 0 }));
             await sendLater();
-        }
-        return waiting;
-    },
-    /** Not while it is on its way: whether it went out would then be anyone's guess. */
-    drop: ({ key }) => self.navigator.locks.request('openpne-outbox', () => store('outbox', 'readwrite', (rows) => rows.delete(key))).then(() => tell({ type: 'outbox-changed' })),
-    again: async ({ key, without }) => {
-        const item = (await outbox()).find((one) => one.key === key);
-        if (item !== undefined) {
-            await change(key, { state: 'waiting', asked: true, failures: 0, errors: {}, fields: item.fields.filter(([name]) => name !== without), ...(without === 'reply_to_message_id' ? { replyTo: null } : {}) });
-            await tell({ type: 'outbox-changed' });
-        }
-    },
-};
+        },
+        flush: async ({ xsrf }) => {
+            await flush(xsrf);
+            const waiting = (await outbox()).filter((item) => item.state === 'waiting').length;
+            if (waiting > 0) {
+                await sendLater();
+            }
+            return waiting;
+        },
+        /** Not while it is on its way: whether it went out would then be anyone's guess. */
+        drop: ({ key }) => self.navigator.locks.request('openpne-outbox', () => store('outbox', 'readwrite', (rows) => rows.delete(key))).then(() => tell({ type: 'outbox-changed' })),
+        again: async ({ key, without }) => {
+            const item = (await outbox()).find((one) => one.key === key);
+            if (item !== undefined) {
+                await change(key, { state: 'waiting', asked: true, failures: 0, errors: {}, fields: item.fields.filter(([name]) => name !== without), ...(without === 'reply_to_message_id' ? { replyTo: null } : {}) });
+                await tell({ type: 'outbox-changed' });
+            }
+        },
+    }),
+);
 
 self.addEventListener('message', (event) => {
-    const answer = ANSWERS[event.data?.type];
+    const answer = ANSWERS.get(event.data?.type);
     const port = event.ports[0];
     if (answer === undefined || port === undefined) {
         return;
