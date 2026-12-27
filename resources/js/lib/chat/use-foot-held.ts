@@ -35,6 +35,8 @@ export function useFootHeld(live: RefObject<boolean>): void {
         let pressed = false;
         let owed = false;
         let taken = -Infinity;
+        /** Where the box was left standing: a scroll that finds it there is the one made here. */
+        let place = page.top();
         let release: ReturnType<typeof setTimeout> | undefined;
 
         const hold = () => {
@@ -57,16 +59,19 @@ export function useFootHeld(live: RefObject<boolean>): void {
             if (Math.abs(page.below() - below) > ROUNDING_PX) {
                 page.to(page.top() + page.below() - below);
             }
+            place = page.top();
         };
         const onScroll = () => {
             // Told of before the observer is: the browser's doing as the heights changed, and no choice of the reader's.
-            if (performance.now() - taken > THEIRS_MS && (box.clientHeight !== height || box.scrollHeight !== length)) {
+            const theirs = performance.now() - taken <= THEIRS_MS && Math.abs(page.top() - place) > ROUNDING_PX;
+            if (!theirs && (box.clientHeight !== height || box.scrollHeight !== length)) {
                 hold();
             }
             // While a press is on, the page may be short of the foot for its sake alone.
             if (!owed) {
                 below = page.below();
             }
+            place = page.top();
         };
         const onPress = () => {
             clearTimeout(release);

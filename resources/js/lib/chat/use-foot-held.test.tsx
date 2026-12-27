@@ -125,6 +125,21 @@ test('what is typed is no such key, and the field once turned to brings its keyb
     expect(below()).toBe(0);
 });
 
+test('a foot that goes on moving after a move of the focus is followed all the way', () => {
+    vi.mocked(box.scrollTo).mockImplementation(((to: ScrollToOptions) => {
+        top = to.top ?? 0;
+    }) as typeof box.scrollTo);
+    link().focus();
+    // Each frame, the scroll made in the last one is told of with the page grown again.
+    for (let frame = 0; frame < 5; frame++) {
+        length += 12;
+        observer();
+        length += 3;
+        fireEvent.scroll(box);
+    }
+    expect(below()).toBe(0);
+});
+
 test('a place taken up before the observer first speaks is left alone', () => {
     top = 500;
     observer();
