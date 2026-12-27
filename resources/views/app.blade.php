@@ -9,6 +9,7 @@
     $brandColor = brand_color();
     $brandForeground = $brandColor === null ? null : \App\Support\BrandColor::readableForeground($brandColor);
     $themeColor = $brandColor ?? \App\Support\BrandColor::DEFAULT;
+    $firstScreen = \App\Support\FirstScreen::of($page);
 @endphp
 <!DOCTYPE html>
 {{-- `member-ground` is AppShell's, there from the first paint: app.tsx draws every page but auth/ in that shell. --}}
@@ -44,6 +45,11 @@
             if (script instanceof HTMLScriptElement && script.src.indexOf('/build/') !== -1) {
                 var show = function () {
                     var shown = document.getElementById('did-not-load');
+                    var first = document.querySelector('[data-first-screen]');
+                    if (first) {
+                        // With the spaces around it: only an empty #app lets the message show.
+                        first.parentNode.replaceChildren();
+                    }
                     shown.hidden = false;
                     // The property, not a listener more: one missing file can fail several scripts.
                     shown.querySelector('a').onclick = function () { location.reload(); return false; };
@@ -56,7 +62,40 @@
     @viteReactRefresh
     {{-- The page module is an entry of its own so its chunks load in parallel with the app's;
          the app's later import() of the same URL reuses the instance. --}}
+    @if ($firstScreen === null)
     @vite(['resources/css/app.css', 'resources/js/app.tsx', "resources/js/pages/{$page['component']}.tsx"])
+    @else
+    @vite('resources/css/app.css')
+    {{-- Not by halves while the document is still coming: it hangs from its foot, which comes last. --}}
+    <style>#app:not(:has(+ *)) > [data-first-screen] { visibility: hidden }</style>
+    {{-- They would share the line with the stylesheet the first screen waits for (docs/internals/first-screen.md). --}}
+    <template id="scripts">@vite(['resources/js/app.tsx', "resources/js/pages/{$page['component']}.tsx"])</template>
+    <script {!! \App\Support\ScriptPolicy::attribute() !!}>
+        (function () {
+            var held = [];
+            var hold = function (event) { held.push(event); };
+            // The browser drops what the service worker says before anyone listens (lib/notification-open.ts).
+            if ('serviceWorker' in navigator) {
+                navigator.serviceWorker.addEventListener('message', hold);
+            }
+            window.heldWorkerMessages = function () {
+                navigator.serviceWorker.removeEventListener('message', hold);
+                return held.splice(0);
+            };
+            window.startScripts = function () {
+                var scripts = document.getElementById('scripts');
+                if (scripts) {
+                    scripts.remove();
+                    document.head.append(document.importNode(scripts.content, true));
+                }
+            };
+            // The first screen is a phone's.
+            if (matchMedia('(min-width: 64rem)').matches) {
+                startScripts();
+            }
+        })();
+    </script>
+    @endif
     {{-- After the build's stylesheet; the look editor replaces its content (lib/look-preview.ts). --}}
     <style id="site-look">{!! \App\Support\SiteLook::css() !!}</style>
     @inertiaHead
@@ -75,7 +114,16 @@
 </head>
 {{-- dvh, not vh: 100vh would keep the document taller than the visible viewport on mobile. --}}
 <body class="min-h-dvh bg-background font-sans text-foreground antialiased">
+    @if ($firstScreen === null)
     @inertia
+    @else
+    <script data-page="app" type="application/json">{!! json_encode($page, JSON_HEX_TAG) !!}</script>
+    <div id="app">{{ $firstScreen }}</div>
+    <script {!! \App\Support\ScriptPolicy::attribute() !!}>
+        // Once it is painted, which a page in the background never is.
+        document.hidden ? startScripts() : requestAnimationFrame(function () { setTimeout(startScripts); });
+    </script>
+    @endif
     <div id="did-not-load" role="alert" hidden>
         <p>{{ __('Could not load. Try again.') }}</p>
         <p><a href="" style="text-decoration: underline">{{ __('Reload') }}</a></p>
