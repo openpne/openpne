@@ -14,6 +14,11 @@ export function unreadMessagesPhrase(t: Translate, count: number): string {
     return count === 1 ? t('1 unread message') : t(':count unread messages', { count });
 }
 
+/** For a talk listed beside others, whose count stops at 100: the pill says 99+ from there. */
+export function unreadTalkPhrase(t: Translate, count: number): string {
+    return count > 99 ? t(':count+ unread messages', { count: 99 }) : unreadMessagesPhrase(t, count);
+}
+
 export function newMessagesPhrase(t: Translate, count: number): string {
     return count === 1 ? t('1 new message') : t(':count new messages', { count });
 }
