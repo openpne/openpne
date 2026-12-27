@@ -1,6 +1,6 @@
 import { cva, type VariantProps } from 'class-variance-authority';
 import { X } from 'lucide-react';
-import { type ComponentProps, useImperativeHandle, useLayoutEffect, useRef } from 'react';
+import { type ComponentProps, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 import { useT } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 
@@ -53,6 +53,9 @@ function PickerInput({ className, emptiable, value, ref, ...props }: Omit<Props,
         }
     });
     const canEmpty = emptiable !== undefined && !props.disabled && value !== undefined && value !== '';
+    // The button outlives what it empties: for a second tap, which would land in the field and fill it again, and for as long
+    // as the keyboard is on it, which would lose its place.
+    const [lingers, setLingers] = useState(false);
     const empty = () => {
         // Past React's own setter on the element, which would take the event for no change.
         Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input.current, '');
@@ -82,17 +85,35 @@ function PickerInput({ className, emptiable, value, ref, ...props }: Omit<Props,
     ) : (
         <div className="relative min-w-0">
             {field}
-            {canEmpty && <EmptyButton field={emptiable} onClick={empty} />}
+            {(canEmpty || lingers) && <EmptyButton field={emptiable} done={!canEmpty} onClick={empty} onLinger={setLingers} />}
         </div>
     );
 }
 
-function EmptyButton({ field, onClick }: { field: string; onClick: () => void }) {
+function EmptyButton({ field, done, onClick, onLinger }: { field: string; done: boolean; onClick: () => void; onLinger: (lingers: boolean) => void }) {
     const t = useT();
+    const button = useRef<HTMLButtonElement>(null);
+    const press = () => {
+        onLinger(true);
+        onClick();
+        setTimeout(() => {
+            if (!button.current?.matches(':focus-visible')) {
+                onLinger(false);
+            }
+        }, 500);
+    };
 
     return (
-        <button type="button" aria-label={t('Empty :field', { field })} onClick={onClick} className="absolute inset-y-0 right-0 hidden w-11 items-center justify-center rounded-field text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring handheld:flex">
-            <X aria-hidden="true" className="size-5" />
+        <button
+            ref={button}
+            type="button"
+            aria-label={t('Empty :field', { field })}
+            onClick={press}
+            // Taken away before the focus has arrived elsewhere, it would send a dialog's focus back to the start.
+            onBlur={() => setTimeout(() => onLinger(false))}
+            className="absolute inset-y-0 right-0 hidden w-11 items-center justify-center rounded-field text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring handheld:flex"
+        >
+            {!done && <X aria-hidden="true" className="size-5" />}
         </button>
     );
 }
