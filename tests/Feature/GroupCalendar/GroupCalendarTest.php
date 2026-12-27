@@ -582,14 +582,15 @@ class GroupCalendarTest extends TestCase
         foreach (['2026-12-28', '2026-12-29', '2026-12-30'] as $day) {
             $this->entry(['title' => $day, 'start_date' => $day, 'end_date' => $day, 'repeats' => 'week']);
         }
-        foreach (['2027-01-04', '2027-01-05', '2027-01-06', '2027-01-07'] as $day) {
+        foreach (['2027-01-04', '2027-01-05', '2027-01-07'] as $day) {
             $this->entry(['title' => "once {$day}", 'start_date' => $day, 'end_date' => $day]);
         }
+        $this->entry(['title' => 'birthday', 'start_date' => '2020-01-06', 'end_date' => '2020-01-06', 'repeats' => 'year']);
 
         $this->actingAs($this->member)->get("/groups/{$this->group->getKey()}")->assertInertia(fn (AssertableInertia $page) => $page
             ->where('upcoming.entries', fn ($entries) => $entries->mapWithKeys(fn ($entry) => [$entry['title'] => $entry['days']])->sortKeys()->all() === [
                 '2026-12-28' => ['2026-12-28'], '2026-12-29' => ['2026-12-29'], '2026-12-30' => ['2026-12-30'],
-                'once 2027-01-04' => ['2027-01-04'], 'once 2027-01-05' => ['2027-01-05'], 'once 2027-01-06' => ['2027-01-06'],
+                'birthday' => ['2027-01-06'], 'once 2027-01-04' => ['2027-01-04'], 'once 2027-01-05' => ['2027-01-05'],
             ]));
     }
 

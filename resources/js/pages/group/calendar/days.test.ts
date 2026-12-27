@@ -53,6 +53,10 @@ test('what happens once soon is named beside the next three, whatever repeats be
     assert.deepEqual(names([...busy, entry(4, '2027-01-08'), entry(5, '2027-01-09'), entry(6, '2027-01-10')]), ['e1', 'e2', 'e3', 'party', 'e4', 'e5']);
     // Nothing repeats: three, as many as there are places.
     assert.deepEqual(names([entry(1, '2026-12-28'), entry(2, '2026-12-29'), entry(3, '2026-12-30')]), ['e1', 'e2', 'e3']);
+    // Nor does a birthday give way to what comes every week.
+    assert.deepEqual(names([...busy, { ...entry(4, '2020-01-03'), repeats: 'year', days: ['2027-01-03'] }]), ['e1', 'e2', 'e3', 'e4', 'party']);
+    // At one time of one day the server and this page choose alike, by the number and not as text.
+    assert.deepEqual(names([weekly(7, '2026-12-28'), weekly(8, '2026-12-29'), weekly(9, '2026-12-30'), entry(10, '2026-12-30')]), ['e7', 'e8', 'e9', 'e10', 'party']);
     // One under way is no appointment to come.
     assert.deepEqual(names([entry(1, '2026-12-20', '2027-01-20'), weekly(2, '2026-12-28', '2027-01-04')]), ['e1', 'e2', 'e2', 'party']);
 });

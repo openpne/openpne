@@ -6,6 +6,7 @@ namespace App\Features\GroupCalendar\Queries;
 
 use App\Casts\CivilDate;
 use App\Features\GroupCalendar\CalendarWindow;
+use App\Features\GroupCalendar\Repeat;
 use App\Models\GroupCalendarEntry;
 use App\Models\GroupEvent;
 use App\Support\Feature;
@@ -43,7 +44,7 @@ class CalendarItems
 
     /**
      * What the list of the next few is made of, of each kind the soonest: one that is under way takes a single place, as
-     * long ones would keep tomorrow off the list for as long as they run, and those that do not repeat are there whatever repeats before them.
+     * long ones would keep tomorrow off the list for as long as they run, and those of once, or once a year, are there whatever comes back before them.
      *
      * @return array{entries: Collection<int, GroupCalendarEntry>, days: array<int, list<string>>, events: Collection<int, GroupEvent>, cut: bool}
      */
@@ -56,7 +57,7 @@ class CalendarItems
             ->keyBy(fn (GroupCalendarEntry $entry): int => (int) $entry->getKey());
 
         $times = $entries->toBase()->flatMap(fn (GroupCalendarEntry $entry) => array_map(
-            fn (string $day): array => ['id' => (int) $entry->getKey(), 'day' => $day, 'time' => $entry->start_time ?? '', 'more' => $entry->daysMore(), 'repeats' => $entry->repeats !== null],
+            fn (string $day): array => ['id' => (int) $entry->getKey(), 'day' => $day, 'time' => $entry->start_time ?? '', 'more' => $entry->daysMore(), 'rare' => $entry->repeats === null || $entry->repeats === Repeat::Year],
             $entry->daysWithin($window->from->copy()->subDays($entry->daysMore()), $window->to),
         ));
         [$underWay, $coming] = $times->partition(fn (array $time): bool => $time['day'] < $window->from->format('Y-m-d'));
@@ -64,7 +65,7 @@ class CalendarItems
         $coming = $coming->sortBy([['day', 'asc'], ['time', 'asc'], ['id', 'asc']]);
         $days = $underWay->sortBy($ends)->take(1)
             ->concat($coming->take($count))
-            ->concat($coming->where('repeats', false)->take($count))
+            ->concat($coming->where('rare', true)->take($count))
             ->unique(fn (array $time): string => "{$time['id']} {$time['day']}")
             ->groupBy('id')->map(fn ($times): array => $times->pluck('day')->all())->all();
 

@@ -93,6 +93,6 @@ The MCP tools read and write the calendar as the member does ([mcp.md](mcp.md#th
 
 "Coming up" names the next three in 60 days, entries and events. Of the entries under way it names only the one that
 ends first, or long ones would keep tomorrow off the list. One that repeats may stand there more than once. Below them
-stand, up to three, the ones of the next 14 days that do not repeat, where the three did not reach them: a group with
+stand, up to three, the ones of the next 14 days that come once, or once a year, where the three did not reach them: a group with
 something on every weekday would otherwise never see its one appointment. With nothing in those days it is there only for who may add an entry, as a way to the calendar. The list of
 recent events stays beside it: that one is ordered by what was last written, which is where a talk about an event is found.
