@@ -18,6 +18,7 @@ import { Heading } from '@/components/ui/heading';
 import { List, Panel } from '@/components/ui/surface';
 import { commentsPhrase } from '@/lib/count-phrase';
 import { useT } from '@/lib/i18n';
+import { spent } from '@/lib/spent-page';
 import { useCommentForm } from '@/lib/use-comment-form';
 import { useLandedRow } from '@/lib/use-landed-row';
 import { rowReactions } from '@/lib/reactions/row';
@@ -63,7 +64,7 @@ export default function DiaryShow() {
 
     const deleteDiary = async () => {
         if (await confirm({ title: t('Delete this %diary%?'), description: diary.label, confirmLabel: t('Delete'), danger: true })) {
-            router.post(`/diary/delete/${diary.id}`);
+            router.post(`/diary/delete/${diary.id}`, {}, spent());
         }
     };
 

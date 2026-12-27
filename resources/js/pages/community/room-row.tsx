@@ -4,7 +4,7 @@ import { CommunityImage } from '@/components/community-image';
 import { CountPill } from '@/components/count-pill';
 import { Timestamp } from '@/components/timestamp';
 import { ListRow, stretchedLink } from '@/components/ui/surface';
-import { unreadMessagesPhrase } from '@/lib/count-phrase';
+import { unreadTalkPhrase } from '@/lib/count-phrase';
 import { markedName } from '@/lib/identity-mark';
 import { useT } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
@@ -35,7 +35,7 @@ export function RoomRow({ room, opens }: { room: TalkRoomRow; opens: ModernGroup
                         <span className="truncate text-base text-foreground">
                             <Link href={href} className={stretchedLink}>
                                 {room.name}
-                                {room.unread > 0 && <span className="sr-only"> {unreadMessagesPhrase(t, room.unread)}</span>}
+                                {room.unread > 0 && <span className="sr-only"> {unreadTalkPhrase(t, room.unread)}</span>}
                             </Link>
                         </span>
                         {room.muted && <BellOff className="size-3.5 shrink-0 text-muted-foreground" aria-label={t('Notifications limited')} />}

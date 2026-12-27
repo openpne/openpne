@@ -39,11 +39,10 @@ class ImageCache
             return $this->canonical($file, $maxBytes);
         }
 
-        $disk = $this->disk();
         $key = $transform->cacheKey($file->name, $format);
 
-        if ($disk->exists($key)) {
-            return (string) $disk->get($key);
+        if (($hit = $this->hit($key)) !== null) {
+            return $hit;
         }
 
         $spec = $transform->square
@@ -61,10 +60,26 @@ class ImageCache
         return $lock->run(
             'v',
             $key,
-            fn (): ?string => $disk->exists($key) ? $disk->get($key) : null,
+            fn (): ?string => $this->hit($key),
             fn (): string => $this->drawVariant($file, $key, $spec, $maxBytes, $lock),
-            fn (): bool => $disk->exists($key),
+            fn (): bool => $this->holds($key),
         );
+    }
+
+    /**
+     * An empty file is a miss: a power cut can keep the rename of a publish and lose the bytes written before it
+     * (docs/internals/images.md, "What a power cut leaves").
+     */
+    private function hit(string $key): ?string
+    {
+        $bytes = $this->disk()->exists($key) ? $this->disk()->get($key) : null;
+
+        return $bytes === '' ? null : $bytes;
+    }
+
+    private function holds(string $key): bool
+    {
+        return $this->disk()->exists($key) && $this->disk()->size($key) > 0;
     }
 
     private function drawVariant(File $file, string $key, ImageSpec $spec, ?int $maxBytes, ImageDrawLock $lock): string
@@ -103,14 +118,12 @@ class ImageCache
             return $found;
         }
 
-        $disk = $this->disk();
-
         return ($lock ?? $this->lock())->run(
             'c',
             $this->canonicalKey($file),
             $find,
             fn (): string => $this->generate($file, $maxBytes, strict: false, discard: false)->bytes,
-            fn (): bool => $disk->exists($this->canonicalKey($file)) || $disk->exists($this->markerKey($file)),
+            fn (): bool => $this->hasCanonical($file) || $this->disk()->exists($this->markerKey($file)),
         );
     }
 
@@ -220,14 +233,14 @@ class ImageCache
 
     /**
      * A cache hit read to the caller's budget, so an understated row cannot put an unbounded object in
-     * memory; null when the key vanished between exists() and the read, which the caller treats as a miss.
+     * memory; null when the key vanished between exists() and the read or the file is empty, which the caller treats as a miss.
      */
     private function cached(File $file, string $key, ?int $maxBytes): ?string
     {
         $disk = $this->disk();
 
         if ($maxBytes === null) {
-            return $disk->get($key);
+            return $this->hit($key);
         }
 
         $stream = $disk->readStream($key);
@@ -248,7 +261,7 @@ class ImageCache
             );
         }
 
-        return $bytes;
+        return $bytes === '' ? null : $bytes;
     }
 
     /**
@@ -336,7 +349,7 @@ class ImageCache
 
     public function hasCanonical(File $file): bool
     {
-        return $this->disk()->exists($this->canonicalKey($file));
+        return $this->holds($this->canonicalKey($file));
     }
 
     /** The canonical's length on the disk, or null when there is none or the adapter cannot say. */

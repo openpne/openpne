@@ -18,6 +18,7 @@ import { Panel } from '@/components/ui/surface';
 import { SlotsField, type SlotDraft } from '@/pages/group/event/slots-field';
 import { enterGoesOn } from '@/lib/enter-goes-on';
 import { useT } from '@/lib/i18n';
+import { spent } from '@/lib/spent-page';
 import { hasCoarsePointer } from '@/lib/use-coarse-pointer';
 import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 import type { PollDraft } from '@/lib/polls/types';
@@ -95,7 +96,7 @@ export default function GroupEventEdit() {
         }
         // No forceFormData — a fileless save posts JSON, keeping LF byte-stable
         // (multipart normalizes LF to CRLF); Inertia auto-switches when a File is attached.
-        form.post(isEdit ? `/events/${event.id}/edit` : `/groups/${group.id}/events`);
+        form.post(isEdit ? `/events/${event.id}/edit` : `/groups/${group.id}/events`, isEdit ? {} : spent());
     };
 
     const toggleRemove = (imageId: number, remove: boolean) => {

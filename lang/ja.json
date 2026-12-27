@@ -164,6 +164,7 @@
     ":count unread notifications": ":count件の未読通知",
     ":count years ago": ":count年前",
     ":count+ new posts": "新しいポスト:count件以上",
+    ":count+ unread messages": ":count件以上の未読メッセージ",
     ":email can no longer register with this link, nor with one reissued on this row since this list was shown. They are not told.": ":email はこのリンクでも、この一覧を開いたあとにこの行で出し直したリンクでも、登録できなくなります。相手には知らせません。",
     ":event (:slot)": ":event（:slot）",
     ":from to :to": ":from〜:to",

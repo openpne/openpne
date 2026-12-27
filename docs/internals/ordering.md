@@ -68,7 +68,10 @@ Three client contracts follow from Inertia's data manager keeping the next curso
 which it drops only for a prop the request named in `reset`, a header only the client can send. The
 restore revalidation in `resources/js/lib/revalidate-on-restore.ts` names every scroll prop of the
 current page there, and every other prop in `only`, since a `reset` alone narrows a reload to the reset
-props; the timeline's "new posts" line names the props it depends on the same way. Every other visit that lands on the same
+props; the timeline's "new posts" line names the props it depends on the same way. A reset gives the first page, which
+would end above where the reader was after "Load more", so the restore also says how many rows it held
+(`X-Stream-Held-Rows`) and `StreamRequest::rows()` answers with as many, up to 200: a new stream controller asks it for
+its page size. Every other visit that lands on the same
 page with its rows replaced rather than merged, a delete or a post redirecting back, carries no such
 header, so every full render hands out a `streamGeneration` (`StreamProps::generation()`) that the
 stream component is keyed on: a new value remounts it and its stored cursor with it, and a partial
@@ -128,6 +131,17 @@ the friend, block, friend-request and group-applicant pages, whose pivots carry 
 talk room list sorts on a correlated latest-message subquery that reads the `(group_id, created_at, id, member_id)`
 index of `group_messages`; the conversation list ranks the viewer's mailbox rows with a window function;
 in both the outer sort over the computed column is the engine's.
+
+### The index of a deep page
+
+MySQL 8.4 and MariaDB 10.11 plan a scoped page behind a cursor (`group_id = ? AND created_at <= ? ...
+LIMIT 51`) by the equality alone, since the index then also gives the order: they start at the newest row
+of the group and read down to the cursor. Neither fresh statistics nor the scope in the `ORDER BY` changes
+that; naming the index does. The middle of a talk of 45,000 messages: 22,552 rows and 40 ms, 51 rows
+and 0.5 ms with it named. A talk's reads name `GroupMessage::TIME_AXIS_INDEX`.
+
+[`RowsReadPastACursorTest`](../../tests/Feature/Database/RowsReadPastACursorTest.php) counts the rows such
+reads touch: a page and a clock look the same either way until there is a lot of data.
 
 ## A window of the axis
 
@@ -195,6 +209,9 @@ the parent's values, and each engine misses something it would use for a bound o
 
 A count that depends on the row still waits until the page is cut (above): the room list's unread
 counts were evaluated for every joined room, 167 ms of the sidebar on MySQL against 14 ms.
+
+A count shown as a pill stops at 100, since the pill says 99+ from there. A member long away from a busy talk had
+every message since counted on every page: 22,000 rows and 50 ms on MySQL.
 
 ## SQLite foreign-key indexes
 

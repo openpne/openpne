@@ -15,6 +15,7 @@ import { Panel } from '@/components/ui/surface';
 import { CONTENT_KINDS } from '@/lib/content-kinds';
 import { enterGoesOn } from '@/lib/enter-goes-on';
 import { useT } from '@/lib/i18n';
+import { spent } from '@/lib/spent-page';
 import { hasCoarsePointer } from '@/lib/use-coarse-pointer';
 import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 import type { PollDraft } from '@/lib/polls/types';
@@ -57,7 +58,7 @@ export default function GroupTopicEdit() {
         e.preventDefault();
         // No forceFormData — a fileless save posts JSON, keeping LF byte-stable
         // (multipart normalizes LF to CRLF); Inertia auto-switches when a File is attached.
-        form.post(isEdit ? `/topics/${topic.id}/edit` : `/groups/${group.id}/topics`);
+        form.post(isEdit ? `/topics/${topic.id}/edit` : `/groups/${group.id}/topics`, isEdit ? {} : spent());
     };
 
     const toggleRemove = (imageId: number, remove: boolean) => {

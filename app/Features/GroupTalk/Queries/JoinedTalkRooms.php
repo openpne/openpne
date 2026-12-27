@@ -66,6 +66,8 @@ class JoinedTalkRooms
      * Counts only the rooms whose newest message lies after the read cursor; the others hold nothing
      * unread, and on most page views that is every room.
      *
+     * With the mentions the counts are whole, for an AI to read; without, they are for a pill.
+     *
      * @param  Collection<int, Group>  $groups  rows of {@see ordered()}
      * @return array<int, array{count: int, mentions: int|null}> keyed by group id; a room with nothing unread may be absent
      */
@@ -80,7 +82,7 @@ class JoinedTalkRooms
             }
         }
 
-        return ($this->counts)((int) $viewer->getKey(), $boundaries, $withMentions);
+        return ($this->counts)((int) $viewer->getKey(), $boundaries, $withMentions, $withMentions ? null : UnreadTalkCounts::FOR_A_PILL);
     }
 
     /**
