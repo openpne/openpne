@@ -89,6 +89,15 @@ class KeepTalkInTopicTest extends TalkTestCase
         $this->assertNull($topic->talk_to_id);
     }
 
+    /** Its words are no longer brought back, whether it was deleted before the topic was saved or after. */
+    public function test_a_message_deleted_while_the_form_was_open_keeps_the_topic_out_of_the_year_in_review(): void
+    {
+        [$gone, $last] = [$this->said(), $this->said()];
+        $this->actingAs($this->member)->postJson("/groups/{$this->room->getKey()}/talk/messages/{$gone->getKey()}/delete")->assertSuccessful();
+        $topic = $this->keep($gone->getKey(), $last->getKey());
+        $this->assertDatabaseHas('look_back_omissions', ['source_type' => $topic->getMorphClass(), 'source_id' => $topic->getKey()]);
+    }
+
     public function test_the_topic_outlives_the_messages_and_the_messages_the_topic(): void
     {
         [$first, $last] = [$this->said(), $this->said()];

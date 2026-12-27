@@ -8,6 +8,8 @@ use App\Features\GroupTopic\Events\TopicPosted;
 use App\Features\GroupTopic\Exceptions\GroupTopicActionException;
 use App\Features\GroupTopic\Exceptions\GroupTopicActionFailure;
 use App\Features\GroupTopic\GroupTopicAccess;
+use App\Features\Home\Data\SourceRef;
+use App\Features\Home\LookBackOmissions;
 use App\Features\Polls\Actions\CreatePoll;
 use App\Features\Polls\PollDraft;
 use App\Files\PostImages;
@@ -45,6 +47,10 @@ class CreateTopic
             ])->forceFill(['created_at' => $now = now(), 'bumped_at' => $now]), function (GroupTopic $topic) use ($group, $data, $poll): void {
                 $last = $this->keptFrom($group, $data, $topic);
                 $topic->save();
+                // Deleted while the form was open: as after a deletion later on (DeleteGroupMessage).
+                if (array_filter([$data->talkFromId, $data->talkToId]) !== [] && ($topic->talk_from_id === null || $topic->talk_to_id === null)) {
+                    LookBackOmissions::add(SourceRef::of($topic));
+                }
                 CreatePoll::in($topic, $poll);
                 if ($last !== null) {
                     TalkReactionVersion::bump($last);
