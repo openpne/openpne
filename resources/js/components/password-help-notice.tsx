@@ -35,7 +35,10 @@ export function PasswordHelpNotice() {
                             {notice.usable ? t('The new password can be set now.') : t('If you do nothing, it can be set from :time.', { time: absolute(notice.until) })}
                         </p>
                     ) : (
-                        <p>{t('To keep the account safe in case it was not you, you cannot add or change an email address, a passkey, the authenticator app or the ways to set a new password, or withdraw, until :time. A password reset code you made before works until then too. After that, make a new one.', { time: absolute(notice.until) })}</p>
+                        <>
+                        <p>{t('To keep the account safe in case it was not you, you cannot add or change an email address, a passkey, the authenticator app or the ways to set a new password, or withdraw, until :time.', { time: absolute(notice.until) })}</p>
+                        {notice.codeMadeAt && <p>{t('The password reset code made on :time works until then too. If you did not make it, ask whoever runs this site. After that, make a new one.', { time: absolute(notice.codeMadeAt) })}</p>}
+                        </>
                     )}
                 </div>
             </div>

@@ -15,6 +15,7 @@ use App\Models\PasswordPage;
 use App\Notifications\Member\AccountSecurityNotification;
 use App\Support\Feature;
 use App\Support\SiteMail;
+use App\Support\SurfaceResolver;
 use App\Support\UserAgentLabel;
 use Illuminate\Contracts\Session\Session;
 use Illuminate\Database\Eloquent\Builder;
@@ -92,14 +93,16 @@ final class PasswordHelpers
         // One query, as this is asked on every page.
         $rows = PasswordHelpRequest::with('helper')->where('member_id', $member->getKey())->where('approved_at', '>', now()->subDays(PasswordHelpRequest::HOLD_DAYS + 3))->latest('id')->get();
         $asked = self::mayHave($member) ? $rows->first(static fn (PasswordHelpRequest $row): bool => in_array($row->state(), ['waiting', 'ready'], true)) : null;
+        $hold = $rows->filter->holds()->sortBy('used_at')->last();
+        $held = $hold === null ? [] : ['heldUntil' => $hold->used_at?->addDays(PasswordHelpRequest::HOLD_DAYS)->toIso8601String(), 'refuses' => ReauthPurpose::heldValues()];
         if ($asked !== null && $asked->helper_id !== null && self::helps($asked->helper_id, $member)) {
-            return ['kind' => 'asked', 'id' => $asked->id, 'helper' => $asked->helper?->name, 'device' => $asked->device, 'at' => $asked->created_at->toIso8601String(),
+            return $held + ['kind' => 'asked', 'id' => $asked->id, 'helper' => $asked->helper?->name, 'device' => $asked->device, 'at' => $asked->created_at->toIso8601String(),
                 'until' => $asked->usable_at?->toIso8601String(), 'usable' => $asked->state() === 'ready'];
         }
-        $hold = $rows->filter->holds()->sortBy('used_at')->last();
 
-        return $hold === null ? null : ['kind' => 'held', 'id' => $hold->id, 'helper' => $hold->helper?->name, 'device' => $hold->device, 'at' => $hold->used_at?->toIso8601String(),
-            'until' => $hold->used_at?->addDays(PasswordHelpRequest::HOLD_DAYS)->toIso8601String(), 'usable' => false, 'refuses' => ReauthPurpose::heldValues()];
+        return $hold === null ? null : $held + ['kind' => 'held', 'id' => $hold->id, 'helper' => $hold->helper?->name, 'device' => $hold->device, 'at' => $hold->used_at?->toIso8601String(),
+            'until' => $hold->used_at?->addDays(PasswordHelpRequest::HOLD_DAYS)->toIso8601String(), 'usable' => false,
+            'codeMadeAt' => PasswordCode::usable()->find($member->getKey())?->created_at->toIso8601String()];
     }
 
     /**
@@ -115,17 +118,20 @@ final class PasswordHelpers
             ? $viewer->friendships()->whereNull('owner_member_id')->whereNotIn('members.id', $own->pluck('helper_id'))->orderBy('name')->orderBy('members.id')->limit(500)->get(['members.id', 'members.name'])
             : collect();
         $shared = $candidates->countBy('name');
+        // The other person's browser decides which look their login page has.
+        $labels = collect([true, false])->filter(static fn (bool $look): bool => $look === $classic || SurfaceResolver::coexists())
+            ->map(static fn (bool $look): string => $look ? __('Can not access your account?') : __('Forgot your password?'))->values();
 
         return [
-            'mayHaveHelpers' => $mayHave,
+            'mayHaveHelpers' => $mayHave && (Feature::Friend->enabled() || $own->isNotEmpty()),
             'held' => self::hold($viewer) !== null,
             'helpers' => $own->map(static fn (PasswordHelper $row): array => ['id' => $row->helper_id, 'name' => $row->helper->name, 'accepted' => $row->accepted_at !== null])->values()->all(),
             // The number tells apart those who share a name; it is the one in the address of their profile.
             'candidates' => $candidates->map(static fn (Member $friend): array => ['id' => (int) $friend->getKey(), 'name' => $shared[$friend->name] > 1 ? "{$friend->name} (ID {$friend->getKey()})" : $friend->name])->values()->all(),
-            // Someone who may have no helper by now, as a mail reaches them, keeps their row and is not shown.
             // By the labels each look has, as the helper reads them out.
-            'path' => collect([$classic ? __('Can not access your account?') : __('Forgot your password?'), SiteMail::enabled() ? __('If you sign in with a login ID') : null, __('If someone helps you')])
-                ->filter()->map(static fn (string $label): string => __('":label"', ['label' => $label]))->implode(' → '),
+            'path' => collect([$labels->count() > 1 ? __('":label" or ":other"', ['label' => $labels[0], 'other' => $labels[1]]) : __('":label"', ['label' => $labels[0]]), SiteMail::enabled() ? __('":label"', ['label' => __('If you sign in with a login ID')]) : null, __('":label"', ['label' => __('If someone helps you')])])
+                ->filter()->implode(' → '),
+            // Someone who may have no helper by now, as a mail reaches them, keeps their row and is not shown.
             'helping' => PasswordHelper::with('member')->where('helper_id', $viewer->getKey())->orderBy('created_at')->orderBy('member_id')->get()
                 ->filter(static fn (PasswordHelper $row): bool => self::mayHave($row->member))
                 ->sortBy(static fn (PasswordHelper $row): bool => $row->accepted_at !== null)
@@ -237,9 +243,11 @@ final class PasswordHelpers
         $id = (int) $locked->getKey();
         PasswordPage::whereKey($id)->delete();
         PasswordHelpRequest::where('member_id', $id)->whereNull('used_at')->whereNull('stopped_at')->update(['stopped_at' => now()]);
+        // Whoever was in this account may have given its word to someone. Afterwards, as those are requests of members whose rows are not locked.
+        DB::afterCommit(static fn () => PasswordHelpRequest::where('helper_id', $id)->whereNull('used_at')->whereNull('stopped_at')->update(['stopped_at' => now()]));
 
         if ($authority instanceof RequestAuthority) {
-            PasswordCode::whereKey($id)->where(static fn (Builder $code): Builder => $code->whereNull('expires_at')->orWhere('expires_at', '>', now()))
+            PasswordCode::usable()->whereKey($id)
                 ->update(['expires_at' => now()->addDays(PasswordHelpRequest::HOLD_DAYS)]);
 
             return;

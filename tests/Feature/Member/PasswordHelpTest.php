@@ -233,8 +233,8 @@ class PasswordHelpTest extends TestCase
         $this->actingAs($member, 'member');
         $grant = $this->grantFor($member, ReauthPurpose::PasswordChange);
         $surface === 'classic'
-            ? $this->get('/member/config?category=password')->assertSee('the password reset code you have stops working')
-            : $this->get('/member/config/password')->assertInertia(fn (Assert $page) => $page->where('hasCode', true));
+            ? $this->get('/member/config?category=password')->assertSee('any password reset code you have stops working')
+            : $this->get('/member/config/password')->assertInertia(fn (Assert $page) => $page->where('endsPrepared', true));
 
         $this->post('/member/config/password', $this->newPassword() + ['reauth_grant' => $grant])
             ->assertRedirect(self::settings($surface))->assertSessionHas('status');

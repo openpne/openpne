@@ -456,6 +456,89 @@ class PasswordHelpersTest extends TestCase
         $this->assertFalse(ReauthPurpose::PasswordHelperAdd->admits($this->taro, (string) $this->hanako->id));
     }
 
+    public function test_giving_a_word_takes_the_helpers_own_check(): void
+    {
+        $this->helped();
+        $this->ask('taro');
+        $url = "/member/config/password-help/give/{$this->taro->id}-{$this->digits()}";
+        $this->as($this->hanako)->post($url, ['current_password' => 'wrong'])->assertSessionHasErrors('current_password');
+        $this->post($url)->assertSessionHasErrors();
+        $this->assertNull(PasswordHelpRequest::sole()->approved_at);
+    }
+
+    /** Whoever was in the helper's account may have given the word. */
+    public function test_a_helper_who_changes_their_password_takes_back_what_they_confirmed(): void
+    {
+        $this->helped();
+        $this->signedInElsewhere($this->taro);
+        $this->ask('taro');
+        $this->give($this->digits());
+        $this->as($this->hanako)->changePassword(self::PASSWORD, self::THIRD);
+        $this->assertSame('stopped', PasswordHelpRequest::sole()->state());
+        $this->assertDatabaseCount('password_helpers', 1);
+    }
+
+    public function test_the_login_id_is_shown_to_nobody_before_they_may_see_it(): void
+    {
+        $this->useSurface('modern');
+        $this->helped();
+        $url = $this->ask('taro');
+        $this->guest()->get($url)->assertInertia(fn (Assert $page) => $page->where('loginName', null));
+        PasswordHelper::query()->update(['accepted_at' => null]);
+        $this->assertNull(PasswordHelpers::page($this->hanako, classic: false)['helping'][0]['loginName']);
+    }
+
+    public function test_an_ended_code_is_not_brought_back_and_a_new_one_works(): void
+    {
+        $this->helped();
+        $old = PasswordHelp::makeCode($this->taro);
+        $this->resetByHelper();
+        $this->travel(8)->days();
+        $this->assertNotNull(PasswordCode::sole()->expires_at);
+        $ended = PasswordCode::sole()->expires_at;
+        $this->resetByHelper();
+        $this->assertTrue($ended->eq(PasswordCode::sole()->expires_at));
+        $this->assertFalse(PasswordHelp::hasCode($this->taro));
+        PasswordHelp::makeCode($this->taro);
+        $this->assertTrue(PasswordHelp::hasCode($this->taro));
+        $this->assertNotSame('', $old);
+    }
+
+    public function test_a_member_with_a_helper_is_prepared(): void
+    {
+        $this->assertTrue(PasswordHelp::unprepared($this->taro));
+        $before = PasswordHelp::unpreparedMembers();
+        $this->helped();
+        $this->assertFalse(PasswordHelp::unprepared($this->taro));
+        $this->assertSame($before - 1, PasswordHelp::unpreparedMembers());
+    }
+
+    #[DataProvider('surfaces')]
+    public function test_the_page_of_a_new_password_tells_what_ends_with_the_old_one(string $surface): void
+    {
+        $this->useSurface($surface);
+        $says = fn (): TestResponse => $this->get($surface === 'classic' ? '/member/config?category=password' : '/member/config/password')->assertOk();
+        $ends = fn (bool $does) => $surface === 'classic'
+            ? $says()->{$does ? 'assertSee' : 'assertDontSee'}('anyone who helps with your password no longer does')
+            : $says()->assertInertia(fn (Assert $page) => $page->where('endsPrepared', $does));
+        $this->as($this->taro);
+        $ends(false);
+        $this->helped();
+        $ends(true);
+        $this->resetByHelper();
+        $this->as($this->taro->fresh(), self::NEW);
+        $ends(false);
+    }
+
+    public function test_the_check_says_why_it_refuses_where_mail_was_turned_on_meanwhile(): void
+    {
+        $this->helped();
+        $this->resetByHelper();
+        $this->taro->refresh()->forceFill(['email' => 'taro@example.com'])->save();
+        $this->guest()->post('/login', ['email' => 'taro', 'password' => self::NEW]);
+        $this->postJson('/member/reauth/email-change', ['current_password' => self::NEW])->assertUnprocessable()->assertJsonValidationErrors('current_password');
+    }
+
     public function test_declining_is_told_as_such(): void
     {
         PasswordHelper::insert(['member_id' => $this->taro->id, 'helper_id' => $this->hanako->id, 'created_at' => now()]);

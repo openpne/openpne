@@ -44,6 +44,21 @@ final class ChangePasswordHelpers
             static fn (Member $locked, Member $member): ?PasswordHelpRequest => PasswordHelpers::approve($locked, $member, $digits));
     }
 
+    /** The helper ends it, which takes no check. @return bool|null whether they had agreed; null when there was nothing to end */
+    public function leave(Member $helper, int $memberId): ?bool
+    {
+        try {
+            return DB::transaction(static function () use ($helper, $memberId): ?bool {
+                FriendRequestLock::acquire($helper, (new Member)->forceFill(['id' => $memberId]));
+                $row = PasswordHelper::of($memberId, (int) $helper->getKey())->first();
+
+                return $row !== null && PasswordHelper::end($memberId, (int) $helper->getKey()) ? $row->accepted_at !== null : null;
+            }, attempts: FriendRequestLock::ATTEMPTS);
+        } catch (ModelNotFoundException) {
+            return null; // The member has withdrawn, and the help with them.
+        }
+    }
+
     /**
      * @template T
      *

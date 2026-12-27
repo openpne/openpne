@@ -8,6 +8,7 @@ use App\Auth\LoginAddress;
 use App\Features\Member\MemberConfigCategory;
 use App\Models\Member;
 use App\Models\PasswordCode;
+use App\Models\PasswordHelper;
 use App\Models\PasswordPage;
 use App\Support\SiteMail;
 use App\Support\SurfaceResolver;
@@ -42,10 +43,17 @@ final class PasswordHelp
         return PasswordCode::usable()->whereKey($member->getKey())->exists();
     }
 
+    /** Whether changing the password from inside ends something the member had prepared (PasswordHelpers::settle()). */
+    public static function endsWithPassword(Member $member): bool
+    {
+        return (self::hasCode($member) || ! $member->isReachedByMail() && PasswordHelper::where('member_id', $member->getKey())->exists()) && PasswordHelpers::hold($member) === null;
+    }
+
     /** Whether a forgotten password would leave this member to the operator. */
     public static function unprepared(Member $member): bool
     {
-        return ! $member->isAiAccount() && ! $member->isReachedByMail() && ! self::hasCode($member) && ! PasswordHelpers::has($member);
+        return ! $member->isAiAccount() && ! $member->isReachedByMail() && ! self::hasCode($member) && ! PasswordHelpers::has($member)
+            && PasswordHelpers::hold($member) === null;
     }
 
     public static function unpreparedMembers(): int

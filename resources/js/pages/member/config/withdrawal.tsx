@@ -10,8 +10,9 @@ import type { ReauthState } from '@/lib/reauth-methods';
 interface Props {
     reauth: ReauthState;
     ownsAiAccounts: boolean;
-    /** False for an administrator, the site's first member and a withdrawal already started, whom the identity check refuses. */
+    /** The days after a helper's reset. */
     heldBecause: string | null;
+    /** False too for an administrator, the site's first member and a withdrawal already started, whom the identity check refuses. */
     withdrawable: boolean;
     withdrawalStarted: boolean;
 }

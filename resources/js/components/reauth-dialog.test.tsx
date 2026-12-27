@@ -631,7 +631,7 @@ test('switching method while a passkey is confirming a grant leaves the grant un
 });
 
 test("after a helper's reset the check says until when it is refused, and asks for nothing", () => {
-    env.hold = { kind: 'held', until: '2027-01-08T00:00:00+00:00', refuses: ['email-change'] };
+    env.hold = { kind: 'held', heldUntil: '2027-01-08T00:00:00+00:00', refuses: ['email-change'] };
     open(EVERYTHING);
     expect(screen.getByText(/this cannot be done until/)).toBeTruthy();
     expect(screen.queryByLabelText('Password')).toBeNull();

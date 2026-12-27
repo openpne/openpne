@@ -591,13 +591,15 @@ others, no deletion of an AI account, no administrator's role and no withdrawal 
 working for those seven days and no longer, so with it they take the account back. Using the code, or the operator's page, ends the hold
 and the help. A password changed from inside ends neither the hold nor the code during it.
 
-Any change of the password stops the requests that wait.
+Any change of the password stops the requests that wait, both the member's own and those they confirmed as a helper.
 
 What this does not cover:
 
 - Someone in a hold can still end a friendship, and the help with it, as the member does to be rid of a helper.
 - Whoever is signed in as the member on a device can press "Stop" as well. The way left is the code or the operator's page.
 - A helper who misuses it when no device is signed in is not stopped, only undone: by the code within seven days, or by the operator's page.
+- The code that goes on working may be one that somebody who knew the old password had made. The member is shown when it was made, and
+  the operator's page ends it.
 - A second factor that an intruder added before stays, as after every reset.
 
 ## Password reset links

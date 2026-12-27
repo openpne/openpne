@@ -187,7 +187,7 @@ class MemberConfigController extends Controller
                         : null,
                     'passwordHelpers' => $category === MemberConfigCategory::PasswordHelp ? PasswordHelpers::page($viewer, classic: true) : null,
                     'passwordHelpNotice' => PasswordHelpers::notice($viewer),
-                    'codeWillEnd' => $category === MemberConfigCategory::Password && (PasswordHelp::hasCode($viewer) || PasswordHelpers::has($viewer)) && PasswordHelpers::hold($viewer) === null
+                    'codeWillEnd' => $category === MemberConfigCategory::Password && PasswordHelp::endsWithPassword($viewer)
                         ? ($viewer->isReachedByMail() ? 'mail' : 'code')
                         : null,
                     'emailGrant' => $category === MemberConfigCategory::Email
@@ -265,7 +265,7 @@ class MemberConfigController extends Controller
     {
         $viewer = $this->viewer();
 
-        return Inertia::render('member/config/password', ['loginName' => $viewer->email ?? $viewer->login_id ?? '', 'hasCode' => PasswordHelp::hasCode($viewer), 'byMail' => $viewer->isReachedByMail(), 'reauth' => ReauthMethods::of($viewer)]);
+        return Inertia::render('member/config/password', ['loginName' => $viewer->email ?? $viewer->login_id ?? '', 'endsPrepared' => PasswordHelp::endsWithPassword($viewer), 'byMail' => $viewer->isReachedByMail(), 'reauth' => ReauthMethods::of($viewer)]);
     }
 
     public function editWithdrawal(): InertiaResponse
@@ -336,7 +336,7 @@ class MemberConfigController extends Controller
     public function updatePassword(UpdatePasswordRequest $request, ChangeMemberPassword $change): RedirectResponse
     {
         $viewer = $this->viewer();
-        $hadCode = PasswordHelp::hasCode($viewer);
+        $prepared = PasswordHelp::endsWithPassword($viewer);
 
         try {
             // This device keeps its session: auth.session reads the committed hash synced onto $viewer.
@@ -360,9 +360,9 @@ class MemberConfigController extends Controller
             $viewer->locale ?? SiteLocale::default(), now()->getTimestamp(), UserAgentLabel::for(request()->userAgent()),
         ))->sentTo($viewer->email)));
 
-        if ($hadCode && PasswordHelp::unprepared($viewer)) {
+        if ($prepared && PasswordHelp::unprepared($viewer)) {
             return redirect()->to(PasswordHelp::settingsUrl())
-                ->with('status', __('Your password was changed. The password reset code you had no longer works, so please make a new one.'));
+                ->with('status', __('Your password was changed. What you had prepared for a forgotten password no longer works, so please prepare again.'));
         }
 
         return $this->savedRedirect($request, MemberConfigCategory::Password);

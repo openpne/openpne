@@ -441,7 +441,7 @@
         @case(MemberConfigCategory::Password)
             <x-classic.parts id="passwordForm" name="form" :title="__('Password')">
                 @if ($codeWillEnd !== null)
-                    <p>{{ $codeWillEnd === 'mail' ? __('When you change your password, the password reset code you have stops working. If you forget the new password, your email address lets you set another.') : __('When you change your password, the password reset code you have stops working, and whoever helps with your password no longer does. You can prepare them again in the settings.') }}</p>
+                    <p>{{ $codeWillEnd === 'mail' ? __('When you change your password, the password reset code you have stops working. If you forget the new password, your email address lets you set another.') : __('When you change your password, any password reset code you have stops working, and anyone who helps with your password no longer does. You can prepare them again in the settings.') }}</p>
                 @endif
                 @if ($passwordGrant !== null)
                     <form method="POST" action="{{ route('member.config.password') }}">
@@ -559,7 +559,7 @@
                         @if (! $passwordCode['offered'])
                             <p>{{ __('Your email address lets you set a new password.') }}</p>
                         @else
-                        <p>{{ __('Password reset code') }}: {{ $passwordCode['expired'] ? __('It no longer works. Make a new one.') : ($passwordCode['madeAt'] === null ? __('Not made yet') : __('Made on :time', ['time' => LocalizedDate::dateTime($passwordCode['madeAt'])])) }}</p>
+                        <p>{{ __('Password reset code') }}: {{ $passwordCode['expired'] ? ($passwordHelpers['held'] ? __('It no longer works.') : __('It no longer works. Make a new one.')) : ($passwordCode['madeAt'] === null ? __('Not made yet') : __('Made on :time', ['time' => LocalizedDate::dateTime($passwordCode['madeAt'])])) }}</p>
                         <p>{{ __('A code you keep on paper. With it you can set a new password by yourself.') }}</p>
                         @endif
                     @endif

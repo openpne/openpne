@@ -90,11 +90,11 @@ class PasswordHelpersController extends Controller
         return $this->toSettings()->with('error', __('This request has already ended.'));
     }
 
-    public function leave(int $member): RedirectResponse
+    public function leave(int $member, ChangePasswordHelpers $change): RedirectResponse
     {
         $viewer = $this->viewer();
-        $agreed = PasswordHelper::of($member, (int) $viewer->getKey())->whereNotNull('accepted_at')->exists();
-        if (PasswordHelper::end($member, (int) $viewer->getKey())) {
+        $agreed = $change->leave($viewer, $member);
+        if ($agreed !== null) {
             SecurityLog::event('password.helper_removed', ['member_id' => $member, 'helper_id' => (int) $viewer->getKey(), 'actor' => (int) $viewer->getKey()]);
             PasswordHelpers::tell(Member::find($member), $agreed ? 'helper_left' : 'helper_declined', $viewer);
 
@@ -121,7 +121,9 @@ class PasswordHelpersController extends Controller
 
             return $this->toSettings()->with('status', $mine
                 ? __('You can now set a new password on the device that asked.')
-                : __('It was stopped, and the password is as it was. If you do not know why your helper confirmed it, remove them below.'));
+                : (PasswordHelpers::hold($viewer) === null
+                    ? __('It was stopped, and the password is as it was. If you do not know why your helper confirmed it, remove them below.')
+                    : __('It was stopped, and the password is as it was. If you do not know why your helper confirmed it, end your %friend% link with them. They then no longer help.')));
         }
 
         $asked = PasswordHelpRequest::whereKey($id)->where('member_id', $viewer->getKey())->first();

@@ -1,5 +1,6 @@
 import { router, usePage } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { useConfirm } from '@/components/confirm-dialog';
 import { ReauthDialog } from '@/components/reauth-dialog';
 import { Button } from '@/components/ui/button';
@@ -146,6 +147,10 @@ export function Helping({ helping, path, reauth }: { helping: Helped[]; path: st
         }
     }, [flash]);
 
+    const cancel = (person: Helped) => {
+        flushSync(() => setOpen(null));
+        document.getElementById(`forgot-${person.id}`)?.focus();
+    };
     const leave = async (person: Helped) => {
         if (!person.accepted || (await confirm({ title: t('Stop helping :name?', { name: person.name }), confirmLabel: t('Stop helping'), danger: true }))) {
             router.post(`${BASE}/helping/${person.id}/leave`, {}, { preserveScroll: true });
@@ -166,13 +171,15 @@ export function Helping({ helping, path, reauth }: { helping: Helped[]; path: st
                             </span>
                             <span className="flex flex-wrap gap-2">
                                 {!person.accepted && (
-                                    <Button type="button" size="sm" onClick={() => router.post(`${BASE}/helping/${person.id}/accept`, {}, { preserveScroll: true })}>
+                                    <Button type="button" size="sm" aria-label={t('Agree to help :name', { name: person.name })} onClick={() => router.post(`${BASE}/helping/${person.id}/accept`, {}, { preserveScroll: true })}>
                                         {t('Agree to help')}
                                     </Button>
                                 )}
                                 {person.accepted && open !== person.id && (
                                     <Button
                                         type="button"
+                                        id={`forgot-${person.id}`}
+                                        aria-label={t(':name forgot their password', { name: person.name })}
                                         size="sm"
                                         onClick={() => {
                                             setDigits('');
@@ -182,7 +189,7 @@ export function Helping({ helping, path, reauth }: { helping: Helped[]; path: st
                                         {t('They forgot their password')}
                                     </Button>
                                 )}
-                                <Button type="button" size="sm" variant="outline" onClick={() => void leave(person)}>
+                                <Button type="button" size="sm" variant="outline" aria-label={person.accepted ? t('Stop helping :name', { name: person.name }) : t('Decline to help :name', { name: person.name })} onClick={() => void leave(person)}>
                                     {person.accepted ? t('Stop helping') : t('Decline to help')}
                                 </Button>
                             </span>
@@ -208,13 +215,13 @@ export function Helping({ helping, path, reauth }: { helping: Helped[]; path: st
                                 <p className="text-sm text-foreground">{t('If the number came in a message, it may not be from them.')}</p>
                                 <p className="text-sm text-muted-foreground">{t('If it is refused, ask them whether the name they typed is the one shown here too.')}</p>
                                 <Field label={t('The number on their screen')} htmlFor="digits">
-                                    <OtpInput id="digits" label={t('The number on their screen')} value={digits} onChange={setDigits} />
+                                    <OtpInput id="digits" autoFocus label={t('The number on their screen')} value={digits} onChange={setDigits} />
                                 </Field>
                                 <FormActions>
                                     <Button type="submit" disabled={digits.length !== 6}>
                                         {t('This is :name', { name: person.name })}
                                     </Button>
-                                    <Button type="button" variant="outline" onClick={() => setOpen(null)}>
+                                    <Button type="button" variant="outline" onClick={() => cancel(person)}>
                                         {t('Cancel')}
                                     </Button>
                                 </FormActions>

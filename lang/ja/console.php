@@ -63,7 +63,7 @@ return [
         'site_administrator' => '管理者がいます。',
         'site_administrator_missing' => 'ログインできる管理者がいないので、誰も管理画面を開けません。まだ登録していない人は :php artisan openpne:admin:invite <メールアドレスかログインID>、登録済みのメンバーは :php artisan openpne:admin:grant <メールアドレスかログインID> で管理者にしてください。',
         'site_prepared' => 'どのメンバーも、サーバーの管理者に頼まずにパスワードを決め直せます。',
-        'site_unprepared' => 'メールが届かず、パスワード再設定コードも作っていないメンバー: :count人。サイトが本人に作るよう促します。作る前にパスワードを忘れた人には、:php artisan openpne:member:password-page <メンバー> が要ります。',
+        'site_unprepared' => 'メールが届かず、パスワード再設定コードも手伝う人もないメンバー: :count人。サイトが本人に準備を促します。準備する前にパスワードを忘れた人には、:php artisan openpne:member:password-page <メンバー> が要ります。',
         'db_unreadable' => 'データベースのテーブルを読めませんでした: :reason',
         'site_maintenance' => 'サイトはメンテナンス中で、閉じています。:php artisan up で開きます。',
         'mcp_keys' => 'AIのアプリがログインできます。',

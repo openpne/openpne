@@ -84,7 +84,7 @@ export function ReauthPanel({ purpose, subject, consentToken, state, onConfirmed
     const t = useT();
     const { user } = usePage<PageProps>().props.auth;
     const hold = usePage<PageProps>().props.passwordHelpNotice;
-    const held = hold?.kind === 'held' && hold.refuses?.includes(purpose) ? hold : null;
+    const held = (hold?.refuses?.includes(purpose) && hold.heldUntil) || null;
     const { absolute } = useDateFormat();
     const supported = useMemo(() => Passkeys.isSupported(), []);
     const usable = usableMethods(state, supported, purpose);
@@ -355,7 +355,7 @@ export function ReauthPanel({ purpose, subject, consentToken, state, onConfirmed
     if (held) {
         body = (
             <div className="space-y-4">
-                <p className="text-sm text-foreground">{t('Your password was set with the help of another member, so this cannot be done until :time.', { time: absolute(held.until) })}</p>
+                <p className="text-sm text-foreground">{t('Your password was set with the help of another member, so this cannot be done until :time.', { time: absolute(held) })}</p>
                 {onClose && (
                     <Button variant="outline" className="w-full" onClick={onClose}>
                         {t('Close')}

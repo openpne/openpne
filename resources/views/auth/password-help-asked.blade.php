@@ -7,12 +7,17 @@
 
 @section('content')
     <x-classic.parts id="passwordHelpAsked" name="form" :title="__('Reset your password')">
+        @if (in_array($state, ['asking', 'waiting'], true))
+            {{-- Not by a refresh, which starts a screen reader again in the middle of the number. --}}
+            @vite('resources/js/password-help-asked-classic.ts')
+            <div data-asked-state="{{ $state }}"></div>
+            <noscript><meta http-equiv="refresh" content="30"></noscript>
+        @endif
         @switch($state)
             @case('asking')
-                <meta http-equiv="refresh" content="10">
                 <div class="block">{{ __('Read this number to your helper, in person or by phone. Do not send it in a message.') }}</div>
                 @if ($typed !== null)
-                    <div class="block">{{ __('The name you typed: :name', ['name' => $typed]) }}</div>
+                    <div class="block">{{ __('You typed: :name', ['name' => $typed]) }}</div>
                 @endif
                 <div class="block" style="font-size: 200%; text-align: center;"><strong>{{ $digits }}</strong></div>
                 <div class="block">{{ __('They enter it on the site, under Settings, "If you forget your password".') }}</div>
@@ -20,10 +25,9 @@
                 @break
 
             @case('waiting')
-                <meta http-equiv="refresh" content="30">
                 <div class="block">{{ __('Your helper has confirmed that it is you. You can set a new password on this page from :time.', ['time' => LocalizedDate::dateTime(Carbon::parse($usableAt))]) }}</div>
                 <div class="block">{{ __('You may still be signed in on another device. If you have it, press "It is me" there and you need not wait.') }}</div>
-                <div class="block">{{ __('Otherwise bookmark this page and come back then.') }}</div>
+                <div class="block">{{ __('Otherwise bookmark this page and come back within 24 hours after that time.') }}</div>
                 @break
 
             @case('ready')
