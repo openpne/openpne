@@ -2,6 +2,7 @@ import { Link, router, usePage } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 import { BrandLockup } from '@/components/brand-lockup';
 import { LayoutHook } from '@/components/layout-hook';
+import { ReadOnlyNotice } from '@/components/read-only-notice';
 import { Heading } from '@/components/ui/heading';
 import { useT } from '@/lib/i18n';
 import { STANDARD_COLUMN } from '@/lib/member-column';
@@ -54,6 +55,7 @@ export function AuthLayout({ title, intro, width = 'standard', children }: AuthL
                 <Heading variant="page" className="text-center">
                     {title}
                 </Heading>
+                <ReadOnlyNotice />
                 {children}
             </main>
             <nav aria-label={t('About this site')} className="mt-6">

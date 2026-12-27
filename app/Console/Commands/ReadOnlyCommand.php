@@ -16,12 +16,23 @@ class ReadOnlyCommand extends Command
     public function handle(): int
     {
         if ($this->argument('state') === 'off') {
-            @unlink(ReadOnlySite::file());
+            if (ReadOnlySite::declared() && ! @unlink(ReadOnlySite::file())) {
+                $this->error('The site can still only be read: '.ReadOnlySite::file().' could not be removed. Run this as the user that owns it.');
+
+                return self::FAILURE;
+            }
             $this->line('The site takes writes again.');
 
             return self::SUCCESS;
         }
-        if ($this->argument('state') !== 'on' || file_put_contents(ReadOnlySite::file(), '') === false) {
+        if ($this->argument('state') !== 'on') {
+            $this->error('Write on or off.');
+
+            return self::FAILURE;
+        }
+        if (@file_put_contents(ReadOnlySite::file(), '') === false) {
+            $this->error('Nothing has changed: '.ReadOnlySite::file().' could not be written.');
+
             return self::FAILURE;
         }
         $this->line('The site can be read, and nothing can be written.');

@@ -104,6 +104,7 @@ class HandleInertiaRequests extends Middleware
                     'status' => fn () => $request->session()->get('status'),
                     'error' => fn () => $request->session()->get('error'),
                 ],
+                'readOnly' => fn () => ReadOnlySite::declared(),
                 'locale' => $locale,
                 'timezone' => config('app.timezone'),
                 'imageUpload' => fn () => ImageUploadPolicy::shared(),

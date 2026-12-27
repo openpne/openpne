@@ -1,4 +1,5 @@
 import { router, usePage } from '@inertiajs/react';
+import { ReadOnlyNotice } from '@/components/read-only-notice';
 import { Check, Globe, LogOut, Menu, Moon, Sun, SunMoon, X, type LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ScreenLink, type ScreenRow } from '@/admin/components/screen-link';
@@ -79,6 +80,7 @@ export function AdminLayout({ children }: { children?: ReactNode }) {
                     <Navigation />
                 </aside>
                 <main id="main" className="group/main min-w-0 flex-1 space-y-4 px-3 py-5 pb-safe-4 outline-none sm:px-6 lg:px-8">
+                    <ReadOnlyNotice />
                     <Notice flash={flash} />
                     {children}
                 </main>

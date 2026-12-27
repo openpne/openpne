@@ -319,7 +319,8 @@ site was never changed. It needs all of these; otherwise take the site down, as 
    - SQLite at a path that `DB_DATABASE` names: `mv before-NEW.sqlite database-NEW.sqlite`, and that path as `DB_DATABASE` in
      `openpne-NEW/.env`. The old file stays as the way back.
    - MySQL: load the copy into the second database, here `openpne_new`, and write its name as `DB_DATABASE` in
-     `openpne-NEW/.env`.
+     `openpne-NEW/.env`. After an earlier try that failed, empty that database first, as
+     [step 3 below](#if-a-step-fails) does, but with its name.
 
      ```bash
      mysql -h 127.0.0.1 -u openpne -p openpne_new < /srv/openpne/before-NEW.sql

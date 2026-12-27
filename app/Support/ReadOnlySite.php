@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace App\Support;
 
 use Closure;
-use Illuminate\Database\QueryException;
 use Illuminate\Http\Request as HttpRequest;
 use Illuminate\Support\Facades\Log;
 use PDOException;
 use Symfony\Component\HttpKernel\Exception\ServiceUnavailableHttpException;
 use Throwable;
+use WeakMap;
 
 /**
  * The site while its database takes no write: declared by `openpne:read-only`, as for an update, or found out by a
@@ -25,6 +25,9 @@ final class ReadOnlySite
     /** Leads to what a notification is about, which marking it read is only beside. */
     private const OPENS = 'notifications/*/open';
 
+    /** @var WeakMap<PDOException, true>|null */
+    private static ?WeakMap $told = null;
+
     /** Whether the request is there to show something. */
     public static function reads(HttpRequest $request): bool
     {
@@ -38,6 +41,9 @@ final class ReadOnlySite
 
     public static function declared(): bool
     {
+        // Another process makes and removes it, which PHP does not see from a queue worker that has looked before.
+        clearstatcache(true, self::file());
+
         return is_file(self::file());
     }
 
@@ -67,14 +73,17 @@ final class ReadOnlySite
     }
 
     /** The 503 a write that the database could not take is answered with, or null for any other failure. */
-    public static function refusal(QueryException $e): ?ServiceUnavailableHttpException
+    public static function refusal(PDOException $e): ?ServiceUnavailableHttpException
     {
         if (! self::caused($e)) {
             return null;
         }
-        if (! self::declared()) {
+        // Asked twice for each failure: for the report and for the answer.
+        self::$told ??= new WeakMap;
+        if (! self::declared() && ! isset(self::$told[$e])) {
+            self::$told[$e] = true;
             // An HTTP exception is not reported, and whoever runs the site has to hear of this one. The log may be on the same full disk.
-            rescue(fn () => Log::critical('The database takes no write: '.$e->getMessage()), report: false);
+            rescue(fn () => Log::critical('The database takes no write: '.$e->getMessage(), ['exception' => $e]), report: false);
         }
 
         return new ServiceUnavailableHttpException(60, __('Nothing can be written just now.'), $e, headers: [self::HEADER => '1']);

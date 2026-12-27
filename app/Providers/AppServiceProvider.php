@@ -86,6 +86,8 @@ use Illuminate\Auth\Passwords\PasswordBrokerManager;
 use Illuminate\Cache\CacheManager;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Cache\Repository;
+use Illuminate\Console\Events\CommandStarting;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Auth\StatefulGuard;
 use Illuminate\Contracts\Cache\Factory as CacheFactory;
 use Illuminate\Contracts\Events\Dispatcher;
@@ -283,7 +285,15 @@ class AppServiceProvider extends ServiceProvider
         // cookie or credentials (see MemberUserProvider).
         Auth::provider('member-eloquent', fn ($app, array $config): MemberUserProvider => new MemberUserProvider($app['hash'], $config['model']));
 
-        // A queue worker waits, as it does in maintenance mode.
+        // The scheduler and a queue worker wait, as in maintenance mode: a copy of the database already taken lacks what
+        // they write. Once the command starts, so that a site's own tasks are among them.
+        Event::listen(CommandStarting::class, function (CommandStarting $event): void {
+            if ($event->command === 'schedule:run') {
+                foreach ($this->app->make(Schedule::class)->events() as $task) {
+                    $task->skip(ReadOnlySite::declared(...));
+                }
+            }
+        });
         Event::listen(Looping::class, fn (): ?bool => ReadOnlySite::declared() ? false : null);
 
         // Must not ask the guard: it would re-enter the driver being built.
