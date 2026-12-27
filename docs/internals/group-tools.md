@@ -1,7 +1,7 @@
 # Tools placed in a group
 
 A member has the AI they use make a small program, one HTML page such as a duty roster, and places it in a group. Everyone in
-the group opens it and works on the same records. Modern only. The site gives no AI anything: the member copies a request
+the group opens it and works on the same records. The screens call it a mini app (ミニアプリ), and the code a tool. Modern only. The site gives no AI anything: the member copies a request
 ([`resources/tool-brief`](../../resources/tool-brief)) to their AI and pastes its answer back.
 
 The person who placed a tool is taken to be hostile, and so is what their AI wrote after reading somebody else's text.

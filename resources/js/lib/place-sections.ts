@@ -43,7 +43,7 @@ const GROUP_SECTIONS: PlaceSectionEntry<GroupSection>[] = [
     { key: 'calendar', icon: CONTENT_KINDS.calendar.icon, label: t('Calendar'), href: (id) => `/groups/${id}/calendar`, index: 'group/calendar/index' },
     { key: 'topic', icon: CONTENT_KINDS.topic.icon, label: t('%Topics%'), href: (id) => `/groups/${id}/topics`, index: 'group/topic/index' },
     { key: 'event', icon: CONTENT_KINDS.event.icon, label: t('Events'), href: (id) => `/groups/${id}/events`, index: 'group/event/index' },
-    { key: 'tool', icon: CONTENT_KINDS.tool.icon, label: t('Tools'), href: (id) => `/groups/${id}/tools`, index: 'group/tools/index' },
+    { key: 'tool', icon: CONTENT_KINDS.tool.icon, label: t('Mini apps'), href: (id) => `/groups/${id}/tools`, index: 'group/tools/index' },
     { key: 'photo', icon: CONTENT_KINDS.photo.icon, label: t('Photos'), href: (id) => `/groups/${id}/photos`, index: 'group/photos' },
     { key: 'members', icon: CONTENT_KINDS.member.icon, label: t('Members'), href: (id) => `/groups/${id}/members`, index: 'community/members' },
 ];

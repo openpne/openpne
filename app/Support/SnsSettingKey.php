@@ -691,7 +691,7 @@ enum SnsSettingKey: string
             self::FeatureGroupCalendarEnabled => __('Calendar'),
             self::StickerWords => __('Words offered for a sticker'),
             self::StickerLooks => __('Looks offered for a sticker'),
-            self::FeatureGroupToolsEnabled => __('Tools'),
+            self::FeatureGroupToolsEnabled => __('Mini apps'),
             self::FeatureUploadFileEnabled => __('File upload'),
             self::BrandColor => __('Site color'),
             self::BrandLogoFile => __('Square logo'),

@@ -25,17 +25,17 @@ export function ToolRows({ groupId, tools, managed = false }: { groupId: number;
             title={tool.name}
             meta={
                 <>
-                    <span className="max-w-full truncate">{t('Placed by :name', { name: tool.placedBy?.name ?? t('%Withdrawn_member%') })}</span>
+                    <span className="max-w-full truncate">{t('Added by :name', { name: tool.placedBy?.name ?? t('%Withdrawn_member%') })}</span>
                     <Timestamp at={tool.changedAt ?? tool.placedAt} preset="relative" />
                     {managed && (tool.canChange || tool.canDelete) && (
                         <span className="relative z-10 ml-auto flex gap-4 text-sm">
                             {tool.canChange && (
-                                <Link href={`/groups/${groupId}/tools/${tool.id}/edit`} aria-label={`${t('Change this tool')}: ${tool.name}`} className="touch-room-2 text-link hover:underline">
+                                <Link href={`/groups/${groupId}/tools/${tool.id}/edit`} aria-label={`${t('Change this mini app')}: ${tool.name}`} className="touch-room-2 text-link hover:underline">
                                     {t('Change')}
                                 </Link>
                             )}
                             {tool.canDelete && (
-                                <button type="button" onClick={() => void remove(tool)} aria-label={`${t('Delete this tool')}: ${tool.name}`} className={cn('touch-room-2', dangerActionClass)}>
+                                <button type="button" onClick={() => void remove(tool)} aria-label={`${t('Delete this mini app')}: ${tool.name}`} className={cn('touch-room-2', dangerActionClass)}>
                                     {t('Delete')}
                                 </button>
                             )}

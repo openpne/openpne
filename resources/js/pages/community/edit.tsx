@@ -170,7 +170,7 @@ export default function CommunityEdit() {
                     )}
 
                     {isEdit && enabledFeatures.groupTools && (
-                        <Field label={t('Who can place tools')} htmlFor="tool_placement" help={form.data.tool_placement === 'nobody' ? t('The tools already placed are put away. Nothing is deleted: they are back when you choose otherwise.') : undefined}>
+                        <Field label={t('Who can add mini apps')} htmlFor="tool_placement" help={form.data.tool_placement === 'nobody' ? t('The mini apps already added are put away. Nothing is deleted: they are back when you choose otherwise.') : undefined}>
                             <Select id="tool_placement" value={form.data.tool_placement} onChange={(e) => form.setData('tool_placement', e.target.value)}>
                                 {toolPlacementChoices.map((choice) => (
                                     <option key={choice.slug} value={choice.slug}>

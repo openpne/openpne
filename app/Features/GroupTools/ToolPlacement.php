@@ -39,7 +39,7 @@ enum ToolPlacement: int
         return match ($this) {
             self::Members => 'Every member of the %community%',
             self::Managers => 'The administrator and sub-administrators',
-            self::Nobody => 'Do not use tools',
+            self::Nobody => 'Do not use mini apps',
         };
     }
 }

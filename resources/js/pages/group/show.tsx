@@ -229,10 +229,11 @@ export default function GroupShow() {
             {upcoming !== null && <Upcoming group={group} today={today} canWrite={canPostEvent} entries={upcoming.entries} events={upcoming.events} />}
 
             {tools !== null && (tools.length > 0 || canPlaceTool) && (
-                <HomeSection title={t('Tools')} icon={CONTENT_KINDS.tool.icon} viewAll={tools.length > 0 ? { label: t('View all'), href: `/groups/${group.id}/tools` } : undefined} flush>
+                <HomeSection title={t('Mini apps')} icon={CONTENT_KINDS.tool.icon} viewAll={tools.length > 0 ? { label: t('View all'), href: `/groups/${group.id}/tools` } : undefined} flush>
                     <List>
+                        {tools.length === 0 && <li className="px-4 py-4 text-sm text-muted-foreground sm:px-5">{t('No mini apps yet. A duty roster, a bill to split or a match table can be made by the AI you use and added here for everyone in the %community%.')}</li>}
                         <ToolRows groupId={group.id} tools={tools.slice(0, 5)} />
-                        {canPlaceTool && <AddRow href={`/groups/${group.id}/tools/new`}>{t('Place a tool')}</AddRow>}
+                        {canPlaceTool && <AddRow href={`/groups/${group.id}/tools/new`}>{t('Add a mini app')}</AddRow>}
                     </List>
                 </HomeSection>
             )}

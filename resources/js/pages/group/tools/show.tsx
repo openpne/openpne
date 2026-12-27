@@ -38,7 +38,7 @@ export default function GroupToolShow() {
             <Card>
                 {/* Above the tool and outside its frame, so that what is asked in there is read after this. */}
                 <p className="border-b border-border bg-muted px-4 py-2.5 text-sm text-muted-foreground">
-                    {t(':name had an AI make this tool.', { name: tool.placedBy?.name ?? t('%Withdrawn_member%') })} {t('Do not enter a password or a card number.')}
+                    {t(':name had an AI make this mini app.', { name: tool.placedBy?.name ?? t('%Withdrawn_member%') })} {t('Do not enter a password or a card number.')}
                 </p>
                 <ToolFrame key={`${tool.id}-${tool.html.length}-${tool.changedAt}`} name={tool.name} html={tool.html} store={store} me={me} people={people} onFault={() => setFaulty(true)} />
             </Card>
@@ -46,8 +46,8 @@ export default function GroupToolShow() {
                 {isFaulty && (
                     <p role="status">
                         {tool.placedBy === null
-                            ? t('Something in this tool did not work. Tell the administrator of the %community%.')
-                            : t('Something in this tool did not work. Tell :name, who placed it.', { name: tool.placedBy.name })}
+                            ? t('Something in this mini app did not work. Tell the administrator of the %community%.')
+                            : t('Something in this mini app did not work. Tell :name, who added it.', { name: tool.placedBy.name })}
                     </p>
                 )}
                 <p>{t('Everyone in the %community% sees what is written in it and can change it.')}</p>
@@ -60,12 +60,12 @@ export default function GroupToolShow() {
                     <div className="flex flex-wrap gap-3 pt-1">
                         {canChange && (
                             <ActionLink href={`${base}/edit`} variant="secondary">
-                                {t('Change this tool')}
+                                {t('Change this mini app')}
                             </ActionLink>
                         )}
                         {canDelete && (
                             <Button variant="ghost" className="text-destructive" onClick={() => void remove(tool)}>
-                                {t('Delete this tool')}
+                                {t('Delete this mini app')}
                             </Button>
                         )}
                     </div>

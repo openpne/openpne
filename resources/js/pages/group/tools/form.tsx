@@ -60,7 +60,7 @@ export default function GroupToolForm() {
         form.post(tool === null ? `/groups/${group.id}/tools` : `/groups/${group.id}/tools/${tool.id}/edit`);
     };
     const restore = async () => {
-        if (await confirm({ title: t('Go back to how the tool was before the last change?'), description: t('What everyone has written in it stays.'), confirmLabel: t('Go back') })) {
+        if (await confirm({ title: t('Go back to how the mini app was before the last change?'), description: t('What everyone has written in it stays.'), confirmLabel: t('Go back') })) {
             router.post(`/groups/${group.id}/tools/${tool!.id}/restore`);
         }
     };
@@ -68,12 +68,12 @@ export default function GroupToolForm() {
 
     const nameAndSend = (
         <>
-            <Field label={t('Name of the tool')} error={form.errors.name}>
+            <Field label={t('Name of the mini app')} error={form.errors.name}>
                 <Input value={form.data.name} maxLength={100} required onChange={(event) => form.setData('name', event.target.value)} />
             </Field>
             <FormActions>
                 <Button type="submit" loading={form.processing}>
-                    {tool === null ? t('Place it in :name', { name: group.name }) : t('Save')}
+                    {tool === null ? t('Add it to :name', { name: group.name }) : t('Save')}
                 </Button>
                 {tool?.hasPrevious === true && (
                     <Button variant="ghost" onClick={() => void restore()}>
@@ -86,12 +86,12 @@ export default function GroupToolForm() {
 
     return (
         <>
-            <Head title={`${tool === null ? t('Place a tool') : t('Change this tool')} - ${group.name}`} />
-            <Heading variant="page">{tool === null ? t('Place a tool') : t('Change this tool')}</Heading>
-            {tool === null && <p className="px-1 text-sm text-muted-foreground">{t('Have the AI you use, such as ChatGPT, Claude or Gemini, make a small tool, and place it here for everyone in the %community%.')}</p>}
+            <Head title={`${tool === null ? t('Add a mini app') : t('Change this mini app')} - ${group.name}`} />
+            <Heading variant="page">{tool === null ? t('Add a mini app') : t('Change this mini app')}</Heading>
+            {tool === null && <p className="px-1 text-sm text-muted-foreground">{t('Have the AI you use, such as ChatGPT, Claude or Gemini, make a mini app, such as a duty roster or a bill to split, and add it here for everyone in the %community%.')}</p>}
 
             <Step number={1} title={tool === null ? t('Write what you want') : t('Write what to change')}>
-                <Field label={tool === null ? t('What the tool is for') : t('What to change')} help={tool === null ? t('For example: who cleans the hall each week, in turn, with a mark when it is done.') : undefined}>
+                <Field label={tool === null ? t('What the mini app is for') : t('What to change')} help={tool === null ? t('For example: who cleans the hall each week, in turn, with a mark when it is done.') : undefined}>
                     <Textarea rows={3} maxLength={2000} value={wish} onChange={(event) => setWish(event.target.value)} />
                 </Field>
                 <CopyForAi text={forAi} disabled={wish.trim() === ''} />
@@ -122,10 +122,10 @@ export default function GroupToolForm() {
             )}
 
             {isPage && answer !== '' && (
-                <Step number={3} title={t('Try it and place it')}>
+                <Step number={3} title={t('Try it and add it')}>
                     <p className="text-sm text-muted-foreground">{t('Nothing you enter here is kept or seen by anyone.')}</p>
                     <Card>
-                        <ToolFrame key={form.data.html} name={t('Trying the tool')} html={form.data.html} store={store} me={me} people={people} onFault={(text) => setFaults((before) => (before.includes(text) || before.length >= 5 ? before : [...before, text]))} />
+                        <ToolFrame key={form.data.html} name={t('Trying the mini app')} html={form.data.html} store={store} me={me} people={people} onFault={(text) => setFaults((before) => (before.includes(text) || before.length >= 5 ? before : [...before, text]))} />
                     </Card>
                     <form onSubmit={submit} className="space-y-4">
                         {nameAndSend}

@@ -21,7 +21,7 @@ final class PlaceTool
         return DB::transaction(function () use ($group, $member, $tool): GroupTool {
             Group::whereKey($group->getKey())->lockForUpdate()->firstOrFail();
             if ($group->tools()->count() >= self::MOST_TOOLS) {
-                throw ValidationException::withMessages(['name' => __('This %community% has no room for another tool. Delete one first.')]);
+                throw ValidationException::withMessages(['name' => __('This %community% has no room for another mini app. Delete one first.')]);
             }
 
             return $group->tools()->create([...$tool, 'member_id' => $member->getKey(), 'html_changed_at' => now()]);

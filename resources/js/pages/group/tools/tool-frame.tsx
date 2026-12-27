@@ -34,12 +34,12 @@ export function ToolFrame({ name, html, store, me, people, onFault }: { name: st
         cancel: t('Cancel'),
         changed: t('Someone else changed this first. The latest is shown now.'),
         gone: t('Someone has deleted this.'),
-        full: t('This tool cannot keep any more. Delete what is no longer needed.'),
+        full: t('This mini app cannot keep any more. Delete what is no longer needed.'),
         'too-large': t('This is too long to be kept.'),
         'too-many': t('Too many changes in a short time. Wait a little and try again.'),
-        untouched: t('The tool tried to write before anything was pressed.'),
+        untouched: t('The mini app tried to write before anything was pressed.'),
         failed: t('It could not be saved. Check your connection and try again.'),
-        blocked: t('The tool tried to reach outside this page:'),
+        blocked: t('The mini app tried to reach outside this page:'),
     };
     const latest = useRef({ words, onFault });
     useEffect(() => {

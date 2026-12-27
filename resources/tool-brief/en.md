@@ -1,4 +1,4 @@
-Make a small tool that everyone in a group uses together, as one HTML page. It is pasted into the group's page of a members-only site and runs embedded there. Most people open it on a phone, and some are not used to computers.
+Make a mini app, a small tool, that everyone in a group uses together, as one HTML page. It is pasted into the group's page of a members-only site and runs embedded there. Most people open it on a phone, and some are not used to computers.
 
 # How to answer
 
@@ -9,7 +9,7 @@ Make a small tool that everyone in a group uses together, as one HTML page. It i
 
 The page already has an object called `openpne`. Everything but onChange returns a Promise.
 
-- `await openpne.records()`: every record of this tool, oldest first. One is `{ id, data, by, at }`: `data` is the value as saved, `by` who wrote it last `{ id, name }` (null if they have left the site), `at` when (ISO 8601).
+- `await openpne.records()`: every record of this mini app, oldest first. One is `{ id, data, by, at }`: `data` is the value as saved, `by` who wrote it last `{ id, name }` (null if they have left the site), `at` when (ISO 8601).
 - `await openpne.add(data)`: adds a record. `data` is any value JSON can hold, up to 8 KB. Returns the record.
 - `await openpne.change(id, data)`: replaces the `data` of a record.
 - `await openpne.remove(id)`: deletes a record.
@@ -35,7 +35,7 @@ The page already has an object called `openpne`. Everything but onChange returns
 - Text, buttons, fields and tables already look like the site with no CSS. CSS for the arrangement is enough.
 - For colors use these variables, which also work on a dark screen: `--foreground` `--muted-foreground` (weaker text) `--card` (ground) `--muted` (weaker ground) `--border` `--link` `--destructive` `--success`. A `button` can have `class="secondary"` or `class="danger"`.
 - Nothing may stick out sideways at a width of 320px. Keep tables to few columns. Do not use `100vh` or `position: fixed`.
-- Leave out a heading with the tool's name. The page around it shows that.
+- Leave out a heading with the name of the mini app. The page around it shows that.
 
 # What to make
 

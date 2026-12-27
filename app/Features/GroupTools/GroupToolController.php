@@ -91,7 +91,7 @@ class GroupToolController extends Controller
         abort_unless(GroupToolAccess::canPlace($group, $viewer), 404);
         $tool = $place($group, $viewer, $request->validated());
 
-        return redirect()->route('group.tools.show', [$group, $tool])->with('status', __('The tool is in place.'));
+        return redirect()->route('group.tools.show', [$group, $tool])->with('status', __('The mini app was added.'));
     }
 
     public function update(GroupToolRequest $request, Group $group, int $tool): RedirectResponse
@@ -107,7 +107,7 @@ class GroupToolController extends Controller
             $found->fill(['editor_id' => $viewer->getKey()])->save();
         }
 
-        return redirect()->route('group.tools.show', [$group, $found])->with('status', __('The tool was changed.'));
+        return redirect()->route('group.tools.show', [$group, $found])->with('status', __('The mini app was changed.'));
     }
 
     /** Pressed again it goes forward again, as the two change places. */
@@ -120,7 +120,7 @@ class GroupToolController extends Controller
             $found->update(['html' => $found->previous_html, 'previous_html' => $found->html, 'html_changed_at' => now(), 'editor_id' => $viewer->getKey()]);
         }
 
-        return redirect()->route('group.tools.show', [$group, $found])->with('status', __('The tool is as it was before the last change.'));
+        return redirect()->route('group.tools.show', [$group, $found])->with('status', __('The mini app is as it was before the last change.'));
     }
 
     public function delete(Group $group, int $tool): RedirectResponse
@@ -129,7 +129,7 @@ class GroupToolController extends Controller
         abort_unless(GroupToolAccess::canDelete($found, $this->viewer()), 404);
         $found->delete();
 
-        return redirect()->route('group.tools.index', $group)->with('status', __('The tool was deleted.'));
+        return redirect()->route('group.tools.index', $group)->with('status', __('The mini app was deleted.'));
     }
 
     /** All a tool keeps, or only that nothing is new where the page has the latest. */
