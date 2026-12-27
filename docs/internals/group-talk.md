@@ -17,7 +17,9 @@ it again. The move is declined per *destination* rather than per link, because t
 conversation are many and the ones that go wrong are the ones nobody remembered to mark
 (`ConversationScrollRegistryTest`). It declines with `preserveScroll` rather than undoing the move on
 the next frame, which would show a frame at the top of the history first: under `preserveScroll`
-Inertia restores `[scroll-region]` elements rather than the document, and this app has none.
+Inertia restores `[scroll-region]` elements rather than the document. A conversation's own box is one
+([modern-frame.md](modern-frame.md)), so that going back finds its place, and the mark is taken off it for
+the visit that opens a conversation: Inertia would otherwise set the box to where the one before it stood.
 
 ## The Classic screen
 

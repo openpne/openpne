@@ -32,6 +32,10 @@ import type { ChatPage, ChatStreamRow } from './types';
 const POLL_MS = 8_000;
 /** While the hub tells of what is new, the poll is there for what it missed. */
 const LIVE_POLL_MS = 60_000;
+/** A poll is left this long to be answered before the next is sent beside it: answers slower than POLL_MS would otherwise pile up on the slow line. */
+const PATIENCE_MS = 2 * POLL_MS;
+/** The oldest is given up for one more. */
+const MOST_POLLS = 4;
 
 /**
  * `messages` is handed the keyset query, empty for the newest page. The write endpoints are
@@ -92,9 +96,9 @@ export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndp
         stateRef.current = state;
     }, [state]);
 
-    // The poll's read, held where a window change can reach it: moving the page somewhere else makes
-    // the answer already on the wire worthless, and there is no reason to wait for it.
-    const polling = useRef<AbortController | null>(null);
+    // The polls on their way, oldest first, held where a window change can reach them: moving the page somewhere
+    // else makes the answers already on the wire worthless, and there is no reason to wait for them.
+    const polls = useRef(new Set<AbortController>());
     const pollNow = useRef<() => void>(() => {});
     // The ticket the page was drawn with; the polls bring the later ones.
     const firstTicket = useRef(ticket);
@@ -103,13 +107,18 @@ export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndp
     const intents = useRef(newIntents());
     const navigating = useRef<AbortController | null>(null);
 
+    const dropPolls = useCallback(() => {
+        polls.current.forEach((poll) => poll.abort());
+        polls.current.clear();
+    }, []);
+
     const claimMove = useCallback((): number => {
         navigating.current?.abort();
-        // Standing somewhere else makes the poll's answer worthless too.
-        polling.current?.abort();
+        // Standing somewhere else makes the polls' answers worthless too.
+        dropPolls();
 
         return claimIntent(intents.current);
-    }, []);
+    }, [dropPolls]);
 
     /** The one door every response comes through: `at` is the generation the read was issued against. */
     const fold = useCallback((at: number, update: (current: ChatStreamState<M>) => ChatStreamState<M>) => {
@@ -176,8 +185,10 @@ export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndp
 
     useEffect(() => {
         let polledAt = Date.now();
-        let running = false;
-        // Whether the last poll brought everything there was: one that failed, or filled its page, is followed as soon as without a hub.
+        let polledIn = 0;
+        let newest: AbortController | null = null;
+        const under = polls.current;
+        // Whether the poll asked last brought everything there was: one that failed, or filled its page, is followed as soon as without a hub.
         let complete = true;
         let toldMeanwhile = false;
         const poll = () => {
@@ -188,13 +199,17 @@ export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndp
             }
 
             polledAt = Date.now();
-            running = true;
             complete = toldMeanwhile = false;
-            polling.current?.abort();
+            const [oldest] = under;
+            if (oldest !== undefined && under.size >= MOST_POLLS) {
+                oldest.abort();
+                under.delete(oldest);
+            }
             const controller = new AbortController();
-            polling.current = controller;
+            newest = controller;
+            under.add(controller);
 
-            const at = stateRef.current.generation;
+            const at = (polledIn = stateRef.current.generation);
             const whole = unconfirmed.current;
             const since = whole ? undefined : watermark(stateRef.current);
             // No position to ask after: the conversation was empty when the page loaded, and at most
@@ -216,13 +231,23 @@ export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndp
 
             void fetchPage(query, controller.signal)
                 .then((arrived) => {
-                    if (arrived === null) {
+                    // Let go while its answer was being read.
+                    if (arrived === null || !under.has(controller)) {
                         return;
                     }
+                    // One asked before this one knows less, and would put back what has changed since.
+                    for (const earlier of under) {
+                        if (earlier === controller) {
+                            break;
+                        }
+                        earlier.abort();
+                        under.delete(earlier);
+                    }
+                    // The one asked last may still fail, and what the list has moved away from is dropped below.
+                    complete = !arrived.hasNewer && newest === controller && at === stateRef.current.generation;
                     unconfirmed.current = false;
                     setReached(true);
                     heardAt.current = Date.now();
-                    complete = !arrived.hasNewer;
                     setCaughtUp(true);
                     live.current?.renew(arrived.live);
                     // The touched rows and the watermark ride the same fold, so a discarded response
@@ -246,36 +271,36 @@ export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndp
                     // next tick or a real navigation answers an expired session.
                 })
                 .finally(() => {
-                    if (polling.current !== controller) {
-                        return;
-                    }
-                    running = false;
-                    if (toldMeanwhile) {
+                    if (under.delete(controller) && under.size === 0 && toldMeanwhile) {
                         poll();
                     }
                 });
         };
 
-        pollNow.current = poll;
-        // A poll cuts off the one before it. On a slow line, being told every 2 seconds would then let none finish.
-        const underWay = () => running && Date.now() - polledAt < POLL_MS;
+        // Not for one whose answer will be dropped, the list having moved since it was asked.
+        const waiting = () => newest !== null && under.has(newest) && polledIn === stateRef.current.generation && Date.now() - polledAt < PATIENCE_MS - POLL_MS / 2;
         const timer = setInterval(() => {
             // Half an interval early, as a timer is never on the dot.
-            const due = !complete || Date.now() - polledAt >= LIVE_POLL_MS - POLL_MS / 2;
-            if (!live.current?.isOpen() || (due && !underWay())) {
+            const due = !complete || toldMeanwhile || Date.now() - polledAt >= LIVE_POLL_MS - POLL_MS / 2;
+            if (!waiting() && (!live.current?.isOpen() || due)) {
                 poll();
             }
         }, POLL_MS);
         const told = () => {
-            if (underWay()) {
+            if (waiting()) {
                 toldMeanwhile = true;
             } else {
                 poll();
             }
         };
+        pollNow.current = poll;
         live.current = firstTicket.current ? startLive(firstTicket.current, told) : null;
         const visibility = () => {
             live.current?.visibility();
+            if (document.visibilityState === 'visible') {
+                // What was on its way may have been frozen with the page.
+                dropPolls();
+            }
             poll();
         };
         // Returning to the tab is when a stale conversation is seen, so refresh then too; a bfcache
@@ -299,10 +324,9 @@ export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndp
             live.current = null;
             document.removeEventListener('visibilitychange', visibility);
             window.removeEventListener('online', poll);
-            polling.current?.abort();
-            polling.current = null;
+            dropPolls();
         };
-    }, [fetchPage, fold]);
+    }, [dropPolls, fetchPage, fold]);
 
     const loadOlder = useCallback(async () => {
         const boundary = oldestBoundary(stateRef.current);

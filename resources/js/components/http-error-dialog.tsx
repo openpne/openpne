@@ -15,7 +15,10 @@ interface Copy {
     action: Action;
 }
 
-export function copyFor(status: number): Copy {
+export function copyFor(status: number, readOnly = false): Copy {
+    if (readOnly) {
+        return { title: 'Nothing can be written just now', body: 'What you wrote is still on this page. Keep it open and send it again in a while.', action: 'close' };
+    }
     switch (status) {
         case 0:
             return { title: 'Could not connect', body: 'Check your connection and try again.', action: 'close' };
@@ -58,7 +61,7 @@ async function signIn(): Promise<void> {
 export function HttpErrorDialog() {
     const failure = useHttpFailure();
     const t = (key: string) => lookUp(key);
-    const copy = copyFor(failure?.status ?? 500);
+    const copy = copyFor(failure?.status ?? 500, failure?.readOnly);
     // The failure is already cleared when the dialog hands focus back.
     const returnTo = useRef<HTMLElement | null>(null);
     // It may stand over an open photo, which closes on the same Back.

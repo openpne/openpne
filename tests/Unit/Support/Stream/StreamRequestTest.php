@@ -16,6 +16,23 @@ class StreamRequestTest extends TestCase
         $this->assertNull(StreamRequest::before(Request::create('/t')));
     }
 
+    public function test_a_page_read_again_asks_for_as_many_rows_as_it_held_within_a_limit(): void
+    {
+        $rows = function (?string $held, string $uri = '/t'): int {
+            $request = Request::create($uri);
+            $held === null || $request->headers->set(StreamRequest::HELD_ROWS, $held);
+
+            return StreamRequest::rows($request, 20);
+        };
+
+        $this->assertSame(20, $rows(null));
+        $this->assertSame(20, $rows('3'));
+        $this->assertSame(60, $rows('60'));
+        $this->assertSame(StreamRequest::MOST_HELD_ROWS, $rows('99999'));
+        $this->assertSame(20, $rows('nonsense'));
+        $this->assertSame(20, $rows('-5'));
+    }
+
     public function test_a_legacy_page_beyond_the_first_redirects_to_the_head_keeping_other_parameters(): void
     {
         $redirect = StreamRequest::legacyPageRedirect(Request::create('http://sns.test/timeline?page=3&per_page=5'));

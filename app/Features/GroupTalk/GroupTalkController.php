@@ -46,6 +46,7 @@ use App\Models\Member;
 use App\Notifications\Settings\NotificationChannel;
 use App\Notifications\Settings\NotificationKind;
 use App\Support\Feature;
+use App\Support\ReadOnlySite;
 use App\Support\SurfaceResolver;
 use App\Support\ViewerRelations;
 use Carbon\CarbonImmutable;
@@ -105,7 +106,7 @@ class GroupTalkController extends Controller
         $isHead = $before === null && ! $page->hasNewer;
         if ($isHead && $permissions->canPost && $messages->isNotEmpty()) {
             try {
-                $markRead($viewer, $group, (int) $messages->first()->getKey());
+                ReadOnlySite::skip(fn () => $markRead($viewer, $group, (int) $messages->first()->getKey()));
             } catch (GroupTalkActionException) {
                 // A membership that ended between the gate and here: nothing to mark.
             }

@@ -3,7 +3,7 @@ import { speakerName } from '@/components/speaker-name';
 import { LinkCard } from '@/components/link-card';
 import { YoutubeVideos } from '@/components/youtube-videos';
 import { Polls } from '@/components/polls/poll';
-import { Link, progress, router } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
 import { MessageCircle, Pencil, Trash2 } from 'lucide-react';
 import { type MouseEvent, useRef } from 'react';
 import { FileChips } from '@/components/file-chip';
@@ -11,6 +11,7 @@ import { ImageGrid } from '@/components/image-grid';
 import { Avatar } from '@/components/avatar';
 import { pageLanded } from '@/lib/page-landing';
 import { xsrfHeader } from '@/lib/csrf';
+import { showOnItsWay } from '@/lib/visit-mark';
 import { withoutReply } from './edited-post';
 import { useConfirm } from '@/components/confirm-dialog';
 import { CountBadge } from '@/components/entry-row';
@@ -23,6 +24,7 @@ import { rowSheetOpens } from '@/components/row/row-sheet';
 import { Tip } from '@/components/ui/tooltip';
 import { repliesPhrase } from '@/lib/count-phrase';
 import { useT } from '@/lib/i18n';
+import { spent } from '@/lib/spent-page';
 import { tapPutsAway } from '@/lib/tap-puts-away';
 import { hasCoarsePointer } from '@/lib/use-coarse-pointer';
 import { useLongPress } from '@/lib/use-long-press';
@@ -45,10 +47,9 @@ const ACTS_ON_ITS_OWN = 'a, button, input, label, video, audio, iframe, [role="g
  * False when the server did not take it, and the ordinary visit then says why.
  */
 async function deletedInPlace(id: number, status: string): Promise<boolean> {
-    progress.start();
-    progress.reveal(true);
+    const arrived = showOnItsWay();
     const response = await fetch(`/timeline/delete/${id}`, { method: 'POST', headers: { ...xsrfHeader(), Accept: 'application/json' }, credentials: 'same-origin' }).catch(() => null);
-    progress.finish();
+    arrived();
     if (response === null || !response.ok) {
         return false;
     }
@@ -83,7 +84,12 @@ export function useDeleteTimelinePost() {
             if (kind === 'reply' && (await deletedInPlace(post.id, t('Reply deleted.')))) {
                 return;
             }
-            router.post(`/timeline/delete/${post.id}`);
+            // Only the post's own page goes with it; a list is still there to go back to.
+            if (window.location.pathname === `/timeline/${post.id}`) {
+                router.post(`/timeline/delete/${post.id}`, {}, spent());
+            } else {
+                router.post(`/timeline/delete/${post.id}`);
+            }
         }
     };
 }

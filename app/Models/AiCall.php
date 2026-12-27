@@ -27,6 +27,7 @@ use Illuminate\Support\Carbon;
  * @property int|null $group_id
  * @property int|null $comment_id
  * @property int|null $poll_id
+ * @property int $chain how many calls by AI accounts led to it, itself included; 0 for a person's
  * @property HeldCall|null $held
  * @property Carbon $created_at
  */
@@ -39,14 +40,14 @@ class AiCall extends Model
 
     public const KEPT_DAYS = 30;
 
-    protected $fillable = ['member_id', 'caller_id', 'act', 'place', 'place_id', 'group_id', 'comment_id', 'poll_id', 'held'];
+    protected $fillable = ['member_id', 'caller_id', 'act', 'place', 'place_id', 'group_id', 'comment_id', 'poll_id', 'chain', 'held'];
 
     protected $attributes = ['act' => 'wrote'];
 
     protected function casts(): array
     {
         return [
-            'member_id' => 'integer', 'caller_id' => 'integer', 'place_id' => 'integer', 'group_id' => 'integer', 'comment_id' => 'integer', 'poll_id' => 'integer',
+            'member_id' => 'integer', 'caller_id' => 'integer', 'place_id' => 'integer', 'group_id' => 'integer', 'comment_id' => 'integer', 'poll_id' => 'integer', 'chain' => 'integer',
             'act' => CallAct::class, 'place' => CallPlace::class, 'held' => HeldCall::class,
         ];
     }

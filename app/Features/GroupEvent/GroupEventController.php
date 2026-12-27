@@ -101,7 +101,7 @@ class GroupEventController extends Controller
         ]);
     }
 
-    public function show(Request $request, int $event, ShowEvent $query, LinkCardSync $linkCards, ConsumeNotificationRows $feedRows, ReactionAggregates $reactions, FriendReactors $friendReactors): View|InertiaResponse
+    public function show(Request $request, int $event, ShowEvent $query, LinkCardSync $linkCards, ConsumeNotificationRows $feedRows, ReactionAggregates $reactions, FriendReactors $friendReactors, EventWaitingList $waiting): View|InertiaResponse
     {
         $found = $query($event);
         abort_if($found === null, 404);
@@ -110,6 +110,10 @@ class GroupEventController extends Controller
         abort_unless(GroupEventAccess::canViewEvent($found, $viewer), 404);
         $linkCards->ensure($found);
         $feedRows->markTargetsRead((int) $viewer->getKey(), NotificationTarget::event((int) $found->getKey()));
+        // After the notices are marked read, so that a place given here is still news to whoever got it.
+        if ($waiting->fillLeftFree($found)) {
+            $found = $query($event) ?? abort(404);
+        }
 
         return $this->respondWith($request, 'group', [
             SurfaceResolver::CLASSIC => function () use ($request, $found, $viewer, $linkCards, $reactions, $friendReactors) {

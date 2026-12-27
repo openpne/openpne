@@ -6,6 +6,7 @@ namespace App\Http\Middleware;
 
 use App\Queue\StoredDeliveries;
 use App\Support\Housekeeping;
+use App\Support\ReadOnlySite;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -26,6 +27,10 @@ final class TickHousekeeping
 
     public function terminate(Request $request, Response $response): void
     {
+        if (ReadOnlySite::declared()) {
+            return;
+        }
+
         // A guest's request as well: who asked to have a password reset cannot sign in to have the mail sent.
         if (config('queue.default') === 'deferred') {
             rescue(fn () => $this->deliveries->resume());
@@ -36,7 +41,8 @@ final class TickHousekeeping
             return;
         }
 
-        if (! Cache::add('housekeeping:hour', true, now()->addHour())) {
+        // The answer is sent already, so a database that takes no write is only reported.
+        if (! rescue(fn () => Cache::add('housekeeping:hour', true, now()->addHour()), false)) {
             return;
         }
 

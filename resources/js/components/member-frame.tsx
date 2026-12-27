@@ -9,6 +9,7 @@ import { PageHeading } from '@/components/page-heading';
 import { PageTabs } from '@/components/page-tabs';
 import { PlaceBar } from '@/components/place-bar';
 import { TalkNotifyInBar } from '@/components/talk-notify-menu';
+import { ReadOnlyNotice } from '@/components/read-only-notice';
 import { ActionLink } from '@/components/ui/action-link';
 import { hasPlaceBar, headerOf } from '@/lib/member-chrome';
 import type { Chrome, ChromeLabel } from '@/lib/member-chrome';
@@ -117,6 +118,7 @@ export function MemberFrame({ chrome, children }: { chrome: Chrome; children: Re
                     })}
                 />
             )}
+            <ReadOnlyNotice />
             <PasswordHelpNotice />
             <PasswordUnprepared />
             <OfflineNotice page={!chrome.conversation && !chrome.form} />
