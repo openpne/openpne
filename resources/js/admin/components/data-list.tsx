@@ -36,6 +36,8 @@ export interface Column<Row> {
     optional?: boolean;
     /** Short, such as a date: kept on one line in the table. */
     nowrap?: boolean;
+    /** A member's name: a tight column of the table breaks it at a space, and inside a word only where the word alone is over 7rem. */
+    isName?: boolean;
     cell: (row: Row) => ReactNode;
     /** On a phone each row is a block: `title` heads it, `plain` goes without its label, and one with neither is labelled. */
     phone?: 'title' | 'plain';
@@ -190,7 +192,7 @@ function Rows<Row extends { id: number }>({
                                                     column.nowrap && 'whitespace-nowrap',
                                                 )}
                                             >
-                                                {column.cell(row) ?? <None />}
+                                                {column.isName ? <div className="max-w-28 break-keep wrap-break-word 2xl:max-w-48">{column.cell(row) ?? <None />}</div> : (column.cell(row) ?? <None />)}
                                             </Cell>
                                         );
                                     })}
@@ -275,7 +277,7 @@ function visit(changes: Record<string, string>, by: string): void {
 
 function HeadCell<Row>({ column, sort }: { column: Column<Row>; sort: string }) {
     if (!column.sortable) {
-        return <th className="h-11 px-3 font-normal whitespace-nowrap">{column.label}</th>;
+        return <th className="h-11 px-3 font-normal break-keep">{column.label}</th>;
     }
     const direction = sort === column.key ? 'ascending' : sort === `-${column.key}` ? 'descending' : undefined;
     const Arrow = direction === 'descending' ? ArrowDown : ArrowUp;

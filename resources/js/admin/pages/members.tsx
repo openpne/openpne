@@ -62,12 +62,12 @@ export default function MembersPage({ title, note, links, list, sameValueFields,
 
     const columns: Column<MemberRow>[] = [
         { key: 'id', label: 'ID', sortable: true, cell: (row) => row.id },
-        { key: 'name', label: t('Name'), sortable: true, phone: 'title', cell: (row) => row.name },
+        { key: 'name', label: t('Name'), sortable: true, isName: true, phone: 'title', cell: (row) => row.name },
         { key: 'email', label: t('Email or login ID'), phone: 'plain', cell: (row) => row.email ?? row.loginId },
         { key: 'state', label: t('Status'), phone: 'plain', cell: (row) => <States row={row} /> },
         { key: 'created_at', label: t('Registered at'), sortable: true, nowrap: true, cell: (row) => row.createdAt },
         { key: 'last_login_at', label: t('Last login'), sortable: true, nowrap: true, cell: (row) => row.lastLoginAt },
-        { key: 'inviter', label: t('Invited by'), optional: true, cell: (row) => row.inviter },
+        { key: 'inviter', label: t('Invited by'), optional: true, isName: true, cell: (row) => row.inviter },
     ];
 
     return (
@@ -126,7 +126,7 @@ function States({ row }: { row: MemberRow }) {
                     {state.label}
                 </span>
             ))}
-            {row.aiOwner !== null && <span className="w-full text-xs text-muted-foreground">{t('Owner: :name', { name: row.aiOwner })}</span>}
+            {row.aiOwner !== null && <span className="w-full max-w-28 break-keep wrap-break-word text-xs text-muted-foreground">{t('Owner: :name', { name: row.aiOwner })}</span>}
         </span>
     );
 }

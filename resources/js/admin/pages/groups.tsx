@@ -40,13 +40,13 @@ export default function GroupsPage({ title, note, links, url, list, deleteNote }
             sortable: true,
             phone: 'title',
             cell: (row) => (
-                <Link href={editUrl(url, row.id)} className="underline underline-offset-4 [overflow-wrap:anywhere]">
+                <Link href={editUrl(url, row.id)} className="underline underline-offset-4 wrap-break-word md:block md:max-w-28 md:break-keep 2xl:max-w-48">
                     {row.name}
                 </Link>
             ),
         },
         { key: 'category', label: t('Category'), cell: (row) => row.category },
-        { key: 'admin', label: t('Admin'), cell: (row) => row.admin },
+        { key: 'admin', label: t('Admin'), isName: true, cell: (row) => row.admin },
         { key: 'sub_admins', label: t('Sub-admin'), optional: true, cell: (row) => row.subAdmins.join(t(', ')) || null },
         { key: 'members', label: t('Member count'), sortable: true, cell: (row) => row.members },
         { key: 'policy', label: t('Join policy'), nowrap: true, cell: (row) => row.policy },
