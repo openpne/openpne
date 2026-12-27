@@ -6,13 +6,21 @@ namespace App\Notifications\Concerns;
 
 use App\Models\Member;
 
-/** A mail about the security of an account, told in the member's own notifications when no mail reaches them. */
+/** A mail about the security of an account, told in the member's own notifications when no mail reaches them or they sign in with a login ID. */
 trait TellsOnSiteWithoutMail
 {
     /** @return list<string> */
     public function via(object $notifiable): array
     {
-        return $notifiable instanceof Member && ! $notifiable->isReachedByMail() ? ['database'] : ['mail'];
+        if (! $notifiable instanceof Member) {
+            return ['mail'];
+        }
+
+        // One with a login ID may have an address they did not add themselves.
+        return [
+            ...($notifiable->isReachedByMail() ? ['mail'] : []),
+            ...(! $notifiable->isReachedByMail() || $notifiable->login_id !== null ? ['database'] : []),
+        ];
     }
 
     /** @return array{kind: string, reason: string, device: string|null} */

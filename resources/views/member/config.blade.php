@@ -435,8 +435,8 @@
 
         @case(MemberConfigCategory::Password)
             <x-classic.parts id="passwordForm" name="form" :title="__('Password')">
-                @if ($codeWillEnd)
-                    <p>{{ __('When you change your password, the password reset code you have stops working. You can make a new one in the settings.') }}</p>
+                @if ($codeWillEnd !== null)
+                    <p>{{ $codeWillEnd === 'mail' ? __('When you change your password, the password reset code you have stops working. If you forget the new password, your email address lets you set another.') : __('When you change your password, the password reset code you have stops working. You can make a new one in the settings.') }}</p>
                 @endif
                 @if ($passwordGrant !== null)
                     <form method="POST" action="{{ route('member.config.password') }}">

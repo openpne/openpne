@@ -554,7 +554,7 @@ to a new password ([`PasswordHelp`](../../app/Features/PasswordHelp/PasswordHelp
 - **Their password reset code**, 80 random bits shown once: at registration, and when they make a new one in the settings after an
   identity check. It is stored as a hash, works once, and the reset shows the next one. It goes on working after
   an address is added. Any other change of the password ends it, since whoever knew the old password may have made it; the settings say
-  so before the change and then lead to a new one. A new code takes the place of the old and is told in the notifications.
+  so before the change and then lead anyone no mail reaches to a new one. [Taking back a registration](#taking-back-a-registration) ends it as well. A new code takes the place of the old and is told in the notifications.
 - **A page the operator prints** with `openpne:member:password-page`, once, for 24 hours. A newer page and any change of the password
   end it (`password_pages`). The command says whose account it is, and the history of operations keeps that it ran.
 

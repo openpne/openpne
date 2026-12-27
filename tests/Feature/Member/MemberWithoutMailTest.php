@@ -14,7 +14,6 @@ use App\Notifications\Member\PasswordChangedNotification;
 use App\Notifications\Member\SecondStepFailedNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Mail;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -38,7 +37,7 @@ class MemberWithoutMailTest extends TestCase
             'password' => [fn () => new PasswordChangedNotification('ja', now()->getTimestamp(), 'Chrome (Windows)'), 'パスワードが変更されました（Chrome (Windows)）。'],
             'second step' => [fn () => new SecondStepFailedNotification(now()->getTimestamp(), null, 'ja'), '2段階認証を通りませんでした（不明な端末）'],
             'app added' => [fn () => new MfaEnabledNotification('token', 'ja'), '認証アプリが登録されました。'],
-            'app removed' => [fn () => new MfaDisabledNotification('ja'), '認証アプリの登録が解除されました。'],
+            'app removed' => [fn () => new MfaDisabledNotification('ja'), '2段階認証の設定が削除されました。'],
             'passkey added' => [fn () => new PasskeyRegisteredNotification('token', 'ja'), 'パスキーが登録されました。'],
             'passkey removed' => [fn () => new PasskeyRemovedNotification('ja'), 'パスキーが削除されました。'],
         ];
@@ -57,13 +56,12 @@ class MemberWithoutMailTest extends TestCase
         $this->post('/notifications/'.$row->id.'/open')->assertRedirect('/member/config');
     }
 
-    public function test_a_member_with_an_address_is_still_mailed_and_nothing_is_added_on_the_site(): void
+    public function test_a_member_with_an_address_is_mailed_and_told_on_the_site_only_with_a_login_id(): void
     {
-        Mail::fake();
-        $member = $this->member('taro@example.com');
-        $member->notify(new PasswordChangedNotification('ja', now()->getTimestamp(), null));
+        $changed = new PasswordChangedNotification('ja', now()->getTimestamp(), null);
 
-        $this->assertSame(0, $member->notifications()->count());
+        $this->assertSame(['mail', 'database'], $changed->via($this->member('taro@example.com')));
+        $this->assertSame(['mail'], $changed->via(Member::factory()->create()));
     }
 
     public function test_signing_in_from_a_second_browser_is_told_on_the_site(): void

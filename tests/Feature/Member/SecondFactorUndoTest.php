@@ -8,6 +8,7 @@ use App\Auth\Reauth\ReauthPurpose;
 use App\Features\Member\Actions\ForceChangeMemberEmail;
 use App\Features\Member\Actions\UndoSecondFactor;
 use App\Features\Member\UndoableRegistrations;
+use App\Features\PasswordHelp\PasswordHelp;
 use App\Models\Member;
 use App\Models\SecondFactorUndo;
 use App\Models\Vendor\Passkey;
@@ -147,6 +148,8 @@ class SecondFactorUndoTest extends TestCase
         $authenticator = FakeAuthenticator::forApp();
         [$passkey, $token] = $this->registerPasskey($authenticator);
         $generation = $this->member->fresh()->session_generation;
+        PasswordHelp::makeCode($this->member); // by whoever added the passkey
+        PasswordHelp::openPage($this->member);
         $this->get('/member/config')->assertOk();
 
         // Pressed in the browser that is signed in as the member.
@@ -156,6 +159,8 @@ class SecondFactorUndoTest extends TestCase
         $fresh = $this->member->fresh();
         $this->assertFalse($fresh->holdsSecondFactor());
         $this->assertSame([], $fresh->recoveryCodes());
+        $this->assertDatabaseCount('password_codes', 0);
+        $this->assertDatabaseCount('password_pages', 0);
         $this->assertGreaterThan($generation, $fresh->session_generation);
         Notification::assertSentTo($this->member, SecondFactorUndoneNotification::class, fn ($n): bool => str_contains(
             $this->renderMailText($n->toMail($this->member)), route('password.request')));

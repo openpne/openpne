@@ -216,6 +216,8 @@ class SiteWithoutMailTest extends TestCase
     public function test_the_page_that_would_mail_a_reset_leads_to_the_code(): void
     {
         $this->get('/forgot-password')->assertRedirect('/password-help');
+        $email = Member::factory()->create()->email;
+        $this->post('/forgot-password', ['email' => $email])->assertRedirect('/password-help')->assertSessionMissing('status');
     }
 
     public function test_an_address_is_neither_asked_for_nor_taken(): void

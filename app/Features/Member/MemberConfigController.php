@@ -184,7 +184,9 @@ class MemberConfigController extends Controller
                     'passwordCode' => $category === MemberConfigCategory::PasswordHelp
                         ? ['madeAt' => PasswordCode::find($viewer->getKey())?->created_at, 'shown' => PasswordHelp::shown(), 'joined' => $request->boolean('joined')]
                         : null,
-                    'codeWillEnd' => $category === MemberConfigCategory::Password && PasswordHelp::hasCode($viewer),
+                    'codeWillEnd' => $category === MemberConfigCategory::Password && PasswordHelp::hasCode($viewer)
+                        ? ($viewer->isReachedByMail() ? 'mail' : 'code')
+                        : null,
                     'emailGrant' => $category === MemberConfigCategory::Email
                         ? ReauthGrants::pending($request->session(), $viewer, ReauthPurpose::EmailChange)?->id
                         : null,
@@ -259,7 +261,7 @@ class MemberConfigController extends Controller
     {
         $viewer = $this->viewer();
 
-        return Inertia::render('member/config/password', ['loginName' => $viewer->email ?? $viewer->login_id ?? '', 'hasCode' => PasswordHelp::hasCode($viewer), 'reauth' => ReauthMethods::of($viewer)]);
+        return Inertia::render('member/config/password', ['loginName' => $viewer->email ?? $viewer->login_id ?? '', 'hasCode' => PasswordHelp::hasCode($viewer), 'byMail' => $viewer->isReachedByMail(), 'reauth' => ReauthMethods::of($viewer)]);
     }
 
     public function editWithdrawal(): InertiaResponse

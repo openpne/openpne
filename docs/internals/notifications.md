@@ -207,7 +207,7 @@ an AI account ([member-profile.md](member-profile.md#the-owner-of-an-ai-account)
 kind and belongs to no feature unit, so nothing turns it off, and it is never mailed or pushed.
 
 A mail about the security of an account (a login from a new browser, a changed password, an added or
-removed second factor) becomes a feed row of the kind `account_security` for a member no mail reaches
+removed second factor) becomes a feed row of the kind `account_security` for a member no mail reaches, and besides the mail for one with a login ID
 ([`TellsOnSiteWithoutMail`](../../app/Notifications/Concerns/TellsOnSiteWithoutMail.php)). It carries no
 link that takes the change back, since whoever is signed in reads it. A new password reset code and a first email address are told
 by such a row whether or not mail reaches the member. An AI that marks every notification as read leaves these rows unread.

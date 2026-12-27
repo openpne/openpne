@@ -45,7 +45,7 @@ class MemberPasswordPageCommand extends Command
         // Name and id, so that a page made for the wrong member shows.
         $this->info(sprintf('It works once, within %d hours, for %s (id %d). Whoever opens it can take the account, so give it to nobody else.', PasswordPage::HOURS, OutputFormatter::escape($member->name), $member->getKey()));
         if ($member->holdsSecondFactor()) {
-            $this->line('Two-factor authentication stays on. If they lost that too: php artisan openpne:member:disable-mfa '.$member->getKey());
+            $this->line('Two-factor authentication stays on. If they lost that too, or it is one they did not add: php artisan openpne:member:disable-mfa '.$member->getKey());
         }
         if ($member->is_login_rejected) {
             $this->line('Their login is rejected, so they cannot sign in until an administrator allows it in the member list.');
