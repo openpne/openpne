@@ -55,6 +55,7 @@ use App\Mcp\Tools\ReadEventImagesTool;
 use App\Mcp\Tools\ReadEventTool;
 use App\Mcp\Tools\ReadFrontPageTool;
 use App\Mcp\Tools\ReadGroupTool;
+use App\Mcp\Tools\ReadHowToTool;
 use App\Mcp\Tools\ReadMemberProfileTool;
 use App\Mcp\Tools\ReadPollTool;
 use App\Mcp\Tools\ReadPostSourceTool;
@@ -397,6 +398,7 @@ class ToolDeclarationTest extends McpTestCase
             PostPollTool::class => fn (array $f): array => ['to' => 'talk-room', 'to_id' => $f['group']->getKey(), 'question' => 'Go on?', 'options' => ['Yes', 'No']],
             VoteInPollTool::class => fn (array $f): array => ['poll_id' => $f['poll']->getKey(), 'option_id' => $f['poll']->options->first()->getKey()],
             SearchTool::class => fn (array $f): array => ['kind' => 'timeline', 'keyword' => 'e'],
+            ReadHowToTool::class => fn (array $f): array => ['topic' => 'block'],
             ListNotificationsTool::class => fn (array $f): array => [],
             MarkNotificationsReadTool::class => fn (array $f): array => ['all' => true],
             EditPostTool::class => fn (array $f): array => [...$own($f), 'body' => 'Changed'],
