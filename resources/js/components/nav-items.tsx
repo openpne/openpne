@@ -4,7 +4,7 @@ import { CommunityImage } from '@/components/community-image';
 import { CountPill } from '@/components/count-pill';
 import { SiteLink } from '@/components/site-link';
 import { TALK_ROOMS_HREF, visibleNavSections } from '@/lib/member-chrome';
-import { badgePhrase, unreadMessagesPhrase } from '@/lib/count-phrase';
+import { badgePhrase, unreadTalkPhrase } from '@/lib/count-phrase';
 import { useT } from '@/lib/i18n';
 import { pressPrefetch } from '@/lib/press-prefetch';
 import { cn } from '@/lib/utils';
@@ -123,7 +123,7 @@ function TalkRooms({ rooms: { rooms, hasMore }, url, opens }: { rooms: TalkNavRo
                                 keeps the number and gives up the pill's insistence. */}
                             <CountPill
                                 count={room.unread}
-                                label={unreadMessagesPhrase(t, room.unread)}
+                                label={unreadTalkPhrase(t, room.unread)}
                                 className={cn(room.muted && 'bg-muted text-muted-foreground')}
                             />
                         </Link>

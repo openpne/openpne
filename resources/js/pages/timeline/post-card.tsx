@@ -24,6 +24,7 @@ import { rowSheetOpens } from '@/components/row/row-sheet';
 import { Tip } from '@/components/ui/tooltip';
 import { repliesPhrase } from '@/lib/count-phrase';
 import { useT } from '@/lib/i18n';
+import { spent } from '@/lib/spent-page';
 import { tapPutsAway } from '@/lib/tap-puts-away';
 import { hasCoarsePointer } from '@/lib/use-coarse-pointer';
 import { useLongPress } from '@/lib/use-long-press';
@@ -83,7 +84,12 @@ export function useDeleteTimelinePost() {
             if (kind === 'reply' && (await deletedInPlace(post.id, t('Reply deleted.')))) {
                 return;
             }
-            router.post(`/timeline/delete/${post.id}`);
+            // Only the post's own page goes with it; a list is still there to go back to.
+            if (window.location.pathname === `/timeline/${post.id}`) {
+                router.post(`/timeline/delete/${post.id}`, {}, spent());
+            } else {
+                router.post(`/timeline/delete/${post.id}`);
+            }
         }
     };
 }

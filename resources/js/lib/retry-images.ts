@@ -10,13 +10,19 @@ interface Failed {
     dueAt: number;
 }
 
+/** Those that will be loaded once more. */
+const waiting = new WeakSet<HTMLImageElement>();
+
+/** Whether a picture that has just failed gets another try, for whoever would show something else in its place. */
+export const isLoadedAgain = (img: HTMLImageElement): boolean => waiting.has(img);
+
 const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 
 /** What the browser chose to load, or null for a picture that is not this site's own. */
 function ownAddress(img: HTMLImageElement): string | null {
     const address = img.currentSrc || img.src;
 
-    return address !== '' && URL.canParse(address) && new URL(address).origin === window.location.origin ? address : null;
+    return address.startsWith(`${window.location.origin}/`) ? address : null;
 }
 
 function loadAgain(img: HTMLImageElement): Promise<void> {
@@ -54,6 +60,7 @@ export function installRetryImages(): void {
         running = true;
         for (let next = failed.shift(); next !== undefined; next = failed.shift()) {
             await wait(Math.max(0, next.dueAt - Date.now()));
+            waiting.delete(next.img);
             if (next.img.isConnected && ownAddress(next.img) === next.address) {
                 await loadAgain(next.img);
             }
@@ -73,6 +80,7 @@ export function installRetryImages(): void {
             return;
         }
         tries.set(img, { address, count: count + 1 });
+        waiting.add(img);
         failed.push({ img, address, dueAt: Date.now() + pause });
         if (!running) {
             void run();

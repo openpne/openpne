@@ -116,6 +116,18 @@ if (($argv[1] ?? '') === 'diary') {
     exit(0);
 }
 
+// For friends only: a site's other tests share its lists.
+if (($argv[1] ?? '') === 'friends-diaries') {
+    [$reader, $writer] = [Member::findOrFail($argv[2]), Member::findOrFail($argv[3])];
+    $run(SendFriendRequest::class, $writer, $reader);
+    $run(AcceptFriendRequest::class, $reader, $writer);
+    foreach (range(1, (int) $argv[4]) as $_) {
+        $run(CreateDiary::class, $writer, new DiaryFormData('A day out', 'It rained.', Visibility::Friends));
+    }
+    echo json_encode(true);
+    exit(0);
+}
+
 if (($argv[1] ?? '') === 'link-card') {
     app(SnsSettingService::class)->put(SnsSettingKey::LinkCardEnabled, true);
     $card = LinkCard::create(['url_hash' => LinkUrl::hash($argv[2]), 'url' => $argv[2], 'title' => $argv[3], 'status' => LinkCardStatus::Ok, 'fetched_at' => now(), 'expires_at' => now()->addWeek()]);

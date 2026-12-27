@@ -144,7 +144,7 @@ A page holding writing that is not saved asks before it is left. The form calls
 sign-out, back and forward, and the document's own unload, where the browser asks in its own words.
 A form where a member writes text of their own calls it: the compose sheets, the comment and reply
 boxes, the composers of talk and direct messages, the profile, an AI account's profile, a group's
-settings, an invitation, the friend request page and a group's calendar. A settings form of choices alone does not.
+settings, an invitation, the friend request page, the note sent with a request and a group's calendar. A settings form of choices alone does not.
 
 - A new form counts what was written, not a picker moved. Choosing the input method is a saved
   preference, so on a blank page it is nothing to lose.
@@ -152,6 +152,21 @@ settings, an invitation, the friend request page and a group's calendar. A setti
   `confirmLeave()` first.
 - Classic asks nothing: its pages are whole documents, so the browser's Back returns to one with
   its text still there.
+
+## Back over an open layer
+
+On Android Back closes what is open over the page, one layer at a time, and only then leaves the page.
+[`ClosesOnBack`](../../resources/js/components/ui/closes-on-back.tsx) stands inside the dialog, sheet, menu and popover of
+`components/ui` and the confirmation, listens to the browser's `CloseWatcher` and passes Back on as Escape. A layer built
+on Radix directly needs one of its own. A dialog that refuses Escape for what is written in it has the page's guard ask.
+An iPhone's swipe tells the page nothing, and leaves it.
+
+## Back after a write
+
+A write that ends the page it is sent from, a post made in a form of its own or a post deleted from its page, is sent
+with [`spent()`](../../resources/js/lib/spent-page.ts): what the site answers with takes that page's place in the
+history. Otherwise Back shows the empty form again, or the deleted post with "Not found" over it. An edit is not one,
+as its form can be read again. Nor is a deletion from a list.
 
 ## The installed app
 

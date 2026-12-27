@@ -78,6 +78,7 @@ use App\Mcp\Tools\SetEventNonMemberTool;
 use App\Mcp\Tools\SetEventParticipationTool;
 use App\Mcp\Tools\SkipCalendarDayTool;
 use App\Mcp\Tools\VoteInPollTool;
+use App\Mcp\WrittenOnce;
 use App\Models\Member;
 use Illuminate\Support\Facades\Auth;
 use Laravel\Mcp\Server;
@@ -116,6 +117,7 @@ use Laravel\Mcp\Transport\JsonRpcResponse;
     A group's administrator changes the group, and hands the role over, from the page of the group.
 
     Calls are counted by the minute. One refused with HTTP 429 did nothing: wait the seconds it names, then make it again.
+    A call whose answer never came may be made again just as it was: within 10 minutes nothing is written twice, and you are told what was.
     MARKDOWN)]
 class OpenPneServer extends Server
 {
@@ -263,7 +265,22 @@ class OpenPneServer extends Server
     {
         $name = $request->method === 'tools/call' ? $request->get('name') : null;
 
-        return parent::runMethodHandle($request, is_string($name) ? $this->contextOfTool($name) : $context);
+        if (! is_string($name)) {
+            return parent::runMethodHandle($request, $context);
+        }
+
+        $context = $this->contextOfTool($name);
+        $member = Auth::user();
+        $tool = $context->tools()->first(static fn (Tool $tool): bool => $tool->name() === $name);
+        $arguments = $request->get('arguments', []);
+        if (! $tool instanceof McpTool || ! $tool->writesOnce() || ! $member instanceof Member || ! is_array($arguments)) {
+            return parent::runMethodHandle($request, $context);
+        }
+
+        // Not the tool's own, and one may refuse what it does not know.
+        unset($request->params['arguments'][WrittenOnce::REPEAT_OF]);
+
+        return app(WrittenOnce::class)->during($member, $name, $arguments, fn (): iterable|JsonRpcResponse => parent::runMethodHandle($request, $context));
     }
 
     private function contextOfTool(string $name): ServerContext

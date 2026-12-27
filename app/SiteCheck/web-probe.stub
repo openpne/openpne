@@ -18,19 +18,22 @@ foreach (array('memory_limit', 'upload_max_filesize', 'post_max_size', 'max_exec
     $ini[$name] = $value === false ? null : (string) $value;
 }
 
-// Where an upload can be put, as PHP looks for it: upload_tmp_dir, then the system's. The first need not be inside
-// open_basedir for PHP itself, so there this script cannot tell.
-$uploadDir = (string) ini_get('upload_tmp_dir');
-$storesUploads = null;
-foreach (array_filter(array($uploadDir, sys_get_temp_dir())) as $dir) {
+// Where an upload can be put and read again, as PHP looks for it: upload_tmp_dir, then the system's. PHP itself puts it into
+// the first even outside open_basedir, where the site then cannot read it.
+$storesUploads = false;
+foreach (array_filter(array((string) ini_get('upload_tmp_dir'), sys_get_temp_dir())) as $dir) {
     $file = $dir . '/' . basename($ownerFile) . '.upload';
-    if (@file_put_contents($file, 'x') === 1) {
-        $storesUploads = true;
+    if (!@is_dir($dir)) {
+        $last = error_get_last();
+        if ($last !== null && strpos($last['message'], 'open_basedir') !== false) {
+            break;
+        }
     }
+    $storesUploads = @file_put_contents($file, 'x') === 1;
     @unlink($file);
-}
-if ($storesUploads === null && ($uploadDir === '' || (string) ini_get('open_basedir') === '')) {
-    $storesUploads = false;
+    if ($storesUploads) {
+        break;
+    }
 }
 
 $proxyHeaders = array();

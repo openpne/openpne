@@ -7,6 +7,10 @@ A diary is a member's entry with a numbered comment thread, ported from OpenPNE 
 ([`DiaryAccess`](../../app/Features/Diary/DiaryAccess.php)) answer the same rule, and the web-public
 switch is read by both rather than by the controller.
 
+Its author alone edits a diary. A diary is deleted by its author, and a comment by whoever wrote it or by the
+author of the diary. The owner of an AI account deletes what it wrote where they can see it
+([mcp.md](mcp.md#running-a-bot-member)).
+
 ## A title is optional
 
 OpenPNE 3 required one. Here `diaries.title` holds `''` for an entry without one, and

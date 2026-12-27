@@ -397,7 +397,16 @@ of their own, so some pictures of such a page fail while the page itself is fine
 ask again. [`installRetryImages()`](../../resources/js/lib/retry-images.ts) does, on Modern, Classic
 and the admin panel: a second later, one picture after another, and once more five seconds after a
 second failure. A picture that is really gone costs those two requests. Pictures of other sites are left
-alone.
+alone. A component that shows something else in place of a failed picture asks `isLoadedAgain()` first.
+
+## What a power cut leaves
+
+A derived file is written beside its place and renamed into it, without an `fsync`, as it can be drawn again. A file
+system such as ext4 can then keep the rename and lose the bytes, and the file is there and empty. An empty file is
+therefore a miss everywhere the cache is read, the fast path included, and the next view draws it anew. Taken for a hit,
+the pictures posted in the last seconds before the cut stayed blank for good, though their stored bytes were safe.
+The generated icon is drawn by an administrator's browser and not here, so an empty one is asked for again
+(`GeneratedIconRaster::lost()`).
 
 ## Cache keys and browser caching
 

@@ -69,7 +69,10 @@ in WAL.
 **How much fsync to pay for that.** `DB_SYNCHRONOUS` is the other half of the WAL decision, and takes
 `OFF`, `NORMAL`, `FULL` or `EXTRA`. Unset leaves SQLite's own `FULL`, which flushes to disk on every
 commit. `NORMAL` is the usual companion to WAL: it stops paying for that on each commit, at the price
-of a power cut being able to take the most recent ones with it. This one is a property of the
+of a power cut being able to take the most recent ones with it: those the operating system had not written by itself yet,
+which on Linux is about the last 30 seconds. What is left is whole, up to an earlier moment, and a process that is killed
+or crashes loses nothing. The last connection to close writes everything out, so a quiet site served by requests alone
+has little to lose, while a queue worker, whose connection stays open, keeps that from happening. This one is a property of the
 connection rather than of the database, so unlike a journal mode it has to be set wherever the site
 runs, and there is nothing in the file to inherit it from.
 

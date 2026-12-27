@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { installRetryImages } from './retry-images';
+import { installRetryImages, isLoadedAgain } from './retry-images';
 
 installRetryImages();
 
@@ -53,10 +53,13 @@ test('pictures that failed are asked for again one after another', async () => {
 test('one that goes on failing is given up after two more tries', async () => {
     const img = picture('/gone.webp');
     fail(img);
+    expect(isLoadedAgain(img)).toBe(true);
     await vi.advanceTimersByTimeAsync(1000);
     fail(img);
+    expect(isLoadedAgain(img)).toBe(true);
     await vi.advanceTimersByTimeAsync(5000);
     fail(img);
+    expect(isLoadedAgain(img)).toBe(false);
     await vi.advanceTimersByTimeAsync(60_000);
 
     expect(asked).toEqual(['/gone.webp', '/gone.webp']);

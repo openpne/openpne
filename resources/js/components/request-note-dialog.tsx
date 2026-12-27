@@ -6,6 +6,7 @@ import { Field } from '@/components/ui/field';
 import { Heading } from '@/components/ui/heading';
 import { Textarea } from '@/components/ui/textarea';
 import { useT } from '@/lib/i18n';
+import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 
 interface Props {
     open: boolean;
@@ -24,6 +25,9 @@ export function RequestNoteDialog({ open, onOpenChange, title, description, subm
     const t = useT();
     const form = useForm({ note: '' });
     const [refusal, setRefusal] = useState<string | null>(null);
+
+    const dirty = form.data.note !== '';
+    useUnsavedGuard(open && dirty);
 
     function setOpen(next: boolean) {
         if (!next) {
@@ -56,7 +60,14 @@ export function RequestNoteDialog({ open, onOpenChange, title, description, subm
 
     return (
         <Dialog open={open} onOpenChange={setOpen}>
-            <DialogContent closeLabel={t('Close')} onOpenAutoFocus={focusDialogOnTouch} focusAfter={focusAfter}>
+            <DialogContent
+                closeLabel={t('Close')}
+                onOpenAutoFocus={focusDialogOnTouch}
+                focusAfter={focusAfter}
+                // As in edit-body-dialog.tsx: only Cancel and the close button give up what was written.
+                onInteractOutside={(event) => dirty && event.preventDefault()}
+                onEscapeKeyDown={(event) => dirty && event.preventDefault()}
+            >
                 <form onSubmit={submit} className="space-y-4">
                     <div className="space-y-2 pr-8">
                         <DialogTitle asChild>

@@ -13,6 +13,7 @@ use App\Http\Requests\GroupEvent\StoreEventRequest;
 use App\Mcp\Attributes\AsMember;
 use App\Mcp\Attributes\Spends;
 use App\Mcp\Attributes\Writes;
+use App\Mcp\Attributes\WritesOnce;
 use App\Mcp\Tools\Concerns\TakesArrangements;
 use App\Models\Group;
 use App\Support\BodyFormat;
@@ -31,6 +32,7 @@ use Laravel\Mcp\Server\Attributes\Title;
 #[Title('Announce an event')]
 #[Description('Announce an event in a group you belong to, as you. The group\'s members are notified. Some groups let only their administrator announce one. Announcing it does not make you a participant.')]
 #[Writes]
+#[WritesOnce]
 #[Spends(MemberBudget::Posting)]
 #[AsMember]
 class PostEventTool extends GroupEventTool

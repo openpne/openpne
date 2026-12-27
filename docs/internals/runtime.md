@@ -173,6 +173,8 @@ console in that state is not held, so run none but `migrate` there.
    connection's `time_zone` on every read and write and refuses a value outside 1970 to 2038-01-19
    UTC; a `DATETIME` keeps the value as written. A schema test on the MySQL lane
    (`DateTimeColumnTypeTest`) fails on any `TIMESTAMP` column.
+   A Unix time goes into a 64-bit column for the same reason: the session store swallows a refused insert, so a
+   narrower `sessions.last_activity` would leave everybody unable to sign in, without an error (`TimesPast2038Test`).
 
 ### The move to UTC
 
@@ -480,11 +482,10 @@ mails still take as long as they take: they arrive one after the other.
   ([`TickHousekeeping`](../../app/Http/Middleware/TickHousekeeping.php)), within five minutes. The delivery it was at
   goes out again, so that one may arrive twice. A link card left behind goes with the next one.
 - **Under Apache's mod_fcgid the member waits for the process.** That server keeps a short answer back until PHP is done, whether
-  or not it declares its length, and PHP can end it early only under PHP-FPM or LiteSpeed. With a mail server that took a second, a post to 30
-  members was answered after 30, and a host that stops a process at 30 answered it with an error although it was made. So a
-  request there starts no further delivery once it is 3 seconds old, and one that nobody waits for, the
-  `GET /unread-counts` of an open Modern page, once it is 20. While those come in, the others leave the broadcasts to them. Mails about a
-  post to many members arrive a few at each request.
+  or not it declares its length, and PHP can end it early only under PHP-FPM or LiteSpeed. By default it gives a process 40 seconds, and
+  many hosts fewer: with 30 mails of a second each, a post was made and answered with an error. So a request there goes on sending
+  for 15 seconds, and for 3 with what others left. After that it sends only what goes to one member, as a password reset.
+  The rest goes with the next requests.
 - The queues have names of their own, `deferred-1-single`, `deferred-2-push`, `deferred-3-mail` and
   `deferred-link-card`: what an earlier `database` setting left in `default` is not sent months later. A site that moves
   to a worker with deliveries still waiting has it take them with
