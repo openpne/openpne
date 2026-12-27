@@ -2,7 +2,6 @@ import { useEffect, useRef } from 'react';
 import { BLEED_EDGES } from '@/components/card';
 import { Button } from '@/components/ui/button';
 import { useComposerHeight } from '@/lib/chat/use-composer-height';
-import { useFootKept } from '@/lib/chat/use-foot-kept';
 import { CONTENT_KINDS } from '@/lib/content-kinds';
 import { useT } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
@@ -37,7 +36,6 @@ export function ChooseBar({
     const t = useT();
     const bar = useRef<HTMLDivElement>(null);
     useComposerHeight(bar);
-    useFootKept(bar);
     useEffect(() => {
         bar.current?.focus({ preventScroll: true });
     }, []);
@@ -59,7 +57,7 @@ export function ChooseBar({
             aria-label={t('Choose messages to keep')}
             tabIndex={-1}
             data-composer
-            className={cn(BLEED_EDGES, 'sticky bottom-keyboard z-10 space-y-2 border-t border-border bg-background px-3 pt-2 pb-offset-2 outline-none sm:px-4')}
+            className={cn(BLEED_EDGES, 'sticky bottom-0 z-10 space-y-2 border-t border-border bg-background px-3 pt-2 pb-offset-2 outline-none sm:px-4')}
         >
             <div className="flex min-h-9 items-center gap-2">
                 <p aria-live="polite" className="min-w-0 text-sm">
