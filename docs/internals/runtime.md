@@ -173,6 +173,8 @@ console in that state is not held, so run none but `migrate` there.
    connection's `time_zone` on every read and write and refuses a value outside 1970 to 2038-01-19
    UTC; a `DATETIME` keeps the value as written. A schema test on the MySQL lane
    (`DateTimeColumnTypeTest`) fails on any `TIMESTAMP` column.
+   A Unix time goes into a 64-bit column for the same reason: the session store swallows a refused insert, so a
+   narrower `sessions.last_activity` would leave everybody unable to sign in, without an error (`TimesPast2038Test`).
 
 ### The move to UTC
 
