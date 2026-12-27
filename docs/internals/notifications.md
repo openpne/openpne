@@ -345,11 +345,12 @@ see the content gets only the stored reactor's name.
 [`ReactionNotificationChannel`](../../app/Features/Reactions/Notifications/ReactionNotificationChannel.php)
 writes it in one transaction whose first statement locks the recipient's `members` row, so deliveries
 to one recipient run one at a time and a late one for an older reaction does nothing. The current row
-is read with a locking read: mark-read paths take no member lock, and under REPEATABLE READ a plain
-read would miss a mark-read committed after the snapshot. Every condition (units, opt-in, login
-rejection, the reaction still held, not the author's own, block, access, a quieted talk room) is checked before
-queueing and decided again inside that transaction, so a reaction withdrawn before it runs sends
-nothing. Read-all can deadlock with the replacement's insert; whichever side InnoDB rolls back
+is read without a lock: whether it was read decides nothing, and a locking read that finds no row holds
+the gap that other recipients' rows go into, so deliveries to several members at once would deadlock.
+Every condition (units, opt-in, login rejection, the reaction still held, not the author's own, block,
+access, a quieted talk room) is checked before queueing and decided again inside that transaction, so a
+reaction withdrawn before it runs sends nothing. Of a talk message its author is told only while a
+member of the group, even where the room is open to others to read. Read-all can deadlock with the replacement's insert; whichever side InnoDB rolls back
 retries. The channel is not `database`, so a reaction is never pushed ([Web push](#web-push)) and
 has no mail.
 

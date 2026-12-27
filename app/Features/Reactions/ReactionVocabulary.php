@@ -41,17 +41,6 @@ final class ReactionVocabulary
      * Give each row its reaction's face, and drop a row whose reaction the site deleted: a press that
      * raced the deletion leaves one that no sweep comes back for.
      *
-     * @template TRow of array{emoji: string}
-     *
-     * @param  list<TRow>  $rows
-     * @return list<TRow>
-     */
-    public static function dress(array $rows): array
-    {
-        return self::dressAll([$rows])[0];
-    }
-
-    /**
      * @template TKey of array-key
      * @template TRow of array{emoji: string}
      *
