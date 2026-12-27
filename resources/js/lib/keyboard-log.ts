@@ -1,5 +1,6 @@
-import { behindComposer, COMPOSER } from './chat/composer.ts';
+import { COMPOSER } from './chat/composer.ts';
 import { isIos } from './ios.ts';
+import { PAGE_BOX, pageScroll } from './page-box.ts';
 
 /** What is typed into a conversation to see the record, in the ways a phone's keyboard gives it. */
 const ASKED_BY = ['log', 'ログ', 'ろぐ'];
@@ -29,17 +30,19 @@ export function installKeyboardLog(): void {
 
     const composer = () => document.activeElement?.closest(COMPOSER) ?? null;
     const measure = () => {
-        const bar = composer();
+        const box = document.querySelector(PAGE_BOX)?.getBoundingClientRect();
+        const page = pageScroll();
 
         return [
             viewport.height,
             viewport.offsetTop,
             window.innerHeight,
             window.scrollY,
-            root.scrollHeight - root.clientHeight - window.scrollY,
-            parseFloat(root.style.getPropertyValue('--viewport-keyboard') || '0'),
-            bar?.getBoundingClientRect().top ?? -1,
-            bar ? behindComposer(bar) : -1,
+            box?.top ?? -1,
+            box?.bottom ?? -1,
+            page.top(),
+            page.below(),
+            composer()?.getBoundingClientRect().top ?? -1,
         ]
             .map(Math.round)
             .join(' ');
@@ -74,22 +77,16 @@ export function installKeyboardLog(): void {
         panel.style.top = `calc(env(safe-area-inset-top) + ${viewport.offsetTop}px)`;
         panel.textContent = [
             `#${opened} ${ios} app:${window.matchMedia('(display-mode: standalone)').matches} ${root.clientWidth}x${root.clientHeight} dpr${window.devicePixelRatio}`,
-            'ms vvH vvTop inH scrY left kb barTop hidden | r:resize s:vvscroll w:scroll b:scrollBy',
+            'ms vvH vvTop inH winY boxTop boxEnd top below barTop | r s w x:box',
             ...shown,
         ].join('\n');
         document.body.append(panel);
     };
 
-    // The page's own scrolls, to tell them from the browser's.
-    const scrollBy = window.scrollBy.bind(window);
-    window.scrollBy = ((...args: Parameters<typeof scrollBy>) => {
-        scrollBy(...args);
-        hear('b')();
-    }) as typeof window.scrollBy;
-
     viewport.addEventListener('resize', hear('r'));
     viewport.addEventListener('scroll', hear('s'));
     window.addEventListener('scroll', hear('w'));
+    document.addEventListener('scroll', ({ target }) => target instanceof Element && target.matches(PAGE_BOX) && hear('x')(), { capture: true, passive: true });
     document.addEventListener('focusin', () => {
         if (composer() === null || !document.activeElement?.matches('textarea, input, [contenteditable]')) {
             return;

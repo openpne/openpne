@@ -1,5 +1,5 @@
 import { usePage } from '@inertiajs/react';
-import { type CSSProperties, type ReactNode, useEffect, useInsertionEffect, useState } from 'react';
+import { type CSSProperties, type ReactNode, useEffect, useInsertionEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ActionFab } from '@/components/action-fab';
 import { BottomNav } from '@/components/bottom-nav';
 import { ComposeSheetProvider, useComposeExitState } from '@/components/compose/compose-sheet-action';
@@ -10,6 +10,7 @@ import { TopNav } from '@/components/top-nav';
 import { UnreadSync } from '@/components/unread-sync';
 import { carriesFiles, carriesPick, takesText } from '@/lib/file-drop';
 import { type Chrome, chromeRecedes, hasBottomNav, hasPlaceBar, headerOf } from '@/lib/member-chrome';
+import { scrollByKey } from '@/lib/page-box';
 import { useScrollDirection } from '@/lib/use-scroll-direction';
 import { cn } from '@/lib/utils';
 import type { PageProps } from '@/types';
@@ -62,6 +63,21 @@ export function AppShell({ chrome, children }: { chrome: Chrome; children: React
         };
     }, []);
 
+    // Set again after each visit, for one that places itself takes it off (lib/chat/opening-scroll.ts).
+    const conversation = Boolean(chrome.conversation);
+    const box = useRef<HTMLDivElement>(null);
+    useLayoutEffect(() => {
+        box.current?.toggleAttribute('scroll-region', conversation);
+    });
+    useEffect(() => {
+        if (!conversation) {
+            return;
+        }
+        document.addEventListener('keydown', scrollByKey);
+
+        return () => document.removeEventListener('keydown', scrollByKey);
+    }, [conversation]);
+
     // The body paints --background, so a wrapper here could not recolor what lies behind the shell;
     // cleared on unmount so an admin or auth screen visited next keeps its own paper. Before the layout
     // effects: once one of them has measured the page, this would have its whole style worked out again.
@@ -84,9 +100,12 @@ export function AppShell({ chrome, children }: { chrome: Chrome; children: React
 
     return (
         <ComposeSheetProvider exit={exit} onComposerEngaged={setComposerEngaged}>
+            <div ref={box} data-page-box={conversation || undefined} className={conversation ? 'page-box' : 'contents'}>
             <div
                 className={cn(
-                    'mx-auto flex min-h-dvh',
+                    'mx-auto flex',
+                    // The box is already where the seen part of the screen is; what is fixed still counts from the screen.
+                    conversation ? 'min-h-full *:data-in-box:[--viewport-pan:0px]' : 'min-h-dvh',
                     // The frame is the sidebar plus the content column, so the pair centers as one block.
                     'max-w-6xl lg:max-w-[61rem]',
                     // The phone header's height, its 4px site-color line included; at desk width no
@@ -107,6 +126,7 @@ export function AppShell({ chrome, children }: { chrome: Chrome; children: React
                     a preserveState visit that changed the URL inside compose would break that. */}
                 <div
                     key={compose ? url : 'chrome'}
+                    data-in-box
                     // Closed: the column is on its way off the screen, so it stops taking input while
                     // the navigation it is waiting for is still in flight.
                     inert={exiting || undefined}
@@ -141,6 +161,7 @@ export function AppShell({ chrome, children }: { chrome: Chrome; children: React
                     aria-hidden
                     className="pointer-events-none fixed inset-x-0 top-screen z-30 h-[env(safe-area-inset-top)] bg-background lg:hidden"
                 />
+            </div>
             </div>
         </ComposeSheetProvider>
     );

@@ -1,3 +1,5 @@
+import { PAGE_BOX } from '../page-box.ts';
+
 /**
  * Inertia runs its own scroll handling after React's layout effects, so a page that scrolls itself on
  * mount is overruled by the `Scroll.reset()` that follows unless the visit declines it
@@ -27,5 +29,15 @@ export function conversationVisitOptions(options: { preserveScroll?: unknown }):
 
     // A callback so the page being arrived at decides: `setPreserveOptions` resolves it to a boolean
     // before `page.set`, where a function would read as truthy for every page in the app.
-    return { preserveScroll: (page) => SELF_PLACING.has(page.component) };
+    return {
+        preserveScroll: (page) => {
+            const places = SELF_PLACING.has(page.component);
+            if (places) {
+                // Inertia would put the box back to where the conversation before this one stood; AppShell sets it again.
+                document.querySelector(PAGE_BOX)?.removeAttribute('scroll-region');
+            }
+
+            return places;
+        },
+    };
 }
