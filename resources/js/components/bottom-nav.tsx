@@ -1,5 +1,6 @@
 import { Link, usePage } from '@inertiajs/react';
 import { useEffect, useRef } from 'react';
+import { SiteLink } from '@/components/site-link';
 import { bottomNavSections, isSectionActive, NOTIFICATIONS_SECTION } from '@/lib/member-chrome';
 import { badgePhrase } from '@/lib/count-phrase';
 import { useT } from '@/lib/i18n';
@@ -53,6 +54,11 @@ export function BottomNav({ hidden }: { hidden?: boolean }) {
     );
 }
 
+/** Set closer on the narrowest phones, where five tabs leave six characters of Japanese a pixel or two short. */
+const WORD = 'max-w-full truncate text-2xs leading-none max-[359px]:tracking-tighter';
+
+const TAB = 'flex size-full flex-col items-center justify-center gap-1 transition';
+
 /**
  * A shortcut, not the whole nav: the same tabs stay in the drawer. The one mark is a dot on the
  * notifications tab; the counts live in the drawer (docs/internals/modern-frame.md, "The bottom tabs").
@@ -63,20 +69,31 @@ function LabeledTabs({ path }: { path: string }) {
 
     return (
         <>
-            {bottomNavSections(props.enabledFeatures, props.modernHome).map((section) => {
-                const { href, icon: Icon, label, badge } = section;
+            {bottomNavSections(props.enabledFeatures, props.modernHome, props.menu).map((section) => {
+                const { id, href, icon: Icon, label, text, badge } = section;
                 const active = isSectionActive(section, path);
                 const count = badge ? (props.unread?.[badge.count] ?? 0) : 0;
                 const dotted = href === NOTIFICATIONS_SECTION.href && count > 0;
 
+                if (text !== undefined) {
+                    return (
+                        <li key={id} data-look={`bar:${id}`} className="min-w-0 flex-1">
+                            <SiteLink href={href} className={cn(TAB, 'text-muted-foreground hover:text-foreground')}>
+                                <Icon className="size-6" strokeWidth={2} aria-hidden />
+                                <span className={WORD}>{text}</span>
+                            </SiteLink>
+                        </li>
+                    );
+                }
+
                 return (
-                    <li key={href} className="flex-1">
+                    <li key={id} data-look={`bar:${id}`} className="min-w-0 flex-1">
                         <Link
                             href={href}
                             {...pressPrefetch(href)}
                             aria-current={active ? 'page' : undefined}
                             className={cn(
-                                'flex size-full flex-col items-center justify-center gap-1 transition',
+                                TAB,
                                 active ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
                             )}
                         >
@@ -84,7 +101,7 @@ function LabeledTabs({ path }: { path: string }) {
                                 <Icon className="size-6" strokeWidth={active ? 2.25 : 2} aria-hidden />
                                 {dotted && <span aria-hidden className="absolute -top-1 -right-1 size-2 rounded-full bg-selected" />}
                             </span>
-                            <span className="max-w-full truncate text-2xs leading-none">{t(label.key, label.replacements)}</span>
+                            <span className={WORD}>{t(label.key, label.replacements)}</span>
                             {/* After the word: the name must read word first. */}
                             {badge && dotted && <span className="sr-only">{badgePhrase(t, badge, count)}</span>}
                         </Link>

@@ -29,18 +29,21 @@ export function LoadOlder({ data, generation, end, label, seek, children }: Load
     const t = useT();
 
     return (
-        <InfiniteScroll
-            key={generation}
-            data={data}
-            manual
-            onlyNext
-            preserveUrl
-            next={({ fetch, loading, failed, hasMore }) => (
-                <Control fetch={fetch} loading={loading} failed={failed} hasMore={hasMore} label={label ?? t('Load more')} busy={t('Loading…')} end={end ?? t('No older posts.')} seek={seek} />
-            )}
-        >
-            {children}
-        </InfiniteScroll>
+        // Inertia puts an empty box before the rows: its gap must not add to the one above, as it does below NewPosts.
+        <div className="space-y-4 *:first:mb-0">
+            <InfiniteScroll
+                key={generation}
+                data={data}
+                manual
+                onlyNext
+                preserveUrl
+                next={({ fetch, loading, failed, hasMore }) => (
+                    <Control fetch={fetch} loading={loading} failed={failed} hasMore={hasMore} label={label ?? t('Load more')} busy={t('Loading…')} end={end ?? t('No older posts.')} seek={seek} />
+                )}
+            >
+                {children}
+            </InfiniteScroll>
+        </div>
     );
 }
 

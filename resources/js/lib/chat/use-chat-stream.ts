@@ -41,6 +41,8 @@ const LIVE_POLL_MS = 60_000;
 export interface ChatStreamEndpoints {
     messages: (query: string) => string;
     send?: string;
+    /** The send endpoint takes `send_key` and writes one message under each (docs/internals/group-talk.md, "Sent once"). */
+    sendsOnce?: boolean;
     delete?: (id: number) => string;
 }
 
@@ -373,8 +375,17 @@ export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndp
 
     const returnToLatest = useCallback(() => readLatest(fetchPressed), [readLatest, fetchPressed]);
 
+    // Messages whose answer never came, which may have been written all the same.
+    const unanswered = useRef<Unanswered[]>([]);
+
+    /** What is sent next from there is a message of its own, even in the same words. */
+    const startOver = useCallback((from: 'field' | 'stickers') => {
+        unanswered.current = unanswered.current.filter(({ content }) => content.some(([name]) => name === 'sticker') !== (from === 'stickers'));
+    }, []);
+
+    /** Null for one that was written before and has been deleted since. */
     const send = useCallback(
-        async (body: string, images: File[] = [], appendFields?: (form: FormData) => void): Promise<number> => {
+        async (body: string, images: File[] = [], appendFields?: (form: FormData) => void): Promise<number | null> => {
             if (endpoints.send === undefined) {
                 throw new Error('this conversation is read-only: no send endpoint was declared');
             }
@@ -386,6 +397,16 @@ export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndp
             appendFields?.(form);
             // Appended in pick order: the slot numbers the server writes are that order.
             images.forEach((image) => form.append('images[]', image));
+            const content: Entry[] = [...[...form].filter(([name]) => name !== 'images[]'), ...images.map((image): Entry => ['images[]', image])];
+            const attempt = unanswered.current.find((one) => sameContent(one.content, content)) ?? { content, key: newSendKey() };
+            const settled = () => {
+                unanswered.current = unanswered.current.filter((one) => one !== attempt);
+            };
+            if (endpoints.sendsOnce) {
+                form.append('send_key', attempt.key);
+                settled();
+                unanswered.current.push(attempt);
+            }
 
             const response = await fetch(endpoints.send, {
                 method: 'POST',
@@ -399,7 +420,11 @@ export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndp
                 throw new SendFailed(await errorsOf(response), response.status);
             }
 
-            const message = (await response.json()) as M;
+            const message = response.status === 204 ? null : ((await response.json()) as M);
+            settled();
+            if (message === null) {
+                return null;
+            }
 
             // Writing is the newest intent, so a jump the reader asked for and then wrote instead of
             // waiting for is retired here.
@@ -499,11 +524,29 @@ export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndp
         openDay,
         returnToLatest,
         send,
+        startOver,
         remove,
         edited,
         react,
         isLive,
     };
+}
+
+type Entry = [name: string, value: FormDataEntryValue];
+
+interface Unanswered {
+    content: Entry[];
+    key: string;
+}
+
+/** Pictures by identity: the composer hands over the same ones when the same message is sent again. */
+function sameContent(one: Entry[], other: Entry[]): boolean {
+    return one.length === other.length && one.every(([name, value], at) => name === other[at]![0] && value === other[at]![1]);
+}
+
+/** Not `crypto.randomUUID`, which a site without HTTPS has not got. */
+function newSendKey(): string {
+    return Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
 /** First validation message per field; empty for any other refusal. */

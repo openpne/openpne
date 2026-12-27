@@ -90,9 +90,11 @@ class GroupLegacyUrlRedirectTest extends TestCase
         $group = Group::factory()->create();
         $member = Member::factory()->create();
 
-        $this->actingAs($member)
-            ->get("/community/member/appointSubAdmin?id={$group->getKey()}&member_id=7")
-            ->assertRedirect("/groups/{$group->getKey()}/members/appoint?member_id=7");
+        foreach (['appointSubAdmin' => 'appoint', 'demoteSubAdmin' => 'demote', 'drop' => 'drop', 'transferAdmin' => 'transfer'] as $legacy => $operation) {
+            $this->actingAs($member)
+                ->get("/community/member/{$legacy}?id={$group->getKey()}&member_id=7")
+                ->assertRedirect("/groups/{$group->getKey()}/members/{$operation}?member_id=7");
+        }
     }
 
     /** Without the id there is no group to redirect to, so the legacy URL 404s rather than guess. */

@@ -1,7 +1,8 @@
 import { Link, usePage } from '@inertiajs/react';
-import { BellOff, ShieldCheck } from 'lucide-react';
+import { BellOff, ExternalLink, ShieldCheck } from 'lucide-react';
 import { CommunityImage } from '@/components/community-image';
 import { CountPill } from '@/components/count-pill';
+import { SiteLink } from '@/components/site-link';
 import { TALK_ROOMS_HREF, visibleNavSections } from '@/lib/member-chrome';
 import { badgePhrase, unreadMessagesPhrase } from '@/lib/count-phrase';
 import { useT } from '@/lib/i18n';
@@ -29,11 +30,22 @@ export function NavItems({
 
     return (
         <ul className="flex flex-col gap-1">
-            {visibleNavSections(props.enabledFeatures, props.modernHome).map(({ href, icon: Icon, label, match, badge }) => {
+            {visibleNavSections(props.enabledFeatures, props.modernHome, props.menu).map(({ id, href, icon: Icon, label, text, match, badge }) => {
+                if (text !== undefined) {
+                    return (
+                        <li key={id} data-look={`menu:${id}`} onClick={onNavigate}>
+                            <SiteLink href={href} className={cn(NAV_ROW, NAV_ROW_IDLE)}>
+                                <Icon className="size-5 shrink-0" strokeWidth={2} />
+                                <span className="flex-1 truncate">{text}</span>
+                                {!href.startsWith('/') && <ExternalLink className="size-4 shrink-0" aria-hidden />}
+                            </SiteLink>
+                        </li>
+                    );
+                }
                 const active = match.some((prefix) => url.startsWith(prefix));
                 const count = badge ? (unread?.[badge.count] ?? 0) : 0;
                 return (
-                    <li key={href}>
+                    <li key={id} data-look={`menu:${id}`}>
                         <Link
                             href={href}
                             {...pressPrefetch(href)}

@@ -3,6 +3,7 @@ import { ChartColumn, Mail, UserPlus, Users, X } from 'lucide-react';
 import { type ReactNode, useId } from 'react';
 import { List, ListRow, Panel, stretchedLink } from '@/components/ui/surface';
 import { Tip } from '@/components/ui/tooltip';
+import { ViewAllLink } from '@/components/view-all-link';
 import { inZone } from '@/components/timestamp';
 import { useT } from '@/lib/i18n';
 import { isHomeComponent } from '@/lib/member-chrome';
@@ -161,9 +162,7 @@ function DigestSection({ title, viewAllHref, children }: { title: string; viewAl
             flush
             title={title}
             right={
-                <Link href={viewAllHref} className="touch-room-3 shrink-0 text-xs text-link hover:underline">
-                    {t('View all')}
-                </Link>
+                <ViewAllLink href={viewAllHref} label={t('View all')} />
             }
         >
             <List>{children}</List>

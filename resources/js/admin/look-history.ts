@@ -1,4 +1,5 @@
 import type { HomeBlock } from '@/pages/home/home-blocks';
+import type { SiteMenu } from '@/types';
 
 export type HomePage = 'issue' | 'whats_new';
 export type LogoName = 'square' | 'squareDark' | 'wide' | 'wideDark' | 'icon';
@@ -18,6 +19,8 @@ export interface Draft {
     notice: string;
     blocks: Record<HomePage, HomeBlock[]>;
     loginMessage: string;
+    /** One setting: of two administrators who arrange it at once, the later save stands. */
+    menu: SiteMenu;
     /** The look an AI wrote, as pasted, or ''. */
     look: string;
     /** The color of the site that the look named last, which the text may not say for a moment while it is typed over. */
@@ -48,6 +51,9 @@ export function changesOf(draft: Draft, saved: Draft): Record<string, unknown> {
     const pages = Object.entries(draft.blocks).filter(([page, blocks]) => JSON.stringify(blocks) !== JSON.stringify(saved.blocks[page as HomePage]));
     if (pages.length > 0) {
         changes.blocks = Object.fromEntries(pages);
+    }
+    if (JSON.stringify(draft.menu) !== JSON.stringify(saved.menu)) {
+        changes.menu = JSON.stringify(draft.menu);
     }
     const logos = Object.entries(draft.logos).filter(([name, logo]) => logo?.url !== saved.logos[name as LogoName]?.url);
     if (logos.length > 0) {

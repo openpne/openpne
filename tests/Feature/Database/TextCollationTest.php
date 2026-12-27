@@ -32,6 +32,7 @@ class TextCollationTest extends TestCase
         'email_change_requests(token)' => 'machine',
         'failed_jobs(uuid)' => 'machine',
         'files(name)' => 'machine',
+        'group_message_sends(member_id,send_key)' => 'machine',
         'groups(name)' => 'name',
         'home_issue_items(home_issue_id,section,rank)' => 'constant',
         'home_issue_items(home_issue_id,section,source_type,source_id)' => 'constant',

@@ -65,7 +65,7 @@ export default function CommunitySearch() {
                     id="community_category"
                     value={form.categoryId}
                     onChange={(e) => setForm((f) => ({ ...f, categoryId: Number(e.target.value) }))}
-                    variant="pill" className="w-auto max-w-full"
+                    className="w-auto max-w-full"
                 >
                     <option value={0}>{t('All categories')}</option>
                     {categories.map((category) => (

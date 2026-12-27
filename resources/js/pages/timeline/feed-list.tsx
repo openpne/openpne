@@ -28,7 +28,7 @@ export function TimelineFeedList({
     const deletePost = useDeleteTimelinePost();
 
     return (
-        <>
+        <div className="space-y-4">
             <FirstUseHint visible={hint.visible && reactionVocabulary.length > 0} onDismiss={hint.dismiss} />
             <Panel flush>
                 <List>
@@ -73,6 +73,6 @@ export function TimelineFeedList({
                 }}
             />
             {editDialog}
-        </>
+        </div>
     );
 }

@@ -49,9 +49,10 @@ to its event from the head of its body, the one level above it that the tiles do
 ## The bottom tabs
 
 [`BottomNav`](../../resources/js/components/bottom-nav.tsx) is a signed-in member's shortcut below
-`lg`. Its one mark is a dot on the notifications tab: a dot can be answered by emptying one screen,
+`lg`, with the tabs an administrator chose ([look-editor.md](look-editor.md), "The menu"). Its one mark is a dot on the notifications tab: a dot can be answered by emptying one screen,
 which is not true of the counts cleared a room at a time, so those counts stay on the drawer's
-entries. The dot cannot print how many, so the count is in the tab's accessible name.
+entries. The dot cannot print how many, so the count is in the tab's accessible name. On a site with no notifications tab the
+header's *Menu* button carries both.
 
 A conversation holds its chrome still. The composer pins the screen's foot, so a bar hiding on
 scroll frees no space, and the header is what names the room, which matters most mid-scroll. The tabs
@@ -169,7 +170,7 @@ Wherever `headerOf` names something other than the site, a compose sheet include
 again at the head of the content column as a sticky place bar
 ([`PlaceBar`](../../resources/js/components/place-bar.tsx)); a place a member can open adds its
 face. Content starts 32px below the bar on every screen that has one; a screen with none keeps the
-frame's own 32px above its content. A hub's action stands at the end of the bar, as its h1 is not
+frame's own 32px above its content (16px on a phone and a tablet, where the bar is the header itself). A hub's action stands at the end of the bar, as its h1 is not
 drawn; a screen whose h1 is drawn keeps its action beside the h1. A talk's search stands at the end of
 the bar all the same, since the talk opens at its foot, away from the h1, and that of a hub before its
 action.

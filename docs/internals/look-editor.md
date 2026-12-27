@@ -43,6 +43,24 @@ Back. A press on an element with `data-look` opens the setting of that name in t
 The notice and the login message are printed by the server (`POST /admin/look/render`) a moment after the last key, so
 the preview shows what the sanitizer leaves.
 
+## The menu
+
+[`ModernMenu`](../../app/Support/ModernMenu.php) holds the entries of the sidebar and the phone's menu in the site's order,
+those left out, links of the site's own among them, and the tabs of the bottom bar. It is one setting,
+`modern_menu`, stored as JSON and as nothing while it is as shipped, so of two administrators who arrange it at once the
+later save stands. The menus of Classic are the rows of *Navigation* and have nothing to do with it.
+
+- **The settings and the notifications are always in the menu**, as nothing else leads to them on every screen. The profile, signing
+  out and the admin panel stand outside the list. Home is a tab alone and may be left out: the site mark leads there on every screen.
+- **Leaving an entry out closes nothing.** To close a feature, switch it off; its entry then goes by itself and comes
+  back where it stood.
+- **A built-in entry has no name of its own here.** Its page is headed by the same word, and the terms change both.
+- **With no tab for the notifications, their dot stands on the phone's *Menu* button.**
+- **A link to a page this site does not have is refused**, and one to a feature that is off is not drawn while it is.
+
+To add a section, give it an `id` in `member-chrome.ts` and name that in `ModernMenu::SECTIONS`. A stored menu that does
+not name it shows it after the section it ships after.
+
 ## The order of the home
 
 [`HomeBlocks`](../../app/Features/Home/HomeBlocks.php) names the blocks of each home that can be moved or left out, in the

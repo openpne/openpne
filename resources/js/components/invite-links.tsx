@@ -60,7 +60,7 @@ export function InviteLinkForm({ dayOptions, maxUsesOptions }: { dayOptions: num
                     </Select>
                 </Field>
             </div>
-            <Button type="submit" loading={processing} className="w-full">
+            <Button type="submit" loading={processing}>
                 {t('Make an invite link')}
             </Button>
         </form>
@@ -100,7 +100,7 @@ export function DirectLinkForm({ dayOptions, maxUsesOptions }: { dayOptions: num
                     </Select>
                 </Field>
             </div>
-            <Button type="submit" loading={processing} className="w-full">
+            <Button type="submit" loading={processing}>
                 {t('Make an invite link')}
             </Button>
         </form>
