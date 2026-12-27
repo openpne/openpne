@@ -123,9 +123,19 @@ export default function LookPage({ title, url, note, links, modern, defaultColor
     };
     const changeLogo = (name: LogoName, file: File | null) => (file ? void pick(name, file, (picked) => lightLogo(picked, imageUpload)) : remove(name));
     const page = tab === 'login' ? 'login' : draft.home;
-    const text = useRendered(draft.notice, draft.loginMessage, draft.look);
+    const text = useRendered(draft.notice, draft.loginMessage, draft.look, draft.menu.entries.flatMap(({ url }) => (url ? [url] : [])).join('\n'));
+    const hiddenLinks = text.hiddenLinks ?? {};
 
+    /** What was pressed in the preview, to be brought into sight once its tab is drawn. */
+    const pressed = useRef<string | null>(null);
+    useEffect(() => {
+        if (pressed.current !== null && editing) {
+            panel.current?.querySelector(`[data-setting="${CSS.escape(pressed.current)}"]`)?.scrollIntoView({ block: 'center' });
+            pressed.current = null;
+        }
+    });
     const open = useCallback((id: string) => {
+        pressed.current = id;
         setActive(id);
         setWideLogo(false);
         setTab(/^(menu|bar):/.test(id) ? 'menu' : id === 'loginMessage' ? 'login' : id === 'notice' || id.startsWith('block:') ? 'home' : 'brand');
@@ -144,7 +154,8 @@ export default function LookPage({ title, url, note, links, modern, defaultColor
             darkUrl: draft.logos.wideDark?.url ?? null,
         },
         blocks: tab === 'login' ? null : draft.blocks[draft.home],
-        menu: draft.menu,
+        // As a member gets it.
+        menu: { ...draft.menu, entries: draft.menu.entries.filter(({ url }) => !url || !(url in hiddenLinks)) },
         menuOpen: tab === 'menu' && phone && !active?.startsWith('bar:'),
         notice: tab === 'login' ? undefined : text.notice,
         loginMessage: tab === 'login' ? text.loginMessage : undefined,
@@ -317,6 +328,7 @@ export default function LookPage({ title, url, note, links, modern, defaultColor
                                 <MenuFields
                                     menu={draft.menu}
                                     rules={menuRules}
+                                    hiddenLinks={hiddenLinks}
                                     home={draft.home}
                                     active={active}
                                     onActive={setActive}
@@ -446,10 +458,12 @@ interface Rendered {
     notice: SiteNoticeBody | null;
     loginMessage: SiteNoticeBody | null;
     look: { css: string; problems: string[] };
+    /** Why a link of the menu is on no page, by its address. */
+    hiddenLinks: Record<string, 'BrokenLink' | 'FeatureOff'>;
 }
 
-/** The two texts as the server prints them, a moment after the last key. */
-function useRendered(notice: string, loginMessage: string, look: string) {
+/** The two texts as the server prints them, and the links as it finds them, a moment after the last key. */
+function useRendered(notice: string, loginMessage: string, look: string, links: string) {
     const [html, setHtml] = useState<Partial<Rendered> & { look?: { /** The text it was read from. */ of: string } }>({});
 
     useEffect(() => {
@@ -462,7 +476,7 @@ function useRendered(notice: string, loginMessage: string, look: string) {
                     Accept: 'application/json',
                     ...xsrfHeader(),
                 },
-                body: JSON.stringify({ notice, loginMessage, look }),
+                body: JSON.stringify({ notice, loginMessage, look, links: links === '' ? [] : links.split('\n') }),
                 signal: stop.signal,
             })
                 .then((response) => (response.ok ? (response.json() as Promise<Rendered>) : Promise.reject(new Error(String(response.status)))))
@@ -474,7 +488,7 @@ function useRendered(notice: string, loginMessage: string, look: string) {
             window.clearTimeout(timer);
             stop.abort();
         };
-    }, [notice, loginMessage, look]);
+    }, [notice, loginMessage, look, links]);
 
     return html;
 }
@@ -994,7 +1008,7 @@ function BlockList({
                         const name = nameOf(block);
 
                         return (
-                            <div className={cn('flex min-h-12 items-center gap-1', active === `block:${id}` && 'bg-tint/10')}>
+                            <div data-setting={`block:${id}`} className={cn('flex min-h-12 items-center gap-1', active === `block:${id}` && 'bg-tint/10')}>
                                 {handle}
                                 <button
                                     type="button"

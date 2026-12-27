@@ -132,6 +132,20 @@ class LookScreenTest extends TestCase
         $this->assertDatabaseHas('sns_settings', ['key' => 'modern_menu', 'value' => '']);
     }
 
+    /** As an administrator pastes it from the browser's own bar. */
+    public function test_a_link_to_this_site_by_its_full_address_is_kept_as_a_path_and_goes_with_its_feature(): void
+    {
+        config(['openpne.surface_mode' => 'modern_only', 'app.url' => 'http://localhost']);
+        $link = ['id' => 'link-a', 'shown' => true, 'label' => 'A', 'url' => 'http://localhost/diary/list?page=2#top', 'icon' => 'map'];
+        $this->save(['menu' => json_encode(['entries' => [$link]])])->assertSessionHasNoErrors();
+        $this->assertSame('/diary/list?page=2#top', array_column($this->saved()['menu']['entries'], 'url', 'id')['link-a']);
+
+        $this->setSnsSetting(SnsSettingKey::FeatureDiaryEnabled, false);
+        $this->assertNotContains('link-a', array_column($this->get('/member/config')->viewData('page')['props']['menu']['entries'], 'id'));
+        $this->postJson('/admin/look/render', ['links' => ['http://localhost/diary/list', '/nowhere', 'https://example.com/']])
+            ->assertJsonPath('hiddenLinks', ['http://localhost/diary/list' => 'FeatureOff', '/nowhere' => 'BrokenLink']);
+    }
+
     #[DataProvider('refusedMenus')]
     public function test_a_menu_with_a_link_that_cannot_be_used_is_refused_whole(string $menu): void
     {
@@ -152,6 +166,11 @@ class LookScreenTest extends TestCase
             'another host by a slash' => $with(['url' => '//evil.example']),
             'no such page' => $with(['url' => '/nowhere/at/all']),
             'the sign-out, which is no page' => $with(['url' => '/logout']),
+            'half an address' => $with(['url' => 'https://']),
+            'a port that is none' => $with(['url' => 'https://a:99999/']),
+            'no such page, by the full address' => $with(['url' => 'http://localhost/nowhere/at/all']),
+            'the sign-out, by the full address' => $with(['url' => 'http://localhost/logout']),
+            'an id that is a list' => $with(['id' => ['x']]),
             'an address that is a list' => $with(['url' => ['/']]),
             'one too many' => $with(...array_fill(0, ModernMenu::MAX_LINKS + 1, [])),
         ];

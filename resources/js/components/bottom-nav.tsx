@@ -54,6 +54,9 @@ export function BottomNav({ hidden }: { hidden?: boolean }) {
     );
 }
 
+/** Set closer on the narrowest phones, where five tabs leave six characters of Japanese a pixel or two short. */
+const WORD = 'max-w-full truncate text-2xs leading-none max-[359px]:tracking-tighter';
+
 const TAB = 'flex size-full flex-col items-center justify-center gap-1 transition';
 
 /**
@@ -77,7 +80,7 @@ function LabeledTabs({ path }: { path: string }) {
                         <li key={id} data-look={`bar:${id}`} className="min-w-0 flex-1">
                             <SiteLink href={href} className={cn(TAB, 'text-muted-foreground hover:text-foreground')}>
                                 <Icon className="size-6" strokeWidth={2} aria-hidden />
-                                <span className="max-w-full truncate text-2xs leading-none">{text}</span>
+                                <span className={WORD}>{text}</span>
                             </SiteLink>
                         </li>
                     );
@@ -98,7 +101,7 @@ function LabeledTabs({ path }: { path: string }) {
                                 <Icon className="size-6" strokeWidth={active ? 2.25 : 2} aria-hidden />
                                 {dotted && <span aria-hidden className="absolute -top-1 -right-1 size-2 rounded-full bg-selected" />}
                             </span>
-                            <span className="max-w-full truncate text-2xs leading-none">{t(label.key, label.replacements)}</span>
+                            <span className={WORD}>{t(label.key, label.replacements)}</span>
                             {/* After the word: the name must read word first. */}
                             {badge && dotted && <span className="sr-only">{badgePhrase(t, badge, count)}</span>}
                         </Link>

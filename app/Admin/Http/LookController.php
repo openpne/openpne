@@ -83,6 +83,11 @@ final class LookController extends Controller
         return response()->json([
             'notice' => self::printed(SnsSettingKey::HomeNotice, $request->string('notice')->value()),
             'loginMessage' => self::printed(SnsSettingKey::LoginMessage, $request->string('loginMessage')->value()),
+            // By address: the links of the menu that members would not get.
+            'hiddenLinks' => (object) array_filter(array_map(
+                static fn (?NavigationHidden $why): ?string => $why?->name,
+                array_combine($links = array_values(array_filter($request->array('links'), is_string(...))), array_map(ModernMenu::hidden(...), $links)),
+            )),
             'look' => ($look = $request->string('look')->value()) === '' ? ['css' => '', 'siteColor' => null, 'problems' => []] : SiteLook::read($look),
         ]);
     }

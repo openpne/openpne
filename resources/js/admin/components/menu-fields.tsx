@@ -25,6 +25,8 @@ export interface MenuRules {
 interface Props {
     menu: SiteMenu;
     rules: MenuRules;
+    /** Why a link is on no page, by its address. */
+    hiddenLinks: Record<string, 'BrokenLink' | 'FeatureOff'>;
     home: ModernHomeId;
     active: string | null;
     onActive: (id: string) => void;
@@ -48,7 +50,7 @@ function moved<Item>(items: Item[], from: number, to: number): Item[] {
 }
 
 /** The menu of the Modern screens and the tabs of a phone's bottom bar (docs/internals/look-editor.md, "The menu"). */
-export function MenuFields({ menu, rules, home, active, onActive, onChange }: Props) {
+export function MenuFields({ menu, rules, hiddenLinks, home, active, onActive, onChange }: Props) {
     const t = useT();
     const add = useRef<HTMLButtonElement>(null);
     const picker = useRef<HTMLSelectElement>(null);
@@ -62,7 +64,10 @@ export function MenuFields({ menu, rules, home, active, onActive, onChange }: Pr
 
         return label ? t(label.key, label.replacements) : entry.label?.trim() || t('Link');
     };
-    const isOff = ({ id }: MenuEntry) => {
+    const isOff = ({ id, url }: MenuEntry) => {
+        if (url !== undefined) {
+            return hiddenLinks[url] === 'FeatureOff';
+        }
         const feature = sections.find((section) => section.id === id)?.feature;
 
         return feature !== undefined && !rules.features[feature];
@@ -72,6 +77,9 @@ export function MenuFields({ menu, rules, home, active, onActive, onChange }: Pr
     const tabs = menu.bar.flatMap((id) => seats.filter((entry) => entry.id === id));
     const free = seats.filter((entry) => !menu.bar.includes(entry.id) && !isOff(entry));
     const edit = (id: string, part: Partial<MenuEntry>, what?: string) => onChange({ ...menu, entries: menu.entries.map((entry) => (entry.id === id ? { ...entry, ...part } : entry)) }, what);
+
+    // The links stay: they are the site's own writing, and one press must not lose them.
+    const standard: SiteMenu = { entries: [...rules.shipped.entries.slice(0, -1), ...links, ...rules.shipped.entries.slice(-1)], bar: rules.shipped.bar };
 
     const addLink = () => {
         const id = `link-${Date.now().toString(36)}`;
@@ -100,7 +108,7 @@ export function MenuFields({ menu, rules, home, active, onActive, onChange }: Pr
                             const Icon = url === undefined ? sections.find((section) => section.id === id)?.icon : MENU_ICONS[entry.icon ?? '']?.icon;
 
                             return (
-                                <div className={cn(marked && 'bg-tint/10')}>
+                                <div data-setting={`menu:${id}`} className={cn(marked && 'bg-tint/10')}>
                                     <div className={ROW}>
                                         {handle}
                                         {Icon && <Icon className="mr-1 size-4 shrink-0 text-muted-foreground" aria-hidden />}
@@ -131,7 +139,7 @@ export function MenuFields({ menu, rules, home, active, onActive, onChange }: Pr
                                             rules={rules}
                                             onChange={(part, what) => edit(id, part, what && `${id}:${what}`)}
                                             onRemove={() => {
-                                                onChange({ entries: menu.entries.filter((each) => each.id !== id), bar: menu.bar.filter((each) => each !== id) });
+                                                onChange({ entries: menu.entries.filter((each) => each.id !== id), bar: menu.bar.length > 1 ? menu.bar.filter((each) => each !== id) : menu.bar[0] === id ? [HOME.id] : menu.bar });
                                                 onActive('menu:');
                                                 add.current?.focus();
                                             }}
@@ -159,7 +167,7 @@ export function MenuFields({ menu, rules, home, active, onActive, onChange }: Pr
                         }}
                     >
                         {(entry, handle) => (
-                            <div className={cn(ROW, tabs.length === 1 && 'pl-4', active === `bar:${entry.id}` && 'bg-tint/10')}>
+                            <div data-setting={`bar:${entry.id}`} className={cn(ROW, tabs.length === 1 && 'pl-4', active === `bar:${entry.id}` && 'bg-tint/10')}>
                                 {handle}
                                 <button type="button" onClick={() => onActive(`bar:${entry.id}`)} className={ROW_BUTTON}>
                                     {nameOf(entry)}
@@ -205,16 +213,8 @@ export function MenuFields({ menu, rules, home, active, onActive, onChange }: Pr
                 {!menu.bar.includes('notifications') && <p className="text-xs text-muted-foreground">{t('Without the notifications here, new ones are marked on “Menu”.')}</p>}
             </Group>
 
-            {JSON.stringify(menu) !== JSON.stringify(rules.shipped) && (
-                <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() =>
-                        // The links stay: they are the site's own writing, and one press must not lose them.
-                        onChange({ bar: rules.shipped.bar, entries: [...rules.shipped.entries.slice(0, -1), ...links, ...rules.shipped.entries.slice(-1)] })
-                    }
-                >
+            {JSON.stringify(menu) !== JSON.stringify(standard) && (
+                <Button type="button" variant="outline" size="sm" onClick={() => onChange(standard)}>
                     {t('Back to the standard order')}
                 </Button>
             )}

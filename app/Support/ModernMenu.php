@@ -7,6 +7,7 @@ namespace App\Support;
 use App\Services\NavigationService;
 use App\Services\SnsSettingService;
 use Illuminate\Support\Str;
+use Uri\WhatWg\Url;
 
 /**
  * The Modern menu as an administrator arranged it: the entries of the sidebar and of a phone's menu, with links of the
@@ -70,7 +71,7 @@ final class ModernMenu
             if (in_array($id, self::SECTIONS, true)) {
                 $entries[$id] = ['id' => $id, 'shown' => $shown || in_array($id, self::ALWAYS, true)];
             } elseif (self::linkProblem($entry) === null && ++$links <= self::MAX_LINKS) {
-                $entries[$id] = ['id' => $id, 'shown' => $shown, 'label' => Str::trim($entry['label']), 'url' => $entry['url'], 'icon' => $entry['icon']];
+                $entries[$id] = ['id' => $id, 'shown' => $shown, 'label' => Str::trim($entry['label']), 'url' => self::inSite($entry['url']), 'icon' => $entry['icon']];
             }
         }
         foreach (self::SECTIONS as $index => $id) {
@@ -100,20 +101,40 @@ final class ModernMenu
      */
     public static function linkProblem(array $entry): ?string
     {
+        $id = $entry['id'] ?? null;
         $label = $entry['label'] ?? null;
         $url = $entry['url'] ?? null;
 
         return match (true) {
-            preg_match(self::LINK_ID, (string) ($entry['id'] ?? '')) !== 1 || ! in_array($entry['icon'] ?? null, self::ICONS, true) => __('Add the link again.'),
+            ! is_string($id) || preg_match(self::LINK_ID, $id) !== 1 || ! in_array($entry['icon'] ?? null, self::ICONS, true) => __('Add the link again.'),
             ! is_string($label) || Str::trim($label) === '' || mb_strlen(Str::trim($label)) > self::MAX_LABEL => __('Give the link a name of up to :max characters.', ['max' => self::MAX_LABEL]),
-            ! is_string($url) || strlen($url) > 2048 || ! NavigationUri::isRenderable($url) || str_contains($url, ':id') => __('Enter an internal path starting with / or an http(s):// URL.'),
+            ! is_string($url) || strlen($url) > 2048 || ! self::leadsSomewhere(self::inSite($url)) => __('Enter an internal path starting with / or an http(s):// URL.'),
             default => null,
         };
+    }
+
+    /** An address of this site as its path, as one pasted from the browser's own bar is, so that it is checked and opens as one. */
+    private static function inSite(string $url): string
+    {
+        if (LinkTarget::of($url)->external) {
+            return $url;
+        }
+        $path = (string) preg_replace('#^\s*https?://[^/?\#]*#i', '', $url);
+
+        return str_starts_with($path, '/') ? $path : '/'.$path;
+    }
+
+    private static function leadsSomewhere(string $url): bool
+    {
+        return NavigationUri::isRenderable($url) && ! str_contains($url, ':id')
+            // As a browser reads it: one that it cannot is drawn as a name with nothing to press.
+            && (! NavigationUri::isExternal($url) || Url::parse($url) !== null);
     }
 
     /** Why a link leads nowhere on this site; null when it is drawn. */
     public static function hidden(string $url): ?NavigationHidden
     {
+        $url = self::inSite($url);
         // Signing out is a button of the menu itself, not a page.
         if (trim((string) parse_url($url, PHP_URL_PATH), '/') === 'logout' && ! NavigationUri::isExternal($url)) {
             return NavigationHidden::BrokenLink;
