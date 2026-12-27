@@ -46,6 +46,16 @@ class GdImageProcessorContractTest extends ImageProcessorContractTestCase
         $this->processor()->process($this->fixture('heic-gps-orientation.heic'), 'image/jpeg', ImageSpec::canonical('jpg'));
     }
 
+    public function test_a_picture_whose_last_byte_is_an_equals_sign_is_read(): void
+    {
+        // One lossless WebP in a few thousand ends so by chance; bytes after a JPEG's end are the plain way to make one.
+        ob_start();
+        imagejpeg(imagecreatetruecolor(8, 6));
+        $jpeg = ob_get_clean().'=';
+
+        $this->assertSame(8, $this->processor()->process($jpeg, 'image/jpeg', ImageSpec::canonical('jpg'))->width);
+    }
+
     public function test_an_animated_webp_is_refused_whatever_it_is_labelled(): void
     {
         // Labelled as a stored row may be: the canonical's type under the sidecar, or an OpenPNE 3 row's wrong one.
