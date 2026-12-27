@@ -74,7 +74,8 @@ export function scrollByKey(event: KeyboardEvent): void {
     }
 }
 
-let returning = false;
+/** A count, not a flag: a second return may come before the frame of the first. */
+let returning = 0;
 
 /** Told of right after Inertia has asked for the next frame to put a place back, so that this one's comes after it. */
 export function installPlaceReturn(router: Pick<typeof inertiaRouter, 'on'>): void {
@@ -82,9 +83,9 @@ export function installPlaceReturn(router: Pick<typeof inertiaRouter, 'on'>): vo
         if (type === 'visit') {
             return;
         }
-        returning = true;
+        returning++;
         requestAnimationFrame(() => {
-            returning = false;
+            returning--;
         });
     });
 }
@@ -98,7 +99,7 @@ export function installPlaceReturn(router: Pick<typeof inertiaRouter, 'on'>): vo
 export function keepFromBeingPutBack(box: HTMLElement): void {
     const scrollTo = box.scrollTo.bind(box) as (...to: unknown[]) => void;
     box.scrollTo = (...to: [ScrollToOptions?] | [number, number]) => {
-        if (to.length < 2 || returning) {
+        if (to.length < 2 || returning > 0) {
             scrollTo(...to);
         }
     };

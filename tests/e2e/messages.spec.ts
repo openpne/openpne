@@ -61,6 +61,7 @@ test('a reader on their way up a conversation is not taken back as the unread co
     await expect(page.getByRole('heading', { level: 1, name: 'Groups' })).toBeVisible();
     await page.goBack();
     await expect.poll(async () => Math.abs((await top()) - place)).toBeLessThanOrEqual(1);
+    await page.waitForTimeout(400);
     await page.reload();
     await expect.poll(async () => Math.abs((await top()) - place)).toBeLessThanOrEqual(1);
 });

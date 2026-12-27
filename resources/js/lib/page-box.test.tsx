@@ -87,6 +87,15 @@ test('the box is put back to a place on a return in the history or a reload, and
     expect(placed()).toBe(false);
     expect(placed('initial')).toBe(true);
     expect(placed('visit')).toBe(false);
+
+    scrollTo.mockClear();
+    for (const top of [300, 500]) {
+        frames.push(() => box.scrollTo(0, top));
+        navigate('history');
+    }
+    frames.splice(0).forEach((frame) => frame(0));
+    expect(scrollTo).toHaveBeenLastCalledWith(0, 500);
+
     box.scrollTo({ top: 40 });
     expect(scrollTo).toHaveBeenLastCalledWith({ top: 40 });
     vi.unstubAllGlobals();
