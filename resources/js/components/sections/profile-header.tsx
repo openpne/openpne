@@ -5,8 +5,8 @@ import { InitialBadge } from '@/components/initial-badge';
 import { Heading } from '@/components/ui/heading';
 import { UserText } from '@/components/user-text';
 import { useT } from '@/lib/i18n';
+import { Card } from '@/components/card';
 import { cn } from '@/lib/utils';
-import { HOME_CARD } from './home-section';
 import { IdentityCover } from './identity-cover';
 import { derivedIdentityColor } from './identity-visual';
 
@@ -58,7 +58,7 @@ export function ProfileHeader({
     const rounded = shape === 'circle' ? 'rounded-full' : 'rounded-2xl';
 
     return (
-        <section className={HOME_CARD}>
+        <Card>
             {profile.coverUrl ? (
                 <img
                     src={profile.coverUrl}
@@ -118,6 +118,6 @@ export function ProfileHeader({
 
                 {actions}
             </div>
-        </section>
+        </Card>
     );
 }

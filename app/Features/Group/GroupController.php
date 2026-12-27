@@ -141,7 +141,7 @@ class GroupController extends Controller
                 $preview = $talkPreview === null ? null : [
                     // The room list's own line, so the card and the list read the same.
                     'body' => ChatPreview::lineOrImages([$talkPreview->body], (bool) $talkPreview->pictures_exists, (bool) $talkPreview->images_exists),
-                    'authorName' => $talkPreview->author?->name,
+                    'author' => $talkPreview->author === null ? null : MemberRefSerializer::ref($talkPreview->author),
                     'createdAt' => $talkPreview->created_at->toIso8601String(),
                 ];
 

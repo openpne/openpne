@@ -84,7 +84,7 @@ class GroupTalkEntranceTest extends TalkTestCase
         $this->actingAs($author)->get("/groups/{$group->getKey()}")
             ->assertInertia(fn ($page) => $page
                 ->where('talkPreview.body', 'newest')
-                ->where('talkPreview.authorName', 'Alice'));
+                ->where('talkPreview.author.name', 'Alice'));
     }
 
     public function test_a_withdrawn_author_previews_with_no_name(): void
@@ -95,7 +95,7 @@ class GroupTalkEntranceTest extends TalkTestCase
         $this->actingAs($this->memberOf($group))->get("/groups/{$group->getKey()}")
             ->assertInertia(fn ($page) => $page
                 ->where('talkPreview.body', 'still here')
-                ->where('talkPreview.authorName', null));
+                ->where('talkPreview.author', null));
     }
 
     /**

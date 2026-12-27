@@ -1,15 +1,21 @@
+import { AiChip } from '@/components/ai-chip';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { useRef, useState } from 'react';
-import { Plus } from 'lucide-react';
+import { Info, MessageCircle, Users } from 'lucide-react';
+import { Avatar } from '@/components/avatar';
+import { Card } from '@/components/card';
+import { CountBadge } from '@/components/entry-row';
+import { OwnPartMark } from '@/components/own-part-mark';
 import { useConfirm } from '@/components/confirm-dialog';
 import { RequestNoteDialog } from '@/components/request-note-dialog';
 import { RequestNoteText } from '@/components/request-note-text';
 import { CountPill } from '@/components/count-pill';
-import { CivilDate, Timestamp } from '@/components/timestamp';
-import { BoardStamp, EventBoardStamp } from '@/pages/community/board-stamp';
-import { ActionLink } from '@/components/ui/action-link';
+import { Timestamp } from '@/components/timestamp';
+import { BoardStamp } from '@/pages/community/board-stamp';
 import { Button } from '@/components/ui/button';
-import { membersPhrase, unreadMessagesPhrase } from '@/lib/count-phrase';
+import { List } from '@/components/ui/surface';
+import { commentsPhrase, membersPhrase, participantsPhrase, unreadMessagesPhrase } from '@/lib/count-phrase';
+import { markedName } from '@/lib/identity-mark';
 import { CONTENT_KINDS } from '@/lib/content-kinds';
 import { useT } from '@/lib/i18n';
 import { useDateFormat } from '@/lib/use-date-format';
@@ -17,12 +23,13 @@ import { Upcoming } from './calendar/upcoming';
 import type { CalendarEvent, Entry } from './calendar/types';
 import type { PersonTile, PageProps } from '@/types';
 import { GroupAbout } from '../community/group-about';
-import type { CommunityRoleSlug, EventSummary, GroupAbout as GroupAboutData, TopicSummary } from '../community/types';
-import { BoardCards } from '@/components/sections/board-cards';
+import type { CommunityRoleSlug, EventSummary, GroupAbout as GroupAboutData, TopicAuthor, TopicSummary } from '../community/types';
+import { DayInWords, DayTile } from '@/components/sections/day-tile';
 import { GroupGrid, type HomeGroup } from '@/components/sections/group-grid';
-import { HOME_CARD, HomeSection } from '@/components/sections/home-section';
+import { HomeSection } from '@/components/sections/home-section';
 import { PeopleGrid } from '@/components/sections/people-grid';
 import { type HomePhoto, PhotoGrid } from '@/components/sections/photo-grid';
+import { AddRow, SectionRow } from '@/components/sections/section-row';
 import { ProfileHeader, type HeaderProfile } from '@/components/sections/profile-header';
 import { type VideoData, YoutubeVideos } from '@/components/youtube-videos';
 
@@ -50,7 +57,7 @@ interface GroupShowProps extends PageProps {
     recentEvents: EventSummary[] | null;
     canPostEvent: boolean;
     canViewTalk: boolean; // the talk unit is on AND the viewer may read this group's talk
-    talkPreview: { body: string; authorName: string | null; createdAt: string } | null;
+    talkPreview: { body: string; author: TopicAuthor | null; createdAt: string } | null;
     talkUnread: number; // the viewer's own unread here; 0 for a non-member, who holds no cursor
     recentPhotos: HomePhoto[];
     about: GroupAboutData;
@@ -86,7 +93,7 @@ export default function GroupShow() {
             <Head title={group.name} />
 
             {isTransferNominee && (
-                <section className={`${HOME_CARD} space-y-3 px-4 py-4 sm:px-5`}>
+                <Card className="space-y-3 px-4 py-4 sm:px-5">
                     <p className="text-sm">{t('The administrator of this %community% asks you to take over the administration.')}</p>
                     <RequestNoteText note={transferNote} />
                     <div className="flex gap-3">
@@ -97,7 +104,7 @@ export default function GroupShow() {
                             {t('Decline')}
                         </Button>
                     </div>
-                </section>
+                </Card>
             )}
 
             <ProfileHeader
@@ -182,90 +189,97 @@ export default function GroupShow() {
                     }
                     icon={CONTENT_KINDS.talk.icon}
                     right={<CountPill count={talkUnread} />}
+                    flush
                 >
-                    <Link
-                        href={`/groups/${group.id}/talk`}
-                        className="flex items-center gap-2 rounded-xl border border-border px-3.5 py-3 transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                        <span className="min-w-0 flex-1 truncate text-sm">
-                            {talkPreview === null ? (
-                                <span className="text-muted-foreground">{t('Nothing has been said in this talk yet.')}</span>
-                            ) : (
-                                <>
-                                    <span className="text-muted-foreground">{talkPreview.authorName ?? t('%Withdrawn_member%')}</span>
-                                    {/* Same separator as the room list: one preview idiom. */}
-                                    {': '}
-                                    {talkPreview.body}
-                                </>
-                            )}
-                        </span>
-                        {talkPreview !== null && (
-                            <Timestamp at={talkPreview.createdAt} preset="relative" className="shrink-0 text-xs text-muted-foreground" />
+                    <List>
+                        {talkPreview === null ? (
+                            <SectionRow
+                                href={`/groups/${group.id}/talk`}
+                                lead={
+                                    <span className="flex size-10 shrink-0 items-center justify-center rounded-field bg-muted text-muted-foreground">
+                                        <CONTENT_KINDS.talk.icon className="size-5" aria-hidden />
+                                    </span>
+                                }
+                                title={t('Nothing has been said in this talk yet.')}
+                                titleClassName="text-sm text-muted-foreground"
+                            />
+                        ) : (
+                            <SectionRow
+                                href={`/groups/${group.id}/talk`}
+                                lead={<AuthorFace author={talkPreview.author} />}
+                                title={talkPreview.body}
+                                titleClassName="line-clamp-1"
+                                meta={
+                                    <>
+                                        <span className="max-w-full truncate">{talkPreview.author?.name ?? t('%Withdrawn_member%')}</span>
+                                        <AiChip isAi={talkPreview.author?.isAi ?? false} />
+                                        <Timestamp at={talkPreview.createdAt} preset="relative" />
+                                    </>
+                                }
+                            />
                         )}
-                    </Link>
+                    </List>
                 </HomeSection>
             )}
 
             {upcoming !== null && <Upcoming group={group} today={today} canWrite={canPostEvent} entries={upcoming.entries} events={upcoming.events} />}
 
             {recentTopics !== null && (
-                <HomeSection title={t('Recent %topics%')} icon={CONTENT_KINDS.topic.icon} viewAll={{ label: t('View all'), href: `/groups/${group.id}/topics` }}>
-                    {recentTopics.length === 0 ? (
-                        <p className="text-sm text-muted-foreground">{t('No %topics% to show.')}</p>
-                    ) : (
-                        <BoardCards
-                            icon={CONTENT_KINDS.topic.icon}
-                            rows={recentTopics.map((topic) => ({
-                                id: topic.id,
-                                href: `/topics/${topic.id}`,
-                                name: topic.name,
-                                date: <BoardStamp commentCount={topic.commentCount} bumpedAt={topic.bumpedAt} />,
-                                commentCount: topic.commentCount,
-                            }))}
-                        />
-                    )}
-                    {canPostTopic && (
-                        <div className="mt-3">
-                            <ActionLink href={`/groups/${group.id}/topics/new`} variant="outline" size="sm">
-                                <Plus className="size-4" strokeWidth={2.25} aria-hidden />
-                                {t('Create a %topic%')}
-                            </ActionLink>
-                        </div>
-                    )}
+                <HomeSection title={t('Recent %topics%')} icon={CONTENT_KINDS.topic.icon} viewAll={{ label: t('View all'), href: `/groups/${group.id}/topics` }} flush>
+                    <List>
+                        {recentTopics.length === 0 && <li className="px-4 py-4 text-sm text-muted-foreground sm:px-5">{t('No %topics% to show.')}</li>}
+                        {recentTopics.map((topic) => (
+                            <SectionRow
+                                key={topic.id}
+                                href={`/topics/${topic.id}`}
+                                lead={<AuthorFace author={topic.author} />}
+                                title={topic.name}
+                                meta={
+                                    <>
+                                        {/* The face alone names the author here, and says nothing aloud. */}
+                                        <span className="sr-only">{topic.author === null ? t('%Withdrawn_member%') : markedName(topic.author.name, topic.author.isAi, t)} </span>
+                                        <span>
+                                            <BoardStamp commentCount={topic.commentCount} bumpedAt={topic.bumpedAt} />
+                                        </span>
+                                    </>
+                                }
+                                counts={<CountBadge icon={MessageCircle} count={topic.commentCount} srLabel={commentsPhrase(t, topic.commentCount)} />}
+                            />
+                        ))}
+                        {canPostTopic && <AddRow href={`/groups/${group.id}/topics/new`}>{t('Create a %topic%')}</AddRow>}
+                    </List>
                 </HomeSection>
             )}
 
             {recentEvents !== null && (
-                <HomeSection title={t('Recent events')} icon={CONTENT_KINDS.event.icon} viewAll={{ label: t('View all'), href: `/groups/${group.id}/events` }}>
-                    {recentEvents.length === 0 ? (
-                        <p className="text-sm text-muted-foreground">{t('No events to show.')}</p>
-                    ) : (
-                        <BoardCards
-                            icon={CONTENT_KINDS.event.icon}
-                            rows={recentEvents.map((event) => ({
-                                id: event.id,
-                                href: `/events/${event.id}`,
-                                name: event.name,
-                                date: (
+                <HomeSection title={t('Recent events')} icon={CONTENT_KINDS.event.icon} viewAll={{ label: t('View all'), href: `/groups/${group.id}/events` }} flush>
+                    <List>
+                        {recentEvents.length === 0 && <li className="px-4 py-4 text-sm text-muted-foreground sm:px-5">{t('No events to show.')}</li>}
+                        {recentEvents.map((event) => (
+                            <SectionRow
+                                key={event.id}
+                                href={`/events/${event.id}`}
+                                lead={<DayTile value={event.openDate} />}
+                                title={event.name}
+                                meta={
                                     <>
-                                        {t('Open date')}: <CivilDate value={event.openDate} time={event.openTime} weekday />
-                                        <EventBoardStamp commentCount={event.commentCount} bumpedAt={event.bumpedAt} />
+                                        <DayInWords value={event.openDate} time={event.openTime} />
+                                        <span className="hidden sm:inline">
+                                            <BoardStamp commentCount={event.commentCount} bumpedAt={event.bumpedAt} />
+                                        </span>
+                                        <OwnPartMark part={event.part} />
                                     </>
-                                ),
-                                commentCount: event.commentCount,
-                                participantCount: event.participantCount,
-                                part: event.part,
-                            }))}
-                        />
-                    )}
-                    {canPostEvent && (
-                        <div className="mt-3">
-                            <ActionLink href={`/groups/${group.id}/events/new`} variant="outline" size="sm">
-                                <Plus className="size-4" strokeWidth={2.25} aria-hidden />
-                                {t('Create an event')}
-                            </ActionLink>
-                        </div>
-                    )}
+                                }
+                                counts={
+                                    <>
+                                        <CountBadge icon={Users} count={event.participantCount} srLabel={participantsPhrase(t, event.participantCount)} />
+                                        <CountBadge icon={MessageCircle} count={event.commentCount} srLabel={commentsPhrase(t, event.commentCount)} />
+                                    </>
+                                }
+                            />
+                        ))}
+                        {canPostEvent && <AddRow href={`/groups/${group.id}/events/new`}>{t('Create an event')}</AddRow>}
+                    </List>
                 </HomeSection>
             )}
 
@@ -275,9 +289,9 @@ export default function GroupShow() {
                 </HomeSection>
             )}
 
-            <div className={`${HOME_CARD} px-4 py-4 sm:px-5`}>
+            <HomeSection title={t('About this %community%')} icon={Info}>
                 <GroupAbout about={about} />
-            </div>
+            </HomeSection>
 
             {/* Sideways rather than deeper: a group's category is public to anyone who may open this
                 page, so the groups filed under it are a way on from here. */}
@@ -310,3 +324,6 @@ export default function GroupShow() {
     );
 }
 
+function AuthorFace({ author }: { author: TopicAuthor | null }) {
+    return <Avatar id={author?.id ?? 0} name={author?.name ?? ''} src={author?.imageUrl ?? null} color={author?.avatarColor ?? null} isAi={author?.isAi ?? false} size="md" decorative />;
+}
