@@ -4,11 +4,12 @@ import { useEffect, useRef, useState } from 'react';
 import { PageTabs } from '@/components/page-tabs';
 import { Button } from '@/components/ui/button';
 import { Heading } from '@/components/ui/heading';
-import { Panel } from '@/components/ui/surface';
+import { List, Panel } from '@/components/ui/surface';
 import { Tip } from '@/components/ui/tooltip';
 import { useT } from '@/lib/i18n';
 import { useDateFormat } from '@/lib/use-date-format';
 import { useSiteDay } from '@/lib/use-site-day';
+import { cn } from '@/lib/utils';
 import type { PageProps } from '@/types';
 import { addDays, addMonths, daysBetween, itemsOf, onDay, weeksBetween } from './days';
 import { EntryDialog, type Moved, type Shown } from './entry-dialog';
@@ -47,6 +48,11 @@ export default function GroupCalendar() {
     // The day's list stands under the table, often below the fold, where a press would seem to do nothing.
     const heading = useRef<HTMLDivElement>(null);
     const [revealed, setRevealed] = useState(0);
+    // Before the heading, which has the last word where both do not fit.
+    const notice = useRef<HTMLParagraphElement>(null);
+    useEffect(() => {
+        notice.current?.scrollIntoView?.({ block: 'nearest' });
+    }, [added?.id]);
     useEffect(() => {
         if (revealed > 0) {
             heading.current?.scrollIntoView?.({ block: 'nearest' });
@@ -140,37 +146,44 @@ export default function GroupCalendar() {
                     reveal(day);
                 }} />
                 {cut && <p className="border-t border-border px-4 py-3 text-sm text-muted-foreground sm:px-5">{t('There is more here than fits. Later days may be missing some.')}</p>}
-                <section aria-labelledby="calendar-day" className="space-y-2 border-t border-border px-4 pt-3 pb-4 sm:px-5">
-                    <Heading as="h2" variant="minor" id="calendar-day" ref={heading} className="scroll-mb-above-foot-32">
+            </Panel>
+            <section aria-labelledby="calendar-day" className="mt-6">
+                <div className="mb-2 px-1">
+                    <Heading as="h2" variant="section" id="calendar-day" ref={heading} className="scroll-mb-above-foot-32">
                         {when.day(selected)}
                         {selected === today && <span className="ml-2 text-sm font-normal text-muted-foreground">{t('Today')}</span>}
                     </Heading>
-                    {here.length > 0 ? (
-                        <ul className="-mx-2">
+                </div>
+                <Panel flush>
+                    {here.length > 0 && (
+                        <List>
                             {here.map((item) => (
                                 <li key={item.key}>
                                     <ItemRow item={item} day={selected} groupName={group === null && item.groupId !== null ? groupName(item.groupId) : undefined} onOpen={open} />
                                 </li>
                             ))}
-                        </ul>
-                    ) : (
-                        !canAdd && <p className="text-sm text-muted-foreground">{t('Nothing planned')}</p>
+                        </List>
                     )}
-                    {canAdd && <QuickAdd groups={writable} canKeepOwn={canKeepOwn} day={selected} today={today} onWrite={stay} onAdded={goTo} onDetails={(draft, groupId, onAdded) => setShown({ kind: 'new', draft, groupId, groupName: group === null ? placeName(groupId) : null, onAdded })} />}
-                    {added !== null && (
-                        <p role="status" className="flex flex-wrap items-center gap-x-3 text-sm">
-                            <span className="min-w-0 wrap-anywhere">{t('Added ":title" on :when.', { title: added.title, when: [when.whole(added), added.repeats !== null && when.rhythm(added.repeats, added.start)].filter(Boolean).join(' ') })}</span>
-                            <button
-                                type="button"
-                                className="min-h-9 text-link hover:underline"
-                                onClick={() => router.post(`${calendarPath(added.groupId)}/${added.id}/delete`, {}, { preserveScroll: true, preserveState: true })}
-                            >
-                                {t('Undo')}
-                            </button>
-                        </p>
+                    {here.length === 0 && !canAdd && <p className="px-4 py-4 text-sm text-muted-foreground sm:px-5">{t('Nothing planned')}</p>}
+                    {(canAdd || added !== null) && (
+                        <div className={cn('space-y-2 px-4 py-4 sm:px-5', here.length > 0 && 'border-t border-border')}>
+                            {canAdd && <QuickAdd groups={writable} canKeepOwn={canKeepOwn} day={selected} today={today} onWrite={stay} onAdded={goTo} onDetails={(draft, groupId, onAdded) => setShown({ kind: 'new', draft, groupId, groupName: group === null ? placeName(groupId) : null, onAdded })} />}
+                            {added !== null && (
+                                <p role="status" ref={notice} className="scroll-mb-above-foot-4 flex flex-wrap items-center gap-x-3 text-sm">
+                                    <span className="min-w-0 wrap-anywhere">{t('Added ":title" on :when.', { title: added.title, when: [when.whole(added), added.repeats !== null && when.rhythm(added.repeats, added.start)].filter(Boolean).join(' ') })}</span>
+                                    <button
+                                        type="button"
+                                        className="min-h-9 text-link hover:underline"
+                                        onClick={() => router.post(`${calendarPath(added.groupId)}/${added.id}/delete`, {}, { preserveScroll: true, preserveState: true })}
+                                    >
+                                        {t('Undo')}
+                                    </button>
+                                </p>
+                            )}
+                        </div>
                     )}
-                </section>
-            </Panel>
+                </Panel>
+            </section>
             <EntryDialog shown={shown} groupName={groupName} canWrite={(place) => (place === null ? canKeepOwn : groups.some((one) => one.id === place && one.canWrite))} onMoved={goToMoved} onClose={() => setShown(null)} />
         </>
     );
