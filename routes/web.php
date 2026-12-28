@@ -53,6 +53,7 @@ use App\Features\GroupEvent\GroupEventReactionController;
 use App\Features\GroupTalk\GroupTalkController;
 use App\Features\GroupTalk\GroupTalkReactionController;
 use App\Features\GroupTalk\GroupTalkSearchController;
+use App\Features\GroupTodo\GroupTodoController;
 use App\Features\GroupTopic\GroupBoardSearchController;
 use App\Features\GroupTopic\GroupTopicCommentController;
 use App\Features\GroupTopic\GroupTopicController;
@@ -1286,6 +1287,22 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         Route::post('/groups/{group}/calendar/{entry}/delete', 'delete')->whereNumber(['group', 'entry'])->name('group.calendar.delete');
         Route::post('/groups/{group}/calendar/{entry}/change-day', 'changeDay')->whereNumber(['group', 'entry'])->middleware('throttle:posting')->name('group.calendar.change_day');
         Route::post('/groups/{group}/calendar/{entry}/skip', 'skip')->whereNumber(['group', 'entry'])->middleware('throttle:posting')->name('group.calendar.skip');
+    });
+
+    Route::middleware(EnsureFeatureEnabled::class.':groupTodo')->controller(GroupTodoController::class)->name('group.todo.')->group(function () {
+        Route::get('/todo', 'mine')->name('mine');
+        Route::post('/todo', 'storeOwn')->middleware('throttle:posting')->name('own.store');
+        // One address for a group's and a member's own: which it is, the to-do says.
+        Route::post('/todo/{todo}/edit', 'update')->whereNumber('todo')->middleware('throttle:posting')->name('update');
+        Route::post('/todo/{todo}/done', 'done')->whereNumber('todo')->middleware('throttle:reaction')->name('done');
+        Route::post('/todo/{todo}/take', 'take')->whereNumber('todo')->middleware('throttle:reaction')->name('take');
+        Route::post('/todo/{todo}/delete', 'delete')->whereNumber('todo')->name('delete');
+        Route::get('/groups/{group}/todo', 'show')->whereNumber('group')->name('show');
+        Route::post('/groups/{group}/todo', 'store')->whereNumber('group')->middleware('throttle:posting')->name('store');
+        Route::get('/groups/{group}/todo/people', 'people')->whereNumber('group')->middleware('throttle:mention-search')->name('people');
+        Route::post('/groups/{group}/todo/lists', 'storeList')->whereNumber('group')->middleware('throttle:posting')->name('lists.store');
+        Route::post('/groups/{group}/todo/lists/{list}/edit', 'updateList')->whereNumber(['group', 'list'])->middleware('throttle:posting')->name('lists.update');
+        Route::post('/groups/{group}/todo/lists/{list}/delete', 'deleteList')->whereNumber(['group', 'list'])->name('lists.delete');
     });
 
     Route::middleware(EnsureFeatureEnabled::class.':groupEvent')->controller(GroupEventController::class)->group(function () {

@@ -20,8 +20,9 @@ chose for it.
 | Private | Names of people without an account whom an organizer signed up for an event | Shown to those who may edit the event; others see how many ([group-boards.md](group-boards.md)). They go when the organizer takes them off, or with the event |
 | Private | Who may help whom with a forgotten password, and the browser that asked for it | Shown to the two; the browser to the member alone |
 | Private | The entries of a member's own calendar | Shown to the member alone, on the site and to an AI client they connected ([group-calendar.md](group-calendar.md#a-members-own)) |
+| Private | A member's own to-dos | Shown to the member alone ([group-todo.md](group-todo.md#a-members-own)) |
 | Private | Who blocked whom, notification settings, drafts | Shown to the member alone |
-| Shared | Name, pictures, profile, diaries, timeline posts, comments, group posts, entries of a group's calendar, reactions | By the audience of each ([diary.md](diary.md), [timeline.md](timeline.md), [member-profile.md](member-profile.md), [group-boards.md](group-boards.md)). Administrators can read diaries, comments and group posts of any audience, and stored files, to moderate |
+| Shared | Name, pictures, profile, diaries, timeline posts, comments, group posts, entries of a group's calendar, a group's to-dos with who is in charge and who did them, reactions | By the audience of each ([diary.md](diary.md), [timeline.md](timeline.md), [member-profile.md](member-profile.md), [group-boards.md](group-boards.md)). Administrators can read diaries, comments and group posts of any audience, and stored files, to moderate |
 
 Beyond the encrypted secrets, the database stores all of this as it is: whoever can read the database, or a
 backup of it, can read it, direct messages included. The site has no protection against its own server's
@@ -55,8 +56,8 @@ The daily cleanup runs without cron as well ([runtime.md](runtime.md#scheduled-t
 ## When a member withdraws
 
 `WithdrawMember` deletes the account with its profile, pictures, settings, diaries, timeline posts,
-own calendar, sessions, tokens and AI accounts. What others are part of stays without the author's name: direct messages,
-comments on other members' diaries, and topics, events, comments and messages in groups. A group with no other
+own calendar and to-dos, sessions, tokens and AI accounts. What others are part of stays without the author's name: direct messages,
+comments on other members' diaries, and topics, events, comments, to-dos and messages in groups. A group with no other
 member is deleted. The logs and backups made before keep what they hold for the times above.
 
 ## What leaves the site

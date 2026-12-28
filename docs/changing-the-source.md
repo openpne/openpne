@@ -97,6 +97,7 @@ again: ask the class that holds it, under `app/Features/`. The reader is the mem
 | Talk | `GroupTalk/GroupTalkAccess` | the same, asked of each group |
 | A topic, an event | `GroupTopic/GroupTopicAccess`, `GroupEvent/GroupEventAccess` | the same, asked of each group |
 | The group's calendar | `GroupCalendar/GroupCalendarAccess` | the same, asked of each group |
+| A to-do | `GroupTodo/GroupTodoAccess` | the same, asked of each group. A member's own is theirs alone |
 | A direct message | `DirectMessage/DirectMessageAccess` | leave them out |
 | A profile | `Profile/Queries/ShowProfile` | `Member/Queries/VisibleSelfIntroductions` for the introductions |
 | A birthday, an age | `Profile/Queries/VisibleBirthday`, `Profile/Queries/VisibleAge` | the same, asked of each member |

@@ -1,0 +1,158 @@
+import { router } from '@inertiajs/react';
+import { ChevronDown, Pencil } from 'lucide-react';
+import { type FormEvent, useId, useRef, useState } from 'react';
+import { Button } from '@/components/ui/button';
+import { Heading } from '@/components/ui/heading';
+import { Input } from '@/components/ui/input';
+import { List, Panel } from '@/components/ui/surface';
+import { useT } from '@/lib/i18n';
+import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
+import { cn } from '@/lib/utils';
+import { AssigneeSelect } from './assignee-select';
+import { readTodo } from './read-todo';
+import { TodoRow, useDueWords } from './todo-row';
+import type { Todo, TodoList } from './types';
+import { byDue, useToday } from './use-todo';
+
+interface Props {
+    /** `id` is null for the member's own. */
+    list: Omit<TodoList, 'id'> & { id: number | null };
+    groupId: number | null;
+    onOpen: (todo: Todo) => void;
+    onEdit?: () => void;
+}
+
+/** The to-dos that were done before this visit. Ticked on it, one stays where it was, so that a slip is taken back with a second press. */
+export function useDoneBefore(todos: Todo[]): Set<number> {
+    return useState(() => new Set(todos.filter(({ done }) => done).map(({ id }) => id)))[0];
+}
+
+export function ListCard({ list, groupId, onOpen, onEdit }: Props) {
+    const t = useT();
+    const [showsDone, setShowsDone] = useState(false);
+    const doneBefore = useDoneBefore(list.todos);
+    const here = list.todos.filter(({ id, done }) => !done || !doneBefore.has(id));
+    const lines = list.plain ? [...here].sort((a, b) => a.id - b.id) : [...here].sort(byDue);
+    const past = list.todos.filter(({ id, done }) => done && doneBefore.has(id));
+    const pastCount = list.doneCount - here.filter(({ done }) => done).length;
+    const left = list.todos.filter(({ done }) => !done).length;
+
+    return (
+        <section className="pt-2">
+            <div className="mb-2 flex items-center gap-x-2 px-1">
+                <Heading as="h2" variant="section" className="min-w-0 wrap-anywhere">
+                    {list.name}
+                </Heading>
+                <span className="shrink-0 text-sm text-muted-foreground">{list.id === null ? t('Only you see these') : list.todos.length === 0 ? '' : left === 0 ? t('All done') : t(':count left', { count: left })}</span>
+                {onEdit !== undefined && (
+                    <button
+                        type="button"
+                        onClick={onEdit}
+                        aria-label={t('Edit the list :name', { name: list.name })}
+                        className="ml-auto flex size-9 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                    >
+                        <Pencil className="size-4" aria-hidden />
+                    </button>
+                )}
+            </div>
+            <Panel flush>
+                <List>
+                    {lines.map((one) => (
+                        <TodoRow key={one.id} todo={one} plain={list.plain} onOpen={() => onOpen(one)} />
+                    ))}
+                    <li>
+                        <AddLine list={list} groupId={groupId} />
+                    </li>
+                    {past.length > 0 && (
+                        <li>
+                            <button type="button" aria-expanded={showsDone} onClick={() => setShowsDone((on) => !on)} className="flex min-h-11 w-full items-center gap-2 px-4 text-sm text-muted-foreground hover:bg-muted/40 sm:px-5">
+                                <ChevronDown className={cn('size-4 transition-transform', !showsDone && '-rotate-90')} aria-hidden />
+                                {pastCount > past.length ? t('Done: the latest :shown of :count', { shown: past.length, count: pastCount }) : t('Done: :count', { count: past.length })}
+                            </button>
+                        </li>
+                    )}
+                    {showsDone && past.map((one) => <TodoRow key={one.id} todo={one} plain={list.plain} onOpen={() => onOpen(one)} />)}
+                </List>
+            </Panel>
+        </section>
+    );
+}
+
+/** The last row of a list. The day is read from the line, and said before it is sent. */
+function AddLine({ list, groupId }: Pick<Props, 'list' | 'groupId'>) {
+    const t = useT();
+    const id = useId();
+    const today = useToday();
+    const words = useDueWords();
+    const field = useRef<HTMLInputElement>(null);
+    const [line, setLine] = useState('');
+    const [who, setWho] = useState('');
+    const [sending, setSending] = useState(false);
+    const [error, setError] = useState<string | null>(null);
+    useUnsavedGuard(line.trim() !== '');
+    const read = list.plain ? { title: line.trim(), due: null } : readTodo(line, today);
+
+    const submit = (event: FormEvent) => {
+        event.preventDefault();
+        if (read.title === '' || sending) {
+            return;
+        }
+        router.post(groupId === null ? '/todo' : `/groups/${groupId}/todo`, { list: list.id, title: read.title, due: read.due, assignee: who === '' ? null : Number(who) }, {
+            preserveScroll: true,
+            preserveState: true,
+            onStart: () => {
+                setSending(true);
+                setError(null);
+            },
+            onSuccess: () => {
+                // The next line may be under way by the time the answer comes.
+                setLine((now) => (now === line ? '' : now));
+                setWho('');
+                field.current?.focus();
+            },
+            onError: (errors) => setError(Object.values(errors)[0] ?? null),
+            onFinish: () => setSending(false),
+        });
+    };
+
+    return (
+        <form onSubmit={submit} className="space-y-2 px-4 py-3 sm:px-5">
+            <div className="flex gap-2">
+                <Input
+                    ref={field}
+                    value={line}
+                    onChange={(e) => setLine(e.target.value)}
+                    aria-label={t('Add to :name', { name: list.name })}
+                    aria-describedby={`${id}-read`}
+                    aria-invalid={error !== null || undefined}
+                    placeholder={list.plain ? t('e.g. Milk') : t('e.g. by 1/9 Book the hall')}
+                    maxLength={200}
+                    autoComplete="off"
+                    enterKeyHint="done"
+                    className="min-w-0 flex-1"
+                />
+                <Button type="submit" disabled={read.title === ''} loading={sending}>
+                    {t('Add')}
+                </Button>
+            </div>
+            {!list.plain && (
+                <div className={cn('flex flex-wrap items-center gap-x-4 gap-y-2 text-sm', line.trim() === '' && 'sr-only')}>
+                    <span id={`${id}-read`} aria-live="polite">
+                        {line.trim() === '' ? null : read.due === null ? <span className="text-muted-foreground">{t('No day')}</span> : t('By :day', { day: words(read.due) })}
+                    </span>
+                    {groupId !== null && line.trim() !== '' && (
+                        <label className="flex min-w-0 flex-wrap items-center gap-2 text-muted-foreground">
+                            {t('Assigned to')}
+                            <AssigneeSelect groupId={groupId} size="compact" className="w-auto min-w-0" value={who} onChange={setWho} />
+                        </label>
+                    )}
+                </div>
+            )}
+            {error !== null && (
+                <p role="alert" className="text-xs text-destructive">
+                    {error}
+                </p>
+            )}
+        </form>
+    );
+}

@@ -12,6 +12,7 @@ const GROUP = '写真とカメラと旅の思い出をゆっくり語り合う�
 const TOPIC = '次に集まる場所と持ち物についてみんなで決めるためのトピック';
 const EVENT = '秋の紅葉を見ながらゆっくり歩いて写真を撮る日帰りの集まり';
 const PLAN = '山の上のロッジに泊まって星と朝焼けの写真を撮る週末の合宿';
+const TODO = 'ロッジに電話して';
 const DIARY = '朝早く起きて山に登り、下りてから温泉に入ってきた長い一日のこと';
 const POST = '山頂に着きました';
 
@@ -37,6 +38,8 @@ const SCREENS: Record<string, [(of: Records) => string, string[]]> = {
     'an event': [(of) => `/events/${of.event}`, [FRIEND, EVENT]],
     'the calendar of all groups': [() => '/calendar', [PLAN, GROUP]],
     'the calendar of a group': [(of) => `/groups/${of.group}/calendar`, [PLAN]],
+    'what is to be done in all groups': [() => '/todo', [TODO, GROUP]],
+    'the to-dos of a group': [(of) => `/groups/${of.group}/todo`, [TODO, FRIEND]],
     'a member': [(of) => `/member/${of.friend}`, [FRIEND, DIARY]],
     'my friends': [() => '/friend/list', [FRIEND]],
     'friend requests': [() => '/friend/requests', [STRANGER]],

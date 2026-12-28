@@ -140,6 +140,18 @@ final class AiReach
         'group.photos' => 'the pictures of a group in one list',
         'message.chat.withdrawn' => 'the conversation with members who left, which list-conversations names and no tool opens',
         'message.chat.withdrawn.read' => 'marking that conversation read',
+        'group.todo.mine' => 'what the caller has to do in all groups, and their own to-dos',
+        'group.todo.own.store' => 'a to-do of the caller\'s own',
+        'group.todo.show' => 'the to-dos of a group, list by list',
+        'group.todo.people' => 'whom a to-do of a group can be given to',
+        'group.todo.store' => 'a to-do put on a list of a group',
+        'group.todo.update' => 'a to-do changed, or given to another member',
+        'group.todo.done' => 'a to-do marked as done, or as still to be done',
+        'group.todo.take' => 'a to-do nobody had taken on until now',
+        'group.todo.delete' => 'a to-do deleted',
+        'group.todo.lists.store' => 'a list of to-dos added to a group',
+        'group.todo.lists.update' => 'a list of to-dos renamed',
+        'group.todo.lists.delete' => 'a list of to-dos deleted with what is on it',
     ];
 
     /**

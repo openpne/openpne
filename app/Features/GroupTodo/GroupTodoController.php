@@ -1,0 +1,184 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Features\GroupTodo;
+
+use App\Features\Group\GroupPlace;
+use App\Features\Group\Serializers\GroupSerializer;
+use App\Features\GroupTodo\Actions\CreateTodo;
+use App\Features\GroupTodo\Actions\DeleteTodo;
+use App\Features\GroupTodo\Actions\DeleteTodoList;
+use App\Features\GroupTodo\Actions\MarkTodoDone;
+use App\Features\GroupTodo\Actions\SaveTodoList;
+use App\Features\GroupTodo\Actions\TakeTodo;
+use App\Features\GroupTodo\Actions\UpdateTodo;
+use App\Features\GroupTodo\Queries\AssignablePeople;
+use App\Features\GroupTodo\Queries\ReadTodos;
+use App\Features\GroupTodo\Serializers\TodoSerializer;
+use App\Http\Controllers\Controller;
+use App\Http\Requests\GroupTodo\TodoListRequest;
+use App\Http\Requests\GroupTodo\TodoRequest;
+use App\Models\Group;
+use App\Models\Member;
+use App\Models\Todo;
+use App\Support\SameOriginReferer;
+use App\Support\SurfaceResolver;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use Inertia\Inertia;
+use Inertia\Response;
+
+/** The to-dos of a group, and what a member has to do in all of theirs. Modern only, as OpenPNE 3 had none. */
+class GroupTodoController extends Controller
+{
+    public function __construct(private readonly ReadTodos $todos) {}
+
+    public function mine(): Response
+    {
+        $mine = $this->todos->mine($this->viewer());
+
+        return Inertia::render('group/todo/mine', [
+            'assigned' => TodoSerializer::todos($mine['assigned']),
+            'free' => TodoSerializer::todos($mine['free']),
+            'own' => TodoSerializer::todos($mine['own']->concat($mine['ownDone'])),
+            'ownDoneCount' => $mine['ownDoneCount'],
+        ]);
+    }
+
+    public function show(Request $request, Group $group): Response|RedirectResponse
+    {
+        $viewer = $this->viewer();
+        abort_unless(GroupTodoAccess::canUse($group, $viewer), 404);
+        if (SurfaceResolver::resolve($request, 'group') === SurfaceResolver::CLASSIC) {
+            return redirect()->route('group.show', $group);
+        }
+
+        return Inertia::render('group/todo/index', [
+            'group' => GroupSerializer::summary($group),
+            'lists' => TodoSerializer::lists($this->todos->lists((int) $group->getKey())),
+            'openSections' => GroupPlace::openSections($group, $viewer),
+        ]);
+    }
+
+    /** For the form, which asks once somebody writes in it: a group may have thousands of members. */
+    public function people(Request $request, Group $group, AssignablePeople $people): JsonResponse
+    {
+        $viewer = $this->viewer();
+        abort_unless(GroupTodoAccess::canUse($group, $viewer), 404);
+        $name = $request->query('q');
+        $found = $people($group, $viewer, is_string($name) ? Str::trim(mb_substr($name, 0, 100)) : '');
+
+        return response()->json([
+            'people' => $found->take(AssignablePeople::MOST)->map(static fn (Member $one): array => ['id' => $one->getKey(), 'name' => $one->name, 'isAi' => $one->isAiAccount()])->values(),
+            'more' => $found->count() > AssignablePeople::MOST,
+        ])->header('Cache-Control', 'private, no-store');
+    }
+
+    public function store(TodoRequest $request, Group $group, CreateTodo $create): RedirectResponse
+    {
+        $data = $request->todo();
+        $list = $group->todoLists()->find($data->listId)
+            ?? throw ValidationException::withMessages(['title' => __('Someone has deleted this list.')]);
+        $create($this->viewer(), $list->setRelation('group', $group), $data);
+
+        return $this->toWhereItWasSentFrom($request, $group);
+    }
+
+    public function storeOwn(TodoRequest $request, CreateTodo $create): RedirectResponse
+    {
+        $create($this->viewer(), null, $request->todo());
+
+        return $this->toWhereItWasSentFrom($request);
+    }
+
+    public function update(TodoRequest $request, UpdateTodo $update): RedirectResponse
+    {
+        if ($update($this->viewer(), $request->target(), $request->over(...)) === null) {
+            throw ValidationException::withMessages(['title' => __('This to-do has been deleted.')]);
+        }
+
+        return $this->toWhereItWasSentFrom($request);
+    }
+
+    public function done(Request $request, int $todo, MarkTodoDone $mark): RedirectResponse
+    {
+        $done = $request->boolean('done');
+        $found = self::usable($todo, $this->viewer());
+        $back = $this->toWhereItWasSentFrom($request);
+        try {
+            return $found !== null && $mark($this->viewer(), $found, $done) !== null ? $back : $back->with('error', __('This to-do has been deleted.'));
+        } catch (ValidationException $refused) {
+            // A tick has no field to stand under.
+            return $back->with('error', $refused->getMessage());
+        }
+    }
+
+    public function take(Request $request, int $todo, TakeTodo $take): RedirectResponse
+    {
+        $viewer = $this->viewer();
+        $found = self::usable($todo, $viewer);
+        $back = $this->toWhereItWasSentFrom($request);
+        $now = $found?->list === null ? null : $take($viewer, $found);
+
+        return match (true) {
+            $now === null => $back->with('error', __('This to-do has been deleted.')),
+            (int) $now->assignee_id !== (int) $viewer->getKey() => $back->with('error', __('Someone else has just taken this on.')),
+            default => $back,
+        };
+    }
+
+    /** One already gone is what was asked for: a second press, or another member's, is no error. */
+    public function delete(Request $request, int $todo, DeleteTodo $delete): RedirectResponse
+    {
+        $found = self::usable($todo, $this->viewer());
+        if ($found !== null) {
+            $delete($this->viewer(), $found);
+        }
+
+        return $this->toWhereItWasSentFrom($request);
+    }
+
+    public function storeList(TodoListRequest $request, Group $group, SaveTodoList $save): RedirectResponse
+    {
+        $save($this->viewer(), $group, null, $request->validated('name'), $request->boolean('plain'));
+
+        return $this->toWhereItWasSentFrom($request, $group);
+    }
+
+    public function updateList(TodoListRequest $request, Group $group, int $list, SaveTodoList $save): RedirectResponse
+    {
+        $found = $group->todoLists()->find($list)
+            ?? throw ValidationException::withMessages(['name' => __('Someone has deleted this list.')]);
+        $save($this->viewer(), $group, $found, $request->validated('name'), $request->boolean('plain'));
+
+        return $this->toWhereItWasSentFrom($request, $group);
+    }
+
+    public function deleteList(Request $request, Group $group, int $list, DeleteTodoList $delete): RedirectResponse
+    {
+        abort_unless(GroupTodoAccess::canUse($group, $this->viewer()), 404);
+        $found = $group->todoLists()->find($list);
+        if ($found !== null) {
+            $delete($this->viewer(), $found->setRelation('group', $group));
+        }
+
+        return $this->toWhereItWasSentFrom($request, $group);
+    }
+
+    /** One that is not the member's to use answers as one that is not there. */
+    public static function usable(int $id, Member $member): ?Todo
+    {
+        $todo = Todo::query()->with('list.group')->find($id);
+
+        return $todo !== null && GroupTodoAccess::canUseTodo($todo, $member) ? $todo : null;
+    }
+
+    private function toWhereItWasSentFrom(Request $request, ?Group $group = null): RedirectResponse
+    {
+        return redirect(SameOriginReferer::or($request, $group === null ? route('group.todo.mine') : route('group.todo.show', $group)), 303);
+    }
+}

@@ -74,6 +74,12 @@ class Group extends Model
         return $this->hasMany(GroupCalendarEntry::class);
     }
 
+    /** @return HasMany<TodoList, $this> */
+    public function todoLists(): HasMany
+    {
+        return $this->hasMany(TodoList::class);
+    }
+
     /** @return HasMany<GroupEvent, $this> */
     public function events(): HasMany
     {

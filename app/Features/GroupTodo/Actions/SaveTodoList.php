@@ -1,0 +1,36 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Features\GroupTodo\Actions;
+
+use App\Features\GroupTodo\GroupTodoAccess;
+use App\Features\GroupTodo\TodoRules;
+use App\Models\Group;
+use App\Models\Member;
+use App\Models\TodoList;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Validation\ValidationException;
+
+/** Makes a list of a group, or changes one. */
+class SaveTodoList
+{
+    /**
+     * @param  TodoList|null  $list  null for a new one
+     *
+     * @throws ValidationException
+     */
+    public function __invoke(Member $actor, Group $group, ?TodoList $list, string $name, bool $plain): TodoList
+    {
+        if (! GroupTodoAccess::canUse($group, $actor)) {
+            throw new AuthorizationException;
+        }
+        if ($list === null && $group->todoLists()->count() >= TodoRules::MOST_LISTS) {
+            throw ValidationException::withMessages(['name' => __('There are :max lists already. Delete one first.', ['max' => TodoRules::MOST_LISTS])]);
+        }
+        $list ??= $group->todoLists()->make();
+        $list->fill(['name' => $name, 'is_plain' => $plain])->save();
+
+        return $list;
+    }
+}
