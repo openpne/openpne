@@ -45,6 +45,7 @@ use App\Notifications\Member\ProfileEditedByAdministratorNotification;
 use App\Support\Stream\StreamCursor;
 use App\Support\Stream\StreamPage;
 use App\Support\Stream\StreamProps;
+use App\Support\SurfaceResolver;
 use Closure;
 use Illuminate\Support\Collection;
 use Inertia\ScrollProp;
@@ -438,9 +439,13 @@ class NotificationFeedSerializer
         $group = Group::find($groupId);
         $viewer = Member::find($row->notifiable_id);
 
-        return $group !== null && $viewer !== null && GroupTodoAccess::canUse($group, $viewer)
-            ? '/groups/'.$group->getKey().'/todo#todo-'.NotificationPreview::id($row->data, 'todo_id')
-            : null;
+        if ($group === null || $viewer === null || ! GroupTodoAccess::canUse($group, $viewer)) {
+            return null;
+        }
+
+        // The group's list is Modern alone, the member's own page is not.
+        return (SurfaceResolver::resolve(request(), 'group') === SurfaceResolver::CLASSIC ? '/todo' : '/groups/'.$group->getKey().'/todo')
+            .'#todo-'.NotificationPreview::id($row->data, 'todo_id');
     }
 
     /**

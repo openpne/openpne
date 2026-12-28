@@ -7,6 +7,7 @@ namespace App\Notifications\GroupTodo;
 use App\Features\GroupTodo\TodoRules;
 use App\Models\Member;
 use App\Models\Todo;
+use App\Models\TodoList;
 use App\Notifications\Concerns\GatedByFeature;
 use App\Notifications\FeatureNotification;
 use App\Notifications\Settings\NotificationChannel;
@@ -45,8 +46,18 @@ class PutInChargeNotification extends Notification implements FeatureNotificatio
     public function shouldSend(Member $notifiable, string $channel): bool
     {
         return $this->featureShouldSend($notifiable, $channel)
-            && $this->standing($notifiable) !== []
-            && TodoRules::isInGroup((int) $notifiable->getKey(), $this->groupId);
+            && $this->standing($notifiable) !== [];
+    }
+
+    /**
+     * Whether the row is still true, asked again before the push. One that stands for several names only the first of them.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public static function stillTells(Member $notifiable, array $data): bool
+    {
+        return ($data['reason'] ?? null) === self::SEVERAL
+            || self::inChargeOf($notifiable, [(int) ($data['todo_id'] ?? 0)], (int) ($data['group_id'] ?? 0)) !== [];
     }
 
     /** @return list<string> */
@@ -72,7 +83,23 @@ class PutInChargeNotification extends Notification implements FeatureNotificatio
     /** @return list<int> */
     private function standing(Member $notifiable): array
     {
-        return Todo::query()->whereKey($this->todoIds)->where('assignee_id', $notifiable->getKey())->whereNull('done_at')
+        return self::inChargeOf($notifiable, $this->todoIds, $this->groupId);
+    }
+
+    /**
+     * A plain list has nobody in charge, whatever its to-dos had before it was made one.
+     *
+     * @param  list<int>  $todoIds
+     * @return list<int>
+     */
+    private static function inChargeOf(Member $member, array $todoIds, int $groupId): array
+    {
+        if (! TodoRules::isInGroup((int) $member->getKey(), $groupId)) {
+            return [];
+        }
+
+        return Todo::query()->whereKey($todoIds)->where('assignee_id', $member->getKey())->whereNull('done_at')
+            ->whereIn('todo_list_id', TodoList::query()->where('is_plain', false)->select('id'))
             ->orderBy('id')->pluck('id')->map(static fn (mixed $id): int => (int) $id)->values()->all();
     }
 }

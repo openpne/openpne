@@ -290,7 +290,7 @@ final readonly class NotificationPreview
         return match (true) {
             $record instanceof Diary => self::titled(DiaryTitle::own($record), BodyRenderer::excerpt($record->body, $record->format)),
             $record instanceof GroupTopic, $record instanceof GroupEvent => self::titled($record->name, BodyRenderer::excerpt($record->body, $record->format)),
-            $record instanceof Todo => self::titled($record->title, $record->due_date === null ? null : __('Due: :date', ['date' => LocalizedDate::date($record->due_date)])),
+            $record instanceof Todo => self::todo($record),
             $record instanceof DirectMessage => self::plain($record->body, $record->pictures_exists, $record->files_exists, $record->subject),
             default => self::plain($record->body, $record->pictures_exists, $record->images_exists),
         };
@@ -324,6 +324,14 @@ final readonly class NotificationPreview
             EventArrangementChange::Place => [BodyText::truncateToRows($arrangements->area)],
             EventArrangementChange::DateAndPlace => [$oneLine($date), BodyText::truncateToRows($arrangements->area)],
         }]);
+    }
+
+    /** The deadline has the third line of a row, so the title gets two of a phone's. */
+    private static function todo(Todo $todo): string
+    {
+        $title = mb_strimwidth(BodyText::truncateToRows($todo->title), 0, 2 * self::PHONE_LINE_WIDTH, '…');
+
+        return $todo->due_date === null ? $title : $title."\n".__('Due: :date', ['date' => LocalizedDate::date($todo->due_date)]);
     }
 
     private static function titled(?string $title, string $excerpt): ?string

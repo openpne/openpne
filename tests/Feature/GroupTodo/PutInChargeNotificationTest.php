@@ -6,20 +6,26 @@ namespace Tests\Feature\GroupTodo;
 
 use App\Features\GroupTodo\Actions\ImportTodos;
 use App\Features\GroupTodo\Data\ImportedTodo;
+use App\Features\Notifications\NotificationPreview;
 use App\Models\Group;
 use App\Models\GroupMember;
 use App\Models\Member;
 use App\Models\Todo;
 use App\Models\TodoList;
 use App\Notifications\GroupTodo\PutInChargeNotification;
+use App\Notifications\Push\WebPushNudge;
 use App\Notifications\Settings\NotificationChannel;
 use App\Notifications\Settings\NotificationKind;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use NotificationChannels\WebPush\WebPushChannel;
+use PHPUnit\Framework\Attributes\TestWith;
+use Tests\Concerns\FakesWebPushTransport;
 use Tests\TestCase;
 
 /** See docs/internals/group-todo.md, "In charge". */
 class PutInChargeNotificationTest extends TestCase
 {
+    use FakesWebPushTransport;
     use RefreshDatabase;
 
     private Group $group;
@@ -111,8 +117,39 @@ class PutInChargeNotificationTest extends TestCase
         GroupMember::query()->where('member_id', $this->ken->getKey())->delete();
         $this->assertFalse($notice->shouldSend($this->ken, 'database'));
 
+        GroupMember::factory()->create(['group_id' => $this->group->getKey(), 'member_id' => $this->ken->getKey()]);
+        $this->assertTrue($notice->shouldSend($this->ken, 'database'));
+        $this->list->update(['is_plain' => true]);
+        $this->assertFalse($notice->shouldSend($this->ken, 'database'));
+
         $this->ken->setNotificationSetting(NotificationKind::GroupTodoPutInCharge, NotificationChannel::Web, false);
         $this->assertSame([], $notice->via($this->ken));
+    }
+
+    public function test_the_push_is_not_sent_once_the_row_is_no_longer_true(): void
+    {
+        $this->configureVapid();
+        $this->ken->updatePushSubscription('https://push.example.com/a', str_repeat('k', 87), str_repeat('a', 22), 'aes128gcm');
+        $data = ['kind' => PutInChargeNotification::KIND, 'todo_id' => Todo::factory()->create(['todo_list_id' => $this->list->getKey(), 'assignee_id' => $this->ken->getKey()])->getKey(), 'group_id' => $this->group->getKey(), 'by_id' => $this->hana->getKey(), 'reason' => null];
+        $push = fn (array $data): bool => (new WebPushNudge($data, (int) $this->hana->getKey()))->shouldSend($this->ken, WebPushChannel::class);
+        $this->assertTrue($push($data));
+
+        Todo::query()->sole()->update(['done_at' => now()]);
+        $this->assertFalse($push($data));
+        $this->assertTrue($push(['reason' => PutInChargeNotification::SEVERAL] + $data));
+    }
+
+    #[TestWith(['modern_default'])]
+    #[TestWith(['classic_default'])]
+    public function test_one_without_a_deadline_is_shown_and_opened(string $surface): void
+    {
+        $this->save($this->hana, null, ['title' => str_repeat('あ', 40), 'assignee' => $this->ken->getKey()]);
+        config()->set('openpne.surface_mode', $surface);
+
+        $this->actingAs($this->ken)->get('/notifications')->assertOk();
+        $this->assertSame(str_repeat('あ', 27).'…', NotificationPreview::for($this->ken->notifications()->sole()->data, $this->ken)->excerpt());
+        $this->post("/notifications/{$this->ken->notifications()->sole()->getKey()}/open")
+            ->assertRedirect(($surface === 'classic_default' ? '/todo' : "/groups/{$this->group->getKey()}/todo").'#todo-'.Todo::query()->sole()->getKey());
     }
 
     public function test_the_page_of_ones_own_marks_it_read(): void

@@ -33,7 +33,7 @@ holds the group's row first, so nobody is put in charge of something in a group 
 
 Whoever is put in charge by another member is notified on the site and by push, with no mail
 ([`PutInChargeNotification`](../../app/Notifications/GroupTodo/PutInChargeNotification.php)): one row for all that one save or import gave them.
-A member can turn it off. What was done, deleted or given on before it is sent is not told. Opening the group's to-dos, or one's own page where it is listed, marks it read.
+A member can turn it off. What was done, deleted or given on before it is sent is not told. On Classic it opens the member's own page, as the group's is Modern alone. Opening the group's to-dos, or one's own page where it is listed, marks it read.
 Nobody else is notified, of anything.
 
 ## Two at once

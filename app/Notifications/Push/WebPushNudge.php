@@ -74,7 +74,8 @@ final class WebPushNudge extends Notification implements ShouldQueue
             && ! $notifiable->is_login_rejected
             && ! $this->isAcrossABlock($notifiable)
             // A joining taken back by now has left the row, and the tap would find nothing.
-            && (($this->data['kind'] ?? null) !== EventParticipationNotification::KIND || EventParticipationRow::stillTells($notifiable, $this->data));
+            && (($this->data['kind'] ?? null) !== EventParticipationNotification::KIND || EventParticipationRow::stillTells($notifiable, $this->data))
+            && (($this->data['kind'] ?? null) !== PutInChargeNotification::KIND || PutInChargeNotification::stillTells($notifiable, $this->data));
     }
 
     private function isAcrossABlock(Member $notifiable): bool
