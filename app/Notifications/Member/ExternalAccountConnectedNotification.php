@@ -20,14 +20,14 @@ class ExternalAccountConnectedNotification extends Notification implements Shoul
         toArray as private told;
     }
 
-    public function __construct(private readonly string $provider, string $locale)
+    public function __construct(private readonly string $provider, string $locale, private readonly bool $byAddress = false)
     {
         $this->locale($locale);
     }
 
     protected function securityEvent(): string
     {
-        return 'external_connected';
+        return $this->byAddress ? 'external_connected_by_address' : 'external_connected';
     }
 
     /** @return array<string, mixed> */
@@ -38,6 +38,6 @@ class ExternalAccountConnectedNotification extends Notification implements Shoul
 
     public function toMail(object $notifiable): MailMessage
     {
-        return $this->mailFromTemplate(MailTemplate::ExternalAccountConnected, ['provider' => $this->provider, 'reset_url' => route('password.request')]);
+        return $this->mailFromTemplate(MailTemplate::ExternalAccountConnected, ['provider' => $this->provider, 'by_address' => $this->byAddress, 'reset_url' => route('password.request')]);
     }
 }

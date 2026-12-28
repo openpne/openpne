@@ -217,8 +217,8 @@ class FortifyServiceProvider extends ServiceProvider
             return Limit::perMinute(10)->by('passkey-login|'.ThrottleAddress::of($request));
         });
 
-        // Each makes the site ask the provider something.
-        RateLimiter::for('external-sign-in', fn (Request $request) => Limit::perMinute(20)->by('external-sign-in|'.ThrottleAddress::of($request)));
+        // Leaving and coming back count one each, and a whole office may come from one address.
+        RateLimiter::for('external-sign-in', fn (Request $request) => Limit::perMinute(200)->by('external-sign-in|'.ThrottleAddress::of($request)));
 
         // The package logs a verified passkey in directly, without AuthenticateMember's gates
         // (docs/internals/security.md, "Member passkeys").

@@ -50,14 +50,19 @@ final class ExternalAccounts
 
     public static function nameOf(ExternalAccount $account): string
     {
-        return array_find(Provider::all(), static fn (Provider $provider): bool => $provider->issuer === $account->issuer)?->name
-            ?? (string) parse_url($account->issuer, PHP_URL_HOST);
+        return self::providerOf($account)->name ?? (string) parse_url($account->issuer, PHP_URL_HOST);
+    }
+
+    /** Null once the provider is no longer set up. */
+    public static function providerOf(ExternalAccount $account): ?Provider
+    {
+        return array_find(Provider::all(), static fn (Provider $provider): bool => $provider->issuer === $account->issuer);
     }
 
     public static function tellConnected(Member $member, Identity $identity): void
     {
         SecurityLog::event('external_account.connected', ['member_id' => $member->getKey(), 'provider' => $identity->provider->key]);
-        rescue(static fn () => $member->notify(new ExternalAccountConnectedNotification($identity->provider->name, $member->locale ?? app()->getLocale())));
+        rescue(static fn () => $member->notify(new ExternalAccountConnectedNotification($identity->provider->name, $member->locale ?? app()->getLocale(), $identity->provider->ownsAddresses)));
     }
 
     /** @return array{id: int, label: string|null, connectedAt: string, lastUsedAt: string|null}|null */

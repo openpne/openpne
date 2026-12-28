@@ -474,9 +474,10 @@ confidential client with PKCE.
   what comes back is taken under the same login alone.
 - **`owns_addresses`** connects an account at its first sign-in to the member with its confirmed address, compared as at the
   access proxy. An address that goes to somebody else later comes with another account, and does not open the
-  member's, who has one of this provider already. Of Google's addresses only those Google itself answers for count.
-- **The second factor is asked for** as after a password. A wrong one there is told on the site and not by the mail, which
-  speaks of a password.
+  member's while theirs is connected. After a disconnection or a new password the address connects one again, so there the provider is
+  what keeps others out, as the mailbox does for a forgotten password; the texts for the member say so. Of Google's addresses only those Google itself answers for count.
+- **The second factor is asked for** as after a password. The notices about a wrong one name the
+  provider and not the password, and are counted apart from the password's.
 - **What it does not stand for**: an identity check, and by itself the admin panel's entry. With a second factor given
   after it, it opens the panel as a password with one does.
 - **Every new password disconnects the accounts** (`PasswordHelpers::settle()`), as does taking back a registration:

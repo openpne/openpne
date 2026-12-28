@@ -104,7 +104,11 @@ class ExternalSignInController extends Controller
     {
         $provider = $identity->provider;
         $account = ExternalAccount::holding($identity);
-        $member = $account?->member ?? $this->memberByAddress($identity);
+        // Looked for again once the member is read: a new password disconnects it, and a login has to be from before or after.
+        $member = $account?->member !== null && ExternalAccount::whereKey($account->getKey())->exists() ? $account->member : $this->memberByAddress($identity);
+        if ($member instanceof ExternalAccount) {
+            return $this->toLogin(__('You have another :name account connected. Sign in with that one, or sign in here and disconnect it in the settings.', ['name' => $provider->name]));
+        }
         if ($member === null) {
             SecurityLog::refusal('external_sign_in.unknown', ['provider' => $provider->key]);
 
@@ -140,8 +144,10 @@ class ExternalSignInController extends Controller
     /**
      * The account is kept from then on: an address handed to somebody else later comes with another account, and the
      * member who has one of this provider is no longer found by it.
+     *
+     * @return Member|ExternalAccount|null the other account, where the member with the address has one of this provider
      */
-    private function memberByAddress(Identity $identity): ?Member
+    private function memberByAddress(Identity $identity): Member|ExternalAccount|null
     {
         $member = $identity->address === null ? null : VouchedAddress::member($identity->address);
         if ($member === null || $member->is_login_rejected || $member->isAiAccount()) {
@@ -149,7 +155,7 @@ class ExternalSignInController extends Controller
         }
         if (! ExternalAccount::connect((int) $member->getKey(), $identity)) {
             // The same person in another tab, or an account that is not the one the member has.
-            return ExternalAccount::holding($identity)?->member;
+            return ExternalAccount::holding($identity)?->member ?? ExternalAccount::of((int) $member->getKey(), $identity->provider)->first();
         }
         ExternalAccounts::tellConnected($member, $identity);
 

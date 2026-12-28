@@ -170,6 +170,7 @@ final class NotificationKindLabel
             'password_changed' => __('Your password was changed on :device. If it was not you, please ask whoever runs this site.', ['device' => $device]),
             'second_step_failed' => __('Someone entered your password on :device but did not pass the two-factor check. If it was not you, change your password.', ['device' => $device]),
             'second_step_failed_external' => __('Someone signed in with your :name account on :device but did not pass the two-factor check. If it was not you, secure that account and disconnect it in the settings.', ['name' => $name, 'device' => $device]),
+            'external_connected_by_address' => __('Your :name account was connected, and it can sign you in. If it was not you, secure that account first, then change your password.', ['name' => $name]),
             'external_connected' => __('Your :name account was connected, and it can sign you in. If it was not you, change your password, which disconnects it.', ['name' => $name]),
             'app_added' => __('An authenticator app was added to your account. If it was not you, please ask whoever runs this site.'),
             'app_removed' => __('A two-factor authentication method was removed from your account.'),
@@ -187,6 +188,7 @@ final class NotificationKindLabel
             'joined_by_link' => __(':name registered with the invite link you made for one person, and is now your %friend%. If you did not make one, end the %friend% link and change your password.', ['name' => $name]),
             'address_asked' => __('A confirmation link was sent to add an email address to your account. If it was not you, change your password.'),
             'address_added' => __('An email address was added to your account. If it was not you, change your password, and then the address in the settings.'),
+            'codes_paused_external' => __('Authenticator app codes are paused after too many wrong ones, entered after a sign-in with your :name account. If it was not you, secure that account and disconnect it in the settings.', ['name' => $name]),
             'codes_paused' => __('Authenticator app codes are paused after too many wrong ones. If it was not you, change your password.'),
             default => __('New notification'),
         };

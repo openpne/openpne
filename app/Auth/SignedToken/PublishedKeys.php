@@ -43,6 +43,9 @@ final class PublishedKeys
     /** Signatures only the holder of a private key can make. */
     private const array ALGORITHMS = ['RSA' => ['RS256', 'RS384', 'RS512'], 'EC' => ['ES256', 'ES384']];
 
+    /** The id asked for by a token that names none, and that of a key without one. */
+    public const string ONLY = '';
+
     /** @param  string  $url  one whoever runs the server chose, or that the provider they chose names */
     public function __construct(private readonly SafeHttpFetcher $fetcher, private readonly string $url) {}
 
@@ -134,9 +137,16 @@ final class PublishedKeys
                 'P-384' => 'ES384',
                 default => null,
             };
-            if (is_string($key['kid'] ?? null) && in_array($algorithm, self::ALGORITHMS[$type] ?? [], true) && ($key['use'] ?? 'sig') === 'sig') {
-                $keys[$key['kid']] = array_filter(['alg' => $algorithm] + $key, is_string(...));
+            $id = $key['kid'] ?? self::ONLY;
+            if (is_string($id) && in_array($algorithm, self::ALGORITHMS[$type] ?? [], true) && ($key['use'] ?? 'sig') === 'sig') {
+                $keys[$id] = array_filter(['alg' => $algorithm] + $key, is_string(...));
             }
+        }
+        // A signer with one key need not say which it used; one with several has to.
+        $only = count($keys) === 1 ? reset($keys) : null;
+        unset($keys[self::ONLY]);
+        if ($only !== null) {
+            $keys[self::ONLY] = $only;
         }
         if ($keys === []) {
             throw OutboundException::failed('No signing key in the answer, status '.$answer->status.'.');

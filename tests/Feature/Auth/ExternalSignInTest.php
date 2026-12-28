@@ -5,19 +5,25 @@ declare(strict_types=1);
 namespace Tests\Feature\Auth;
 
 use App\Auth\External\Provider;
+use App\Auth\Reauth\ReauthCodeBudget;
 use App\Auth\Reauth\ReauthPurpose;
 use App\Features\Auth\SecondLoginStep;
 use App\Models\ExternalAccount;
 use App\Models\Member;
 use App\Notifications\Member\ExternalAccountConnectedNotification;
+use App\Notifications\Member\MfaLoginCodesPausedNotification;
+use App\Notifications\Member\SecondStepFailedNotification;
 use App\Outbound\SafeHttpFetcher;
 use App\SiteCheck\SettingsCheck;
 use App\SiteCheck\Verdict;
 use Database\Seeders\GadgetSeeder;
 use Firebase\JWT\JWT;
 use GuzzleHttp\Psr7\Response;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Password;
@@ -26,6 +32,7 @@ use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
 use OpenSSLAsymmetricKey;
 use PHPUnit\Framework\Attributes\DataProvider;
+use RuntimeException;
 use Tests\Concerns\FakesOutboundTransport;
 use Tests\TestCase;
 
@@ -280,22 +287,66 @@ class ExternalSignInTest extends TestCase
         $this->assertGuest('member');
         $this->assertSame('Example', session(SecondLoginStep::VIA));
 
+        Notification::fake();
         $this->post('/two-factor-challenge', ['code' => '000000']);
         $this->assertGuest('member');
-        $this->assertSame(['second_step_failed_external', 'Example'], [($data = $this->hanako->notifications()->firstOrFail()->data)['reason'], $data['name']]);
+        Notification::assertSentTo($this->hanako, SecondStepFailedNotification::class, fn (SecondStepFailedNotification $told): bool => str_contains($this->read($told), 'Someone signed in with your Example account')
+            && ! str_contains($this->read($told), 'your password was')
+            && ['second_step_failed_external', 'Example'] === [$told->toArray($this->hanako)['reason'], $told->toArray($this->hanako)['name']]);
 
         $this->post('/two-factor-challenge', ['recovery_code' => 'one-code'])->assertRedirect();
         $this->assertAuthenticatedAs($this->hanako, 'member');
     }
 
-    public function test_the_passkey_is_still_asked_for(): void
+    public function test_a_code_mistyped_after_it_keeps_no_quiet_about_the_password(): void
     {
+        $this->connected();
+        $this->hanako->forceFill(['two_factor_secret' => encrypt('JBSWY3DPEHPK3PXP'), 'two_factor_confirmed_at' => now(), 'two_factor_recovery_codes' => encrypt('[]')])->save();
+        Notification::fake();
+
+        $this->signIn();
+        $this->post('/two-factor-challenge', ['code' => '000000']);
+        $this->post('/login', ['email' => 'hanako@example.com', 'password' => self::PASSWORD])->assertRedirect(route('two-factor.login'));
+        $this->post('/two-factor-challenge', ['code' => '000000']);
+
+        Notification::assertSentToTimes($this->hanako, SecondStepFailedNotification::class, 2);
+        Notification::assertSentTo($this->hanako, SecondStepFailedNotification::class, fn (SecondStepFailedNotification $told): bool => str_contains($this->read($told), 'The right password for your account was entered'));
+    }
+
+    public function test_the_mail_about_paused_codes_names_the_account_and_not_the_password(): void
+    {
+        $this->connected();
+        $this->hanako->forceFill(['two_factor_secret' => encrypt('JBSWY3DPEHPK3PXP'), 'two_factor_confirmed_at' => now(), 'two_factor_recovery_codes' => encrypt('[]')])->save();
+        Notification::fake();
+        $this->withoutMiddleware(ThrottleRequests::class);
+
+        $this->signIn();
+        for ($i = 0; $i <= ReauthCodeBudget::MAX_CONSECUTIVE; $i++) {
+            $this->post('/two-factor-challenge', ['code' => '000000']);
+        }
+
+        Notification::assertSentTo($this->hanako, MfaLoginCodesPausedNotification::class, fn (MfaLoginCodesPausedNotification $told): bool => str_contains($this->read($told), 'can use your Example account')
+            && ! str_contains($this->read($told), 'knows your password'));
+    }
+
+    private function read(SecondStepFailedNotification|MfaLoginCodesPausedNotification|ExternalAccountConnectedNotification $told): string
+    {
+        return (string) $told->toMail($this->hanako)->render();
+    }
+
+    #[DataProvider('surfaces')]
+    public function test_the_passkey_is_still_asked_for(string $surface): void
+    {
+        config(['openpne.surface_mode' => $surface.'_only']);
         $this->connected();
         $this->hanako->passkeys()->create(['name' => 'phone', 'credential_id' => Str::random(20), 'credential' => []]);
 
         $this->signIn()->assertRedirect(route('login.passkey'));
         $this->assertGuest('member');
-        $this->get('/login/passkey')->assertOk();
+        $page = $this->get('/login/passkey')->assertOk();
+        $surface === 'classic'
+            ? $page->assertSee('You signed in with Example.')->assertDontSee('Your password is confirmed.')
+            : $page->assertInertia(fn (Assert $inertia) => $inertia->where('via', 'Example'));
     }
 
     public function test_an_administrator_is_still_asked_who_they_are_at_the_panel(): void
@@ -325,7 +376,7 @@ class ExternalSignInTest extends TestCase
         config(['openpne.sign_in_providers.company.owns_addresses' => true]);
         $this->connected('sub-of-who-left');
 
-        $this->signIn(['sub' => 'sub-of-who-came'])->assertRedirect('/login')->assertSessionHas('error');
+        $this->signIn(['sub' => 'sub-of-who-came'])->assertRedirect('/login')->assertSessionHas('error', 'You have another Example account connected. Sign in with that one, or sign in here and disconnect it in the settings.');
         $this->assertGuest('member');
         $this->assertDatabaseCount('external_accounts', 1);
     }
@@ -406,6 +457,56 @@ class ExternalSignInTest extends TestCase
         session(['external_sign_in' => $kept]);
         $this->comeBack($sent)->assertSessionHas('error');
         $this->assertDatabaseCount('external_accounts', 0);
+    }
+
+    public function test_a_sign_in_a_new_password_overtakes_does_not_outlive_it(): void
+    {
+        $account = $this->connected();
+        $overtaken = false;
+        DB::listen(function (QueryExecuted $query) use (&$overtaken, $account): void {
+            if (! $overtaken && preg_match('/^select \* from .external_accounts. where .identity_hash./', $query->sql) === 1) {
+                $overtaken = true;
+                DB::table('external_accounts')->where('id', $account->id)->delete();
+                DB::table('members')->where('id', $this->hanako->id)->increment('session_generation');
+            }
+        });
+
+        $this->signIn()->assertRedirect('/login');
+        $this->assertTrue($overtaken);
+        $this->assertGuest('member');
+    }
+
+    public function test_a_provider_with_one_key_need_not_name_it(): void
+    {
+        $rsa = openssl_pkey_get_details(self::$key)['rsa'];
+        $key = ['kty' => 'RSA', 'n' => JWT::urlsafeB64Encode($rsa['n']), 'e' => JWT::urlsafeB64Encode($rsa['e'])];
+        $other = openssl_pkey_get_details(openssl_pkey_new(['private_key_bits' => 2048]) ?: throw new RuntimeException)['rsa'];
+        $this->connected();
+        $this->queueMetadata();
+
+        foreach ([[[$key], '/'], [[$key + ['kid' => 'k1']], '/'], [[$key, ['kid' => 'k2', 'n' => JWT::urlsafeB64Encode($other['n'])] + $key], '/login']] as [$keys, $leads]) {
+            foreach (['keys', 'asked'] as $slot) {
+                Cache::forget('signing-keys.'.$slot.'.'.hash('sha256', self::ISSUER.'/certs'));
+            }
+            $this->app['auth']->guard('member')->logout();
+            $sent = $this->leave($this->get('/login/with/company'));
+            $this->queueJson(['id_token' => JWT::encode(['iss' => self::ISSUER, 'aud' => 'site', 'sub' => 'sub-of-hanako', 'nonce' => $sent['nonce'], 'exp' => time() + 300], self::$key, 'RS256')]);
+            $this->queueJson(['keys' => $keys]);
+            $this->app['auth']->forgetGuards();
+            $this->get('/login/with/company/callback?'.http_build_query(['code' => 'the-code', 'state' => $sent['state']]))->assertRedirect($leads);
+        }
+    }
+
+    public function test_a_provider_that_owns_addresses_promises_no_more_than_it_keeps(): void
+    {
+        config(['openpne.sign_in_providers.company.owns_addresses' => true]);
+        Notification::fake();
+        $this->signIn()->assertRedirect('/');
+
+        Notification::assertSentTo($this->hanako, ExternalAccountConnectedNotification::class, fn (ExternalAccountConnectedNotification $told): bool => str_contains($this->read($told), 'Secure it there first') && ! str_contains($this->read($told), 'That disconnects it'));
+        $account = ExternalAccount::firstOrFail();
+        config(['openpne.surface_mode' => 'classic_only']);
+        $this->get(route('member.reauth.show', ['purpose' => 'external-account-disconnect', 'subject' => $account->id]))->assertOk()->assertSee('connects itself again')->assertDontSee('It will no longer sign you in');
     }
 
     public function test_a_new_password_ends_every_account_elsewhere(): void

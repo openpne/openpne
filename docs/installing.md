@@ -580,7 +580,7 @@ could be read, and which redirect URI to register, which goes by `APP_URL`.
   `OPENPNE_SIGN_IN_COMPANY_OWNS_ADDRESSES=true`, whoever signs in there is the member with the same email
   address, and is connected at the first sign-in. Set it only for a service whose addresses are handed out by
   you or by someone you trust as much: whoever can put a member's address on an account there can sign in as
-  them. For Google it then covers Gmail addresses and those of organizations on Google Workspace.
+  them, and neither disconnecting the account nor a new password keeps them out. For Google it then covers Gmail addresses and those of organizations on Google Workspace.
 - **It signs in members only.** Nobody is registered by it.
 - **The password stays**, for identity checks and the admin panel's entry, and so does two-factor
   authentication. A new password disconnects the accounts, and the member connects them again.

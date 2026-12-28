@@ -241,7 +241,7 @@ enum ReauthPurpose: string
             self::PasswordHelperRemove => __(':name will no longer help with your password.', ['name' => (string) self::personNamed($subject)]),
             self::PasswordHelpGive => __('You are letting :name set a new password.', ['name' => (string) self::personNamed((string) (self::helpGiven($subject)[0] ?? ''))]),
             self::ExternalAccountConnect => __('You are connecting your :name account. After this check you sign in there.', ['name' => (string) Provider::find((string) $subject)?->name]),
-            self::ExternalAccountDisconnect => __('You are disconnecting your :name account. It will no longer sign you in, and your other devices are logged out.', ['name' => ($account = self::externalAccount($subject)) === null ? '' : ExternalAccounts::nameOf($account)]),
+            self::ExternalAccountDisconnect => self::disconnecting(self::externalAccount($subject)),
             self::PasskeyRemove => self::passkeyLead($subject),
             self::AiAccountDelete => __('You are deleting :name. This cannot be undone.', ['name' => (string) self::aiAccount($subject)?->name]),
             default => __('Please confirm it is you.'),
@@ -273,6 +273,15 @@ enum ReauthPurpose: string
         $id = self::canonicalId($subject);
 
         return $id === null ? null : Member::find($id);
+    }
+
+    private static function disconnecting(?ExternalAccount $account): string
+    {
+        $name = ['name' => $account === null ? '' : ExternalAccounts::nameOf($account)];
+
+        return $account !== null && ExternalAccounts::providerOf($account)?->ownsAddresses === true
+            ? __('You are disconnecting your :name account, and your other devices are logged out. An account there with your email address connects itself again when it signs in.', $name)
+            : __('You are disconnecting your :name account. It will no longer sign you in, and your other devices are logged out.', $name);
     }
 
     private static function externalAccount(?string $subject): ?ExternalAccount

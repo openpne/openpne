@@ -37,8 +37,7 @@ final class SignedToken
         try {
             $key = match (true) {
                 $secret !== null && ($header['alg'] ?? null) === 'HS256' => new Key($secret, 'HS256'),
-                is_string($header['kid'] ?? null) => $keys->find($header['kid']),
-                default => null,
+                default => is_string($id = $header['kid'] ?? PublishedKeys::ONLY) ? $keys->find($id) : null,
             };
             if ($key === null) {
                 return 'unknown_key';
