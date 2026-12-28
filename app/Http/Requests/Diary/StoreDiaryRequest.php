@@ -3,22 +3,15 @@
 namespace App\Http\Requests\Diary;
 
 use App\Features\Diary\Data\DiaryFormData;
-use App\Features\Diary\DiaryVisibility;
+use App\Features\Diary\DiaryInput;
 use App\Features\Polls\PollDraft;
 use App\Http\Requests\Concerns\PollRules;
 use App\Http\Requests\Concerns\PostImageRules;
-use App\Rules\MaxBytes;
-use App\Support\BodyFormat;
 use App\Support\Visibility;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
 
 class StoreDiaryRequest extends FormRequest
 {
-    // Bytes, not characters, equal to the TEXT column MySQL enforces at insert, so no migrated value
-    // is locked out of re-editing.
-    private const BODY_MAX_BYTES = 65535;
-
     protected function prepareForValidation(): void
     {
         PollRules::prepare($this);
@@ -37,14 +30,10 @@ class StoreDiaryRequest extends FormRequest
      */
     protected function textRules(): array
     {
-        return [
-            // Optional, yet the field must arrive: a request without it would clear the title of an edited entry.
-            'title' => ['present', 'nullable', 'string', new MaxBytes(self::BODY_MAX_BYTES)],
-            'body' => ['required', 'string', new MaxBytes(self::BODY_MAX_BYTES)],
-            'visibility' => ['required', DiaryVisibility::rule($this->currentVisibility())],
-            // op3 is never author-able: it exists only on bodies migrated from OpenPNE 3.
-            'format' => ['sometimes', Rule::in([BodyFormat::Plain->value, BodyFormat::Markdown->value])],
-        ];
+        $rules = DiaryInput::rules($this->currentVisibility());
+
+        // Optional, yet the field must arrive: a request without it would clear the title of an edited entry.
+        return [...$rules, 'title' => ['present', ...$rules['title']]];
     }
 
     /** The audience being re-posted, which the rule keeps accepting; a new entry has none. */
@@ -57,12 +46,7 @@ class StoreDiaryRequest extends FormRequest
     {
         $validated = $this->validated();
 
-        return new DiaryFormData(
-            title: $validated['title'] ?? '',
-            body: $validated['body'],
-            visibility: Visibility::from($validated['visibility']),
-            format: isset($validated['format']) ? BodyFormat::from($validated['format']) : null,
-        );
+        return DiaryInput::data($validated, Visibility::from($validated['visibility']));
     }
 
     /** @return array<string, string> */

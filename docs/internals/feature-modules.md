@@ -63,6 +63,16 @@ The intended call flow:
 Controller / FormRequest -> Data -> Action / Query -> model changes or payload
 ```
 
+## What a feature takes
+
+A screen's form and an AI tool are two doors to the same feature. Where it would be a fault that only one of them changed,
+it is written once, in the feature: the fields, their limits, what they must satisfy together, and how a change of a part is put over the
+whole ([`CalendarEntryInput`](../../app/Features/GroupCalendar/CalendarEntryInput.php),
+[`DiaryInput`](../../app/Features/Diary/DiaryInput.php)). The FormRequest and the tool read it there, and neither reads the other.
+
+What differs by who is asking stays at the door: the names of the arguments and their descriptions, what may be left out, how a refusal is told,
+what is answered, and what an AI may not do. Who may do a thing is in the feature's `Access` class, which the Action asks too.
+
 ## Surface selection
 
 A feature that serves both Classic and Modern registers one **canonical** route

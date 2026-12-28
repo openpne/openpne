@@ -24,6 +24,9 @@ export interface EntryDraft {
 /** Where an entry is kept: a group's calendar, or null for the member's own, which nobody else sees. */
 export type Place = number | null;
 
+/** Characters, as App\Features\GroupCalendar\CalendarEntryInput has them. */
+export const ENTRY_LIMITS = { title: 200, place: 200, note: 2000 } as const;
+
 export const calendarPath = (place: Place): string => (place === null ? '/calendar' : `/groups/${place}/calendar`);
 
 export interface Entry extends EntryDraft {
