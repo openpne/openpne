@@ -53,22 +53,22 @@ class StoreEventRequest extends FormRequest
     }
 
     /**
-     * OpenPNE 3 right-trims string fields (opValidatorString rtrim). open_date_comment is optional;
-     * OpenPNE 3 stores '' rather than null when it is omitted.
+     * OpenPNE 3 right-trims string fields (opValidatorString rtrim), and stores '' rather than null for
+     * an open_date_comment left out. An area left out is stored the same.
      */
     protected function prepareForValidation(): void
     {
-        foreach (['name', 'body', 'area'] as $field) {
+        foreach (['name', 'body'] as $field) {
             if (is_string($this->input($field))) {
                 $this->merge([$field => rtrim($this->input($field))]);
             }
         }
         // A non-string is left untouched so the string rule refuses it rather than casting it to "Array".
-        $comment = $this->input('open_date_comment');
-        if ($comment === null) {
-            $this->merge(['open_date_comment' => '']);
-        } elseif (is_string($comment)) {
-            $this->merge(['open_date_comment' => rtrim($comment)]);
+        foreach (['open_date_comment', 'area'] as $field) {
+            $text = $this->input($field);
+            if ($text === null || is_string($text)) {
+                $this->merge([$field => rtrim((string) $text)]);
+            }
         }
 
         PollRules::prepare($this);
@@ -80,7 +80,7 @@ class StoreEventRequest extends FormRequest
         return [
             'name' => ['required', 'string', new MaxBytes(self::BODY_MAX_BYTES)],
             'body' => ['required', 'string', new MaxBytes(self::BODY_MAX_BYTES)],
-            'area' => ['required', 'string', new MaxBytes(self::BODY_MAX_BYTES)],
+            'area' => ['string', new MaxBytes(self::BODY_MAX_BYTES)],
             'open_date' => $this->openDateRules(),
             'open_time' => ['nullable', 'date_format:H:i'],
             'open_date_comment' => ['string', new MaxBytes(self::BODY_MAX_BYTES)],
@@ -117,6 +117,10 @@ class StoreEventRequest extends FormRequest
     public function withValidator(Validator $validator): void
     {
         $validator->after(function (Validator $validator): void {
+            // Classic keeps OpenPNE 3's form, which asks for a place; Modern's posts by Inertia.
+            if (! $this->hasHeader('X-Inertia') && $this->input('area') === '') {
+                $validator->errors()->add('area', __('validation.required', ['attribute' => __('Area')]));
+            }
             $openDate = $this->input('open_date');
             $deadline = $this->input('application_deadline');
             if ($openDate && $deadline && ! $validator->errors()->hasAny(['open_date', 'application_deadline']) && strtotime($deadline) > strtotime($openDate)) {
@@ -142,7 +146,7 @@ class StoreEventRequest extends FormRequest
             body: $v['body'],
             open_date: $v['open_date'],
             open_date_comment: $v['open_date_comment'] ?? '',
-            area: $v['area'],
+            area: $v['area'] ?? '',
             application_deadline: $v['application_deadline'] ?? null,
             capacity: isset($v['capacity']) ? (int) $v['capacity'] : null,
             format: isset($v['format']) ? BodyFormat::from($v['format']) : null,

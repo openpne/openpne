@@ -1,11 +1,15 @@
 The date or place of "{{ event_name }}", an event you joined in {{ community_name }}, has changed.
 
 Date: {{ open_date }}
-Place: {{ area }}
+{% if area != '' or previous_area != '' %}
+Place: {{ area != '' ? area : 'not decided' }}
+{% endif %}
 
 Before the change
 Date: {{ previous_open_date }}
-Place: {{ previous_area }}
+{% if area != '' or previous_area != '' %}
+Place: {{ previous_area != '' ? previous_area : 'not decided' }}
+{% endif %}
 
 {{ url }}
 

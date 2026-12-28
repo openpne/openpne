@@ -131,7 +131,7 @@ final readonly class NotificationPreview
                 // Any member may read a group's own page, so its name needs no check a board's content does.
                 groupName: $group?->name,
                 content: $record !== null && self::canView($record, $recipient) ? $record : null,
-                change: self::changeOf($data),
+                change: self::changeOf($data, $record),
                 slot: $record instanceof GroupEvent && ($data['kind'] ?? null) === EventPlaceGivenNotification::KIND ? $slots[$record->getKey()] ?? null : null,
             );
         }
@@ -297,11 +297,11 @@ final readonly class NotificationPreview
     }
 
     /** @param array<string, mixed> $data */
-    private static function changeOf(array $data): ?EventArrangementChange
+    private static function changeOf(array $data, ?Model $record): ?EventArrangementChange
     {
         if (($data['kind'] ?? null) === EventPlaceGivenNotification::KIND) {
-            // When and where to be, for one who is in now.
-            return EventArrangementChange::DateAndPlace;
+            // When and where to be, for one who is in now. No place is no news to them, unlike to one told that it changed.
+            return $record instanceof GroupEvent && $record->area === '' ? EventArrangementChange::Date : EventArrangementChange::DateAndPlace;
         }
         if (($data['kind'] ?? null) !== EventArrangementsChangedNotification::KIND) {
             return null;
@@ -317,12 +317,13 @@ final readonly class NotificationPreview
     {
         $arrangements = EventArrangements::of($event);
         $date = $arrangements->dateLine(App::getLocale()).($slot === null ? '' : ' '.$slot);
+        $place = $arrangements->area === '' ? __('No place is set.') : BodyText::truncateToRows($arrangements->area);
         $oneLine = static fn (string $text): string => mb_strimwidth($text, 0, self::PHONE_LINE_WIDTH, '…');
 
         return implode("\n", [$oneLine(BodyText::truncateToRows($event->name)), ...match ($change) {
             EventArrangementChange::Date => [BodyText::truncateToRows($date)],
-            EventArrangementChange::Place => [BodyText::truncateToRows($arrangements->area)],
-            EventArrangementChange::DateAndPlace => [$oneLine($date), BodyText::truncateToRows($arrangements->area)],
+            EventArrangementChange::Place => [$place],
+            EventArrangementChange::DateAndPlace => [$oneLine($date), $place],
         }]);
     }
 
