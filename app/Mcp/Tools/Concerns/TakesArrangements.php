@@ -45,8 +45,8 @@ trait TakesArrangements
             }
         }
 
-        // Null, as some clients fill what they leave out, is not the empty list that takes the slots away.
-        if (($slots = $request->get('slots')) !== null) {
+        // Null or a blank, as some clients fill what they leave out, is not the empty list that takes the slots away.
+        if (($slots = $request->get('slots')) !== null && ! (is_string($slots) && Str::trim($slots) === '')) {
             $fields['slots'] = ! is_array($slots) ? $slots : array_map(static fn (mixed $slot): mixed => is_array($slot) ? [
                 'id' => $slot['slot_id'] ?? null,
                 ...array_diff_key($slot, ['slot_id' => 0]),

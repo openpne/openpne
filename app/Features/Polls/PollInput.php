@@ -24,7 +24,8 @@ final class PollInput
             $poll['options'] = array_values(array_filter(array_map($trim, $poll['options']), static fn (mixed $label): bool => $label !== '' && $label !== null));
         }
 
-        return $poll;
+        // An AI may send "" for what it does not use, and the rules are not asked about a blank.
+        return array_filter($poll, static fn (mixed $value, string|int $name): bool => ! in_array($name, ['multiple', 'names', 'closes_at'], true) || $trim($value) !== '', ARRAY_FILTER_USE_BOTH);
     }
 
     /** @return array<string, mixed> */

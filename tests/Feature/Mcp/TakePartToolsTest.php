@@ -122,6 +122,17 @@ class TakePartToolsTest extends McpTestCase
         $this->assertSame(BodyFormat::Plain, $model::query()->sole()->format);
     }
 
+    public function test_blank_slots_are_none_sent(): void
+    {
+        OpenPneServer::tool(PostEventTool::class, $this->event(['slots' => '']))->assertOk();
+        $event = GroupEvent::query()->sole();
+        $this->assertSame(0, $event->slots()->count());
+
+        $this->change($event, ['slots' => [['name' => 'Cook']]])->assertOk();
+        $this->change($event, ['slots' => ' ', 'place' => 'Lake'])->assertOk();
+        $this->assertSame([1, 'Lake'], [$event->slots()->count(), $event->fresh()->area]);
+    }
+
     public function test_new_posts_share_one_budget_of_the_member(): void
     {
         config(['openpne.throttle.posting' => 2]);
