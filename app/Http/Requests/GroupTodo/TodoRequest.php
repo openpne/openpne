@@ -50,12 +50,30 @@ class TodoRequest extends FormRequest
     {
         return [
             // A change sends the fields changed: the rest may be another member's since the form was opened.
-            'title' => [...$this->found === null ? [] : ['sometimes'], 'required', 'string', 'max:200'],
-            'note' => ['nullable', 'string', 'max:2000'],
-            'due' => ['bail', 'nullable', 'date_format:Y-m-d', new FourDigitYear, 'after_or_equal:'.CalendarWindow::FIRST_DAY, 'before_or_equal:'.CalendarWindow::LAST_DAY],
+            'title' => [...$this->found === null ? [] : ['sometimes'], ...self::titleRules()],
+            'note' => self::noteRules(),
+            'due' => self::dueRules(),
             'assignee' => ['nullable', 'integer', 'min:1'],
             'list' => [$this->route('group') instanceof Group ? 'required' : 'nullable', 'integer', 'min:1'],
         ];
+    }
+
+    /** @return list<string> */
+    public static function titleRules(): array
+    {
+        return ['required', 'string', 'max:200'];
+    }
+
+    /** @return list<string> */
+    public static function noteRules(): array
+    {
+        return ['nullable', 'string', 'max:2000'];
+    }
+
+    /** @return list<mixed> */
+    public static function dueRules(): array
+    {
+        return ['bail', 'nullable', 'date_format:Y-m-d', new FourDigitYear, 'after_or_equal:'.CalendarWindow::FIRST_DAY, 'before_or_equal:'.CalendarWindow::LAST_DAY];
     }
 
     /** @return array<string, string> */

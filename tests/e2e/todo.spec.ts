@@ -54,6 +54,29 @@ test('a tick of what has been deleted meanwhile says so and does not stand', asy
     await expect(tick).toBeHidden();
 });
 
+test('the table another app exported is looked through and put on a new list', async ({ newMember }) => {
+    const { page, ...nell } = await newMember('Nell');
+    const group = newGroup('Garden', nell);
+    await page.goto(`/groups/${group}/todo`);
+    await page.getByRole('button', { name: 'Bring from another app' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByLabel('CSV or text file').setInputFiles({
+        name: 'spring.csv',
+        mimeType: 'text/csv',
+        buffer: Buffer.from('Name,Section,Due Date,Completed At,Notes\nBuy seeds,Beds,2027-03-01,,"Beans, peas"\nDig,Beds,,2026-12-01,\nFix the gate,Path,every Monday,,\n'),
+    });
+    const preview = dialog.getByRole('list', { name: 'What will be added' });
+    await expect(preview.getByRole('listitem')).toHaveCount(2);
+    await expect(preview.getByText('every Monday')).toBeVisible();
+    await dialog.getByLabel('Bring what is done too (1)').check();
+    await expect(dialog.getByLabel('Name of the list')).toHaveValue('spring');
+    await dialog.getByRole('button', { name: 'Add 3 to-dos' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByRole('heading', { name: 'spring' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Fix the gate', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Done: 1' })).toBeVisible();
+});
+
 test('what another member changed while the form was open is not written back', async ({ newMember }) => {
     const { page, ...lea } = await newMember('Lea');
     const { page: theirs, ...max } = await newMember('Max');

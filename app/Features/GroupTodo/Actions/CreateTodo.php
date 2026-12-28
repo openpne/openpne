@@ -28,15 +28,10 @@ class CreateTodo
         }
 
         return DB::transaction(function () use ($author, $list, $data): Todo {
-            if ($list !== null) {
-                TodoRules::holdGroup((int) $list->group_id);
-            }
+            TodoRules::holdList($list);
             $shared = $list !== null && ! $list->is_plain;
             if ($shared && $data->assigneeId !== null) {
                 TodoRules::assertInGroup($data->assigneeId, (int) $list->group_id);
-            }
-            if ($list !== null && ! TodoList::query()->whereKey($list->getKey())->sharedLock()->exists()) {
-                throw ValidationException::withMessages(['title' => __('Someone has deleted this list.')]);
             }
             TodoRules::assertRoom($author, $list);
 

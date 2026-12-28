@@ -145,6 +145,8 @@ final class AiReach
         'group.todo.show' => 'the to-dos of a group, list by list',
         'group.todo.people' => 'whom a to-do of a group can be given to',
         'group.todo.store' => 'a to-do put on a list of a group',
+        'group.todo.import' => 'to-dos from another app put on a list at once',
+        'group.todo.own.import' => 'to-dos from another app put among the caller\'s own at once',
         'group.todo.update' => 'a to-do changed, or given to another member',
         'group.todo.done' => 'a to-do marked as done, or as still to be done',
         'group.todo.take' => 'a to-do nobody had taken on until now',

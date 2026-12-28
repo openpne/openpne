@@ -28,6 +28,22 @@ final class TodoRules
         Group::query()->whereKey($groupId)->sharedLock()->first(['id']);
     }
 
+    /**
+     * Held while something is put on a list: the group, as above, and the list, which another member may be deleting.
+     *
+     * @throws ValidationException
+     */
+    public static function holdList(?TodoList $list): void
+    {
+        if ($list === null) {
+            return;
+        }
+        self::holdGroup((int) $list->group_id);
+        if (! TodoList::query()->whereKey($list->getKey())->sharedLock()->exists()) {
+            throw ValidationException::withMessages(['title' => __('Someone has deleted this list.')]);
+        }
+    }
+
     /** @throws ValidationException */
     public static function assertInGroup(?int $memberId, int $groupId): void
     {
@@ -42,13 +58,13 @@ final class TodoRules
     }
 
     /** @throws ValidationException */
-    public static function assertRoom(Member $member, ?TodoList $list): void
+    public static function assertRoom(Member $member, ?TodoList $list, int $more = 1): void
     {
         $open = Todo::query()->whereNull('done_at');
         $open = $list === null
             ? $open->where('owner_id', $member->getKey())
             : $open->whereIn('todo_list_id', TodoList::query()->where('group_id', $list->group_id)->select('id'));
-        if ($open->count() >= self::MOST_OPEN) {
+        if ($more > 0 && $open->count() + $more > self::MOST_OPEN) {
             throw ValidationException::withMessages(['title' => __('There are :max to-dos still to be done here. Mark some as done or delete them first.', ['max' => self::MOST_OPEN])]);
         }
     }

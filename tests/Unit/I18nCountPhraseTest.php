@@ -35,6 +35,7 @@ class I18nCountPhraseTest extends TestCase
         'Deleted files (files: :count)' => null,
         'Added every member to %community% ":name" (added: :count)' => null,
         'Done: :count' => null,
+        'Bring what is done too (:count)' => null,
         'Done: the latest :shown of :count' => null,
         // Said only of what runs for two days or more.
         'Day :n of :count' => null,
