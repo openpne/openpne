@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Mcp\HowTo;
 
+use App\Auth\External\Provider;
 use App\Features\Auth\LoginFormData;
 use App\Features\Auth\MemberCapacity;
 use App\Features\Auth\RegistrationMode;
@@ -27,6 +28,7 @@ enum HowToTopic: string
     case PasswordPrepare = 'password-prepare';
     case PasswordChange = 'password-change';
     case TwoFactor = 'two-factor';
+    case ExternalAccounts = 'external-accounts';
     case EmailChange = 'email-change';
     case Notifications = 'notifications';
     case Withdraw = 'withdraw';
@@ -51,6 +53,7 @@ enum HowToTopic: string
             self::PasswordPrepare => 'Getting ready for a forgotten password where no mail can bring a new one.',
             self::PasswordChange => 'Changing the password while signed in.',
             self::TwoFactor => 'Two-factor authentication with an authenticator app: setting it up, removing it, or having lost the app.',
+            self::ExternalAccounts => 'Signing in with an account of another service, such as Google, and connecting or disconnecting one.',
             self::EmailChange => 'Changing or adding their email address.',
             self::Notifications => 'Too many mails or notifications; turning some of them off or on.',
             self::Withdraw => 'Leaving the site, and what becomes of what they wrote.',
@@ -81,8 +84,19 @@ enum HowToTopic: string
             ], [
                 'Nobody else can read a password. Never ask for one, and never take one in a message.',
                 ...(LoginFormData::takesLoginId() ? ['Whoever got ready for a forgotten password (password-prepare) has to do it again: the change ends the code on paper and the choice of who helps. It also ends the invite links they made that ask for no address.'] : []),
+                ...(Provider::all() !== [] ? ['It also disconnects their accounts of other services that sign them in here (external-accounts). They connect them again afterwards.'] : []),
             ]),
             self::TwoFactor => self::twoFactor(),
+            self::ExternalAccounts => Provider::all() === [] ? Guide::cannot('No other service signs anyone in to this site. Whoever runs the server sets one up.')
+                : Guide::steps([
+                    ...self::settings('member.config.external-accounts.edit', MemberConfigCategory::ExternalAccounts),
+                    Step::press('Connect', 'beside the service; '.self::CONFIRM.', and then leads on to the service, where they sign in')->onlyOn(Surface::Modern),
+                    Step::press('Connect :name', 'or the same with the name of another service; '.self::CONFIRM.', and then leads on to the service, where they sign in', ['name' => Provider::all()[array_key_first(Provider::all())]->name ?? ''])->onlyOn(Surface::Classic),
+                ], [
+                    'The services here: '.implode(', ', array_column(Provider::all(), 'name')).'. Once connected, the login page signs them in with the account there. Two-factor authentication is still asked for where they have set it up.',
+                    'The same page disconnects it, which also logs their other devices out.',
+                    'For some days after they set a new password with another member\'s help, the site refuses both.',
+                ]),
             self::EmailChange => SiteMail::enabled() ? Guide::steps([
                 ...self::settings('member.config.email.edit', MemberConfigCategory::Email),
                 Step::press('Change your email address', self::CONFIRM.'; where they have no address yet, the button is “'.__('Add an email address').'”'),

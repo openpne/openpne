@@ -32,6 +32,8 @@ the files of both streams, so lines can be ordered across a change of the timezo
 What a visitor was refused is logged where it says something about an attack:
 
 - `proxy_sign_in.refused`: a header of the access proxy that does not hold; `reason` says which check failed.
+- `external_sign_in.failed`: an identity provider could not be asked, or what came back from it does not hold; `reason`
+  says which. `external_sign_in.unknown`: an account there that no member has connected.
 - `admin.refused`: a signed-in member without the role at an address of the admin panel.
 - `csrf.refused`: a form post the CSRF check refused. Over HTTPS a current browser on the site's own
   pages passes that check by its `Sec-Fetch-Site`, so what is left is another site's form, a program, or an
@@ -41,7 +43,7 @@ What a visitor was refused is logged where it says something about an attack:
   when none was sent, as from a login form drawn before the CAPTCHA was asked for.
 - `throttle.hit`, `login.failed` and the `passkey.*` and `mfa.*` failures.
 
-The first four write at most 30 lines a minute for one client address, so that nobody buries the
+The first six write at most 30 lines a minute for one client address, so that nobody buries the
 other lines; the thirtieth carries `more_left_out`.
 
 A 404 or 403 on a member page is not logged. A deleted post, one whose audience was narrowed and a

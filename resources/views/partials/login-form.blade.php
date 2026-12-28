@@ -51,6 +51,9 @@
                                 ]) }}"
                                 hidden>{{ __('Sign in with a passkey') }}</button>
                         <p class="error" role="alert" data-passkey-error hidden></p>
+                        @foreach ($providers ?? [] as $provider)
+                            <p class="externalLogin"><a href="{{ route('login.with', ['provider' => $provider['key']]) }}">{{ __('Sign in with :name', ['name' => $provider['name']]) }}</a></p>
+                        @endforeach
                     </td>
                 </tr>
             </table>

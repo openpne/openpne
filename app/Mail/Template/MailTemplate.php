@@ -43,6 +43,7 @@ enum MailTemplate: string
     case MfaDisabled = 'mfa-disabled';
     case PasskeyRegistered = 'passkey-registered';
     case PasskeyRemoved = 'passkey-removed';
+    case ExternalAccountConnected = 'external-account-connected';
     case SecondFactorUndone = 'second-factor-undone';
     case MfaCodesPaused = 'mfa-codes-paused';
     case MfaLoginCodesPaused = 'mfa-login-codes-paused';
@@ -396,6 +397,16 @@ enum MailTemplate: string
                 caption: 'Passkey removed',
                 variables: [],
             ),
+            self::ExternalAccountConnected => new MailTemplateDefinition(
+                op3SourceName: null,
+                isConfigurable: false,
+                caption: 'External account connected',
+                variables: [
+                    'provider' => ['help' => 'The name of the service the account is of.', 'sample' => 'Google'],
+                    'by_address' => ['help' => 'Whether the address alone connects an account of the service.', 'sample' => false],
+                    'reset_url' => ['help' => 'The URL for resetting a forgotten password.', 'sample' => 'https://example.test/reset'],
+                ],
+            ),
             self::SecondFactorUndone => new MailTemplateDefinition(
                 op3SourceName: null,
                 isConfigurable: false,
@@ -414,7 +425,9 @@ enum MailTemplate: string
                 op3SourceName: null,
                 isConfigurable: false,
                 caption: 'Authenticator app codes paused at sign-in',
-                variables: [],
+                variables: [
+                    'provider' => ['help' => 'The name of the service whose account was the first step; empty after a password.', 'sample' => ''],
+                ],
             ),
             self::NewBrowserLogin => new MailTemplateDefinition(
                 op3SourceName: null,
@@ -433,6 +446,7 @@ enum MailTemplate: string
                 isConfigurable: false,
                 caption: 'Two-factor check failed after the right password',
                 variables: [
+                    'provider' => ['help' => 'The name of the service whose account was the first step; empty after a password.', 'sample' => ''],
                     'login.at' => ['help' => 'The date and time of the sign-in.', 'sample' => '2026-01-01 12:00 (Asia/Tokyo)'],
                     'login.device' => ['help' => 'The browser and the system it says it runs on.', 'sample' => 'Chrome (Windows)'],
                     'password_url' => ['help' => 'The URL of the page for changing the password.', 'sample' => 'https://example.test/password'],

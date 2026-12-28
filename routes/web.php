@@ -26,6 +26,7 @@ use App\Compat\Openpne3Address;
 use App\Features\AiAccount\AiAccountController;
 use App\Features\AiAccount\AiCallController;
 use App\Features\Auth\AdminEntryController;
+use App\Features\Auth\ExternalSignInController;
 use App\Features\Auth\JoinWithoutEmailController;
 use App\Features\Auth\PasskeyChallengeController;
 use App\Features\Auth\PasskeyLoginController;
@@ -71,6 +72,7 @@ use App\Features\Member\MemberAvatarController;
 use App\Features\Member\MemberConfigController;
 use App\Features\Member\MemberCoverController;
 use App\Features\Member\MemberDeviceController;
+use App\Features\Member\MemberExternalAccountController;
 use App\Features\Member\MemberMfaController;
 use App\Features\Member\MemberPasskeyController;
 use App\Features\Member\MemberRecoveryCodesController;
@@ -339,6 +341,12 @@ Route::middleware([NoReferrer::class, 'throttle:password-reset'])->group(functio
         ->middleware(['guest:member', 'throttle:passkey-login'])->block()->name('login.passkey.store');
     Route::post('/login/passkey/recovery', [PasskeyChallengeController::class, 'recovery'])
         ->middleware(['guest:member', 'throttle:passkey-challenge'])->block()->name('login.passkey.recovery');
+
+    // The callback stands outside the guest gate, as a member comes back through it who connects an account.
+    Route::controller(ExternalSignInController::class)->prefix('/login/with/{provider}')->where(['provider' => '[a-z][a-z0-9_]*'])->middleware([NoStore::class, 'throttle:external-sign-in'])->group(function () {
+        Route::get('/', 'start')->middleware('guest:member')->block()->name('login.with');
+        Route::get('/callback', 'callback')->block()->name('login.with.callback');
+    });
 
     // The options GET carries no passkey limiter (the group's password-reset limiter is name-filtered
     // to the reset routes): the login page's autofill fetches it on every view.
@@ -892,6 +900,14 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         });
         // Beside no other write, so that nothing keeps a member from stopping a request.
         Route::post('/requests/{id}', 'answer')->whereNumber('id')->middleware('throttle:60,1')->name('request.answer');
+    });
+
+    Route::controller(MemberExternalAccountController::class)->prefix('/member/config/external-accounts')->name('member.config.external-accounts.')->group(function () {
+        Route::get('/', 'edit')->name('edit');
+        Route::middleware('throttle:member-credential-write')->group(function () {
+            Route::post('/{subject}/connect', 'connect')->where('subject', '[a-z][a-z0-9_]*')->block()->name('connect');
+            Route::post('/{subject}/disconnect', 'disconnect')->whereNumber('subject')->block()->name('disconnect');
+        });
     });
 
     // Modern-only detail pages with no Classic twin, so no surface default and no `.modern.` name.

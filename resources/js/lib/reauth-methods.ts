@@ -12,6 +12,8 @@ export type ReauthPurpose =
     | 'password-helper-add'
     | 'password-helper-remove'
     | 'password-help-give'
+    | 'external-account-connect'
+    | 'external-account-disconnect'
     | 'ai-account-delete'
     | 'ai-token'
     | 'oauth-consent'

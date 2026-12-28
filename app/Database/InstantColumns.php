@@ -79,6 +79,7 @@ final class InstantColumns
         'openpne4_upgrade_state' => ['started_at', 'finished_at', 'created_at', 'updated_at'],
         'passkeys' => ['last_used_at', 'created_at', 'updated_at'],
         'password_codes' => ['created_at', 'expires_at'],
+        'external_accounts' => ['created_at', 'last_used_at'],
         'password_help_requests' => ['created_at', 'approved_at', 'usable_at', 'stopped_at', 'used_at', 'hold_ended_at'],
         'password_helpers' => ['accepted_at', 'created_at'],
         'password_pages' => ['created_at'],

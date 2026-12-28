@@ -39,6 +39,7 @@ class HowToTest extends McpTestCase
         'closed' => ['registration' => RegistrationMode::Closed],
         'login IDs' => ['loginId' => true],
         'full' => ['full' => true],
+        'no other service' => ['services' => []],
     ];
 
     /** What cannot be done under a setting, and nothing else. */
@@ -51,6 +52,7 @@ class HowToTest extends McpTestCase
         'only administrators invite' => [HowToTopic::Invite],
         'closed' => [HowToTopic::Invite],
         'full' => [HowToTopic::Invite],
+        'no other service' => [HowToTopic::ExternalAccounts],
     ];
 
     /** Where a member needs a code against a forgotten password; elsewhere a mail brings them a new one. */
@@ -236,7 +238,10 @@ class HowToTest extends McpTestCase
         $this->setSnsSetting(SnsSettingKey::SurfaceMode, $mode->value);
         $this->setSnsSetting(SnsSettingKey::RegisterWithoutEmail, $setting['loginId'] ?? false);
         $this->setSnsSetting(SnsSettingKey::MemberCapacity, ($setting['full'] ?? false) ? 1 : null);
-        config(['openpne.mail_enabled' => $setting['mail'] ?? true]);
+        config([
+            'openpne.mail_enabled' => $setting['mail'] ?? true,
+            'openpne.sign_in_providers' => $setting['services'] ?? ['google' => ['client_id' => 'id', 'client_secret' => 'secret']],
+        ]);
     }
 
     /** Whether the page as sent has the word, which on Classic is what the member sees. */

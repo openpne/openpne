@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Auth\ProxySignIn;
+namespace App\Auth\SignedToken;
 
 use App\Outbound\OutboundException;
 use App\Outbound\SafeHttpFetcher;
@@ -14,12 +14,12 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Sleep;
 use Throwable;
 
-/** The proxy's public keys, kept in the cache since every request is verified. */
-final class ProxyKeys
+/** The public keys of whoever signs a token, kept in the cache since an access proxy's is verified on every request. */
+final class PublishedKeys
 {
     private const int FRESH_SECONDS = 3600;
 
-    /** While the proxy's keys cannot be read, the ones held go on being used this long. */
+    /** While they cannot be read, the ones held go on being used this long. */
     private const int KEPT_SECONDS = 86400;
 
     /** Between two readings, whatever key a request names: anyone can name one. */
@@ -43,12 +43,21 @@ final class ProxyKeys
     /** Signatures only the holder of a private key can make. */
     private const array ALGORITHMS = ['RSA' => ['RS256', 'RS384', 'RS512'], 'EC' => ['ES256', 'ES384']];
 
-    public function __construct(private readonly SafeHttpFetcher $fetcher) {}
+    /** The id asked for by a token that names none, and that of a key without one. */
+    public const string ONLY = '';
+
+    /** @param  string  $url  one whoever runs the server chose, or that the provider they chose names */
+    public function __construct(private readonly SafeHttpFetcher $fetcher, private readonly string $url) {}
+
+    public static function at(string $url): self
+    {
+        return new self(app(SafeHttpFetcher::class)->toOperatorAddress(), $url);
+    }
 
     /**
-     * Null for a key that is not the proxy's.
+     * Null for a key that is not among them.
      *
-     * @throws ProxyKeysUnread
+     * @throws KeysUnread
      */
     public function find(string $id): ?Key
     {
@@ -78,12 +87,12 @@ final class ProxyKeys
             $held = $this->read()[$id] ?? null;
             $outcome = self::READ;
         } catch (Throwable $e) {
-            Log::warning('The keys of the access proxy could not be read.', ['reason' => $e->getMessage()]);
+            Log::warning('The keys that sign-in tokens are verified with could not be read.', ['url' => $this->url, 'reason' => $e->getMessage()]);
         } finally {
             ReadOnlySite::skip(fn () => Cache::put($this->slot('asked'), $outcome, self::PAUSE_SECONDS));
         }
 
-        return $held === null && $outcome === self::FAILED ? throw new ProxyKeysUnread : $held;
+        return $held === null && $outcome === self::FAILED ? throw new KeysUnread : $held;
     }
 
     /**
@@ -106,7 +115,7 @@ final class ProxyKeys
             Sleep::for(self::WAIT_MILLISECONDS)->milliseconds();
         }
 
-        throw new ProxyKeysUnread;
+        throw new KeysUnread;
     }
 
     /**
@@ -116,7 +125,7 @@ final class ProxyKeys
      */
     public function read(): array
     {
-        $answer = $this->fetcher->get(self::url(), self::MAX_BYTES);
+        $answer = $this->fetcher->get($this->url, self::MAX_BYTES);
         $set = $answer->status === 200 && ! $answer->truncated ? json_decode($answer->body, true) : null;
 
         $keys = [];
@@ -128,9 +137,16 @@ final class ProxyKeys
                 'P-384' => 'ES384',
                 default => null,
             };
-            if (is_string($key['kid'] ?? null) && in_array($algorithm, self::ALGORITHMS[$type] ?? [], true) && ($key['use'] ?? 'sig') === 'sig') {
-                $keys[$key['kid']] = array_filter(['alg' => $algorithm] + $key, is_string(...));
+            $id = $key['kid'] ?? self::ONLY;
+            if (is_string($id) && in_array($algorithm, self::ALGORITHMS[$type] ?? [], true) && ($key['use'] ?? 'sig') === 'sig') {
+                $keys[$id] = array_filter(['alg' => $algorithm] + $key, is_string(...));
             }
+        }
+        // A signer with one key need not say which it used; one with several has to.
+        $only = count($keys) === 1 ? reset($keys) : null;
+        unset($keys[self::ONLY]);
+        if ($only !== null) {
+            $keys[self::ONLY] = $only;
         }
         if ($keys === []) {
             throw OutboundException::failed('No signing key in the answer, status '.$answer->status.'.');
@@ -141,12 +157,6 @@ final class ProxyKeys
         return $keys;
     }
 
-    public static function url(): string
-    {
-        // Cloudflare Access's place for them.
-        return ProxySignIn::setting('keys_url') ?: rtrim(ProxySignIn::setting('issuer'), '/').'/cdn-cgi/access/certs';
-    }
-
     /** @return array{at: int, keys: array<string, array<string, string>>} */
     private function held(): array
     {
@@ -155,9 +165,9 @@ final class ProxyKeys
         return is_array($held) && is_int($held['at'] ?? null) && is_array($held['keys'] ?? null) ? $held : ['at' => 0, 'keys' => []];
     }
 
-    /** By address, so that changing the setting leaves no key of the former proxy in use. */
+    /** By address, so that changing the setting leaves no key of the former signer in use. */
     private function slot(string $name): string
     {
-        return 'proxy-sign-in.'.$name.'.'.hash('sha256', self::url());
+        return 'signing-keys.'.$name.'.'.hash('sha256', $this->url);
     }
 }

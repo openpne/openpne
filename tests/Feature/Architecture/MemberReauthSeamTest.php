@@ -82,7 +82,11 @@ class MemberReauthSeamTest extends TestCase
     public function test_the_check_that_runs_an_operation_sends_it_to_a_request_asking_for_that_purpose(): void
     {
         foreach (array_filter(ReauthPurpose::cases(), fn (ReauthPurpose $purpose): bool => $purpose->runsOnCheck()) as $purpose) {
-            $operation = $purpose->operation($purpose === ReauthPurpose::PasswordHelpGive ? '1-123456' : '1');
+            $operation = $purpose->operation(match ($purpose) {
+                ReauthPurpose::PasswordHelpGive => '1-123456',
+                ReauthPurpose::ExternalAccountConnect => 'google',
+                default => '1',
+            });
             $this->assertNotNull($operation, $purpose->value);
             $route = Route::getRoutes()->match(Request::create($operation['url'], strtoupper($operation['method'])));
             [$class, $method] = explode('@', (string) $route->getAction('uses'));

@@ -48,7 +48,7 @@ final class ReplaceKeysCommandTest extends TestCase
         $this->directory = sys_get_temp_dir().'/openpne-replace-keys-'.bin2hex(random_bytes(4));
         mkdir($this->directory.'/framework', 0o700, true);
         $this->oldKey = (string) config('app.key');
-        file_put_contents($this->env(), "APP_NAME=Example\nAPP_KEY={$this->oldKey}\nMAIL_PASSWORD=mail-secret\nDB_PASSWORD=\nOPENPNE_VAPID_PUBLIC_KEY=old\nOPENPNE_VAPID_PRIVATE_KEY=old\n");
+        file_put_contents($this->env(), "APP_NAME=Example\nAPP_KEY={$this->oldKey}\nMAIL_PASSWORD=mail-secret\nDB_PASSWORD=\nOPENPNE_SIGN_IN_COMPANY_CLIENT_SECRET=provider-secret\nOPENPNE_SIGN_IN_GOOGLE_CLIENT_SECRET=\nOPENPNE_VAPID_PUBLIC_KEY=old\nOPENPNE_VAPID_PRIVATE_KEY=old\n");
         chmod($this->env(), 0o600);
         config(['webpush.vapid.public_key' => 'old', 'webpush.vapid.private_key' => 'old', 'app.locale' => 'en']);
         $this->app->instance(SiteLayout::class, new SiteLayout(base_path(), public_path(), $this->directory, base_path('bootstrap/cache'), $this->env()));
@@ -160,6 +160,9 @@ final class ReplaceKeysCommandTest extends TestCase
     {
         $this->artisan('openpne:replace-keys', ['--force' => true])
             ->expectsOutputToContain('MAIL_PASSWORD')
+            ->expectsOutputToContain('OPENPNE_SIGN_IN_COMPANY_CLIENT_SECRET')
+            ->doesntExpectOutputToContain('OPENPNE_SIGN_IN_GOOGLE_CLIENT_SECRET')
+            ->doesntExpectOutputToContain('provider-secret')
             ->doesntExpectOutputToContain('DB_PASSWORD')
             ->doesntExpectOutputToContain('mail-secret')
             ->assertSuccessful();

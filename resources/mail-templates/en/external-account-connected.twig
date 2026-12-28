@@ -1,0 +1,13 @@
+Hello! This is information from {{ op_config.sns_name }}.
+
+Your {{ provider }} account was connected, and it can now sign you in to {{ op_config.sns_name }}.
+
+{% if by_address %}
+If you did not do this, someone else can use your {{ provider }} account. Secure it there first: it signs you in here by your email address. Then set a new password on this page, which logs out every device:
+{% else %}
+If you did not do this, set a new password on this page. That disconnects it and logs out every device:
+{% endif %}
+{{ reset_url }}
+
+If that does not work, please contact us immediately:
+{{ op_config.admin_mail_address }}

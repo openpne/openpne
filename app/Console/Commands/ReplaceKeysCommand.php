@@ -46,6 +46,9 @@ class ReplaceKeysCommand extends Command
         'PASSPORT_PRIVATE_KEY',
     ];
 
+    /** One for each identity provider, under the name the operator gave it. */
+    private const PROVIDER_SECRET = '/^OPENPNE_SIGN_IN_\w+_CLIENT_SECRET$/D';
+
     /** What this writes to `.env`. */
     private const NAMES = [
         'APP_KEY', 'APP_PREVIOUS_KEYS', 'OPENPNE_VAPID_PUBLIC_KEY', 'OPENPNE_VAPID_PRIVATE_KEY', 'OPENPNE_LIVE_SECRET', 'OPENPNE_CAPTCHA_HMAC_KEY',
@@ -228,7 +231,7 @@ class ReplaceKeysCommand extends Command
             'authenticators' => DB::table('members')->whereNotNull('two_factor_confirmed_at')->orWhereNotNull('two_factor_recovery_codes')->count(),
             'ai_destinations' => DB::table('ai_call_destinations')->count(),
             'replaced' => $replaced,
-            'elsewhere' => array_values(array_filter(self::ELSEWHERE, static fn (string $name): bool => EnvFile::asEnv($env[$name] ?? null) !== '')),
+            'elsewhere' => array_values(array_filter([...self::ELSEWHERE, ...preg_grep(self::PROVIDER_SECRET, array_keys($env)) ?: []], static fn (string $name): bool => EnvFile::asEnv($env[$name] ?? null) !== '')),
             'queue' => self::unreachableQueue(),
             'live' => isset($values['OPENPNE_LIVE_SECRET']),
         ];

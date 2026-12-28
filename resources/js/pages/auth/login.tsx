@@ -4,12 +4,13 @@ import '@/altcha';
 import { FlashMessage } from '@/components/flash-message';
 import { PasskeySignIn } from '@/components/passkey-sign-in';
 import { RichBody } from '@/components/rich-body';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { AuthLayout } from '@/layouts/auth-layout';
 import { useT } from '@/lib/i18n';
 import { passkeyOptionsAnswered } from '@/lib/passkeys';
+import { cn } from '@/lib/utils';
 import type { PageProps } from '@/types';
 
 type Props = {
@@ -20,11 +21,13 @@ type Props = {
     registrationOpen?: boolean;
     captchaRequired?: boolean;
     challengeUrl?: string;
+    /** Where members may have an account that signs them in here. */
+    providers?: { key: string; name: string }[];
     /** The administrator's login screen message, already rendered server-side; null when none is set. */
     loginMessage: { body: string; bodyHtml: string | null } | null;
 };
 
-export default function Login({ mail = true, loginId = false, registrationOpen = false, captchaRequired = false, challengeUrl, loginMessage }: Props) {
+export default function Login({ mail = true, loginId = false, registrationOpen = false, captchaRequired = false, challengeUrl, providers = [], loginMessage }: Props) {
     const t = useT();
     // Classic renders these flashes in its layout, so without this a flow that ends at the
     // sign-in screen ends silently on Modern.
@@ -128,6 +131,13 @@ export default function Login({ mail = true, loginId = false, registrationOpen =
                 </Button>
 
                 <PasskeySignIn disabled={processing || waiting} />
+
+                {providers.map((provider) => (
+                    // Leaves the site, so not an Inertia visit.
+                    <a key={provider.key} href={`/login/with/${provider.key}`} className={cn(buttonVariants({ variant: 'outline' }), 'w-full')}>
+                        {t('Sign in with :name', { name: provider.name })}
+                    </a>
+                ))}
 
                 {registrationOpen && (
                     <p className="text-center text-sm text-muted-foreground">

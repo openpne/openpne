@@ -2408,7 +2408,7 @@ How a member does on this site's screens what no tool does: password, mails and 
 
 ### Arguments
 
-- `topic` (string, optional, one of `password-forgotten`, `password-prepare`, `password-change`, `two-factor`, `email-change`, `notifications`, `withdraw`, `block`, `friend-request`, `profile-edit`, `profile-photo`, `invite`, `diary-audience`, `diary-picture`, `diary-delete`, `group-create`, `own-posts-download`): What they want to do. Leave it out for the list of topics, each with whether it can be done here.
+- `topic` (string, optional, one of `password-forgotten`, `password-prepare`, `password-change`, `two-factor`, `external-accounts`, `email-change`, `notifications`, `withdraw`, `block`, `friend-request`, `profile-edit`, `profile-photo`, `invite`, `diary-audience`, `diary-picture`, `diary-delete`, `group-create`, `own-posts-download`): What they want to do. Leave it out for the list of topics, each with whether it can be done here.
 - `language` (string, optional, one of `ja`, `en`): The language of whoever is to follow the steps, for the words on the buttons. Without it, that of the person you work for.
 
 ### Answer

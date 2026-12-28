@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace App\Auth\ProxySignIn;
 
-use App\Auth\LoginAddress;
-use App\Models\Member;
 use App\Support\SiteMail;
 use Illuminate\Http\Request;
 
@@ -48,30 +46,10 @@ final class ProxySignIn
         return $request->attributes->get($key);
     }
 
-    public static function memberOf(string $address): ?Member
+    public static function keysUrl(): string
     {
-        $member = LoginAddress::member(Member::query(), $address);
-
-        return $member !== null && self::sameMailbox((string) $member->email, $address) ? $member : null;
-    }
-
-    /**
-     * Some databases find an address by one that only looks alike (docs/internals/text-comparison.md, "Identifiers"),
-     * which is no harm to someone who types a password too.
-     */
-    private static function sameMailbox(string $one, string $other): bool
-    {
-        return self::spelling($one) === self::spelling($other);
-    }
-
-    private static function spelling(string $address): string
-    {
-        $address = strtolower($address);
-        $at = (int) strrpos($address, '@');
-        $domain = substr($address, $at + 1);
-
-        // Longer than a domain may be, it has no other spelling.
-        return substr($address, 0, $at + 1).((strlen($domain) > 253 ? false : idn_to_ascii($domain, IDNA_NONTRANSITIONAL_TO_ASCII, INTL_IDNA_VARIANT_UTS46)) ?: $domain);
+        // Cloudflare Access's place for them.
+        return self::setting('keys_url') ?: rtrim(self::setting('issuer'), '/').'/cdn-cgi/access/certs';
     }
 
     /** What the login page says to someone the proxy let through and the site cannot sign in. */

@@ -168,7 +168,7 @@ final class AiReach
             'login*', 'logout', 'two-factor.*', 'passkey.*', 'password.*', 'password_help*', 'register*', 'invite_link.*', 'passport.*', 'mcp.*',
             'member.reauth.*', 'member.second-factor.*', 'member.admin_entry*',
             'member.config.ai*', 'member.config.connections.*', 'member.config.devices.*', 'member.config.email*', 'member.config.mfa.*',
-            'member.config.passkeys.*', 'member.config.password*', 'member.config.recovery-codes.*', 'member.config.withdrawal*',
+            'member.config.external-accounts.*', 'member.config.passkeys.*', 'member.config.password*', 'member.config.recovery-codes.*', 'member.config.withdrawal*',
         ]],
         [WithoutAi::LeftToThePerson, [
             // Deleting.

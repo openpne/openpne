@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\SiteCheck;
 
-use App\Auth\ProxySignIn\ProxyKeys;
+use App\Auth\External\Provider;
+use App\Auth\External\ProviderClient;
 use App\Auth\ProxySignIn\ProxySignIn;
+use App\Auth\SignedToken\PublishedKeys;
 use App\Services\SnsSettingService;
 use App\Support\MailFromAddress;
 use App\Support\SiteMail;
@@ -165,12 +167,34 @@ final class SettingsCheck
         }
 
         try {
-            app(ProxyKeys::class)->read();
+            PublishedKeys::at(ProxySignIn::keysUrl())->read();
         } catch (Throwable $e) {
-            return Finding::fail('proxy_sign_in', 'proxy_sign_in_keys', ['url' => ProxyKeys::url(), 'reason' => InstalledCheck::firstLine($e->getMessage())]);
+            return Finding::fail('proxy_sign_in', 'proxy_sign_in_keys', ['url' => ProxySignIn::keysUrl(), 'reason' => InstalledCheck::firstLine($e->getMessage())]);
         }
 
         return Finding::ok('proxy_sign_in', 'proxy_sign_in', ['issuer' => ProxySignIn::setting('issuer')]);
+    }
+
+    /** @return list<Finding> one for each provider named in `.env` */
+    public function signInProviders(): array
+    {
+        return array_map(static function (string $key): Finding {
+            $provider = Provider::from($key);
+            $lacks = $provider->lacks();
+            if ($lacks !== []) {
+                return $lacks === ['PROVIDERS']
+                    ? Finding::fail('sign_in_provider', 'sign_in_provider_key', ['provider' => $key])
+                    : Finding::fail('sign_in_provider', 'sign_in_provider_lacks', ['provider' => $key, 'settings' => implode(', ', $lacks)]);
+            }
+
+            try {
+                app(ProviderClient::class)->metadata($provider, fresh: true);
+            } catch (Throwable $e) {
+                return Finding::fail('sign_in_provider', 'sign_in_provider_unread', ['provider' => $provider->name, 'issuer' => $provider->issuer, 'reason' => InstalledCheck::firstLine($e->getMessage())]);
+            }
+
+            return Finding::ok('sign_in_provider', 'sign_in_provider', ['provider' => $provider->name, 'url' => $provider->callbackUrl()]);
+        }, Provider::keys());
     }
 
     public function queue(): ?Finding

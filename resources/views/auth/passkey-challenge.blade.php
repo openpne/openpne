@@ -5,7 +5,7 @@
 @section('content')
     {{-- The challenged member is carried in the session, so there is no identifier field. --}}
     <x-classic.parts id="passkeyChallenge" name="form" :title="__('Confirm your sign-in')">
-        <p>{{ __('Your password is confirmed. Next, confirm it is you with a passkey you registered.') }}</p>
+        <p>{{ ($via ?? null) === null ? __('Your password is confirmed. Next, confirm it is you with a passkey you registered.') : __('You signed in with :name. Next, confirm it is you with a passkey you registered.', ['name' => $via]) }}</p>
         <div class="operation">
             <ul class="moreInfo button">
                 <li>

@@ -4,22 +4,16 @@ declare(strict_types=1);
 
 namespace App\Auth\ProxySignIn;
 
+use App\Auth\SignedToken\KeysUnread;
+use App\Auth\SignedToken\PublishedKeys;
+use App\Auth\SignedToken\SignedToken;
 use App\Support\SecurityLog;
-use Firebase\JWT\JWT;
 use Illuminate\Http\Request;
-use ReflectionClass;
 use stdClass;
-use Throwable;
 
 /** Reads the signed header. A header with the bare address, which some proxies send too, is never read: anyone can write one. */
 final class ProxyAssertion
 {
-    private const int MAX_LENGTH = 16384;
-
-    private const int CLOCK_SKEW_SECONDS = 60;
-
-    public function __construct(private readonly ProxyKeys $keys) {}
-
     /** Lowercased, or null where the header is absent, does not hold, or names no person (a proxy's service token). */
     public function address(Request $request): ?string
     {
@@ -29,8 +23,8 @@ final class ProxyAssertion
         }
 
         try {
-            $claims = $this->claims($token);
-        } catch (ProxyKeysUnread) {
+            $claims = SignedToken::claims($token, PublishedKeys::at(ProxySignIn::keysUrl()), ProxySignIn::setting('issuer'), ProxySignIn::setting('audience'));
+        } catch (KeysUnread) {
             $request->attributes->set(ProxySignIn::UNSURE, true);
 
             return null;
@@ -47,41 +41,5 @@ final class ProxyAssertion
             // Not Str::lower(), which turns some letters that are not ASCII into ones that are.
             ? strtolower(trim($email))
             : null;
-    }
-
-    /**
-     * @return stdClass|string the claims, or why they do not hold
-     *
-     * @throws ProxyKeysUnread
-     */
-    private function claims(string $token): stdClass|string
-    {
-        if (strlen($token) > self::MAX_LENGTH) {
-            return 'too_long';
-        }
-
-        $header = json_decode((string) base64_decode(strtr(explode('.', $token)[0], '-_', '+/')), true);
-        $key = is_array($header) && is_string($header['kid'] ?? null) ? $this->keys->find($header['kid']) : null;
-        if ($key === null) {
-            return 'unknown_key';
-        }
-
-        $leeway = JWT::$leeway;
-        try {
-            JWT::$leeway = self::CLOCK_SKEW_SECONDS;
-            $claims = JWT::decode($token, $key);
-        } catch (Throwable $e) {
-            return (new ReflectionClass($e))->getShortName();
-        } finally {
-            JWT::$leeway = $leeway;
-        }
-
-        return match (true) {
-            // The library checks `exp` only where there is one.
-            ! is_numeric($claims->exp ?? null) => 'no_expiry',
-            ! is_string($claims->iss ?? null) || rtrim($claims->iss, '/') !== rtrim(ProxySignIn::setting('issuer'), '/') => 'issuer',
-            ! in_array(ProxySignIn::setting('audience'), (array) ($claims->aud ?? []), true) => 'audience',
-            default => $claims,
-        };
     }
 }

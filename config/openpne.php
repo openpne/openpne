@@ -365,6 +365,39 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Signing in with an account elsewhere
+    |--------------------------------------------------------------------------
+    |
+    | OpenID Connect providers members may sign in with, named in
+    | OPENPNE_SIGN_IN_PROVIDERS and each set by OPENPNE_SIGN_IN_{NAME}_*. The
+    | host's decision: whoever names a provider decides who may be anyone.
+    | 'google' and 'line' need only the client. See docs/installing.md, "Sign in
+    | with Google or another account".
+    |
+    | 'owns_addresses' lets the address a provider gives say who the member is,
+    | with nothing connected first: only for one that hands its addresses out
+    | itself, such as an organization's own.
+    |
+    */
+
+    'sign_in_providers' => (static function (): array {
+        $providers = [];
+        foreach (array_filter(array_map(trim(...), explode(',', strtolower((string) env('OPENPNE_SIGN_IN_PROVIDERS'))))) as $key) {
+            $named = 'OPENPNE_SIGN_IN_'.strtoupper($key).'_';
+            $providers[$key] = [
+                'name' => env($named.'NAME'),
+                'issuer' => env($named.'ISSUER'),
+                'client_id' => env($named.'CLIENT_ID'),
+                'client_secret' => env($named.'CLIENT_SECRET'),
+                'owns_addresses' => env($named.'OWNS_ADDRESSES', false),
+            ];
+        }
+
+        return $providers;
+    })(),
+
+    /*
+    |--------------------------------------------------------------------------
     | Outbound HTTP
     |--------------------------------------------------------------------------
     |

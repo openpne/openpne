@@ -38,6 +38,8 @@ interface ConfigForm {
     loginId: string | null;
     passwordHelp: boolean;
     passkeys: { count: number };
+    /** Absent where no provider is set and none was connected. */
+    externalAccounts?: { names: string[] };
     // False while blocking is switched off and this member has no block to lift.
     blockList: boolean;
     mfa: { enabled: boolean };
@@ -507,6 +509,19 @@ export default function MemberConfig() {
                         }
                     />
                 </GroupItem>
+                {form.externalAccounts && (
+                    <GroupItem>
+                        <DetailRow
+                            title={t('External accounts')}
+                            value={form.externalAccounts.names.length > 0 ? form.externalAccounts.names.join(', ') : t('Not connected')}
+                            action={
+                                <ActionLink href="/member/config/external-accounts" variant="outline" size="sm">
+                                    {t('Manage')}
+                                </ActionLink>
+                            }
+                        />
+                    </GroupItem>
+                )}
                 <GroupItem>
                     <DetailRow
                         title={t('Password')}

@@ -33,6 +33,7 @@ use App\Notifications\GroupTopic\TopicPostedNotification;
 use App\Notifications\GroupTopic\TopicReactedNotification;
 use App\Notifications\Member\AccountSecurityNotification;
 use App\Notifications\Member\AdministratorNoticeNotification;
+use App\Notifications\Member\ExternalAccountConnectedNotification;
 use App\Notifications\Member\MfaCodesPausedNotification;
 use App\Notifications\Member\MfaDisabledNotification;
 use App\Notifications\Member\MfaEnabledNotification;
@@ -189,7 +190,7 @@ final class NotificationTarget
             NotificationTargetType::AiAccounts => [OwnerDisclosure::NOTIFICATION, ProfileEditedByAdministratorNotification::class],
             NotificationTargetType::OwnProfileForm => [ProfileEditedByAdministratorNotification::class],
             NotificationTargetType::AdminPanel => [AdministratorNoticeNotification::class],
-            NotificationTargetType::Settings => [AccountSecurityNotification::class, MfaCodesPausedNotification::class, MfaDisabledNotification::class, MfaEnabledNotification::class, MfaLoginCodesPausedNotification::class, NewBrowserLoginNotification::class, PasskeyRegisteredNotification::class, PasskeyRemovedNotification::class, PasswordChangedNotification::class, SecondStepFailedNotification::class],
+            NotificationTargetType::Settings => [AccountSecurityNotification::class, ExternalAccountConnectedNotification::class, MfaCodesPausedNotification::class, MfaDisabledNotification::class, MfaEnabledNotification::class, MfaLoginCodesPausedNotification::class, NewBrowserLoginNotification::class, PasskeyRegisteredNotification::class, PasskeyRemovedNotification::class, PasswordChangedNotification::class, SecondStepFailedNotification::class],
         };
     }
 

@@ -1,7 +1,13 @@
 Hello! This is information from {{ op_config.sns_name }}.
 
+{% if provider %}
+Someone signed in with your {{ provider }} account and then entered too many wrong authenticator app codes.
+{% else %}
 Someone signing in to your account entered your password and then too many wrong authenticator app codes.
+{% endif %}
 Codes from your authenticator app are not accepted for signing in for up to 24 hours. You can still sign in with a recovery code or a passkey, and where you are already signed in you stay signed in.
 
-If this was not you, someone else knows your password. Please change it now, or reset it from the sign-in page if you are not signed in anywhere. If you cannot sign in, or need help, contact us:
+{% if provider %}
+If this was not you, someone else can use your {{ provider }} account. Please secure it there now, and disconnect it in the settings here.{% else %}
+If this was not you, someone else knows your password. Please change it now, or reset it from the sign-in page if you are not signed in anywhere.{% endif %} If you cannot sign in, or need help, contact us:
 {{ op_config.admin_mail_address }}

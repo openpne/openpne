@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Auth;
 
 use App\Auth\Reauth\ReauthCodeBudget;
+use App\Features\Auth\SecondLoginStep;
 use App\Models\Member;
 use App\Notifications\Member\MfaLoginCodesPausedNotification;
 use App\Support\AtomicCounter;
@@ -31,7 +32,7 @@ class LoginCodeBudget
         if ($begins) {
             SecurityLog::event('mfa.login_codes_paused', ['guard' => 'member', 'member_id' => $member->getKey()]);
         }
-        CodePauseNotice::send($key, $begins, $member, new MfaLoginCodesPausedNotification($member->locale ?? app()->getLocale()));
+        CodePauseNotice::send($key, $begins, $member, new MfaLoginCodesPausedNotification($member->locale ?? app()->getLocale(), SecondLoginStep::via(request())));
 
         throw ValidationException::withMessages([
             'code' => __('Authenticator app codes are paused for signing in to your account after too many wrong ones. Use a recovery code or a passkey, or try again tomorrow.'),
