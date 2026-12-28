@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Features\Reactions\Actions;
 
 use App\Features\Reactions\ReactionKind;
+use App\Models\File;
 use App\Models\Reaction;
 use App\Models\SiteReaction;
 use Illuminate\Support\Facades\DB;
@@ -27,13 +28,22 @@ class DeleteSiteReaction
         }
 
         SiteReaction::query()->whereKey($reaction->getKey())->update(['is_enabled' => false]);
-        $file = $reaction->file()->first();
 
         $this->sweep($reaction->token());
-        $reaction->delete();
+        $file = DB::transaction(fn (): ?File => $this->deleteRow($reaction));
         $this->sweep($reaction->token());
 
         $file?->delete();
+    }
+
+    /** @return File|null the picture the row had at its end: one saved during the sweep replaced the one it began with */
+    private function deleteRow(SiteReaction $reaction): ?File
+    {
+        $current = SiteReaction::query()->whereKey($reaction->getKey())->lockForUpdate()->first();
+        $file = $current?->file()->first();
+        $current?->delete();
+
+        return $file;
     }
 
     /** By id and in parts, so a press on other content hardly waits for it. */
