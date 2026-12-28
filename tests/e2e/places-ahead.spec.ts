@@ -13,6 +13,8 @@ test('the bottom tabs, and an entry in a list, open without fetching code', asyn
         }
     });
     await page.goto('/diary/listFriend');
+    // The page before it fetches ahead as well, while this one is waited for.
+    code.length = 0;
     const known = () => page.evaluate(() => performance.getEntriesByType('resource').filter((entry) => entry.name.endsWith('.js')).length);
     // Fetched one after another, some seconds after the page: over when nothing more has come for a second.
     await expect(async () => {
@@ -20,7 +22,7 @@ test('the bottom tabs, and an entry in a list, open without fetching code', asyn
         await page.waitForTimeout(1_000);
         expect(before).toBeGreaterThan(0);
         expect(await known()).toBe(before);
-        expect(code.some((path) => path.includes('conversations'))).toBe(true);
+        expect(code.some((path) => path.includes('dashboard'))).toBe(true);
     }).toPass({ timeout: 20_000 });
 
     code.length = 0;

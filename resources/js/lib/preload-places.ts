@@ -2,8 +2,8 @@ import type { router as inertiaRouter } from '@inertiajs/react';
 import { fetchAhead } from '@/lib/page-modules';
 import type { PageProps } from '@/types';
 
-/** What the bottom tabs open, then what a member goes on to from there, then what the menu opens. */
-export const PLACES = ['home/issue', 'community/list', 'diary/feed', 'notifications/index', 'group/talk/index', 'diary/show', 'timeline/index', 'message/conversations/index'];
+/** What the bottom tabs open, then what a member goes on to from there, then what the menu opens. A site may have either of the two home pages at the top. */
+export const PLACES = ['home/issue', 'community/list', 'diary/feed', 'notifications/index', 'group/talk/index', 'diary/show', 'timeline/index', 'message/conversations/index', 'dashboard'];
 
 /** A page has mostly shown its pictures by then. */
 const WAIT_MS = 3_000;
