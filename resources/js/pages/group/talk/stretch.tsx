@@ -11,6 +11,8 @@ import type { ReactionOption } from '@/lib/reactions/types';
 import { useDateFormat } from '@/lib/use-date-format';
 import { draftFrom } from '@/pages/group/calendar/from-message';
 import { useWhen } from '@/pages/group/calendar/when';
+import { askedIn } from '@/pages/group/todo/from-message';
+import { useDueWords } from '@/pages/group/todo/todo-row';
 import { keepable } from './keep/kept';
 import { TalkMessageRow } from './message-row';
 import type { TalkMessage, TalkUnreadDigest } from './types';
@@ -24,6 +26,7 @@ export interface RowHandlers {
     openActions: (id: number, row: HTMLElement) => void;
     reply: (message: TalkMessage) => void;
     addToCalendar: (message: TalkMessage) => void;
+    addToTodos: (message: TalkMessage) => void;
     keep: (message: TalkMessage) => void;
     jumpToReply: (parent: { id: number; cursor: string }) => void;
     markAllRead: () => void;
@@ -38,6 +41,7 @@ const TalkRow = memo(function TalkRow({
     vocabulary,
     canPost,
     canAddToCalendar,
+    canAddToTodos,
     keepLabel,
     chosen,
     today,
@@ -52,6 +56,7 @@ const TalkRow = memo(function TalkRow({
     vocabulary: ReactionOption[];
     canPost: boolean;
     canAddToCalendar: boolean;
+    canAddToTodos: boolean;
     /** Null where the viewer has nowhere to keep this message. */
     keepLabel: string | null;
     /** Null while no messages are being chosen. */
@@ -65,14 +70,18 @@ const TalkRow = memo(function TalkRow({
 }) {
     const date = useDateFormat();
     const when = useWhen();
+    const dueWords = useDueWords();
     const addable = canAddToCalendar && message.calendarEntry === null && message.body.trim() !== '';
-    const read = addable ? draftFrom(message.body, date.siteDay(message.createdAt) ?? today, today) : null;
+    const written = date.siteDay(message.createdAt) ?? today;
+    const asked = canAddToTodos && message.todo === null && message.body.trim() !== '' ? askedIn(message.body, written, today) : null;
+    const read = addable ? draftFrom(message.body, written, today) : null;
 
     return (
         <TalkMessageRow
             message={message}
             groupId={groupId}
-            calendar={read === null ? null : { when: read.offered ? when.whole(read.draft) : null, onAdd: () => handlers.addToCalendar(message) }}
+            calendar={read === null ? null : { when: read.offered && asked?.offered !== true ? when.whole(read.draft) : null, onAdd: () => handlers.addToCalendar(message) }}
+            todo={asked === null ? null : { due: asked.offered ? dueWords(asked.due!) : null, onAdd: () => handlers.addToTodos(message) }}
             keep={keepLabel === null || !keepable(message) ? null : { label: keepLabel, onKeep: () => handlers.keep(message) }}
             choice={chosen === null ? null : { chosen, onToggle: keepLabel !== null && keepable(message) ? () => handlers.keep(message) : null }}
             onEdit={() => handlers.edit(message)}
@@ -132,6 +141,7 @@ export const TalkStretch = memo(function TalkStretch({
     vocabulary: ReactionOption[];
     canPost: boolean;
     canAddToCalendar: boolean;
+    canAddToTodos: boolean;
     today: string;
     groupId: number;
     handlers: RowHandlers;

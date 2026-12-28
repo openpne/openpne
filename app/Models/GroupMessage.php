@@ -64,6 +64,12 @@ class GroupMessage extends Model
         return $this->hasOne(GroupCalendarEntry::class);
     }
 
+    /** @return HasOne<Todo, $this> the to-do made from it (docs/internals/group-todo.md), which its members alone see */
+    public function todo(): HasOne
+    {
+        return $this->hasOne(Todo::class);
+    }
+
     /** @return HasMany<GroupTopic, $this> the topics made from a stretch of talk that ends here (docs/internals/group-talk.md, "Keeping what was said") */
     public function keptTopics(): HasMany
     {

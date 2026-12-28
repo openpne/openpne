@@ -95,7 +95,7 @@ export function TodoRow({ todo, plain = false, personSaid = false, onOpen }: Row
     const free = !plain && !todo.done && todo.assignee === null && todo.listId !== null;
 
     return (
-        <li className="relative flex min-h-12 items-center gap-1.5 px-4 py-2.5 transition-colors hover:bg-muted/40 sm:px-5">
+        <li id={`todo-${todo.id}`} className="relative flex scroll-mt-24 min-h-12 items-center gap-1.5 px-4 py-2.5 transition-colors hover:bg-muted/40 sm:px-5">
             <Tick todo={todo} onPress={() => tick(todo)} />
             <div className="min-w-0 flex-1">
                 <button

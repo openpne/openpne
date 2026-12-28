@@ -8,6 +8,7 @@ use App\Features\Member\Serializers\MemberRefSerializer;
 use App\Models\Member;
 use App\Models\Todo;
 use App\Models\TodoList;
+use App\Support\Feature;
 use Illuminate\Support\Collection;
 
 /** A day is Y-m-d as written: an instant would move by the reader's own time zone. */
@@ -39,6 +40,8 @@ final class TodoSerializer
             'done' => $todo->done_at !== null,
             'doneBy' => self::ref($todo->doneBy),
             'author' => self::ref($todo->member),
+            // The way back to what was said about it.
+            'messageId' => Feature::GroupTalk->enabled() ? $todo->group_message_id : null,
         ];
     }
 

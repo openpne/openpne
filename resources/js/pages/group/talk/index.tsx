@@ -34,6 +34,8 @@ import type { PageProps } from '@/types';
 import { MembersOnlyNotice } from '@/pages/group/members-only-notice';
 import { EntryDialog } from '@/pages/group/calendar/entry-dialog';
 import { draftFrom } from '@/pages/group/calendar/from-message';
+import { askedIn } from '@/pages/group/todo/from-message';
+import { TodoFromMessage } from '@/pages/group/todo/from-message-dialog';
 import { TalkComposer } from './composer';
 import { ChooseBar } from './keep/choose-bar';
 import { asOfNow, hand, HttpFailed, keepable, keepFor, letGo } from './keep/kept';
@@ -56,6 +58,7 @@ interface TalkProps extends PageProps {
     anchor: { messageId: number; day: string | null } | null;
     canPost: boolean;
     canAddToCalendar: boolean;
+    canAddToTodos: boolean;
     canPostTopic: boolean;
     membersOnly: boolean;
     isMember: boolean;
@@ -93,7 +96,7 @@ export default function GroupTalkIndex() {
     const t = useT();
     const date = useDateFormat();
     const confirm = useConfirm();
-    const { group, page, anchor, canPost, canAddToCalendar, canPostTopic, membersOnly, isMember, joinPending, talkUnreadSnapshot, unreadDigest, reactionsVersion, live, reactionVocabulary, stickers, enabledFeatures } =
+    const { group, page, anchor, canPost, canAddToCalendar, canAddToTodos, canPostTopic, membersOnly, isMember, joinPending, talkUnreadSnapshot, unreadDigest, reactionsVersion, live, reactionVocabulary, stickers, enabledFeatures } =
         usePage<TalkProps>().props;
     // Memoized because the stream's poll and reads hang off their identity: a fresh object each render
     // would tear the interval down and start it again.
@@ -241,6 +244,7 @@ export default function GroupTalkIndex() {
     const closeReactors = useCallback(() => setReactorsFor(null), []);
 
     const [arranging, setArranging] = useState<TalkMessage | null>(null);
+    const [asking, setAsking] = useState<TalkMessage | null>(null);
     const canDiary = canPost && enabledFeatures.diary;
     const canKeep = canPostTopic || canDiary;
     const keepLabel = !canDiary ? t('Keep in a %topic%') : !canPostTopic ? t('Keep in a %diary%') : t('Keep in a %topic% or %diary%');
@@ -344,6 +348,7 @@ export default function GroupTalkIndex() {
         },
         reply: stageReply,
         addToCalendar: setArranging,
+        addToTodos: setAsking,
         keep: toggleChosen,
         jumpToReply,
         markAllRead: () => void markAllRead(),
@@ -359,6 +364,7 @@ export default function GroupTalkIndex() {
             openActions: (id, row) => latest.current.openActions(id, row),
             reply: (message) => latest.current.reply(message),
             addToCalendar: (message) => latest.current.addToCalendar(message),
+            addToTodos: (message) => latest.current.addToTodos(message),
             keep: (message) => latest.current.keep(message),
             jumpToReply: (parent) => latest.current.jumpToReply(parent),
             markAllRead: () => latest.current.markAllRead(),
@@ -444,6 +450,7 @@ export default function GroupTalkIndex() {
                                         vocabulary={reactionVocabulary}
                                         canPost={canPost}
                                         canAddToCalendar={canAddToCalendar}
+                                        canAddToTodos={canAddToTodos}
                                         ownKeepLabel={canKeep ? keepLabel : null}
                                         keepLabel={canPostTopic ? keepLabel : null}
                                         choosing={choosing}
@@ -482,6 +489,7 @@ export default function GroupTalkIndex() {
                     onShowReactors={(opener) => setReactorsFor({ id: sheetMessage.id, opener })}
                     onReply={() => stageReply(sheetMessage)}
                     onAddToCalendar={canAddToCalendar && sheetMessage.calendarEntry === null && sheetMessage.body.trim() !== '' ? () => setArranging(sheetMessage) : undefined}
+                    onAddToTodos={canAddToTodos && sheetMessage.todo === null && sheetMessage.body.trim() !== '' ? () => setAsking(sheetMessage) : undefined}
                     keep={sheetKeepLabel === null || !keepable(sheetMessage) ? undefined : { label: sheetKeepLabel, onKeep: () => toggleChosen(sheetMessage) }}
                     onEdit={(opener) => startEdit(sheetMessage, opener)}
                     onDelete={(opener) => void remove(sheetMessage.id, opener)}
@@ -532,6 +540,18 @@ export default function GroupTalkIndex() {
                     groupName={() => group.name}
                     canWrite={() => true}
                     onClose={() => setArranging(null)}
+                />
+            )}
+
+            {canAddToTodos && (
+                <TodoFromMessage
+                    message={asking === null ? null : { id: asking.id, body: asking.body, ...askedIn(asking.body, date.siteDay(asking.createdAt) ?? today, today) }}
+                    groupId={group.id}
+                    onSave={async (id, sent) => {
+                        const answer = await postJson<{ message: TalkMessage; version: number }>(`/groups/${group.id}/talk/messages/${id}/todo`, sent);
+                        stream.edited(answer.message, answer.version);
+                    }}
+                    onClose={() => setAsking(null)}
                 />
             )}
 
