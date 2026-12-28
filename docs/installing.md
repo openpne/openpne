@@ -530,8 +530,8 @@ OPENPNE_PROXY_SIGN_IN_AUDIENCE=<the AUD tag>
   address. Where there is none, the login page says so. A member with another address signs in there
   with the password and changes the address in the settings. A new person can register without a mail
   where anyone may register, and otherwise needs an invitation.
-- **The password stays.** It is asked for before a sensitive change and at the admin panel's entry, and
-  signs in where the proxy signs nobody in. A second factor is not asked for at a sign-in through the
+- **The password stays.** It is asked for before a sensitive change and at the admin panel's entry, with a
+  link for whoever forgot it, and signs in where the proxy signs nobody in. A second factor is not asked for at a sign-in through the
   proxy: require it there.
 - **Whom to let in is decided at the proxy.** Signing a member's other devices out does not hold for long,
   as the proxy signs them in again. To keep a member out, stop their sign-in in the admin panel or remove

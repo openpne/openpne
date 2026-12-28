@@ -7,7 +7,6 @@ namespace App\Auth\ProxySignIn;
 use App\Support\SecurityLog;
 use Firebase\JWT\JWT;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
 use ReflectionClass;
 use stdClass;
 use Throwable;
@@ -29,7 +28,13 @@ final class ProxyAssertion
             return null;
         }
 
-        $claims = $this->claims($token);
+        try {
+            $claims = $this->claims($token);
+        } catch (ProxyKeysUnread) {
+            $request->attributes->set(ProxySignIn::UNSURE, true);
+
+            return null;
+        }
         if (! $claims instanceof stdClass) {
             SecurityLog::refusal('proxy_sign_in.refused', ['reason' => $claims]);
 
@@ -39,11 +44,16 @@ final class ProxyAssertion
         $email = $claims->email ?? null;
 
         return is_string($email) && str_contains($email, '@') && ($claims->email_verified ?? true) === true
-            ? Str::lower(trim($email))
+            // Not Str::lower(), which turns some letters that are not ASCII into ones that are.
+            ? strtolower(trim($email))
             : null;
     }
 
-    /** @return stdClass|string the claims, or why they do not hold */
+    /**
+     * @return stdClass|string the claims, or why they do not hold
+     *
+     * @throws ProxyKeysUnread
+     */
     private function claims(string $token): stdClass|string
     {
         if (strlen($token) > self::MAX_LENGTH) {

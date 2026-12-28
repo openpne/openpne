@@ -7,17 +7,23 @@ namespace Tests\Feature\Auth;
 use App\Auth\ProxySignIn\ProxyKeys;
 use App\Auth\Reauth\ReauthLogin;
 use App\Features\Auth\RegistrationMode;
+use App\Http\Middleware\SignInThroughProxy;
 use App\Models\Member;
 use App\Models\RegistrationToken;
 use App\Outbound\SafeHttpFetcher;
 use App\Services\SnsSettingService;
 use App\SiteCheck\SettingsCheck;
 use App\SiteCheck\Verdict;
+use App\Support\ReadOnlySite;
 use App\Support\SnsSettingKey;
 use Firebase\JWT\JWT;
 use GuzzleHttp\Psr7\Response;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Sleep;
 use Illuminate\Testing\TestResponse;
 use OpenSSLAsymmetricKey;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -199,6 +205,144 @@ class ProxySignInTest extends TestCase
         $this->assertGuest('member');
     }
 
+    public function test_a_page_the_proxy_says_nothing_on_ends_no_login(): void
+    {
+        $member = Member::factory()->create(['email' => 'hanako@example.com']);
+        $token = $this->token('hanako@example.com');
+        $this->visit('/member/config', $token)->assertOk();
+        $login = ReauthLogin::identifier(session()->driver());
+
+        // A path let past the proxy, and a token that ran out on its way.
+        $this->visit('/.well-known/nothing-here', null)->assertNotFound();
+        $this->visit('/member/config', $this->token('hanako@example.com', ['exp' => time() - 3600]))->assertRedirect('/login');
+
+        $this->visit('/member/config', $token)->assertOk();
+        $this->assertAuthenticatedAs($member, 'member');
+        $this->assertSame($login, ReauthLogin::identifier(session()->driver()));
+    }
+
+    public function test_a_password_login_past_the_proxy_is_not_held_to_the_one_before(): void
+    {
+        $member = Member::factory()->create(['email' => 'hanako@example.com']);
+        $this->visit('/member/config', $this->token('hanako@example.com'))->assertOk();
+
+        $this->visit('/login', null)->assertOk();
+        $this->post('/login', ['email' => 'hanako@example.com', 'password' => 'password']);
+        $this->visit('/member/config', null)->assertOk();
+        $this->assertAuthenticatedAs($member, 'member');
+    }
+
+    /** @return array<string, array{string, string, bool}> */
+    public static function spellings(): array
+    {
+        return [
+            'letters that only look alike' => ['hanako@sports.example', "hanako@spor\u{02A6}.example", false],
+            'the same in punycode' => ['hanako@sports.example', 'hanako@xn--spor-yic.example', false],
+            'full-width letters' => ['hanako@sports.example', 'ｈａｎａｋｏ@sports.example', false],
+            'an accent' => ['hanako@sports.example', 'hanakó@sports.example', false],
+            'the Kelvin sign' => ['hanako@sports.example', "hana\u{212A}o@sports.example", false],
+            'one domain in letters and in punycode' => ['hanako@xn--wgv71a.example', 'hanako@日本.example', true],
+            'capitals' => ['hanako@sports.example', 'HANAKO@Sports.Example', true],
+        ];
+    }
+
+    /** MySQL and MariaDB find the member by most of these. */
+    #[DataProvider('spellings')]
+    public function test_only_the_very_address_is_the_members(string $stored, string $vouched, bool $same): void
+    {
+        Member::factory()->create(['email' => $stored]);
+
+        $answer = $this->visit('/member/config', $this->token($vouched));
+        $same ? $answer->assertOk() : $answer->assertRedirect('/login');
+        $this->assertSame($same, auth('member')->check());
+    }
+
+    public function test_a_forgotten_password_is_set_anew_while_the_proxy_signs_the_member_in(): void
+    {
+        $member = Member::factory()->create(['email' => 'hanako@example.com']);
+        $token = $this->token('hanako@example.com');
+        $this->visit('/member/config', $token)->assertOk();
+        $login = ReauthLogin::identifier(session()->driver());
+
+        $this->visit('/forgot-password', $token)->assertOk();
+        $this->visit('/password-help', $token)->assertOk();
+        $this->visit('/member/config', $token)->assertOk();
+        $this->assertSame($login, ReauthLogin::identifier(session()->driver()), 'Looking at them ends nothing.');
+
+        $reset = Password::broker()->createToken($member);
+        $this->visit('/reset-password/'.$reset.'?email=hanako@example.com', $token)->assertOk();
+        $this->app['auth']->forgetGuards();
+        $this->post('/reset-password', [
+            'token' => $reset, 'email' => 'hanako@example.com', 'password' => 'a-new-passphrase-1', 'password_confirmation' => 'a-new-passphrase-1',
+        ], [self::HEADER => $token])->assertSessionHasNoErrors()->assertRedirect('/login');
+        $this->assertTrue(Hash::check('a-new-passphrase-1', (string) $member->refresh()->password));
+
+        $said = session('status');
+        $this->assertNotNull($said);
+        $this->visit('/login', $token)->assertRedirect('/');
+        $this->visit('/', $token)->assertOk()->assertSee($said);
+        $this->assertAuthenticatedAs($member, 'member');
+    }
+
+    public function test_the_identity_check_leads_to_a_new_password_only_behind_the_proxy(): void
+    {
+        $admin = Member::factory()->create(['email' => 'admin@example.com']);
+        $admin->forceFill(['admin_granted_at' => now(), 'admin_generation' => 1])->save();
+        $this->visit('/member/admin-entry', $this->token('admin@example.com'))->assertOk()->assertSee(route('password.request'));
+
+        config(['openpne.proxy_sign_in.issuer' => null]);
+        $this->actingAs($admin, 'member')->get('/member/admin-entry')->assertOk()->assertDontSee(route('password.request'));
+    }
+
+    public function test_what_was_sent_after_the_login_had_ended_is_said_to_be_lost(): void
+    {
+        Member::factory()->create(['email' => 'hanako@example.com']);
+        $token = $this->token('hanako@example.com');
+
+        $this->from('/diary/new')->post('/member/config/password', [], [self::HEADER => $token])->assertRedirect('/login');
+        $lost = session('error');
+        $this->assertNotNull($lost);
+        $this->visit('/login', $token)->assertRedirect('/diary/new');
+        $this->visit('/diary/new', $token)->assertOk()->assertSee($lost);
+    }
+
+    public function test_the_login_page_keeps_what_another_page_had_to_say(): void
+    {
+        $this->withSession(['status' => 'Your account has been deleted.', '_flash.new' => ['status']]);
+
+        $this->visit('/login', $this->token('nobody@example.com'))->assertOk()
+            ->assertSee('Your account has been deleted.')->assertSee('nobody@example.com');
+    }
+
+    public function test_the_browsers_history_is_closed_to_the_next_person(): void
+    {
+        Member::factory()->create(['email' => 'hanako@example.com']);
+
+        // Classic draws the page, so the word for Modern waits in the session.
+        $this->visit('/member/config', $this->token('hanako@example.com'))->assertOk();
+        $this->assertTrue(session('inertia.clear_history'));
+    }
+
+    public function test_a_site_that_takes_no_write_is_read_as_the_member(): void
+    {
+        $member = Member::factory()->create(['email' => 'hanako@example.com']);
+        $token = $this->token('hanako@example.com');
+        // The tests that run beside this one share the usual one.
+        $directory = sys_get_temp_dir().'/openpne-proxy-'.bin2hex(random_bytes(6));
+        File::makeDirectory($directory.'/framework/views', recursive: true);
+        $this->app->useStoragePath($directory);
+        touch(ReadOnlySite::file());
+
+        try {
+            $this->visit('/member/config', $token)->assertOk();
+            $this->assertAuthenticatedAs($member, 'member');
+            $this->assertNull(session(SignInThroughProxy::SESSION_KEY));
+            $this->visit('/login', $token)->assertRedirect('/');
+        } finally {
+            File::deleteDirectory($directory);
+        }
+    }
+
     public function test_a_login_from_before_the_setting_ends_only_for_another_member(): void
     {
         $hanako = Member::factory()->create(['email' => 'hanako@example.com']);
@@ -254,6 +398,11 @@ class ProxySignInTest extends TestCase
         $this->visit('/member/config', $token);
         $this->post('/logout', [], [self::HEADER => $token, 'X-Inertia' => 'true'])
             ->assertStatus(409)->assertHeader('X-Inertia-Location', '/cdn-cgi/access/logout');
+
+        // Also where the login had run out by then.
+        $this->app['auth']->forgetGuards();
+        $this->post('/logout', [], [self::HEADER => $token])->assertRedirect('/cdn-cgi/access/logout');
+        $this->assertNull(session('error'));
     }
 
     public function test_a_new_person_registers_without_a_mail_where_anyone_may(): void
@@ -278,7 +427,7 @@ class ProxySignInTest extends TestCase
         $this->assertSame(0, RegistrationToken::count());
     }
 
-    public function test_a_new_key_is_read_once_a_minute_at_most(): void
+    public function test_whatever_keys_are_named_the_proxys_are_read_once_in_a_while(): void
     {
         $member = Member::factory()->create(['email' => 'hanako@example.com']);
         $next = self::newKey();
@@ -290,6 +439,49 @@ class ProxySignInTest extends TestCase
         $this->assertAuthenticatedAs($member, 'member');
         $this->visit('/member/config', $this->token('hanako@example.com', kid: 'made-up-2'))->assertRedirect('/login');
         $this->assertCount(1, $this->outboundRequests);
+    }
+
+    public function test_a_request_waits_for_the_keys_another_one_is_reading(): void
+    {
+        $member = Member::factory()->create(['email' => 'hanako@example.com']);
+        $next = self::newKey();
+        Sleep::fake();
+        Sleep::whenFakingSleep(fn () => $this->holdKeys(['k2' => $next]));
+        Cache::put('proxy-sign-in.asked.'.hash('sha256', ProxyKeys::url()), 'reading');
+
+        $this->visit('/member/config', $this->token('hanako@example.com', kid: 'k2', key: $next))->assertOk();
+        $this->assertAuthenticatedAs($member, 'member');
+        Sleep::assertSleptTimes(1);
+    }
+
+    public function test_the_login_outlasts_keys_that_cannot_be_read(): void
+    {
+        $member = Member::factory()->create(['email' => 'hanako@example.com']);
+        $this->visit('/member/config', $this->token('hanako@example.com'))->assertOk();
+        Cache::flush();
+        $this->fakeOutbound([new Response(503), new Response(200, [], (string) json_encode(['keys' => [self::jwk('k1', self::$key)]]))]);
+
+        // The first asks, and the second comes in the pause after it.
+        $this->visit('/member/config', $this->token('hanako@example.com'))->assertServiceUnavailable()->assertHeader('Retry-After')->assertDontSee('hanako@example.com');
+        $this->visit('/member/config', $this->token('hanako@example.com'))->assertServiceUnavailable();
+
+        $this->travel(11)->seconds();
+        $this->visit('/member/config', $this->token('hanako@example.com'))->assertOk();
+        $this->assertAuthenticatedAs($member, 'member');
+    }
+
+    public function test_an_elliptic_key_without_an_algorithm_is_read_by_its_curve(): void
+    {
+        $member = Member::factory()->create(['email' => 'hanako@example.com']);
+        $key = openssl_pkey_new(['curve_name' => 'secp384r1', 'private_key_type' => OPENSSL_KEYTYPE_EC]);
+        assert($key !== false);
+        $ec = openssl_pkey_get_details($key)['ec'];
+        $jwk = ['kid' => 'e1', 'kty' => 'EC', 'crv' => 'P-384', 'x' => JWT::urlsafeB64Encode($ec['x']), 'y' => JWT::urlsafeB64Encode($ec['y'])];
+        $this->fakeOutbound([new Response(200, [], (string) json_encode(['keys' => [$jwk]]))]);
+
+        $claims = ['iss' => self::ISSUER, 'aud' => self::AUDIENCE, 'email' => 'hanako@example.com', 'exp' => time() + 600];
+        $this->visit('/member/config', JWT::encode($claims, $key, 'ES384', 'e1'))->assertOk();
+        $this->assertAuthenticatedAs($member, 'member');
     }
 
     public function test_the_keys_held_go_on_while_the_proxy_cannot_be_read(): void

@@ -112,6 +112,9 @@
                 <td>
                     <input type="password" id="reauth_password" name="current_password" autocomplete="current-password" autofocus>
                     @error('current_password')<p class="error" role="alert">{{ $message }}</p>@enderror
+                    @if (($recovery = App\Auth\ProxySignIn\ProxySignIn::passwordRecoveryUrl(request())) !== null)
+                        <p><a href="{{ $recovery }}">{{ __('Forgot your password?') }}</a></p>
+                    @endif
                 </td>
             </tr>
             @if ($method === 'totp')

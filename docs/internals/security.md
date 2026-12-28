@@ -428,15 +428,25 @@ person an access proxy in front of the site vouches for.
   RSA or EC signature by a key the proxy publishes, the issuer, the audience and an expiry. The audience is
   what keeps a token the same proxy made for another site out. A header with the bare address is never read.
 - **The keys are cached for an hour** ([`ProxyKeys`](../../app/Auth/ProxySignIn/ProxyKeys.php)) and read again for
-  a key id not held, at most once a minute, since anyone who reaches the server can name one. While they
-  cannot be read, the ones held serve for a day. They are read through `SafeHttpFetcher`, so a proxy that
+  a key id not held, at most once in ten seconds, since anyone who reaches the server can name one. The other
+  requests that meet a new key wait for that reading, up to three seconds. While the keys cannot be read, the
+  ones held serve for a day. Without them nobody can be told from anybody: a request of a login in use is
+  answered 503 and the login stays. They are read through `SafeHttpFetcher`, so a proxy that
   publishes them on a private address does not work.
-- **The member is the one with the address**, on each sign-in; no other link between the two is stored. An
+- **The member is the one with the address**, on each sign-in; no other link between the two is stored. Only the
+  case of ASCII letters and the punycode of the domain may differ, as MySQL also finds a member by an address
+  that looks alike ([text-comparison.md](text-comparison.md#identifiers)), and no password is typed here. An
   address given to another person at the proxy is therefore the member's to them as well.
-- **A login belongs to the person it was begun or first seen under** (a digest in the session). When the proxy names another,
-  or nobody, the login ends as by a logout: a shared browser never shows one person's pages to the next, and a
-  session cookie alone opens nothing past the proxy. A password login under an address that no member has stays.
+- **A login belongs to the person it was begun or first seen under** (a digest in the session). When the proxy
+  names another, the login ends as by a logout, and each sign-in makes the pages in the browser's history
+  unreadable, so a shared browser never shows one person's pages to the next. Where it names nobody, the request
+  is a guest's and the login waits: a session cookie alone opens nothing past the proxy, and a path let past it
+  ends nothing. A password login under an address that no member has stays.
 - **Signing in happens on a page request only**, as the requests a page makes at once would each begin a login.
+  What is posted after the login has run out is therefore refused, and the next page says so.
+- **A forgotten password** is set anew by a guest, which the proxy lets nobody be: the pages for it take
+  everyone for one, while the login goes on. As the login page is never seen, the identity check links to them.
+- **While nothing can be written**, the member reads each page as themselves and no login begins.
 - **What it does not stand for**: an identity check, and the admin panel's entry, since nobody typed anything
   just now. A member's second factor is not asked for: the proxy took the place of the whole sign-in.
 - **A stopped member is not signed in**, but revoking sessions lasts only until the next page.

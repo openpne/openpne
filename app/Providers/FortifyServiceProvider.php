@@ -113,9 +113,7 @@ class FortifyServiceProvider extends ServiceProvider
 
         Fortify::loginView(function (Request $request) {
             if (($refused = ProxySignIn::refusalNotice($request)) !== null) {
-                // In the place of "please login", which it explains.
-                $request->session()->forget('status');
-                $request->session()->now('error', $refused);
+                $request->session()->now('error', implode(' ', array_filter([$request->session()->get('error'), $refused])));
             }
 
             $props = LoginFormData::for($request);
