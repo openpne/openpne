@@ -1,4 +1,4 @@
-import { InfiniteScroll } from '@inertiajs/react';
+import { InfiniteScroll, usePage } from '@inertiajs/react';
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { useT } from '@/lib/i18n';
@@ -27,6 +27,12 @@ interface LoadOlderProps {
 // Older rows only and only on request; the URL stays the head, so a reload or a share starts there.
 export function LoadOlder({ data, generation, end, label, seek, children }: LoadOlderProps) {
     const t = useT();
+
+    // A page standing as it was last seen (lib/seen-pages.ts) has its rows but not where they go on from, without which
+    // Inertia's component throws. The answer brings it, with a new generation.
+    if (usePage().scrollProps?.[data] === undefined) {
+        return <div className="space-y-4">{children}</div>;
+    }
 
     return (
         // Inertia puts an empty box before the rows: its gap must not add to the one above, as it does below NewPosts.
@@ -62,6 +68,10 @@ interface LoadBothWaysProps {
 /** For a list read in the order it was written, which a reader enters at its end or in the middle. */
 export function LoadBothWays({ data, generation, items, earlier, later, children }: LoadBothWaysProps) {
     const t = useT();
+
+    if (usePage().scrollProps?.[data] === undefined) {
+        return children;
+    }
 
     return (
         <InfiniteScroll

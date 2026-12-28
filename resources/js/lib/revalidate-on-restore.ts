@@ -93,7 +93,7 @@ export function restoreReloadOptions(page: RevalidatedPage | undefined): Restore
  * The rows a reader had loaded, which the reset would cut back to the first page: the page would end above
  * where they were reading. App\Support\Stream\StreamRequest answers with as many.
  */
-function heldRows(page: RevalidatedPage | undefined, scrollProps: string[]): number {
+export function heldRows(page: RevalidatedPage | undefined, scrollProps: string[]): number {
     return Math.max(
         ...scrollProps.map((name) => {
             const rows = (page?.props?.[name] as { data?: unknown } | undefined)?.data;

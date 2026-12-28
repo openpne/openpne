@@ -10,7 +10,7 @@ vi.mock('@/lib/i18n', () => ({ useT: () => fakeT }));
 const inertia = vi.hoisted(() => ({ props: {} as Record<string, unknown>, get: vi.fn(), hasMore: false }));
 
 vi.mock('@inertiajs/react', () => ({
-    usePage: () => ({ props: inertia.props }),
+    usePage: () => ({ props: inertia.props, scrollProps: new Proxy({}, { get: () => ({}) }) }),
     Link: ({ href, children }: { href: string; children?: ReactNode }) => <a href={href}>{children}</a>,
     Head: () => null,
     router: { get: inertia.get },

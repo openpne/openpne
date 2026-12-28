@@ -3,7 +3,7 @@ import { fetchAhead } from '@/lib/page-modules';
 import type { PageProps } from '@/types';
 
 /** The pages the bottom tabs and the menu open. */
-export const PLACES = ['home/issue', 'timeline/index', 'diary/list', 'group/talk/index', 'notifications/index', 'message/conversations/index'];
+export const PLACES = ['home/issue', 'timeline/index', 'diary/feed', 'community/list', 'group/talk/index', 'notifications/index', 'message/conversations/index'];
 
 /** A page has mostly shown its pictures by then. */
 const WAIT_MS = 3_000;

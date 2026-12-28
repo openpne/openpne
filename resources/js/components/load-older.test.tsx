@@ -16,10 +16,11 @@ interface Slot {
 const scroll = vi.hoisted(() => ({
     slot: { fetch: () => {}, loading: false, hasMore: true } as Slot,
     props: {} as Record<string, unknown>,
-    mounts: 0,
+    mounts: 0, known: true,
 }));
 
 vi.mock('@inertiajs/react', () => ({
+    usePage: () => ({ scrollProps: scroll.known ? new Proxy({}, { get: () => ({}) }) : undefined }),
     InfiniteScroll: ({ children, previous, next, ...rest }: { children: ReactNode; previous?: (slot: Slot) => ReactNode; next: (slot: Slot) => ReactNode }) => {
         scroll.props = rest;
         useEffect(() => {
@@ -36,6 +37,19 @@ vi.mock('@inertiajs/react', () => ({
 }));
 
 afterEach(cleanup);
+
+test('a page shown again before its answer has its rows alone', () => {
+    scroll.known = false;
+    render(
+        <LoadOlder data="posts" generation="g1">
+            <p>first post</p>
+        </LoadOlder>,
+    );
+    scroll.known = true;
+
+    expect(screen.getByText('first post')).toBeDefined();
+    expect(screen.queryByRole('button')).toBeNull();
+});
 
 test('the list is manual, older-only and leaves the URL alone', () => {
     scroll.slot = { fetch: () => {}, loading: false, hasMore: true };

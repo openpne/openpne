@@ -130,7 +130,7 @@ if (($argv[1] ?? '') === 'friends-diaries') {
     $run(SendFriendRequest::class, $writer, $reader);
     $run(AcceptFriendRequest::class, $reader, $writer);
     foreach (range(1, (int) $argv[4]) as $_) {
-        $run(CreateDiary::class, $writer, new DiaryFormData('A day out', 'It rained.', Visibility::Friends));
+        $run(CreateDiary::class, $writer, new DiaryFormData('A day out', 'It rained.', ($argv[5] ?? '') === 'members' ? Visibility::Members : Visibility::Friends));
     }
     echo json_encode(true);
     exit(0);
