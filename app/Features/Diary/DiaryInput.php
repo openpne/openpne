@@ -20,7 +20,7 @@ final class DiaryInput
     public const FORMATS = [BodyFormat::Plain->value, BodyFormat::Markdown->value];
 
     /**
-     * @param  Visibility|null  $current  the audience of an entry that is edited, which stays allowed
+     * @param  Visibility|null  $current  the audience of an entry that is edited, as DiaryVisibility::options() takes it
      * @return array<string, list<mixed>>
      */
     public static function rules(?Visibility $current = null): array
@@ -29,7 +29,7 @@ final class DiaryInput
             'title' => ['nullable', 'string', new MaxBytes(self::MAX_BYTES)],
             'body' => ['required', 'string', new MaxBytes(self::MAX_BYTES)],
             'visibility' => ['required', DiaryVisibility::rule($current)],
-            'format' => ['sometimes', Rule::in(self::FORMATS)],
+            'format' => ['sometimes', 'string', Rule::in(self::FORMATS)],
         ];
     }
 
@@ -40,7 +40,8 @@ final class DiaryInput
             title: $valid['title'] ?? '',
             body: $valid['body'],
             visibility: $visibility,
-            format: isset($valid['format']) ? BodyFormat::from($valid['format']) : null,
+            // An AI sends "" for what it does not use, and Rule::in is not asked about a blank.
+            format: BodyFormat::tryFrom($valid['format'] ?? ''),
         );
     }
 }
