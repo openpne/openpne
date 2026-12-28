@@ -53,9 +53,9 @@ A **row of an admin list** (`AdminList::row()`) is the admin's own presentation,
   must **not** fork a feature's rules, side effects, or compatibility behavior
   per surface.
 
-[`FeatureModuleBoundaryTest`](../../tests/Feature/Architecture/FeatureModuleBoundaryTest.php) pins three
-rules in CI: HTTP stays at the adapter boundary, transactions live in Actions, and no feature file
-imports another feature's controller.
+[`FeatureModuleBoundaryTest`](../../tests/Feature/Architecture/FeatureModuleBoundaryTest.php) pins four
+rules in CI: HTTP stays at the adapter boundary, transactions live in Actions, no feature file
+imports another feature's controller, and in a feature only a controller imports a FormRequest.
 
 The intended call flow:
 
@@ -67,8 +67,9 @@ Controller / FormRequest -> Data -> Action / Query -> model changes or payload
 
 A screen's form and an AI tool are two doors to the same feature. Where it would be a fault that only one of them changed,
 it is written once, in the feature: the fields, their limits, what they must satisfy together, and how a change of a part is put over the
-whole ([`CalendarEntryInput`](../../app/Features/GroupCalendar/CalendarEntryInput.php),
-[`DiaryInput`](../../app/Features/Diary/DiaryInput.php)). The FormRequest and the tool read it there, and neither reads the other.
+whole (such as [`CalendarEntryInput`](../../app/Features/GroupCalendar/CalendarEntryInput.php) and
+[`EventInput`](../../app/Features/GroupEvent/EventInput.php); a body alone, [`TimelineBody`](../../app/Features/Timeline/TimelineBody.php)).
+The FormRequest and the tool read it there, and neither reads the other.
 
 What differs by who is asking stays at the door: the names of the arguments and their descriptions, what may be left out, how a refusal is told,
 what is answered, and what an AI may not do. Who may do a thing is in the feature's `Access` class, which the Action asks too.

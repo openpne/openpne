@@ -3,7 +3,9 @@
 namespace App\Http\Requests\Timeline;
 
 use App\Features\Polls\PollDraft;
+use App\Features\Polls\PollInput;
 use App\Features\Timeline\Data\TimelinePostFormData;
+use App\Features\Timeline\TimelineBody;
 use App\Features\Timeline\TimelineVisibility;
 use App\Http\Requests\Concerns\MentionRules;
 use App\Http\Requests\Concerns\PollRules;
@@ -29,7 +31,7 @@ class StoreTimelinePostRequest extends FormRequest
     protected function prepareForValidation(): void
     {
         if (is_string($this->input('body'))) {
-            $this->merge(['body' => MentionRules::normalizeNewlines($this->input('body'))]);
+            $this->merge(['body' => TimelineBody::normalize($this->input('body'))]);
         }
 
         PollRules::prepare($this);
@@ -39,13 +41,12 @@ class StoreTimelinePostRequest extends FormRequest
     public function rules(): array
     {
         return [
-            // OpenPNE 3 activity_data.body is string(140).
-            'body' => ['required', 'string', 'max:140'],
+            'body' => TimelineBody::rules(),
             'visibility' => ['required', TimelineVisibility::rule()],
             'image' => PostImageRules::singleUpload(),
             'return_to' => ['nullable', Rule::in(array_keys(self::RETURN_ROUTES))],
-            ...MentionRules::rules(),
-            ...PollRules::rules(),
+            ...MentionRules::rules(TimelineBody::MAX),
+            ...PollInput::rules(),
         ];
     }
 
@@ -94,11 +95,11 @@ class StoreTimelinePostRequest extends FormRequest
     /** @return array<string, string> */
     public function attributes(): array
     {
-        return PollRules::attributes();
+        return PollInput::labels();
     }
 
     public function pollDraft(): ?PollDraft
     {
-        return PollRules::draft($this->validated());
+        return PollInput::draft($this->validated());
     }
 }

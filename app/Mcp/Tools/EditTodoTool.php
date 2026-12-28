@@ -8,7 +8,7 @@ use App\Features\GroupTodo\Actions\MarkTodoDone;
 use App\Features\GroupTodo\Actions\UpdateTodo;
 use App\Features\GroupTodo\Data\TodoData;
 use App\Features\GroupTodo\Serializers\McpTodoSerializer;
-use App\Http\Requests\GroupTodo\TodoRequest;
+use App\Features\GroupTodo\TodoInput;
 use App\Mcp\Attributes\AsMember;
 use App\Mcp\Attributes\Spends;
 use App\Mcp\Attributes\Writes;
@@ -56,11 +56,10 @@ class EditTodoTool extends TodoTool
         foreach (array_keys($request->only(array_keys(self::FIELDS))) as $argument) {
             $sent[self::FIELDS[$argument]] = $request->get($argument);
         }
+        $rules = TodoInput::rules();
         $valid = Validator::make($sent, [
-            'title' => ['sometimes', ...TodoRequest::titleRules()],
-            'note' => TodoRequest::noteRules(),
-            'due' => TodoRequest::dueRules(),
-            'assignee' => ['nullable', 'integer', 'min:1'],
+            ...$rules,
+            'title' => ['sometimes', ...$rules['title']],
             'list' => ['nullable', 'integer', 'min:1'],
         ])->validate();
         $done = $request->validate(['done' => ['nullable', 'boolean']])['done'] ?? null;
@@ -72,7 +71,7 @@ class EditTodoTool extends TodoTool
         }
 
         $now = DB::transaction(function () use ($member, $todo, $valid, $done): ?Todo {
-            $now = $valid === [] ? $todo : ($this->update)($member, $todo, static fn (Todo $now): TodoData => TodoRequest::changed($now, $valid));
+            $now = $valid === [] ? $todo : ($this->update)($member, $todo, static fn (Todo $now): TodoData => TodoInput::over($now, $valid));
 
             return $now === null || $done === null ? $now : ($this->mark)($member, $now, (bool) $done);
         }, attempts: 3);

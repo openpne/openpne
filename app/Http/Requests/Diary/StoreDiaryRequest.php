@@ -5,6 +5,7 @@ namespace App\Http\Requests\Diary;
 use App\Features\Diary\Data\DiaryFormData;
 use App\Features\Diary\DiaryInput;
 use App\Features\Polls\PollDraft;
+use App\Features\Polls\PollInput;
 use App\Http\Requests\Concerns\PollRules;
 use App\Http\Requests\Concerns\PostImageRules;
 use App\Support\Visibility;
@@ -20,7 +21,7 @@ class StoreDiaryRequest extends FormRequest
     /** @return array<string, mixed> */
     public function rules(): array
     {
-        return [...$this->textRules(), ...PostImageRules::rules(), ...PollRules::rules()];
+        return [...$this->textRules(), ...PostImageRules::rules(), ...PollInput::rules()];
     }
 
     /**
@@ -52,11 +53,11 @@ class StoreDiaryRequest extends FormRequest
     /** @return array<string, string> */
     public function attributes(): array
     {
-        return [...PostImageRules::attributes(), ...PollRules::attributes()];
+        return [...PostImageRules::attributes(), ...PollInput::labels()];
     }
 
     public function pollDraft(): ?PollDraft
     {
-        return PollRules::draft($this->validated());
+        return PollInput::draft($this->validated());
     }
 }

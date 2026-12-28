@@ -9,6 +9,7 @@ use App\Features\Diary\Data\DiaryFormData;
 use App\Features\Diary\Exceptions\DiaryActionException;
 use App\Features\GroupEvent\Actions\UpdateEvent;
 use App\Features\GroupEvent\Data\GroupEventFormData;
+use App\Features\GroupEvent\EventInput;
 use App\Features\GroupEvent\Exceptions\GroupEventActionException;
 use App\Features\GroupTalk\Actions\UpdateGroupMessage;
 use App\Features\GroupTalk\Exceptions\GroupTalkActionException;
@@ -17,9 +18,8 @@ use App\Features\GroupTopic\Actions\UpdateTopic;
 use App\Features\GroupTopic\Data\GroupTopicFormData;
 use App\Features\GroupTopic\Exceptions\GroupTopicActionException;
 use App\Features\Timeline\Actions\UpdateTimelinePost;
+use App\Features\Timeline\TimelineBody;
 use App\Files\ImageEdit;
-use App\Http\Requests\Concerns\MentionRules;
-use App\Http\Requests\Timeline\StoreReplyRequest;
 use App\Mcp\Attributes\AsMember;
 use App\Mcp\Attributes\Spends;
 use App\Mcp\Attributes\Writes;
@@ -31,6 +31,7 @@ use App\Models\GroupTopic;
 use App\Models\Member;
 use App\Models\TimelinePost;
 use App\Rules\MaxBytes;
+use App\Support\LineBreaks;
 use App\Support\MemberBudget;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -96,8 +97,8 @@ class EditPostTool extends OwnPostTool
     private static function diary(Member $member, Diary $diary, array $words): Diary
     {
         $words = Validator::make($words, [
-            'title' => ['string', new MaxBytes(self::BODY_MAX_BYTES)],
-            'body' => [Rule::requiredIf(! array_key_exists('title', $words)), 'string', 'filled', new MaxBytes(self::BODY_MAX_BYTES)],
+            'title' => ['string', MaxBytes::ofText()],
+            'body' => [Rule::requiredIf(! array_key_exists('title', $words)), 'string', 'filled', MaxBytes::ofText()],
         ])->validate();
 
         app(UpdateDiary::class)($member, $diary, fn (Diary $now): DiaryFormData => new DiaryFormData(
@@ -124,21 +125,11 @@ class EditPostTool extends OwnPostTool
     private static function event(Member $member, GroupEvent $event, array $words): GroupEvent
     {
         $words = self::titled($words);
-        $whole = function (GroupEvent $event) use ($words): GroupEventFormData {
-            $now = GroupEventFormData::of($event);
+        if (array_key_exists('title', $words)) {
+            $words['name'] = $words['title'];
+        }
 
-            return new GroupEventFormData(
-                name: $words['title'] ?? $now->name,
-                body: $words['body'] ?? $now->body,
-                open_date: $now->open_date,
-                open_date_comment: $now->open_date_comment,
-                area: $now->area,
-                application_deadline: $now->application_deadline,
-                capacity: $now->capacity,
-            );
-        };
-
-        return app(UpdateEvent::class)($member, $event, $whole, ImageEdit::none());
+        return app(UpdateEvent::class)($member, $event, fn (GroupEvent $now): GroupEventFormData => EventInput::over($now, $words), ImageEdit::none());
     }
 
     /**
@@ -148,15 +139,15 @@ class EditPostTool extends OwnPostTool
     private static function titled(array $words): array
     {
         return Validator::make($words, [
-            'title' => ['string', 'filled', new MaxBytes(self::BODY_MAX_BYTES)],
-            'body' => [Rule::requiredIf(! array_key_exists('title', $words)), 'string', 'filled', new MaxBytes(self::BODY_MAX_BYTES)],
+            'title' => ['string', 'filled', MaxBytes::ofText()],
+            'body' => [Rule::requiredIf(! array_key_exists('title', $words)), 'string', 'filled', MaxBytes::ofText()],
         ])->validate();
     }
 
     /** @param  array<string, mixed>  $words */
     private static function timelinePost(Member $member, TimelinePost $post, array $words): TimelinePost
     {
-        $body = self::body($words, (new StoreReplyRequest)->rules()['body']);
+        $body = self::body($words, TimelineBody::rules());
 
         return app(UpdateTimelinePost::class)($member, $post, $body, KeptMentions::in($post, $body));
     }
@@ -178,7 +169,7 @@ class EditPostTool extends OwnPostTool
     {
         if (is_string($words['body'] ?? null)) {
             // Before the cap is measured, as the edit form's request does.
-            $words['body'] = MentionRules::normalizeNewlines($words['body']);
+            $words['body'] = LineBreaks::toLf($words['body']);
         }
 
         return Validator::make($words, ['title' => ['missing'], 'body' => $rules], ['title.missing' => 'This kind of post has no title.'])->validate()['body'];
@@ -188,9 +179,9 @@ class EditPostTool extends OwnPostTool
     public function limits(): array
     {
         return [
-            'Bytes in the title' => self::BODY_MAX_BYTES,
-            'Bytes in the body, of a diary, a topic or an event' => self::BODY_MAX_BYTES,
-            'Characters in the body, of a timeline post' => StoreReplyRequest::BODY_MAX,
+            'Bytes in the title' => MaxBytes::TEXT_COLUMN,
+            'Bytes in the body, of a diary, a topic or an event' => MaxBytes::TEXT_COLUMN,
+            'Characters in the body, of a timeline post' => TimelineBody::MAX,
             'Characters in the body, of a talk message' => TalkBody::MAX,
         ];
     }

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Support;
 
-use App\Http\Requests\Concerns\MentionRules;
 use App\Jobs\SyncLinkCard;
 use App\Models\GroupMessage;
 use App\Models\TimelinePost;
@@ -17,7 +16,7 @@ final class EditedBody
     public static function write(TimelinePost|GroupMessage $record, string $body): void
     {
         // An imported body may hold CRLF or outer spaces that every form post drops, which nobody edited.
-        if (Str::trim(MentionRules::normalizeNewlines((string) $record->body)) !== $body) {
+        if (Str::trim(LineBreaks::toLf((string) $record->body)) !== $body) {
             $record->edited_at = now();
         }
 

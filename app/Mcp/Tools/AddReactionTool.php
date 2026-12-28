@@ -6,7 +6,7 @@ namespace App\Mcp\Tools;
 
 use App\Features\Reactions\Actions\AddReaction;
 use App\Features\Reactions\Queries\ReactionAggregates;
-use App\Http\Requests\Reactions\StoreReactionRequest;
+use App\Features\Reactions\ReactionInput;
 use App\Mcp\Attributes\AsMember;
 use App\Mcp\Attributes\Spends;
 use App\Mcp\Attributes\Writes;
@@ -35,6 +35,6 @@ class AddReactionTool extends ReactionTool
 
     public function handle(Request $request, AddReaction $add, ReactionAggregates $reactions): Response|ResponseFactory
     {
-        return $this->react($request, $reactions, $add(...), (new StoreReactionRequest)->rules()['emoji']);
+        return $this->react($request, $reactions, $add(...), ReactionInput::rules()['emoji']);
     }
 }

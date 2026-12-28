@@ -13,7 +13,16 @@ use Illuminate\Contracts\Validation\ValidationRule;
  */
 class MaxBytes implements ValidationRule
 {
+    /** A TEXT column, whose size MySQL enforces at insert. */
+    public const TEXT_COLUMN = 65535;
+
     public function __construct(private readonly int $bytes) {}
+
+    /** For what is stored in a TEXT column and has no limit of its own, so that no migrated value is locked out of re-editing. */
+    public static function ofText(): self
+    {
+        return new self(self::TEXT_COLUMN);
+    }
 
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {

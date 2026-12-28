@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\GroupTalk;
 
-use App\Http\Requests\Concerns\MentionRules;
+use App\Support\LineBreaks;
 
 /**
  * Deliberately only the cap and the newline rule: the rest of what the browser form applies is
@@ -25,6 +25,6 @@ final class TalkBody
      */
     public static function normalize(string $body): string
     {
-        return MentionRules::normalizeNewlines($body);
+        return LineBreaks::toLf($body);
     }
 }

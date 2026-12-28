@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Mcp\Tools\Concerns;
 
+use App\Features\GroupEvent\EventInput;
 use App\Features\GroupEvent\EventSlots;
-use App\Http\Requests\GroupEvent\StoreEventRequest;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
 use Illuminate\Support\Facades\Validator;
@@ -31,7 +31,7 @@ trait TakesArrangements
      *
      * @throws ValidationException
      */
-    private static function arrangements(Request $request, StoreEventRequest $form, array $fields, array $optional): array
+    private static function arrangements(Request $request, bool $creating, array $fields, array $optional): array
     {
         $sent = $request->only(array_keys(self::ARRANGEMENTS));
 
@@ -45,8 +45,8 @@ trait TakesArrangements
             }
         }
 
-        // Null, as some clients fill what they leave out, is not the empty list that takes the slots away.
-        if (($slots = $request->get('slots')) !== null) {
+        // Null or a blank, as some clients fill what they leave out, is not the empty list that takes the slots away.
+        if (($slots = $request->get('slots')) !== null && ! (is_string($slots) && Str::trim($slots) === '')) {
             $fields['slots'] = ! is_array($slots) ? $slots : array_map(static fn (mixed $slot): mixed => is_array($slot) ? [
                 'id' => $slot['slot_id'] ?? null,
                 ...array_diff_key($slot, ['slot_id' => 0]),
@@ -55,20 +55,21 @@ trait TakesArrangements
             ] : $slot, $slots);
         }
 
-        $rules = array_intersect_key($form->rules(), array_flip([...array_keys(EventSlots::rules()), 'name', 'body', 'format', ...array_values(self::ARRANGEMENTS)]));
+        $rules = EventInput::rules($creating);
 
         foreach ($optional as $field) {
             array_unshift($rules[$field], 'sometimes');
         }
 
-        return Validator::make($fields, $rules, $form->messages(), $form->attributes())->validate();
+        return Validator::make($fields, $rules, EventInput::messages(), EventInput::labels())->validate();
     }
 
     /** @throws ValidationException */
     private static function refuseLateDeadline(string $date, ?string $deadline): void
     {
-        if ($deadline !== null && $deadline > $date) {
-            throw ValidationException::withMessages(['application_deadline' => [__('The application deadline must be on or before the open date.')]]);
+        $late = EventInput::lateDeadline($date, $deadline);
+        if ($late !== null) {
+            throw ValidationException::withMessages(['application_deadline' => [$late]]);
         }
     }
 

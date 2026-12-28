@@ -2,9 +2,9 @@
 
 namespace App\Http\Requests\DirectMessage;
 
+use App\Features\DirectMessage\ChatBody;
 use App\Features\Stickers\StickerLook;
 use App\Features\Stickers\WordSticker;
-use App\Http\Requests\Concerns\MentionRules;
 use App\Http\Requests\Concerns\PostImageRules;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\UploadedFile;
@@ -19,12 +19,6 @@ use Illuminate\Http\UploadedFile;
  */
 class StoreChatMessageRequest extends FormRequest
 {
-    /**
-     * Code points, not bytes: `max` measures a string with mb_strlen, the unit JavaScript's
-     * Array.from() agrees with. Well inside the TEXT column even at four bytes a point.
-     */
-    public const MAX_BODY = 5000;
-
     protected function prepareForValidation(): void
     {
         $body = $this->input('body');
@@ -36,7 +30,7 @@ class StoreChatMessageRequest extends FormRequest
         } elseif (is_string($body)) {
             // Before the length check, so a CRLF body — which is what multipart puts on the wire — is
             // not measured a line-break longer than the one the member typed.
-            $this->merge(['body' => MentionRules::normalizeNewlines($body)]);
+            $this->merge(['body' => ChatBody::normalize($body)]);
         }
         // Anything else is left exactly as it came, for the `string` rule to refuse: coercing it
         // here would let an attachment carry a body of the wrong type past validation.
@@ -48,7 +42,7 @@ class StoreChatMessageRequest extends FormRequest
         return [
             // The body may be empty when something is attached; `required_without` is implicit, so
             // `nullable` does not stop it being asked.
-            'body' => ['nullable', 'string', 'max:'.self::MAX_BODY, 'required_without:images'],
+            'body' => ['nullable', 'string', 'max:'.ChatBody::MAX, 'required_without:images'],
             ...PostImageRules::rules(),
         ];
     }

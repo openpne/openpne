@@ -6,7 +6,7 @@ namespace App\Mcp\Tools;
 
 use App\Features\Reactions\Actions\RemoveReaction;
 use App\Features\Reactions\Queries\ReactionAggregates;
-use App\Http\Requests\Reactions\StoreReactionRequest;
+use App\Features\Reactions\ReactionInput;
 use App\Mcp\Attributes\AsMember;
 use App\Mcp\Attributes\Spends;
 use App\Mcp\Attributes\Writes;
@@ -32,7 +32,7 @@ class RemoveReactionTool extends ReactionTool
 {
     public function handle(Request $request, RemoveReaction $remove, ReactionAggregates $reactions): Response|ResponseFactory
     {
-        return $this->react($request, $reactions, $remove(...), StoreReactionRequest::removeRules()['emoji']);
+        return $this->react($request, $reactions, $remove(...), ReactionInput::removeRules()['emoji']);
     }
 
     protected function emojiSchema(JsonSchema $schema): Type

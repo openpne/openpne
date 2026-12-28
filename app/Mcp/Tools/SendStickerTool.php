@@ -15,7 +15,6 @@ use App\Features\Stickers\PictureSticker;
 use App\Features\Stickers\StickerKind;
 use App\Features\Stickers\StickerLook;
 use App\Features\Stickers\WordSticker;
-use App\Http\Requests\Concerns\MentionRules;
 use App\Mcp\Attributes\AsMember;
 use App\Mcp\Attributes\Writes;
 use App\Mcp\Attributes\WritesOnce;
@@ -32,6 +31,7 @@ use App\Models\Member;
 use App\Models\Sticker;
 use App\Models\TimelinePost;
 use App\Support\Feature;
+use App\Support\LineBreaks;
 use App\Support\MemberBudget;
 use Closure;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
@@ -92,7 +92,7 @@ class SendStickerTool extends McpTool
 
         $words = self::text($request, 'words');
         // Before the line breaks are looked for, as the screens' requests do.
-        $words = is_string($words) ? MentionRules::normalizeNewlines($words) : $words;
+        $words = is_string($words) ? LineBreaks::toLf($words) : $words;
         $validated = Validator::make([
             ...$request->only(['to', 'to_id', 'picture_id', 'look']),
             ...($words === null ? [] : ['words' => $words]),

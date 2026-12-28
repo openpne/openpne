@@ -3,9 +3,9 @@
 namespace App\Http\Requests\GroupTopic;
 
 use App\Features\GroupTopic\GroupTopicAccess;
+use App\Features\Polls\PollInput;
 use App\Files\ImageEdit;
 use App\Files\PostImages;
-use App\Http\Requests\Concerns\PollRules;
 use App\Http\Requests\Concerns\PostImageRules;
 use App\Models\GroupTopic;
 use App\Models\Member;
@@ -32,7 +32,7 @@ class UpdateTopicRequest extends StoreTopicRequest
         return [
             ...$this->textRules(),
             ...PostImageRules::rules(),
-            ...PollRules::rules(),
+            ...PollInput::rules(),
             'remove_images' => ['array'],
             'remove_images.*' => ['integer'],
         ];

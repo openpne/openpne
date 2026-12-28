@@ -288,7 +288,7 @@ not on the screen: both sides keep the conversation they had, so `read-direct-me
 a member whose profile is refused to the caller. `read-direct-message-images` finds its message through the same
 `ConversationScope`, so what the caller has trashed is out of its reach though the web still serves the file until the purge.
 
-Writing is the chat send, under `StoreChatMessageRequest::MAX_BODY`, with the recipient notified
+Writing is the chat send, under `ChatBody::MAX`, with the recipient notified
 after the commit, and `DirectMessageAccess::canSend` is the gate, as it is on the screen. Sends are
 counted per member ([Rate limits](#rate-limits)).
 
@@ -368,7 +368,7 @@ all where names are off. An agent that has an opinion says it in a message.
 
 **It does ask**, with [`post-poll`](../../app/Mcp/Tools/PostPollTool.php): a person answers a question with choices by
 one press, and the answers call the account ([ai-calls.md](ai-calls.md#a-vote-in-its-poll)). The poll is held to the rules of the
-screens' form (`PollRules`) and stands in a talk or in the comments of a post. No tool ends one: the owner of the account can, on the site
+screens' form (`PollInput`) and stands in a talk or in the comments of a post. No tool ends one: the owner of the account can, on the site
 ([polls.md](polls.md#whose-poll-it-is)), and a deadline ends it by itself.
 
 **A sticker is its body**, the words or the picture's name ([stickers.md](stickers.md)). `sticker` says only
@@ -626,7 +626,7 @@ descriptions say, so that the agent tells those concerned.
 
 ## The to-dos
 
-Four tools over [group-todo.md](group-todo.md), with the rules of its forms (`TodoRequest`) and its Actions.
+Four tools over [group-todo.md](group-todo.md), with the rules of its forms (`TodoInput`) and its Actions.
 
 - **`list-todos` answers what `/todo` shows with the lists of all the member's groups, or a group whole.** Without those lists an AI asked for "our shopping list" made one of its own. A group has at most 500 open ones, so nothing is paged. A long note is cut there, and whole when one is
   asked for by `todo_id`. `late` is reckoned here, as a small model does not compare days.

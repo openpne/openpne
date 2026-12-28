@@ -15,7 +15,7 @@ final class MentionRules
      *                        length bounds depend on it
      * @return array<string, mixed>
      */
-    public static function rules(int $bodyMax = 140): array
+    public static function rules(int $bodyMax): array
     {
         return [
             // More than this cannot fit a body worth reading, and the cap bounds the id lookup
@@ -27,16 +27,6 @@ final class MentionRules
             'mentions.*.offset' => ['required', 'integer', 'min:0', 'max:'.($bodyMax - 1)],
             'mentions.*.length' => ['required', 'integer', 'min:2', 'max:'.$bodyMax],
         ];
-    }
-
-    /**
-     * The body as the client measured it. A browser submits a textarea's newlines as CRLF, but the
-     * picker computes offsets over the DOM value, whose newlines are LF — leaving CRLF in would
-     * shift every offset past a newline by one per preceding line break.
-     */
-    public static function normalizeNewlines(string $body): string
-    {
-        return strtr($body, ["\r\n" => "\n", "\r" => "\n"]);
     }
 
     /**
