@@ -317,12 +317,13 @@ final readonly class NotificationPreview
     {
         $arrangements = EventArrangements::of($event);
         $date = $arrangements->dateLine(App::getLocale()).($slot === null ? '' : ' '.$slot);
+        $place = $arrangements->area === '' ? __('No place is set.') : BodyText::truncateToRows($arrangements->area);
         $oneLine = static fn (string $text): string => mb_strimwidth($text, 0, self::PHONE_LINE_WIDTH, '…');
 
         return implode("\n", [$oneLine(BodyText::truncateToRows($event->name)), ...match ($change) {
             EventArrangementChange::Date => [BodyText::truncateToRows($date)],
-            EventArrangementChange::Place => [$arrangements->area === '' ? __('No place is set.') : BodyText::truncateToRows($arrangements->area)],
-            EventArrangementChange::DateAndPlace => [$oneLine($date), ...($arrangements->area === '' ? [] : [BodyText::truncateToRows($arrangements->area)])],
+            EventArrangementChange::Place => [$place],
+            EventArrangementChange::DateAndPlace => [$oneLine($date), $place],
         }]);
     }
 

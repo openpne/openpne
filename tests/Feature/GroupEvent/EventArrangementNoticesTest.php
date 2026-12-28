@@ -226,17 +226,20 @@ class EventArrangementNoticesTest extends GroupEventTestCase
         $this->assertStringContainsString("場所: Ueno\n\n変更前\n", $decided);
         $this->assertStringContainsString("場所: 未定\n\nhttp", $decided);
         $this->assertStringContainsString("場所: 未定\n\n変更前\n", $mail('Ueno', ''));
+        $this->assertStringContainsString("場所: 0\n\n変更前\n", $mail('Ueno', '0'));
 
-        $this->save(area: 'Ueno');
-        $this->save(area: '');
         app()->setLocale('en');
-        $row = $participant->notifications()->get()->last();
-        $this->assertStringEndsWith("\nNo place is set.", (string) NotificationPreview::for($row->data, $participant)->excerpt());
+        foreach (['2026-10-20', '2026-10-24'] as $date) {
+            $participant->notifications()->delete();
+            $this->event->refresh()->update(['area' => 'Ueno']);
+            $this->save(open_date: $date, area: '');
+            $this->assertStringEndsWith("\nNo place is set.", (string) NotificationPreview::for($participant->notifications()->sole()->data, $participant)->excerpt());
+        }
 
         $this->event->update(['area' => '']);
         $previous = EventArrangements::of($this->event);
         $this->event->update(['open_date' => '2026-10-22']);
-        $this->assertStringNotContainsString('場所', (string) (new EventArrangementsChangedNotification($this->event->fresh(), (int) $this->author->getKey(), $previous, ['mail']))
+        $this->assertStringNotContainsString('場所:', (string) (new EventArrangementsChangedNotification($this->event->fresh(), (int) $this->author->getKey(), $previous, ['mail']))
             ->locale('ja')->toMail($participant)->viewData['body']);
     }
 
