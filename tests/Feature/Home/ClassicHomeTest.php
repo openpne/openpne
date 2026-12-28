@@ -55,6 +55,7 @@ class ClassicHomeTest extends TestCase
     public function test_the_modern_front_page_carries_the_issue_that_was_published_last(): void
     {
         config(['openpne.surface_mode' => 'modern_default']);
+        $this->travelTo('2026-08-28 09:00:00');
         $issue = HomeIssue::factory()->create();
         HomeIssueItem::factory()->forSource(Diary::factory()->create())->create([
             'home_issue_id' => $issue->getKey(),
