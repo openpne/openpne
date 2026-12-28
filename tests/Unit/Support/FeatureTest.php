@@ -37,6 +37,7 @@ class FeatureTest extends TestCase
         $this->assertSame(Feature::Group, Feature::GroupEvent->parent());
         $this->assertSame(Feature::Group, Feature::GroupTalk->parent());
         $this->assertSame(Feature::Group, Feature::GroupCalendar->parent());
+        $this->assertSame(Feature::Group, Feature::GroupTodo->parent());
 
         foreach ([Feature::Diary, Feature::DirectMessage, Feature::Timeline, Feature::Group, Feature::Friend] as $feature) {
             $this->assertNull($feature->parent(), "{$feature->value} unexpectedly depends on another unit");

@@ -1,0 +1,55 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Features\GroupTodo;
+
+use App\Models\Group;
+use App\Models\GroupMember;
+use App\Models\Member;
+use App\Models\Todo;
+use App\Models\TodoList;
+use Illuminate\Validation\ValidationException;
+
+/** What a write is measured against, inside its transaction. */
+final class TodoRules
+{
+    /** Every open one is on the page, so there is an end to them: of a group in all its lists, and of a member's own. */
+    public const MOST_OPEN = 500;
+
+    public const MOST_LISTS = 50;
+
+    /**
+     * Held by whatever puts somebody in charge, before the to-do's own lock, as leaving a group holds the group's row and
+     * then takes the to-dos from who leaves.
+     */
+    public static function holdGroup(int $groupId): void
+    {
+        Group::query()->whereKey($groupId)->sharedLock()->first(['id']);
+    }
+
+    /** @throws ValidationException */
+    public static function assertInGroup(?int $memberId, int $groupId): void
+    {
+        if ($memberId !== null && ! self::isInGroup($memberId, $groupId)) {
+            throw ValidationException::withMessages(['assignee' => __('This person is not a member of this %community%.')]);
+        }
+    }
+
+    public static function isInGroup(int $memberId, int $groupId): bool
+    {
+        return GroupMember::query()->where('group_id', $groupId)->where('member_id', $memberId)->exists();
+    }
+
+    /** @throws ValidationException */
+    public static function assertRoom(Member $member, ?TodoList $list): void
+    {
+        $open = Todo::query()->whereNull('done_at');
+        $open = $list === null
+            ? $open->where('owner_id', $member->getKey())
+            : $open->whereIn('todo_list_id', TodoList::query()->where('group_id', $list->group_id)->select('id'));
+        if ($open->count() >= self::MOST_OPEN) {
+            throw ValidationException::withMessages(['title' => __('There are :max to-dos still to be done here. Mark some as done or delete them first.', ['max' => self::MOST_OPEN])]);
+        }
+    }
+}

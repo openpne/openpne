@@ -35,6 +35,6 @@ class QuitGroup
             }
 
             SeatRemoval::of($locked, $member);
-        });
+        }, attempts: 3);
     }
 }

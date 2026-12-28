@@ -177,6 +177,7 @@ const SEARCH_SECTION: NavSection = {
 };
 
 const CALENDAR = t('Calendar');
+const TODOS = t('To-dos');
 
 // No unit owns either: with every unit switched off each still renders.
 const WHATS_NEW_SECTION: NavSection = { id: 'otherHome', href: '/dashboard', match: ['/dashboard'], icon: Rss, label: WHATS_NEW };
@@ -189,6 +190,7 @@ const UNIT_SECTIONS: NavSection[] = [
     { id: 'diary', href: '/diary/list', match: ['/diary'], icon: CONTENT_KINDS.diary.icon, label: DIARIES, feature: 'diary' },
     GROUPS_SECTION,
     { id: 'calendar', href: '/calendar', match: ['/calendar'], icon: CONTENT_KINDS.calendar.icon, label: CALENDAR, feature: 'groupCalendar' },
+    { id: 'todo', href: '/todo', match: ['/todo'], icon: CONTENT_KINDS.todo.icon, label: TODOS, feature: 'groupTodo' },
     { id: 'timeline', href: '/timeline', match: ['/timeline'], icon: CONTENT_KINDS.timeline.icon, label: ACTIVITY, feature: 'timeline' },
     {
         id: 'friends',
@@ -381,7 +383,7 @@ const communityContext = (group: CommunityRef): Chrome['context'] => [
     { href: `/groups/${group.id}`, label: group.name },
 ];
 
-const CLOSED_BOARDS: GroupOpenSections = { talk: false, calendar: false, topic: false, event: false };
+const CLOSED_BOARDS: GroupOpenSections = { talk: false, calendar: false, todo: false, topic: false, event: false };
 
 /** A page that does not say which boards are open offers none of them. */
 const groupScope = (props: Record<string, unknown>, section: GroupSection): ChromeScope => {
@@ -533,6 +535,8 @@ const HUB_CHROME: Record<string, (props: Record<string, unknown>) => Partial<Chr
         props.group === null
             ? { mode: 'section', title: CALENDAR }
             : { mode: 'contextual', title: CALENDAR, scope: groupScope(props, 'calendar') },
+    'group/todo/index': (props) => ({ mode: 'contextual', title: TODOS, scope: groupScope(props, 'todo') }),
+    'group/todo/mine': () => ({ mode: 'section', title: TODOS }),
     'group/event/index': (props) => {
         const { group, canPost } = props as unknown as { group: CommunityRef; canPost: boolean };
         return {
@@ -696,6 +700,7 @@ export const NO_CONTEXT_COMPONENTS: readonly string[] = [
     'group/topic/recent',
     'group/event/recent',
     'group/show',
+    'group/todo/mine',
     'timeline/index',
     'message/conversations/index',
     'search/index',

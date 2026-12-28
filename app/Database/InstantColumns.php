@@ -11,7 +11,7 @@ use App\Casts\CivilDate;
  * "Site timezone"). A new one is added here. One that goes stays listed: a site that updates across the move
  * to UTC still has it then.
  *
- * Not here: `group_calendar_entries.start_date`, `end_date` and `repeats_until`, `group_events.open_date`, `group_events.application_deadline`, `member_profiles.value_datetime`
+ * Not here: `group_calendar_entries.start_date`, `end_date` and `repeats_until`, `group_events.open_date`, `group_events.application_deadline`, `member_profiles.value_datetime`, `todos.due_date`
  * and `home_issues.issue_date` name a day ({@see CivilDate}), and `file_bin` holds two times that nothing
  * reads, in rows as large as the files.
  */
@@ -95,6 +95,8 @@ final class InstantColumns
         'site_reactions' => ['created_at', 'updated_at'],
         'stickers' => ['created_at', 'updated_at'],
         'timeline_posts' => ['created_at', 'updated_at', 'link_card_synced_at', 'edited_at'],
+        'todo_lists' => ['created_at', 'updated_at'],
+        'todos' => ['done_at', 'created_at', 'updated_at'],
     ];
 
     public static function holds(string $table, string $column): bool

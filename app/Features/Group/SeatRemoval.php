@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Group;
 
+use App\Features\GroupTodo\Actions\ReleaseTodos;
 use App\Features\GroupTopic\TopicReadAccess;
 use App\Models\Group;
 use App\Models\GroupMember;
@@ -23,6 +24,7 @@ final class SeatRemoval
             ->where('group_id', $locked->getKey())
             ->whereIntegerInRaw('member_id', $leaving)
             ->delete();
+        app(ReleaseTodos::class)($locked, $leaving);
 
         if (in_array((int) $locked->pending_admin_member_id, $leaving, true)) {
             $locked->pending_admin_member_id = null;

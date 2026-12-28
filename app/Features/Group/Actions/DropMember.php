@@ -33,6 +33,6 @@ class DropMember
             }
 
             SeatRemoval::of($locked, $target);
-        });
+        }, attempts: 3);
     }
 }

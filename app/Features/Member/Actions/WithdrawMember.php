@@ -15,6 +15,7 @@ use App\Features\Diary\DiaryThreadLock;
 use App\Features\Group\Actions\DeleteGroup;
 use App\Features\Group\GroupRole;
 use App\Features\GroupEvent\EventWaitingList;
+use App\Features\GroupTodo\Actions\ReleaseTodos;
 use App\Features\Member\Events\MemberWithdrawn;
 use App\Features\Polls\PollSweep;
 use App\Features\Timeline\Actions\DeleteTimelinePost;
@@ -394,6 +395,7 @@ class WithdrawMember
                 }
 
                 $locked->delete();
+                app(ReleaseTodos::class)($group, [(int) $member->getKey()]);
 
                 // A transfer nominating the leaving member dies with the seat, and a leaving admin's note goes with them (docs/internals/group-boards.md, "The group row is the lock").
                 if ((int) $group->pending_admin_member_id === (int) $member->getKey()) {

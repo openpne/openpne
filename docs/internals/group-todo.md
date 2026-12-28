@@ -1,0 +1,63 @@
+# Group to-dos
+
+What the members of a group have to do together, on lists: `/groups/{group}/todo`, and `/todo` for what one member has to do in all
+their groups ([`app/Features/GroupTodo`](../../app/Features/GroupTodo)). OpenPNE 3 had no such thing, so it is Modern alone: Classic
+links to neither, and is sent from the first to the group's page.
+
+It is a unit of its own, `groupTodo`, inside `group` ([feature-modules.md](feature-modules.md)). Switched off, nothing is deleted.
+
+## For the members alone, and any of them may change it
+
+Only members of the group see its to-dos, **also where the group lets everyone read**
+([`GroupTodoAccess`](../../app/Features/GroupTodo/GroupTodoAccess.php)): they say who has promised what. `topic_post_authority` does not
+apply, as it does not to talk.
+
+Every member may add, change, tick and delete any to-do and any list, whoever made it. A to-do is not a post of its author's: who sees
+that the hall is booked ticks it. It names who added it and who did it. When either withdraws, it stays with the group.
+
+A to-do that is not the reader's to use is answered as one that is not there, before any field is looked at.
+
+## Lists
+
+A group has as many lists as it makes, up to 50, and up to 500 open to-dos in all, since a page shows every open one
+([`TodoRules`](../../app/Features/GroupTodo/TodoRules.php)). Of what is done it shows the latest 50 of each list, with the count.
+
+A **plain** list, for shopping and the like, has lines to tick and neither people nor days. It hides them and does not erase them: a list
+made plain by mistake, or a to-do moved there and back, has them again.
+
+## In charge
+
+One member or nobody. What nobody has offers "I will do it", and the first to press has it. A leaver is taken off what is still to be
+done, in the transaction that takes their seat ([`SeatRemoval`](../../app/Features/Group/SeatRemoval.php)). What puts somebody in charge
+holds the group's row first, so nobody is put in charge of something in a group they are just leaving.
+
+Nobody is notified.
+
+## Two at once
+
+- A tick says the state it wants and does not turn it round, so two members ticking at once do not undo each other. The first is who did it.
+- The forms, of a to-do and of a list, send the fields that were changed, and do not write back what another member has changed since they were opened. Of the same
+  field the later save stands.
+- Deleting what is already gone succeeds. Editing or ticking it says that it has been deleted.
+
+## A day is a day
+
+`todos.due_date` names a day on the site's clock and is no instant ([runtime.md](runtime.md#site-timezone)). The browser compares it with the site's day.
+A line such as "1/9まで 会場の予約" or "by 1/9 Book the hall" is read in the browser
+([`read-todo.ts`](../../resources/js/pages/group/todo/read-todo.ts)), and the day is said before it is sent. What it cannot read stays in the title.
+
+## What was just done stays in place
+
+Ticked, a row stays where it was until the page is opened again, so that a slip is taken back with a second press. The pages that show open
+to-dos alone are sent what was done within twelve hours for it, and leave out what was done before they were opened.
+The two presses that work this way are asynchronous visits, so `use-todo.ts` loads the page anew itself when the site has been updated.
+
+## A member's own
+
+A to-do may be one member's own and no group's: `owner_id` says whose, and `todo_list_id` is null. It stands on `/todo`, and **nobody else
+sees it**. It cannot be given to a group or to another member, and it goes when its member withdraws. An AI account keeps none: nobody opens its page.
+It hangs on the unit, so a site without groups has none.
+
+## What an AI client reaches
+
+Nothing yet ([mcp.md](mcp.md)).

@@ -286,6 +286,7 @@ may read it:
 | --- | --- | --- | --- |
 | A member's | diary, timeline post, profile value | the member, and whoever is within its `Visibility` and not blocked by them | `DiaryAccess`, `TimelineAccess`, `ShowProfile` |
 | A group's | talk, topic, event, calendar entry | the group's members, or every member where the group lets everyone read | `GroupTalkAccess`, `GroupTopicAccess`, `GroupEventAccess`, `GroupCalendarAccess` |
+| A group's, for its members alone | to-do | the group's members, also where the group lets everyone read | `GroupTodoAccess` |
 | A message | direct message | its sender and its recipients; a draft, its sender alone | `DirectMessageAccess` |
 
 What hangs on one of them (a comment, a reply, a picture, a file, a link card, a poll) has no rule of
