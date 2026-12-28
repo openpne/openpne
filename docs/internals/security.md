@@ -418,6 +418,33 @@ Accepted cost: whoever knows the password can keep the codes paused until it is 
 with no recovery code, passkey or signed-in session then waits up to a day after changing it, or asks
 an administrator.
 
+## Signing in through an access proxy
+
+With `openpne.proxy_sign_in` set (`.env` only, since whoever sets it can be anyone),
+[`SignInThroughProxy`](../../app/Http/Middleware/SignInThroughProxy.php) keeps the login in step with the
+person an access proxy in front of the site vouches for.
+
+- **Only the signed header counts** ([`ProxyAssertion`](../../app/Auth/ProxySignIn/ProxyAssertion.php)): an
+  RSA or EC signature by a key the proxy publishes, the issuer, the audience and an expiry. The audience is
+  what keeps a token the same proxy made for another site out. A header with the bare address is never read.
+- **The keys are cached for an hour** ([`ProxyKeys`](../../app/Auth/ProxySignIn/ProxyKeys.php)) and read again for
+  a key id not held, at most once a minute, since anyone who reaches the server can name one. While they
+  cannot be read, the ones held serve for a day. They are read through `SafeHttpFetcher`, so a proxy that
+  publishes them on a private address does not work.
+- **The member is the one with the address**, on each sign-in; no other link between the two is stored. An
+  address given to another person at the proxy is therefore the member's to them as well.
+- **A login belongs to the person it was begun or first seen under** (a digest in the session). When the proxy names another,
+  or nobody, the login ends as by a logout: a shared browser never shows one person's pages to the next, and a
+  session cookie alone opens nothing past the proxy. A password login under an address that no member has stays.
+- **Signing in happens on a page request only**, as the requests a page makes at once would each begin a login.
+- **What it does not stand for**: an identity check, and the admin panel's entry, since nobody typed anything
+  just now. A member's second factor is not asked for: the proxy took the place of the whole sign-in.
+- **A stopped member is not signed in**, but revoking sessions lasts only until the next page.
+- **Registration**: where anyone may register, `/register` leads to the form a mailed link would open, as the
+  proxy has shown whose address it is.
+- **A logout goes on to the proxy's**, or the next page would sign the member in again.
+- `/mcp` and the OAuth token endpoint have no session and are not touched by any of this.
+
 ## Sign-in notices
 
 Two mails tell a member that someone else holds their password, so that they can put that person out:

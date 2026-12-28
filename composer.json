@@ -10,6 +10,7 @@
         "ext-curl": "*",
         "ext-intl": "*",
         "altcha-org/altcha": "^2.0",
+        "firebase/php-jwt": "^7.3",
         "guzzlehttp/guzzle": "^8.1",
         "inertiajs/inertia-laravel": "^3.8",
         "intervention/gif": "^5",

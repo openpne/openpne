@@ -2,6 +2,7 @@
 
 namespace App\Features\Auth;
 
+use App\Auth\ProxySignIn\ProxySignIn;
 use App\Captcha\Captcha;
 use App\Compat\RouteParityRegistry;
 use App\Features\Auth\Actions\CompleteRegistration;
@@ -30,6 +31,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Inertia\Inertia;
@@ -39,11 +41,41 @@ class RegistrationController extends Controller
 {
     private const string SENT_TO = 'registration.sent_to';
 
+    private const string VOUCHED_LINK = 'registration.vouched_link';
+
     public function __construct(private readonly MemberCapacity $capacity) {}
 
-    public function requestForm(Request $request, SpamTrap $trap, Captcha $captcha): View|InertiaResponse
+    public function requestForm(Request $request, SpamTrap $trap, Captcha $captcha, IssueRegistrationToken $issue): View|InertiaResponse|RedirectResponse
     {
+        $address = ProxySignIn::address($request);
+        if ($address !== null && NewEmailAddress::accepts($address) && Auth::guest()) {
+            return $this->vouchedForm($request, $address, $issue);
+        }
+
         return $this->emailForm($request, $trap, $captcha, route('register.request'));
+    }
+
+    /** An access proxy has shown whose address it is, which is all a mailed link would show. */
+    private function vouchedForm(Request $request, string $address, IssueRegistrationToken $issue): View|InertiaResponse|RedirectResponse
+    {
+        // A second visit goes on with the first one's link, so a form open in another tab still works.
+        $link = $request->session()->get(self::VOUCHED_LINK);
+        if (is_string($link) && $this->pending(Str::afterLast($link, '/'))?->email === $address) {
+            return redirect()->to($link);
+        }
+
+        $issued = $issue->unmailedToken($address, RegistrationTokenSource::Selfservice);
+        if ($issued === IssueResult::CapacityFull) {
+            return $this->paused($request);
+        }
+        if ($issued instanceof IssueResult) {
+            return redirect()->route('login');
+        }
+
+        $link = route('register.form', ['token' => $issued]);
+        $request->session()->put(self::VOUCHED_LINK, $link);
+
+        return redirect()->to($link);
     }
 
     private function emailForm(Request $request, SpamTrap $trap, Captcha $captcha, string $action): View|InertiaResponse

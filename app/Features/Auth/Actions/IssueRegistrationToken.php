@@ -65,6 +65,17 @@ class IssueRegistrationToken
     }
 
     /**
+     * The raw token alone, for an address an access proxy vouched for on the request that asks
+     * (docs/internals/security.md, "Signing in through an access proxy").
+     */
+    public function unmailedToken(string $email, RegistrationTokenSource $source): IssueResult|string
+    {
+        [$result, $raw] = $this->issue(Str::lower(Str::trim($email)), $source, null);
+
+        return $raw ?? $result;
+    }
+
+    /**
      * @param  string  $email  already trimmed and lowercased, and one NewEmailAddress accepts (anything else throws)
      * @param  (Closure(CarbonInterface): void)|null  $alongside
      * @return array{IssueResult, ?string} the raw token only when one was issued

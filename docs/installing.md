@@ -513,6 +513,39 @@ If its `ip` is the address you connect from (from the same network, the first fi
 `echo $SSH_CLIENT` in your own SSH session), leave the setting empty. If it is the proxy's, every
 member has it: name the proxies, as whoever runs them lists them.
 
+### Sign in through an access proxy (optional)
+
+Where a service in front of the site already asks everyone to sign in, such as Cloudflare Access, the site
+can take its word for who they are, and nobody types a password a second time. In the application's
+settings at Cloudflare, copy the team domain and the **Application Audience (AUD) Tag** into `.env`:
+
+```ini
+OPENPNE_PROXY_SIGN_IN_ISSUER=https://example.cloudflareaccess.com
+OPENPNE_PROXY_SIGN_IN_AUDIENCE=<the AUD tag>
+```
+
+`php artisan openpne:check` then says whether the proxy's keys can be read.
+
+- **The email address decides.** Whoever the proxy lets through is signed in as the member with that
+  address. Where there is none, the login page says so. A member with another address signs in there
+  with the password and changes the address in the settings. A new person can register without a mail
+  where anyone may register, and otherwise needs an invitation.
+- **The password stays.** It is asked for before a sensitive change and at the admin panel's entry, and
+  signs in where the proxy signs nobody in. A second factor is not asked for at a sign-in through the
+  proxy: require it there.
+- **Whom to let in is decided at the proxy.** Signing a member's other devices out does not hold for long,
+  as the proxy signs them in again. To keep a member out, stop their sign-in in the admin panel or remove
+  them at the proxy.
+- **Close the ways around the proxy** all the same (a tunnel, or a firewall that takes only the proxy's
+  addresses). A request that comes past it signs nobody in by itself, but meets the ordinary login page.
+- **AI apps do not get through the proxy's own login page.** To use them, let `/mcp`,
+  `/oauth/token`, `/oauth/register` and `/.well-known/*` past it (at Cloudflare, an application of their
+  own with a Bypass policy). Each checks its own key.
+
+Another proxy works when it sends a signed JWT with an `email` in a header and publishes its keys as a
+JWK set on a public address: name them with `OPENPNE_PROXY_SIGN_IN_HEADER`, `OPENPNE_PROXY_SIGN_IN_KEYS_URL`
+and `OPENPNE_PROXY_SIGN_IN_LOGOUT_URL`. How it works: [security.md](internals/security.md#signing-in-through-an-access-proxy).
+
 ## 6. Background work
 
 Both parts run as the site user.
