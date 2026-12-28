@@ -343,6 +343,8 @@ server {
         fastcgi_pass unix:/run/php/openpne.sock;
         fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
         include fastcgi_params;
+        # Only for a port other than 80 and 443: the name and port of APP_URL. Debian's fastcgi_params leaves the port out.
+        # fastcgi_param HTTP_HOST sns.example.com:8080;
         gzip off;
     }
 
@@ -897,6 +899,8 @@ members wrote; a log does not. `.env` holds keys and passwords, so do not print 
 - **Every page answers 400**: the address in the browser is not the one in `APP_URL`. When the site moves to another address, change `APP_URL`,
   run `php artisan optimize` again if the site uses it, and restart the queue worker. Passkeys belong to the old address, so members
   sign in with a password and add a new one.
+- **Modern pages stay blank at an address with a port**, such as `http://sns.example.com:8080`: the page asks for its scripts at
+  the address without the port. With nginx, set `HTTP_HOST` as the server block of [step 4](#either-nginx-with-php-fpm) shows.
 - **Only the front page opens, and the others answer 404**: the web server does not hand addresses to `index.php`. With Apache, that takes
   `public/.htaccess` and `AllowOverride All`; with nginx, the `try_files` line of [step 4](#4-serve-it).
 - **502**: PHP-FPM does not run, or listens on another socket than the web server asks (`systemctl status php8.5-fpm`).
