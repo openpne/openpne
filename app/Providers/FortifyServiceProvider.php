@@ -7,6 +7,8 @@ use App\Actions\Fortify\CreateNewMember;
 use App\Actions\Fortify\ResetMemberPassword;
 use App\Actions\Fortify\Responses\NeutralPasswordResetLinkResponse;
 use App\Actions\Fortify\Responses\RefusedPasswordResetResponse;
+use App\Actions\Fortify\Responses\SignedOutResponse;
+use App\Auth\ProxySignIn\ProxySignIn;
 use App\Auth\RequireSecondLoginProof;
 use App\Auth\StorePasskeyAttestation;
 use App\Auth\TwoFactorLoginRequest;
@@ -39,6 +41,7 @@ use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Laravel\Fortify\Contracts\FailedPasswordResetLinkRequestResponse;
 use Laravel\Fortify\Contracts\FailedPasswordResetResponse;
+use Laravel\Fortify\Contracts\LogoutResponse;
 use Laravel\Fortify\Contracts\RedirectsIfTwoFactorAuthenticatable;
 use Laravel\Fortify\Contracts\SuccessfulPasswordResetLinkRequestResponse;
 use Laravel\Fortify\Fortify;
@@ -61,6 +64,8 @@ class FortifyServiceProvider extends ServiceProvider
         // endpoint cannot be used to enumerate which addresses have an account.
         $this->app->singleton(SuccessfulPasswordResetLinkRequestResponse::class, NeutralPasswordResetLinkResponse::class);
         $this->app->singleton(FailedPasswordResetLinkRequestResponse::class, NeutralPasswordResetLinkResponse::class);
+
+        $this->app->singleton(LogoutResponse::class, SignedOutResponse::class);
 
         // Bound, not a singleton: it is made with the status it answers.
         $this->app->bind(FailedPasswordResetResponse::class, RefusedPasswordResetResponse::class);
@@ -107,6 +112,10 @@ class FortifyServiceProvider extends ServiceProvider
         Fortify::resetUserPasswordsUsing(ResetMemberPassword::class);
 
         Fortify::loginView(function (Request $request) {
+            if (($refused = ProxySignIn::refusalNotice($request)) !== null) {
+                $request->session()->now('error', implode(' ', array_filter([$request->session()->get('error'), $refused])));
+            }
+
             $props = LoginFormData::for($request);
             $gadgets = app(GadgetService::class);
 

@@ -21,6 +21,7 @@ use App\Http\Middleware\RemoveCookiesFromPublicFileResponses;
 use App\Http\Middleware\ScrubMalformedInput;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SetLocale;
+use App\Http\Middleware\SignInThroughProxy;
 use App\Http\Middleware\TickHousekeeping;
 use App\Http\Middleware\WaitForTimesInUtc;
 use App\Models\Member;
@@ -110,6 +111,7 @@ $app = Application::configure(basePath: dirname(__DIR__))
             // screen, which the outer pass would take for the screen's.
             SecurityHeaders::class,
         ], append: [
+            SignInThroughProxy::class,
             SetLocale::class,
             HandleInertiaRequests::class,
             EnsureAdministrator::class,
@@ -120,6 +122,7 @@ $app = Application::configure(basePath: dirname(__DIR__))
         ]);
         $middleware->appendToPriorityList(ShareErrorsFromSession::class, PreventRequestForgery::class);
         $middleware->prependToPriorityList(PreventRequestForgery::class, SetLocale::class);
+        $middleware->prependToPriorityList(SetLocale::class, SignInThroughProxy::class);
         // Ahead of the CSRF check and every route middleware, so a 419, a guest redirect or a 429 at a secret URL carries these headers too.
         $middleware->prependToPriorityList(PreventRequestForgery::class, NoReferrer::class);
         $middleware->prependToPriorityList(PreventRequestForgery::class, NoStore::class);

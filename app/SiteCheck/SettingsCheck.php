@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\SiteCheck;
 
+use App\Auth\ProxySignIn\ProxyKeys;
+use App\Auth\ProxySignIn\ProxySignIn;
 use App\Services\SnsSettingService;
 use App\Support\MailFromAddress;
 use App\Support\SiteMail;
@@ -151,6 +153,24 @@ final class SettingsCheck
         return MailFromAddress::isConfigured((string) config('mail.from.address'))
             ? Finding::warn('site.admin_mail', 'site_admin_mail_placeholder')
             : Finding::warn('site.admin_mail', 'site_admin_mail_sender');
+    }
+
+    /** Null while none of it is set. */
+    public function proxySignIn(): ?Finding
+    {
+        if (! ProxySignIn::enabled()) {
+            return ProxySignIn::setting('issuer') === '' && ProxySignIn::setting('audience') === ''
+                ? null
+                : Finding::fail('proxy_sign_in', 'proxy_sign_in_half');
+        }
+
+        try {
+            app(ProxyKeys::class)->read();
+        } catch (Throwable $e) {
+            return Finding::fail('proxy_sign_in', 'proxy_sign_in_keys', ['url' => ProxyKeys::url(), 'reason' => InstalledCheck::firstLine($e->getMessage())]);
+        }
+
+        return Finding::ok('proxy_sign_in', 'proxy_sign_in', ['issuer' => ProxySignIn::setting('issuer')]);
     }
 
     public function queue(): ?Finding

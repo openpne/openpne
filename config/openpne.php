@@ -341,6 +341,30 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Signing in through an access proxy
+    |--------------------------------------------------------------------------
+    |
+    | A proxy in front of the site that signs people in, such as Cloudflare
+    | Access, adds a signed header (a JWT) naming who it let through. With
+    | 'issuer' and 'audience' both set, the site signs in the member who has
+    | that address. The host's decision: whoever sets these decides who may be
+    | anyone. See docs/internals/security.md.
+    |
+    | 'header', 'keys_url' and 'logout_url' default to Cloudflare Access's; a
+    | blank 'keys_url' is read as its place under the issuer.
+    |
+    */
+
+    'proxy_sign_in' => [
+        'issuer' => env('OPENPNE_PROXY_SIGN_IN_ISSUER'),
+        'audience' => env('OPENPNE_PROXY_SIGN_IN_AUDIENCE'),
+        'header' => env('OPENPNE_PROXY_SIGN_IN_HEADER', 'Cf-Access-Jwt-Assertion'),
+        'keys_url' => env('OPENPNE_PROXY_SIGN_IN_KEYS_URL'),
+        'logout_url' => env('OPENPNE_PROXY_SIGN_IN_LOGOUT_URL', '/cdn-cgi/access/logout'),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Outbound HTTP
     |--------------------------------------------------------------------------
     |

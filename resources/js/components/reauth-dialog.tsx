@@ -83,7 +83,7 @@ const RELOGIN_URL = '/login';
 export function ReauthPanel({ purpose, subject, consentToken, state, onConfirmed, onStale, action, codeHelp, opening, onGone, onClose, initialMethod, initialErrors }: PanelProps) {
     const t = useT();
     const { user } = usePage<PageProps>().props.auth;
-    const hold = usePage<PageProps>().props.passwordHelpNotice;
+    const { passwordHelpNotice: hold, passwordRecovery } = usePage<PageProps>().props;
     const held = (hold?.refuses?.includes(purpose) && hold.heldUntil) || null;
     const { absolute } = useDateFormat();
     const supported = useMemo(() => Passkeys.isSupported(), []);
@@ -486,6 +486,13 @@ export function ReauthPanel({ purpose, subject, consentToken, state, onConfirmed
                 {/* Not sent: it tells a password manager which account the password belongs to. */}
                 <input type="text" id="reauth_username" autoComplete="username" value={user?.email ?? user?.loginId ?? ''} readOnly hidden />
                 {password}
+                {passwordRecovery && (
+                    <p className="text-sm">
+                        <a href={passwordRecovery} className="text-link hover:underline">
+                            {t('Forgot your password?')}
+                        </a>
+                    </p>
+                )}
                 {view === 'totp' && code}
                 {view === 'recovery' && (
                     <Field label={t('Recovery code')} htmlFor="reauth_recovery_code" help={t('One of the codes you saved. Each code works once.')} error={errors.recovery_code}>

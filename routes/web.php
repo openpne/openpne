@@ -19,6 +19,7 @@ use App\Admin\Http\SiteReportController;
 use App\Admin\Http\SurfaceModeController;
 use App\Admin\Members\MemberOperation;
 use App\Auth\PassportKeys;
+use App\Auth\ProxySignIn\ProxySignIn;
 use App\Auth\Reauth\ReauthPurpose;
 use App\Captcha\Captcha;
 use App\Compat\Openpne3Address;
@@ -184,7 +185,7 @@ Route::post('/admin/logout', function (Request $request) {
     $request->session()->invalidate();
     $request->session()->regenerateToken();
 
-    return redirect()->route('login');
+    return redirect()->to(ProxySignIn::logoutUrl($request) ?? route('login'));
 })->name('admin.logout');
 
 // Under /admin so EnsureAdministrator gates it; SetLocale reads it on the admin realm.

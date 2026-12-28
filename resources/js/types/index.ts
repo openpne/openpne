@@ -127,6 +127,8 @@ export interface PageProps {
     /** On the first page alone: a forgotten password would leave this member to whoever runs the server. */
     passwordUnprepared?: boolean;
     /** On every page: someone is setting this member's password with a helper's word, or has. */
+    /** Where a forgotten password is set anew, for a member who never sees the login page (an access proxy signs them in). */
+    passwordRecovery?: string | null;
     passwordHelpNotice?: PasswordHelpNoticeProps | null;
     snsLogo: SnsLogo;
     /** Dependencies already resolved server-side. Hiding here is presentation only — a switched-off

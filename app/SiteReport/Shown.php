@@ -16,7 +16,7 @@ final readonly class Shown
 {
     /** What fills a placeholder of the check's lines, by its name; one that is not here is left out. */
     public const array PLACEHOLDERS = [
-        'url' => 'address', 'location' => 'address', 'hub' => 'address',
+        'url' => 'address', 'location' => 'address', 'hub' => 'address', 'issuer' => 'address',
         'reason' => 'code', 'status' => 'code',
         'path' => 'path', 'base' => 'path', 'public' => 'path', 'mysql' => 'path', 'php' => 'path',
         'list' => 'list',
