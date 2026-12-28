@@ -321,8 +321,8 @@ final readonly class NotificationPreview
 
         return implode("\n", [$oneLine(BodyText::truncateToRows($event->name)), ...match ($change) {
             EventArrangementChange::Date => [BodyText::truncateToRows($date)],
-            EventArrangementChange::Place => [BodyText::truncateToRows($arrangements->area)],
-            EventArrangementChange::DateAndPlace => [$oneLine($date), BodyText::truncateToRows($arrangements->area)],
+            EventArrangementChange::Place => [$arrangements->area === '' ? __('No place is set.') : BodyText::truncateToRows($arrangements->area)],
+            EventArrangementChange::DateAndPlace => [$oneLine($date), ...($arrangements->area === '' ? [] : [BodyText::truncateToRows($arrangements->area)])],
         }]);
     }
 

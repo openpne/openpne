@@ -143,6 +143,15 @@ class TakePartToolsTest extends McpTestCase
             ->assertStructuredContent(fn ($json) => $json->where('event.startTime', null)->where('event.capacity', null)->where('event.dateNote', null)->etc());
     }
 
+    public function test_an_event_may_be_announced_before_its_place_is_known(): void
+    {
+        foreach ([['place' => ' '], ['place' => null], []] as $place) {
+            OpenPneServer::tool(PostEventTool::class, [...array_diff_key($this->event(), ['place' => 0]), ...$place])->assertOk()
+                ->assertStructuredContent(fn ($json) => $json->where('event.place', null)->etc());
+        }
+        $this->assertSame(['', '', ''], GroupEvent::query()->pluck('area')->all());
+    }
+
     /** @param  array<string, mixed>  $changes */
     #[DataProvider('impossible')]
     public function test_an_event_the_form_would_refuse_is_refused(array $changes): void
@@ -159,7 +168,6 @@ class TakePartToolsTest extends McpTestCase
             'no such day' => [['date' => '2026-02-30']],
             'another way to write a day' => [['date' => '20 June']],
             'no day' => [['date' => null]],
-            'no place' => [['place' => ' ']],
             'no title' => [['title' => '']],
             'no such time' => [['start_time' => '25:00']],
             'a deadline after the day' => [['application_deadline' => '2026-06-21']],
@@ -271,9 +279,9 @@ class TakePartToolsTest extends McpTestCase
         );
         $this->assertSame(1, $this->other->notifications()->count());
 
-        $this->change($event, ['start_time' => null, 'application_deadline' => null, 'capacity' => null, 'date_note' => null])->assertOk();
+        $this->change($event, ['start_time' => null, 'application_deadline' => null, 'capacity' => null, 'date_note' => null, 'place' => null])->assertOk();
         $event->refresh();
-        $this->assertSame([null, null, null, '', 'Hall'], [$event->open_time, $event->application_deadline, $event->capacity, $event->open_date_comment, $event->area]);
+        $this->assertSame([null, null, null, '', ''], [$event->open_time, $event->application_deadline, $event->capacity, $event->open_date_comment, $event->area]);
     }
 
     public function test_a_deadline_that_has_passed_does_not_stop_another_change(): void
@@ -282,7 +290,6 @@ class TakePartToolsTest extends McpTestCase
 
         $this->change($event, ['place' => 'Hall'])->assertOk();
         $this->change($event, ['date' => '2026-05-31'])->assertHasErrors([__('The application deadline must be on or before the open date.')]);
-        $this->change($event, ['place' => ''])->assertHasErrors();
         $this->change($event, ['date' => null])->assertHasErrors();
         $this->change($event, [])->assertHasErrors(['Nothing to change was sent.']);
         $this->assertSame('2026-06-20', $event->fresh()->open_date->format('Y-m-d'));

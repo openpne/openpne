@@ -129,7 +129,7 @@ export default function GroupEventEdit() {
                     form={COMPOSE_FORM_ID}
                     size="sm"
                     loading={form.processing}
-                    disabled={form.data.name.trim() === '' || (form.data.poll === null && form.data.body.trim() === '') || form.data.area.trim() === ''}
+                    disabled={form.data.name.trim() === '' || (form.data.poll === null && form.data.body.trim() === '')}
                 >
                     {isEdit ? t('Save') : t('Post')}
                 </Button>
@@ -157,8 +157,8 @@ export default function GroupEventEdit() {
                         <Input id="open_date_comment" type="text" value={form.data.open_date_comment} onChange={(e) => form.setData('open_date_comment', e.target.value)} />
                     </Field>
 
-                    <Field label={t('Area')} htmlFor="area" error={form.errors.area}>
-                        <Input id="area" type="text" required value={form.data.area} onChange={(e) => form.setData('area', e.target.value)} />
+                    <Field label={t('Area (optional)')} htmlFor="area" error={form.errors.area}>
+                        <Input id="area" type="text" value={form.data.area} onChange={(e) => form.setData('area', e.target.value)} />
                     </Field>
 
                     <Field label={t('Application deadline (optional)')} htmlFor="application_deadline" error={form.errors.application_deadline}>
@@ -212,7 +212,7 @@ export default function GroupEventEdit() {
                             type="submit"
                             className="max-lg:hidden"
                             loading={form.processing}
-                            disabled={form.data.name.trim() === '' || (form.data.poll === null && form.data.body.trim() === '') || form.data.area.trim() === ''}
+                            disabled={form.data.name.trim() === '' || (form.data.poll === null && form.data.body.trim() === '')}
                         >
                             {isEdit ? t('Save') : t('Post')}
                         </Button>

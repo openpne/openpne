@@ -1,11 +1,15 @@
 {{ community_name }}で参加予定のイベント「{{ event_name }}」の日時または場所が変わりました。
 
 開催日: {{ open_date }}
-場所: {{ area }}
+{% if area or previous_area %}
+場所: {{ area ? area : '未定' }}
+{% endif %}
 
 変更前
 開催日: {{ previous_open_date }}
-場所: {{ previous_area }}
+{% if area or previous_area %}
+場所: {{ previous_area ? previous_area : '未定' }}
+{% endif %}
 
 {{ url }}
 

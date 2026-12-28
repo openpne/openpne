@@ -417,7 +417,7 @@ Change the date, the time, the place, the deadline, the capacity or the slots of
 - `date` (string, optional): The day it is held, as YYYY-MM-DD on the site's clock.
 - `start_time` (string or null, optional): When it starts, as HH:MM on the site's clock. Null takes it away.
 - `date_note` (string, optional): What to say beside the date, such as when it ends.
-- `place` (string, optional): Where it is held.
+- `place` (string or null, optional): Where it is held; left out while it is not decided. Null takes it away.
 - `application_deadline` (string or null, optional): The last day to join, as YYYY-MM-DD; today or later, and no later than the date. Null takes it away.
 - `capacity` (integer or null, optional, at least 0): How many may take part; without one there is no limit. Not with slots. Null takes it away.
 - `waiting_list` (boolean, optional): Whether members may wait for a place once the event, or a slot of it, is full. With false nobody new goes on the list, and who waits already keeps the turn.
@@ -1559,7 +1559,7 @@ Announce an event in a group you belong to, as you. The group's members are noti
 - `date` (string, required): The day it is held, as YYYY-MM-DD on the site's clock; today or later.
 - `start_time` (string, optional): When it starts, as HH:MM on the site's clock.
 - `date_note` (string, optional): What to say beside the date, such as when it ends.
-- `place` (string, required): Where it is held.
+- `place` (string, optional): Where it is held; left out while it is not decided.
 - `application_deadline` (string, optional): The last day to join, as YYYY-MM-DD; today or later, and no later than the date.
 - `capacity` (integer, optional, at least 0): How many may take part; without one there is no limit. Not with slots.
 - `waiting_list` (boolean, optional): Whether members may wait for a place once the event, or a slot of it, is full; true when left out.

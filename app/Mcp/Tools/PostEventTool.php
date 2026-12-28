@@ -54,7 +54,7 @@ class PostEventTool extends GroupEventTool
             'name' => self::text($request, 'title'),
             'body' => self::text($request, 'body'),
             ...array_filter($request->only(['format']), fn (mixed $value): bool => $value !== null),
-        ], ['open_date_comment']);
+        ], ['open_date_comment', 'area']);
         self::refuseLateDeadline($form['open_date'], $form['application_deadline'] ?? null);
 
         $group = Group::find($groupId);
@@ -65,7 +65,7 @@ class PostEventTool extends GroupEventTool
                 body: $form['body'],
                 open_date: $form['open_date'],
                 open_date_comment: $form['open_date_comment'] ?? '',
-                area: $form['area'],
+                area: $form['area'] ?? '',
                 application_deadline: $form['application_deadline'] ?? null,
                 capacity: isset($form['capacity']) ? (int) $form['capacity'] : null,
                 format: isset($form['format']) ? BodyFormat::from($form['format']) : null,

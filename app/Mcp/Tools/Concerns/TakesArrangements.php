@@ -38,10 +38,10 @@ trait TakesArrangements
         foreach ($sent as $argument => $value) {
             $fields[self::ARRANGEMENTS[$argument]] = self::text($request, $argument);
         }
-        // As the form reads a blank field: nothing there. The note is stored as text and has no null.
+        // As the form reads a blank field: nothing there. The note and the place are stored as text and have no null.
         foreach (self::ARRANGEMENTS as $field) {
             if (array_key_exists($field, $fields) && in_array($fields[$field], ['', null], true)) {
-                $fields[$field] = $field === 'open_date_comment' ? '' : null;
+                $fields[$field] = in_array($field, ['open_date_comment', 'area'], true) ? '' : null;
             }
         }
 
@@ -84,7 +84,7 @@ trait TakesArrangements
             'date' => $needed($schema->string())->description('The day it is held, as YYYY-MM-DD on the site\'s clock'.($creating ? '; today or later.' : '.')),
             'start_time' => $clearable($schema->string())->description('When it starts, as HH:MM on the site\'s clock.'.$clears),
             'date_note' => $schema->string()->description('What to say beside the date, such as when it ends.'),
-            'place' => $needed($schema->string())->description('Where it is held.'),
+            'place' => $clearable($schema->string())->description('Where it is held; left out while it is not decided.'.$clears),
             'application_deadline' => $clearable($schema->string())->description('The last day to join, as YYYY-MM-DD; today or later, and no later than the date.'.$clears),
             'capacity' => $clearable($schema->integer()->min(0))->description('How many may take part; without one there is no limit. Not with slots.'.$clears),
             'waiting_list' => $schema->boolean()->description('Whether members may wait for a place once the event, or a slot of it, is full'.($creating ? '; true when left out.' : '. With false nobody new goes on the list, and who waits already keeps the turn.')),
