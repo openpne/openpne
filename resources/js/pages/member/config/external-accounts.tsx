@@ -1,3 +1,4 @@
+import { Link } from '@inertiajs/react';
 import { useState } from 'react';
 import { ReauthDialog } from '@/components/reauth-dialog';
 import { SettingsSubpage } from '@/components/settings-subpage';
@@ -10,7 +11,7 @@ interface Row {
     /** Null where the site no longer offers the provider and only the account is left. */
     provider: string | null;
     name: string;
-    account: { id: number; label: string | null; connectedAt: string; lastUsedAt: string | null } | null;
+    account: { id: number; label: string | null; connectedAt: string; lastUsedAt: string | null; onlyWayIn?: boolean } | null;
 }
 
 interface Props {
@@ -44,13 +45,21 @@ function AccountRow({ row, held, reauth }: { row: Row; held: boolean; reauth: Re
                     type="button"
                     variant={account === null ? 'default' : 'outline'}
                     size="sm"
-                    disabled={held}
+                    disabled={held || account?.onlyWayIn}
                     aria-label={account === null ? t('Connect :name', { name }) : t('Disconnect :name', { name })}
                     onClick={() => setChecking(true)}
                 >
                     {account === null ? t('Connect') : t('Disconnect')}
                 </Button>
             </div>
+            {account?.onlyWayIn && (
+                <p className="text-sm text-muted-foreground">
+                    {t('This is your only way to sign in. Set a password first, or add another way.')}{' '}
+                    <Link href="/member/config/password" className="text-link hover:underline">
+                        {t('Set a password')}
+                    </Link>
+                </p>
+            )}
             {account === null ? (
                 <ReauthDialog
                     open={checking}

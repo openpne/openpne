@@ -1,0 +1,42 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Auth;
+
+use App\Features\Member\ExternalAccounts;
+use App\Models\ExternalAccount;
+use App\Models\Member;
+use Illuminate\Validation\ValidationException;
+
+/** What a member without a password signs in with, whose last must stay (docs/internals/security.md, "Without a password"). */
+final class WaysIn
+{
+    public static function isLastPasskey(Member $member, int $passkeyId): bool
+    {
+        return blank($member->getAuthPassword()) && $member->passkeys()->whereKey($passkeyId)->exists() && ! $member->passkeys()->whereKeyNot($passkeyId)->exists() && ExternalAccounts::usable($member) === [];
+    }
+
+    /** False for an account of a provider that is no longer set up, which signs nobody in. */
+    public static function isLastAccount(Member $member, ExternalAccount $account): bool
+    {
+        return blank($member->getAuthPassword()) && ExternalAccounts::providerOf($account) !== null && count(array_unique(array_column(ExternalAccounts::usable($member), 'issuer'))) === 1 && ! $member->passkeys()->exists();
+    }
+
+    /**
+     * Asked again under the member's lock, where two of them may be taken away at once.
+     *
+     * @throws ValidationException
+     */
+    public static function keep(bool $last): void
+    {
+        if ($last) {
+            throw ValidationException::withMessages(['current_password' => self::whyKept()]);
+        }
+    }
+
+    public static function whyKept(): string
+    {
+        return __('This is your only way to sign in. Set a password first, or add another way.');
+    }
+}

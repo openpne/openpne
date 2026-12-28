@@ -38,6 +38,7 @@ class MemberConfigSerializer
                 'changeable' => SiteMail::enabled(),
             ],
             'loginId' => $member->login_id,
+            'hasPassword' => filled($member->getAuthPassword()),
             'passwordHelp' => PasswordHelp::hasPage($member),
             // Status only; secret material stays on the MFA detail page's own serializer.
             'mfa' => [

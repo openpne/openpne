@@ -76,6 +76,8 @@ class IssueReauthGrant
             abort_unless($purpose->admits($locked, $subject), 404);
             $binding?->check($locked);
 
+            // Set again by a check with an account.
+            ExternalProof::forgetLast($session);
             $verify($locked);
 
             return [ReauthGrants::issue($session, $locked, $purpose, $binding === null ? $subject : $binding->bind($locked)), $locked];

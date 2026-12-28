@@ -23,7 +23,7 @@ class StampAdminEntry
     {
         if ($event->guard !== 'member' || ! $event->user instanceof Member
             || request()->attributes->has(SignInThroughProxy::SIGNING_IN)
-            || request()->attributes->has(ExternalSignInController::SIGNING_IN)
+            || request()->attributes->get(ExternalSignInController::SIGNING_IN) === true
             || ! AdminEntry::stampOnTheWay(app('session.store'), $event->user)) {
             return;
         }

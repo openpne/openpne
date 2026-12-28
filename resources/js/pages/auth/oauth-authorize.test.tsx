@@ -2,11 +2,12 @@ import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import OAuthAuthorize from './oauth-authorize';
+import type { ReauthState } from '@/lib/reauth-methods';
 import { fakeT } from '@/lib/test-i18n';
 import { renderWithProviders } from '@/lib/test-render';
 
 const passkeys = vi.hoisted(() => ({ grants: [] as string[] }));
-const page = vi.hoisted(() => ({ errors: {} as Record<string, string> }));
+const page = vi.hoisted(() => ({ errors: {} as Record<string, string>, once: {} as Record<string, unknown> }));
 
 vi.mock('@/lib/i18n', () => ({ useT: () => fakeT }));
 vi.mock('@laravel/passkeys', async (original) => ({
@@ -21,7 +22,7 @@ vi.mock('@/layouts/auth-layout', () => ({ AuthLayout: ({ children }: { children:
 vi.mock('@inertiajs/react', () => ({
     Head: () => null,
     router: { visit: vi.fn() },
-    usePage: () => ({ props: { auth: { user: { email: 'me@example.com' } }, flash: {}, errors: page.errors } }),
+    usePage: () => ({ props: { auth: { user: { email: 'me@example.com' } }, flash: {}, errors: page.errors }, flash: page.once }),
 }));
 
 const READ_ONLY = 'Read-only: it can read but not post';
@@ -38,6 +39,8 @@ const keep = (event: SubmitEvent) => {
 beforeEach(() => {
     sent = [];
     page.errors = {};
+    page.once = {};
+    sessionStorage.clear();
     passkeys.grants = ['g1', 'g2'];
     window.addEventListener('submit', keep);
 });
@@ -48,7 +51,7 @@ afterEach(() => {
     vi.useRealTimers();
 });
 
-function renderPage(grant: { id: string; expiresIn: number } | null, actor: string | null = null, accounts: { id: number; name: string; isAi: boolean }[] = [], readOnly = false, offersSettingsOnly = false) {
+function renderPage(grant: { id: string; expiresIn: number } | null, actor: string | null = null, accounts: { id: number; name: string; isAi: boolean }[] = [], readOnly = false, offersSettingsOnly = false, reauth: ReauthState = { password: true, totp: false, totpPaused: false, passkey: true, recoveryCodes: false }) {
     renderWithProviders(
         <OAuthAuthorize
             client={{ name: 'Claude', host: 'client.example' }}
@@ -56,7 +59,7 @@ function renderPage(grant: { id: string; expiresIn: number } | null, actor: stri
             authToken="token"
             consentRequest={'a'.repeat(40)}
             grant={grant}
-            reauth={{ password: true, totp: false, totpPaused: false, passkey: true, recoveryCodes: false }}
+            reauth={reauth}
             choice={{ actor, name: '', readOnly, messages: false, settingsOnly: false }}
             offersMessages
             offersSettingsOnly={offersSettingsOnly}
@@ -206,4 +209,38 @@ test('the direct messages are asked about only when it is the person who is conn
     fireEvent.click(asked);
     connect();
     expect(sent[0]).toMatchObject({ actor: 'self', messages: '1' });
+});
+
+test('the choice waits while a member without a password signs in elsewhere, and is sent once they are back', async () => {
+    const elsewhere = (confirmed: boolean): ReauthState => ({
+        password: false,
+        totp: false,
+        totpPaused: false,
+        passkey: false,
+        recoveryCodes: false,
+        external: { providers: [{ key: 'google', name: 'Google' }], confirmed: confirmed ? { purpose: 'oauth-consent', subject: 'a'.repeat(40), name: 'Google' } : null },
+    });
+    const accounts = [
+        { id: 2, name: 'Helper', isAi: true },
+        { id: 3, name: 'Second', isAi: true },
+    ];
+    renderPage(null, null, accounts, false, false, elsewhere(false));
+    fireEvent.change(screen.getByLabelText('AI account'), { target: { value: 'ai:3' } });
+    fireEvent.click(screen.getByLabelText(READ_ONLY));
+    connect();
+    const away = screen.getByRole('link', { name: 'Confirm with Google' });
+    away.addEventListener('click', (event) => event.preventDefault());
+    fireEvent.click(away);
+    cleanup();
+
+    page.once = { reauthReturned: { purpose: 'oauth-consent', subject: 'a'.repeat(40), lead: '', url: null } };
+    renderPage(null, null, accounts, false, false, elsewhere(true));
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify({ grant: 'g1', expiresIn: 300 }), { status: 201, headers: { 'Content-Type': 'application/json' } }))));
+    await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    });
+    vi.unstubAllGlobals();
+
+    expect(sent).toEqual([expect.objectContaining({ actor: 'ai:3', read_only: '1', reauth_grant: 'g1' })]);
+    expect(sessionStorage.length).toBe(0);
 });

@@ -213,7 +213,7 @@ class ReauthConfirmPageTest extends TestCase
 
         $this->get(route('member.config.email.edit'))->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
             ->component('member/config/email')
-            ->where('reauth', ['password' => true, 'totp' => true, 'totpPaused' => false, 'passkey' => true, 'recoveryCodes' => true]));
+            ->where('reauth', ['password' => true, 'totp' => true, 'totpPaused' => false, 'passkey' => true, 'recoveryCodes' => true, 'external' => null]));
         $this->get('/member/reauth/email-change')->assertRedirect(route('member.config.email.edit'));
     }
 

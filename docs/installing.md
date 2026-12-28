@@ -548,7 +548,7 @@ and `OPENPNE_PROXY_SIGN_IN_LOGOUT_URL`. How it works: [security.md](internals/se
 
 ### Sign in with Google or another account (optional)
 
-Members can sign in with an account they have elsewhere, beside their password: Google, LINE, or any
+Members can sign in with an account they have elsewhere, beside a password or in its place: Google, LINE, or any
 service that speaks OpenID Connect, such as Microsoft Entra ID, Okta, Auth0 or a Keycloak of your own. At the
 service, register the site as a web application (a confidential client) with this redirect URI, the name
 being the one you give the service below:
@@ -581,11 +581,21 @@ could be read, and which redirect URI to register, which goes by `APP_URL`.
   address, and is connected at the first sign-in. Set it only for a service whose addresses are handed out by
   you or by someone you trust as much: whoever can put a member's address on an account there can sign in as
   them, and neither disconnecting the account nor a new password keeps them out. For Google it then covers Gmail addresses and those of organizations on Google Workspace.
-- **It signs in members only.** Nobody is registered by it.
-- **The password stays**, for identity checks and the admin panel's entry, and so does two-factor
-  authentication. A new password disconnects the accounts, and the member connects them again.
+- **Newcomers can register with it**, without choosing a password. Who may register is still the registration
+  mode's to say: where registration is open, anyone with such an account; otherwise whoever was invited. An
+  address the service has confirmed needs no mail of its own; without one the person is asked for theirs first.
+- **A member without a password** proves who they are, before a change to their account or at the admin panel's
+  entry, by signing in at the service again. That needs a service that says when they signed in (the claim
+  `auth_time`); where it does not, they can change nothing until they set a password by "Forgot
+  your password?" on the login page. In Entra ID you add `auth_time` to the app
+  registration as an optional claim of the ID token. All of this was tried with Keycloak, not yet with the real
+  Google, LINE or Entra ID: try it with an account of your own before you invite people.
+- **Their last way to sign in cannot be removed**, and they can set a password at any time.
+- **Members with a password** go on using it for identity checks. A new password disconnects their accounts, and
+  they connect them again. Two-factor authentication is asked for either way.
 - **An account stopped at the service** cannot sign in any more, but devices signed in already stay so until
   they are logged out. To put a member out at once, stop their sign-in in the admin panel.
+- **Before you take a service out of `.env`**, have the members without a password set one: it is their way in.
 
 How it works: [security.md](internals/security.md#signing-in-through-an-identity-provider).
 

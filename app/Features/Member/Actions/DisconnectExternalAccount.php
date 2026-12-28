@@ -9,6 +9,7 @@ use App\Auth\Reauth\ReauthTargetGone;
 use App\Auth\Reauth\VerifiesReauthProof;
 use App\Auth\SessionCredential;
 use App\Auth\SessionRevocation;
+use App\Auth\WaysIn;
 use App\Models\ExternalAccount;
 use App\Models\Member;
 use Illuminate\Auth\AuthenticationException;
@@ -29,6 +30,7 @@ final class DisconnectExternalAccount
             }
             // Before the proof, so that one for an account already gone spends nothing.
             $account = ExternalAccount::whereKey($id)->where('member_id', $fresh->getKey())->lockForUpdate()->first() ?? throw new ReauthTargetGone;
+            WaysIn::keep(WaysIn::isLastAccount($fresh, $account));
             $this->verifyReauthProof($fresh, $proof, $keep);
             $account->delete();
             SessionRevocation::revokeMember($fresh, $keep);

@@ -5,6 +5,7 @@ namespace App\Auth\Reauth;
 use App\Auth\AdminEntry;
 use App\Auth\External\Provider;
 use App\Auth\PassportKeys;
+use App\Auth\WaysIn;
 use App\Features\Member\Actions\EnableMemberMfa;
 use App\Features\Member\ExternalAccounts;
 use App\Features\Member\MemberConfigCategory;
@@ -18,6 +19,7 @@ use App\Models\Vendor\Passkey;
 use App\Support\Feature;
 use App\Support\LocalizedDate;
 use App\Support\SiteMail;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 
 /**
@@ -92,6 +94,10 @@ enum ReauthPurpose: string
             return false;
         }
 
+        if ($this->takesLastWayIn($member, $subject)) {
+            return false;
+        }
+
         return match ($this) {
             self::PasswordCode => $subject === null && PasswordHelp::offeredTo($member),
             self::PasswordHelperAdd => ($id = self::canonicalId($subject)) !== null && PasswordHelpers::mayHave($member) && Feature::Friend->enabled() && $member->friendships()->whereNull('owner_member_id')->whereKey($id)->exists(),
@@ -118,6 +124,16 @@ enum ReauthPurpose: string
         };
     }
 
+    /** Whether it would leave a member without a password with nothing to sign in with. */
+    private function takesLastWayIn(Member $member, ?string $subject): bool
+    {
+        return match ($this) {
+            self::PasskeyRemove => WaysIn::isLastPasskey($member, self::canonicalId($subject) ?? 0),
+            self::ExternalAccountDisconnect => ($account = self::externalAccount($subject)) !== null && $account->member_id === (int) $member->getKey() && WaysIn::isLastAccount($member, $account),
+            default => false,
+        };
+    }
+
     /** After a helper's reset, what would make the account the helper's own is refused for a while. */
     public function waitsForHold(): bool
     {
@@ -131,12 +147,13 @@ enum ReauthPurpose: string
     }
 
     /** Why admits() refused, for a page that can say it; null where only its absence can be told. */
-    public function refusedBecause(Member $member): ?string
+    public function refusedBecause(Member $member, ?string $subject = null): ?string
     {
         $hold = $this->waitsForHold() ? PasswordHelpers::hold($member) : null;
 
         return match (true) {
             $hold !== null => __('Your password was set with the help of another member, so this cannot be done until :time.', ['time' => LocalizedDate::dateTime($hold->used_at->addDays(PasswordHelpRequest::HOLD_DAYS))]),
+            $this->takesLastWayIn($member, $subject) => WaysIn::whyKept(),
             $this === self::PasswordHelpGive => __('You no longer help with their password.'),
             in_array($this, [self::PasswordHelperAdd, self::PasswordHelperRemove, self::ExternalAccountConnect, self::ExternalAccountDisconnect], true) => __('This has changed meanwhile. Please look at the list again.'),
             default => null,
@@ -228,7 +245,7 @@ enum ReauthPurpose: string
     {
         return match ($this) {
             self::EmailChange => __('Before you change your email address, we will confirm it is you.'),
-            self::PasswordChange => __('Before you change your password, we will confirm it is you.'),
+            self::PasswordChange => self::viewerHasPassword() ? __('Before you change your password, we will confirm it is you.') : __('Before you set a password, we will confirm it is you.'),
             self::Withdrawal => __('Before you withdraw, we will confirm it is you.'),
             self::MfaSetup => __('Before you set up the authenticator app, we will confirm it is you.'),
             self::PasskeyAdd => __('Before you add a passkey, we will confirm it is you.'),
@@ -298,11 +315,19 @@ enum ReauthPurpose: string
         return $id === null ? null : Member::find($id)?->name;
     }
 
+    private static function viewerHasPassword(): bool
+    {
+        return filled(Auth::guard('member')->user()?->getAuthPassword());
+    }
+
     private static function passkeyLead(?string $subject): string
     {
         $id = self::canonicalId($subject);
         $passkey = $id === null ? null : Passkey::query()->find($id);
         $name = $passkey !== null && $passkey->name !== '' ? $passkey->name : __('Passkey');
+        if (! self::viewerHasPassword()) {
+            return __('You are removing the passkey ":name". It will no longer sign you in; your other ways to sign in still will.', ['name' => $name]);
+        }
         $last = $passkey === null || ! Passkey::query()->where('user_id', $passkey->user_id)->whereKeyNot($id)->exists();
 
         return $last

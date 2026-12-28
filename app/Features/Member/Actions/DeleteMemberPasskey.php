@@ -6,6 +6,7 @@ use App\Auth\Reauth\ReauthProof;
 use App\Auth\Reauth\VerifiesReauthProof;
 use App\Auth\SessionCredential;
 use App\Auth\SessionRevocation;
+use App\Auth\WaysIn;
 use App\Models\Member;
 use App\Models\Vendor\Passkey;
 use Illuminate\Auth\AuthenticationException;
@@ -37,6 +38,7 @@ class DeleteMemberPasskey
                 return [null, $fresh];
             }
 
+            WaysIn::keep(WaysIn::isLastPasskey($fresh, $passkeyId));
             $this->verifyReauthProof($fresh, $proof, $keep);
 
             ($this->delete)($fresh, $passkey);

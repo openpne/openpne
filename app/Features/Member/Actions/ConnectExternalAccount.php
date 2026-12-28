@@ -38,7 +38,7 @@ final class ConnectExternalAccount
             }
             $this->verifyReauthProof($locked, $proof, $session);
 
-            return Attempt::make((string) ReauthLogin::identifier($session));
+            return Attempt::toConnect((string) ReauthLogin::identifier($session));
         }, attempts: 3);
     }
 

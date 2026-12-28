@@ -242,7 +242,7 @@ function useOperationCopy(row: MemberRow): Record<Operation, { label: string; de
             label: t('Remove two-factor authentication'),
             description: [
                 t(
-                    "Confirm that the request comes from :name before you remove it. This removes the member's two-factor authentication entirely, recovery codes included, and the member then signs in with their password alone.",
+                    "Confirm that the request comes from :name before you remove it. This removes the member's two-factor authentication entirely, recovery codes included, and the member then signs in with their password, or with an external account they have connected, alone. One who has neither has to set a password first, as after forgetting one.",
                     { name },
                 ),
                 t('Anyone signed in as the member is signed out.'),

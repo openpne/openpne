@@ -52,7 +52,7 @@ class RegistrationController extends Controller
             return $this->vouchedForm($request, $address, $issue);
         }
 
-        return $this->emailForm($request, $trap, $captcha, route('register.request'));
+        return $this->emailForm($request, $trap, $captcha, route('register.request'), ExternalRegistration::shown($request, route('register'))['providers']);
     }
 
     /** An access proxy has shown whose address it is, which is all a mailed link would show. */
@@ -78,7 +78,8 @@ class RegistrationController extends Controller
         return redirect()->to($link);
     }
 
-    private function emailForm(Request $request, SpamTrap $trap, Captcha $captcha, string $action): View|InertiaResponse
+    /** @param  list<array{name: string, url: string}>  $providers */
+    private function emailForm(Request $request, SpamTrap $trap, Captcha $captcha, string $action, array $providers): View|InertiaResponse
     {
         if ($this->capacity->isFull()) {
             return $this->paused($request);
@@ -90,6 +91,7 @@ class RegistrationController extends Controller
         // show a captcha the server is ignoring (e.g. enabled but a non-altcha driver → NullCaptcha).
         return $this->screen($request, 'auth.register-email', 'auth/register-email', [
             'action' => $action,
+            'providers' => $providers,
             'honeypot' => SpamTrap::HONEYPOT,
             'captcha' => $captcha->enabled(),
             'challengeUrl' => route('altcha.challenge'),
@@ -127,7 +129,8 @@ class RegistrationController extends Controller
             return $this->capacity->isFull() ? $this->paused($request) : JoinWithoutEmailController::form($request, $link, $captcha);
         }
 
-        return $this->emailForm($request, $trap, $captcha, route('invite_link.request', ['token' => $token]));
+        return $this->emailForm($request, $trap, $captcha, route('invite_link.request', ['token' => $token]),
+            ExternalRegistration::shown($request, route('invite_link.show', ['token' => $token]), ExternalRegistration::BY_INVITE, $token)['providers']);
     }
 
     /** As request(), bot filter and neutral answer included, for the one the link lets in. */
@@ -200,9 +203,10 @@ class RegistrationController extends Controller
 
         $lang = $this->translationLang();
         $list = $fields();
+        $external = ExternalRegistration::shown($request, route('register.form', ['token' => $token]), ExternalRegistration::BY_LINK, $token);
 
         if (SurfaceResolver::resolve($request, 'auth') === SurfaceResolver::CLASSIC) {
-            return view('auth.register-complete', ['token' => $token, 'email' => $pending->email, 'loginId' => $pending->namesLoginId(), 'fields' => $list, 'lang' => $lang])
+            return view('auth.register-complete', ['token' => $token, 'email' => $pending->email, 'loginId' => $pending->namesLoginId(), 'external' => $external, 'fields' => $list, 'lang' => $lang])
                 ->with('pageId', RouteParityRegistry::bodyId('register.form'))
                 ->with('pageClass', 'insecure_page');
         }
@@ -211,6 +215,7 @@ class RegistrationController extends Controller
             'token' => $token,
             'email' => $pending->email,
             'loginId' => $pending->namesLoginId(),
+            'external' => $external,
             'fields' => ProfileFormSerializer::fields($list, $lang),
             'administratorsEdit' => AdministratorEdits::allowed(),
         ]);
@@ -230,8 +235,11 @@ class RegistrationController extends Controller
             return $this->addressClaimed($pending);
         }
 
+        $account = ExternalRegistration::posted($request, route('register.form', ['token' => $token]));
         try {
-            $member = $complete($pending, $request->all());
+            $member = $complete($pending, $request->all(), $account);
+        } catch (ExternalAccountTaken) {
+            return self::accountTaken();
         } catch (MemberCapacityReached) {
             return redirect()->route('register.form', ['token' => $token]);
         } catch (RegistrationLinkUnusable $e) {
@@ -260,8 +268,9 @@ class RegistrationController extends Controller
             redirect()->setIntendedUrl(url('/admin'));
         }
 
-        Auth::login($member);
+        ExternalSignInController::login($request, $member, byAccount: $account !== null);
         $request->session()->regenerate();
+        ExternalRegistration::forget($request->session());
 
         // No mail will ever bring them a new password, so the code comes first, administrator or not.
         if (PasswordHelp::unprepared($member)) {
@@ -351,6 +360,11 @@ class RegistrationController extends Controller
 
         return redirect()->route('login')
             ->with('status', $pending->namesLoginId() ? __('This login ID is already in use.') : __('This address is already registered. Please sign in.'));
+    }
+
+    public static function accountTaken(): RedirectResponse
+    {
+        return redirect()->route('login')->with('error', __('A member has this account already. Sign in with it here.'));
     }
 
     /** The registration-paused screen with the request button. */

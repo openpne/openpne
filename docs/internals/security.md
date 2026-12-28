@@ -188,8 +188,8 @@ trait would infer `member_id`, so `Member::passkeys()` pins `user_id`.
   sign-in must prove, so a session opened on the password alone must not outlive it. Any other
   addition revokes nothing. Every registration and removal is mailed to the registered address, a registration with
   [a link that takes it back](#taking-back-a-registration).
-- **The last passkey may be removed**: the password remains, so there is no lockout and no new
-  recovery path.
+- **The last passkey may be removed** where a password or an account elsewhere remains, so there is no lockout and no
+  new recovery path; otherwise it stays ([Without a password](#without-a-password)).
 - **Relying party = `APP_URL`'s host.** Moving a site to another domain orphans its passkeys:
   authenticators stop offering them, and while the rows stay a password sign-in still asks for one,
   so a recovery code, or an administrator removing the member's two-factor authentication, is the way
@@ -242,7 +242,8 @@ path and the member password rule and a raw password check out of every other fi
 - **The identity check issues a grant** that the save spends ([Grants](#grants)), so the form asks
   for one method at a time and the proof is spent with the write it was given for.
 
-- **The proof is the account password, plus the second factor when the member holds one**: with a
+- **The proof is the account password** (for a member who has none, a sign-in at their provider:
+  [Without a password](#without-a-password)), **plus the second factor when the member holds one**: with a
   confirmed TOTP factor, a current code or an unused recovery code; with passkeys alone, an unused
   recovery code.
 - **A passkey stands in for both**, except for new recovery codes: a TOTP holder still gives a TOTP
@@ -478,12 +479,38 @@ confidential client with PKCE.
   what keeps others out, as the mailbox does for a forgotten password; the texts for the member say so. Of Google's addresses only those Google itself answers for count.
 - **The second factor is asked for** as after a password. The notices about a wrong one name the
   provider and not the password, and are counted apart from the password's.
-- **What it does not stand for**: an identity check, and by itself the admin panel's entry. With a second factor given
-  after it, it opens the panel as a password with one does.
-- **Every new password disconnects the accounts** (`PasswordHelpers::settle()`), as does taking back a registration:
+- **What it does not stand for**: an identity check, except as in [Without a password](#without-a-password), and by itself
+  the admin panel's entry. With a second factor given after it, it opens the panel as a password with one does.
+- **Every new password disconnects the accounts** (`PasswordHelpers::settle()`; a first one keeps the account it was
+  confirmed with), as does taking back a registration:
   the notices about a sign-in that was not the member's tell them to change the password, and that has to be enough.
 - **Disconnecting one** ends the member's other sessions, since it may have been what they were begun with.
 - Signing out here does not sign out at the provider, and an account stopped there keeps the sessions it has here.
+
+### Without a password
+
+A member may have no password at all, having registered with an account elsewhere.
+
+- **Registering is open to whom it was open before**
+  ([`ExternalRegistration`](../../app/Features/Auth/ExternalRegistration.php)): the registration mode, a registration
+  link or an invite link decides, and the account only stands in the form where the password was. It is held in the
+  session for an hour, for the one form the person left for the provider, and used only by a form drawn with it.
+- **An address the provider confirmed** (`email_verified`, or one it owns) needs no mail. One with an administrator's
+  invitation waiting does, unless the provider owns it: the invitation is for whoever reads the mailbox now. An address
+  that is a member's registers nobody and connects nothing, whichever form the person came from; they are told to sign in
+  and connect the account. A personal invitation is left as it is, and the person is sent to its link.
+- **The account stands for the password at an identity check, and for nothing more**
+  ([`ExternalProof`](../../app/Auth/Reauth/ExternalProof.php)): the second factor is asked for beside it, and a member
+  with a password is never offered it. The provider is asked with `max_age=0`, and the answer counts only for the
+  connected account and with an `auth_time` after the member left (60 seconds are allowed for clocks). A provider that
+  leaves `auth_time` out may have asked nothing of whoever sits at the browser, so its answer is refused, and the member is
+  told of a passkey or, as they cannot add one now, of the way for a forgotten password.
+- **What it leaves in the session** is bound as a passkey's proof is, serves one request, and lapses after five
+  minutes. It is spent after everything else was verified, so a mistyped code does not send the member back there.
+  Coming back does nothing by itself: the member still presses the button of the page they left.
+- **The last way in stays** ([`WaysIn`](../../app/Auth/WaysIn.php)): the only usable account of a member with neither
+  password nor passkey is not disconnected, nor is the last passkey of one with neither password nor account removed.
+  Both are judged again under the member's lock.
 
 ## Sign-in notices
 

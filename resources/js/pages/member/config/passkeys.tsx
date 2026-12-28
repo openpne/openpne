@@ -29,10 +29,12 @@ interface Props {
     deviceBoundOnly: boolean;
     /** Right after the member removed a passkey while another factor and some recovery codes remain. */
     remakeRecoveryCodes: boolean;
+    /** The one passkey is all a member without a password signs in with. */
+    onlyWayIn?: boolean;
     reauth: ReauthState;
 }
 
-function Explanation() {
+function Explanation({ password }: { password: boolean }) {
     const t = useT();
 
     return (
@@ -43,7 +45,7 @@ function Explanation() {
                 <li>{t('You sign in the way you unlock your device: fingerprint, face or PIN.')}</li>
                 <li>{t('The check happens on your device, so your fingerprint and face never reach this site.')}</li>
             </ul>
-            <p className="text-sm text-muted-foreground">{t('Once you register a passkey, signing in with your password also asks you to confirm with a passkey.')}</p>
+            <p className="text-sm text-muted-foreground">{password ? t('Once you register a passkey, signing in with your password also asks you to confirm with a passkey.') : t('Once you register a passkey, signing in with an external account also asks you to confirm with a passkey.')}</p>
             <p className="flex items-start gap-1.5 text-sm text-foreground">
                 <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
                 {t('Do not register one on a device you share: anyone who can unlock it can sign in as you.')}
@@ -167,7 +169,7 @@ function Register({ reauth }: { reauth: ReauthState }) {
     );
 }
 
-function PasskeyCard({ passkey, last, reauth }: { passkey: PasskeyRow; last: boolean; reauth: ReauthState }) {
+function PasskeyCard({ passkey, last, onlyWayIn, reauth }: { passkey: PasskeyRow; last: boolean; onlyWayIn: boolean; reauth: ReauthState }) {
     const t = useT();
     const { absolute } = useDateFormat();
     const [checking, setChecking] = useState(false);
@@ -189,17 +191,20 @@ function PasskeyCard({ passkey, last, reauth }: { passkey: PasskeyRow; last: boo
                         {passkey.lastUsedAt ? t('Last used :date', { date: absolute(passkey.lastUsedAt) }) : t('Never used')}
                     </p>
                 </div>
-                <Button type="button" variant="outline" size="sm" onClick={() => setChecking(true)}>
+                <Button type="button" variant="outline" size="sm" disabled={onlyWayIn} onClick={() => setChecking(true)}>
                     {t('Remove')}
                 </Button>
             </div>
+            {onlyWayIn && <p className="text-sm text-muted-foreground">{t('This is your only way to sign in. Set a password first, or add another way.')}</p>}
             <ReauthDialog
                 open={checking}
                 onOpenChange={setChecking}
                 purpose="passkey-remove"
                 subject={String(passkey.id)}
                 lead={
-                    last
+                    !reauth.password
+                        ? t('You are removing the passkey ":name". It will no longer sign you in; your other ways to sign in still will.', { name })
+                        : last
                         ? t('You are removing the passkey ":name". You will sign in with your password from now on.', { name })
                         : t('You are removing the passkey ":name". It will no longer sign you in; your other passkeys and your password still will.', { name })
                 }
@@ -210,7 +215,7 @@ function PasskeyCard({ passkey, last, reauth }: { passkey: PasskeyRow; last: boo
     );
 }
 
-export default function ConfigPasskeys({ passkeys, deviceBoundOnly, remakeRecoveryCodes, reauth }: Props) {
+export default function ConfigPasskeys({ passkeys, deviceBoundOnly, remakeRecoveryCodes, onlyWayIn = false, reauth }: Props) {
     const t = useT();
 
     return (
@@ -222,7 +227,7 @@ export default function ConfigPasskeys({ passkeys, deviceBoundOnly, remakeRecove
                         action={t('Create new recovery codes')}
                     />
                 )}
-                <Explanation />
+                <Explanation password={reauth.password} />
 
                 <section className="space-y-3">
                     <Heading as="h2" variant="section" divided>
@@ -233,7 +238,7 @@ export default function ConfigPasskeys({ passkeys, deviceBoundOnly, remakeRecove
                     ) : (
                         <ul className="divide-y divide-border">
                             {passkeys.map((passkey) => (
-                                <PasskeyCard key={passkey.id} passkey={passkey} last={passkeys.length === 1} reauth={reauth} />
+                                <PasskeyCard key={passkey.id} passkey={passkey} last={passkeys.length === 1} onlyWayIn={onlyWayIn} reauth={reauth} />
                             ))}
                         </ul>
                     )}

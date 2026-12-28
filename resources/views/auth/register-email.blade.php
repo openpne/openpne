@@ -6,6 +6,7 @@
     {{-- Enter an address, a registration link is mailed. The "sent" confirmation is a separate
          screen (register.sent). --}}
     <x-classic.parts id="requestRegisterURL" name="form" :title="__('Register')">
+        @include('auth._register-with', ['external' => ['account' => null, 'providers' => $providers ?? []], 'or' => __('Or register with a password:')])
         {{-- autocomplete: else Back shows the captcha's box ticked with nothing solved. --}}
         <form method="POST" action="{{ $action }}" autocomplete="off">
             @csrf

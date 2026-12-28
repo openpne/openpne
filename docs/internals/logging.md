@@ -34,6 +34,7 @@ What a visitor was refused is logged where it says something about an attack:
 - `proxy_sign_in.refused`: a header of the access proxy that does not hold; `reason` says which check failed.
 - `external_sign_in.failed`: an identity provider could not be asked, or what came back from it does not hold; `reason`
   says which. `external_sign_in.unknown`: an account there that no member has connected.
+- `external_account.unconfirmed`: an identity check at a provider that did not count; `reason` says why.
 - `admin.refused`: a signed-in member without the role at an address of the admin panel.
 - `csrf.refused`: a form post the CSRF check refused. Over HTTPS a current browser on the site's own
   pages passes that check by its `Sec-Fetch-Site`, so what is left is another site's form, a program, or an

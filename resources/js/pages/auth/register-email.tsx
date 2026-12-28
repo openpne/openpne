@@ -2,6 +2,7 @@ import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import { useEffect, useRef, type FormEvent } from 'react';
 import '@/altcha';
 import { FlashMessage } from '@/components/flash-message';
+import { RegisterProviders, type RegisterExternal } from '@/components/register-with';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
@@ -9,12 +10,12 @@ import { AuthLayout } from '@/layouts/auth-layout';
 import { useT } from '@/lib/i18n';
 import type { PageProps } from '@/types';
 
-type Props = { action: string; honeypot: string; captcha: boolean; challengeUrl: string };
+type Props = { action: string; providers?: RegisterExternal['providers']; honeypot: string; captcha: boolean; challengeUrl: string };
 
-export default function RegisterEmail({ action, honeypot, captcha, challengeUrl }: Props) {
+export default function RegisterEmail({ action, providers = [], honeypot, captcha, challengeUrl }: Props) {
     const t = useT();
     // Shown when redirected back here from a spent/expired link (the completion route flashes status).
-    const status = usePage<PageProps>().props.flash.status;
+    const { status, error } = usePage<PageProps>().props.flash;
     const { data, setData, post, processing, errors } = useForm<Record<string, string>>({
         email: '',
         [honeypot]: '',
@@ -43,11 +44,14 @@ export default function RegisterEmail({ action, honeypot, captcha, challengeUrl 
         <AuthLayout title={title}>
             <Head title={title} />
 
+            {status && <FlashMessage>{status}</FlashMessage>}
+            {error && <FlashMessage variant="error">{error}</FlashMessage>}
+
+            <RegisterProviders providers={providers} or={t('Or register with a password:')} />
+
             <p className="text-sm text-muted-foreground">
                 {t('Enter your email and we will send you a registration link.')}
             </p>
-
-            {status && <FlashMessage>{status}</FlashMessage>}
 
             <form onSubmit={submit} className="space-y-4">
                 {/* Honeypot: off-screen and not announced; a person never fills it, a bot does and

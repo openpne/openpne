@@ -16,6 +16,9 @@ final class AdminEntry
 {
     public const SESSION_KEY = 'admin_entry';
 
+    /** The query of its page that asks for a fresh proof while the mark still holds. */
+    public const string AGAIN = 'again';
+
     // Every panel request rewrites the mark, so app servers whose clocks disagree by seconds must not void it.
     private const CLOCK_SKEW_SECONDS = 60;
 

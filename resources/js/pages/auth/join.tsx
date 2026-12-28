@@ -1,6 +1,8 @@
 import { Head, useForm, usePage } from '@inertiajs/react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import '@/altcha';
+import { FlashMessage } from '@/components/flash-message';
+import { RegisterAccount, RegisterProviders, type RegisterExternal } from '@/components/register-with';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Field } from '@/components/ui/field';
@@ -15,6 +17,7 @@ import type { PageProps } from '@/types';
 interface Props extends PageProps {
     action: string;
     inviter: string | null;
+    external: RegisterExternal;
     fields: ProfileFormField[];
     honeypot: string;
     mayAskHelp: boolean;
@@ -26,7 +29,7 @@ interface Props extends PageProps {
 
 export default function Join() {
     const t = useT();
-    const { action, inviter, fields, mayAskHelp, honeypot, captcha, challengeUrl, administratorsEdit } = usePage<Props>().props;
+    const { action, inviter, external, fields, mayAskHelp, honeypot, captcha, challengeUrl, administratorsEdit, flash } = usePage<Props>().props;
     const [trap, setTrap] = useState('');
     const { data, setData, transform, post, processing, errors, reset } = useForm({
         name: '',
@@ -51,7 +54,7 @@ export default function Join() {
 
     function submit(e: FormEvent<HTMLFormElement>) {
         e.preventDefault();
-        transform((form) => ({ ...form, [honeypot]: trap }));
+        transform((form) => ({ ...form, [honeypot]: trap, with_account: external.account !== null }));
         post(action, { onFinish: () => reset('password', 'password_confirmation') });
     }
 
@@ -61,6 +64,8 @@ export default function Join() {
         <AuthLayout title={title} width="wide">
             <Head title={title} />
             {inviter && <p className="text-center text-sm text-foreground">{t('An invitation from :name', { name: inviter })}</p>}
+            {flash.status && <FlashMessage>{flash.status}</FlashMessage>}
+            {flash.error && <FlashMessage variant="error">{flash.error}</FlashMessage>}
             <form onSubmit={submit} className="space-y-5">
                 <input
                     type="text"
@@ -72,6 +77,7 @@ export default function Join() {
                     aria-hidden="true"
                     className="absolute -left-[9999px]"
                 />
+                <RegisterProviders providers={external.providers} or={t('Or choose a password:')} />
                 {administratorsEdit && (
                     <p className="text-sm text-muted-foreground">{t('Administrators can change your %nickname% and profile items. You are told in your notifications when they do.')}</p>
                 )}
@@ -86,16 +92,24 @@ export default function Join() {
                             <Input id="login_id" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={32} required value={data.login_id} onChange={(e) => setData('login_id', e.target.value)} />
                         </Field>
                     </div>
-                    <div className="py-5">
-                        <Field label={t('Password')} htmlFor="password" error={errorOf.password} required>
-                            <Input id="password" type="password" autoComplete="new-password" required value={data.password} onChange={(e) => setData('password', e.target.value)} />
-                        </Field>
-                    </div>
-                    <div className="py-5">
-                        <Field label={t('Confirm password')} htmlFor="password_confirmation" required>
-                            <Input id="password_confirmation" type="password" autoComplete="new-password" required value={data.password_confirmation} onChange={(e) => setData('password_confirmation', e.target.value)} />
-                        </Field>
-                    </div>
+                    {external.account ? (
+                        <div className="py-5">
+                            <RegisterAccount account={external.account} />
+                        </div>
+                    ) : (
+                        <>
+                            <div className="py-5">
+                                <Field label={t('Password')} htmlFor="password" error={errorOf.password} required>
+                                    <Input id="password" type="password" autoComplete="new-password" required value={data.password} onChange={(e) => setData('password', e.target.value)} />
+                                </Field>
+                            </div>
+                            <div className="py-5">
+                                <Field label={t('Confirm password')} htmlFor="password_confirmation" required>
+                                    <Input id="password_confirmation" type="password" autoComplete="new-password" required value={data.password_confirmation} onChange={(e) => setData('password_confirmation', e.target.value)} />
+                                </Field>
+                            </div>
+                        </>
+                    )}
                     {fields.map((field) => (
                         <div key={field.id} className="py-5">
                             <ProfileFieldInput

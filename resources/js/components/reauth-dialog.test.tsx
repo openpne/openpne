@@ -7,13 +7,13 @@ import { fakeT } from '@/lib/test-i18n';
 import { renderWithProviders } from '@/lib/test-render';
 import type { ReauthState } from '@/lib/reauth-methods';
 
-const env = vi.hoisted(() => ({ supported: true, verify: null as null | ((options: unknown) => Promise<unknown>), headers: [] as unknown[], hold: null as unknown }));
+const env = vi.hoisted(() => ({ supported: true, verify: null as null | ((options: unknown) => Promise<unknown>), headers: [] as unknown[], hold: null as unknown, returned: undefined as unknown }));
 const inertia = vi.hoisted(() => ({ visit: vi.fn(), reload: vi.fn() }));
 
 vi.mock('@/lib/i18n', () => ({ useT: () => fakeT }));
 vi.mock('@inertiajs/react', () => ({
     router: inertia,
-    usePage: () => ({ props: { auth: { user: { email: 'me@example.com' } }, passwordHelpNotice: env.hold } }),
+    usePage: () => ({ props: { auth: { user: { email: 'me@example.com' } }, passwordHelpNotice: env.hold }, flash: { reauthReturned: env.returned } }),
 }));
 vi.mock('@laravel/passkeys', async (original) => ({
     ...(await original<typeof import('@laravel/passkeys')>()),
@@ -33,6 +33,7 @@ beforeEach(() => {
     env.supported = true;
     env.verify = null;
     env.hold = null;
+    env.returned = undefined;
     inertia.visit.mockReset();
     inertia.reload.mockReset();
     fetchMock.mockReset();
@@ -636,4 +637,51 @@ test("after a helper's reset the check says until when it is refused, and asks f
     expect(screen.getByText(/this cannot be done until/)).toBeTruthy();
     expect(screen.queryByLabelText('Password')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Confirm with a passkey' })).toBeNull();
+});
+
+const WITHOUT_PASSWORD: ReauthState = { ...PASSWORD_ONLY, password: false, external: { providers: [{ key: 'google', name: 'Google' }], confirmed: null } };
+const confirmedFor = (subject: string | null, purpose = 'email-change'): ReauthState => ({ ...WITHOUT_PASSWORD, external: { providers: [{ key: 'google', name: 'Google' }], confirmed: { purpose, subject, name: 'Google' } } });
+
+test('a member without a password is sent to sign in at their provider again', () => {
+    open({ ...WITHOUT_PASSWORD, totp: true });
+
+    expect(screen.getByRole('link', { name: 'Confirm with Google' }).getAttribute('href')).toBe('/member/reauth/with/google?purpose=email-change');
+    expect(screen.queryByLabelText('Password')).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Authenticator app code' })).toBeNull();
+});
+
+test('back from there, the check goes on with what is left to ask, ahead of a passkey', async () => {
+    open({ ...confirmedFor(null), totp: true, passkey: true });
+
+    expect(screen.getByText('You signed in with Google just now.')).toBeTruthy();
+    expect(screen.getByRole('group', { name: 'Authenticator app code' })).toBeTruthy();
+    fetchMock.mockResolvedValue(reply(422, { errors: { current_password: ['Please confirm it is you again.'] } }));
+    await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+    });
+    expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1].body))).toEqual({ code: '' });
+    expect(screen.getByRole('alert').textContent).toBe('Please confirm it is you again.');
+    expect(screen.getByRole('link', { name: 'Confirm with Google' })).toBeTruthy();
+});
+
+test('what was confirmed for another check does not count', () => {
+    open(confirmedFor(null, 'withdrawal'));
+    expect(screen.getByRole('link', { name: 'Confirm with Google' })).toBeTruthy();
+    cleanup();
+    open(confirmedFor('7'));
+    expect(screen.getByRole('link', { name: 'Confirm with Google' })).toBeTruthy();
+});
+
+test('the page the member comes back to opens the check they left, and no other', () => {
+    const opened = vi.fn();
+    const closed = (subject: string) => <ReauthDialog open={false} onOpenChange={(open) => opened(subject, open)} purpose="passkey-remove" subject={subject} lead="" state={WITHOUT_PASSWORD} action={{ url: '/x', method: 'delete' }} />;
+    env.returned = { purpose: 'passkey-remove', subject: '2', lead: '', url: null };
+    renderWithProviders(
+        <>
+            {closed('1')}
+            {closed('2')}
+        </>,
+    );
+
+    expect(opened.mock.calls).toEqual([['2', true]]);
 });

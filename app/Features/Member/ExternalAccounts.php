@@ -6,6 +6,7 @@ namespace App\Features\Member;
 
 use App\Auth\External\Identity;
 use App\Auth\External\Provider;
+use App\Auth\WaysIn;
 use App\Models\ExternalAccount;
 use App\Models\Member;
 use App\Notifications\Member\ExternalAccountConnectedNotification;
@@ -26,6 +27,22 @@ final class ExternalAccounts
         return ExternalAccount::where('member_id', $member->getKey())->exists();
     }
 
+    /** @return list<Provider> those that sign the member in now */
+    public static function usable(Member $member): array
+    {
+        $issuers = ExternalAccount::where('member_id', $member->getKey())->pluck('issuer')->all();
+
+        return array_values(array_filter(Provider::all(), static fn (Provider $provider): bool => in_array($provider->issuer, $issuers, true)));
+    }
+
+    /** The services a member without a password signs in with: a new password here does not shut out who holds an account there. */
+    public static function inPlaceOfPassword(object $told): ?string
+    {
+        $providers = $told instanceof Member && blank($told->getAuthPassword()) ? array_column(self::usable($told), 'name') : [];
+
+        return $providers === [] ? null : implode(', ', $providers);
+    }
+
     public static function settingsUrl(): string
     {
         return SurfaceResolver::resolve(request(), 'member') === SurfaceResolver::CLASSIC
@@ -33,16 +50,16 @@ final class ExternalAccounts
             : route('member.config.external-accounts.edit');
     }
 
-    /** @return list<array{provider: string|null, name: string, account: array{id: int, label: string|null, connectedAt: string, lastUsedAt: string|null}|null}> */
+    /** @return list<array{provider: string|null, name: string, account: array{id: int, label: string|null, connectedAt: string, lastUsedAt: string|null, onlyWayIn: bool}|null}> */
     public static function rows(Member $member): array
     {
         $held = ExternalAccount::where('member_id', $member->getKey())->orderBy('id')->get()->keyBy('issuer');
         $rows = [];
         foreach (Provider::all() as $provider) {
-            $rows[] = ['provider' => $provider->key, 'name' => $provider->name, 'account' => self::shown($held->pull($provider->issuer))];
+            $rows[] = ['provider' => $provider->key, 'name' => $provider->name, 'account' => self::shown($member, $held->pull($provider->issuer))];
         }
         foreach ($held as $account) {
-            $rows[] = ['provider' => null, 'name' => self::nameOf($account), 'account' => self::shown($account)];
+            $rows[] = ['provider' => null, 'name' => self::nameOf($account), 'account' => self::shown($member, $account)];
         }
 
         return $rows;
@@ -65,14 +82,15 @@ final class ExternalAccounts
         rescue(static fn () => $member->notify(new ExternalAccountConnectedNotification($identity->provider->name, $member->locale ?? app()->getLocale(), $identity->provider->ownsAddresses)));
     }
 
-    /** @return array{id: int, label: string|null, connectedAt: string, lastUsedAt: string|null}|null */
-    private static function shown(?ExternalAccount $account): ?array
+    /** @return array{id: int, label: string|null, connectedAt: string, lastUsedAt: string|null, onlyWayIn: bool}|null */
+    private static function shown(Member $member, ?ExternalAccount $account): ?array
     {
         return $account === null ? null : [
             'id' => $account->id,
             'label' => $account->label,
             'connectedAt' => $account->created_at->toIso8601String(),
             'lastUsedAt' => $account->last_used_at?->toIso8601String(),
+            'onlyWayIn' => WaysIn::isLastAccount($member, $account),
         ];
     }
 }
