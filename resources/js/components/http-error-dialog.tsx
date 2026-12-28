@@ -77,6 +77,13 @@ export function HttpErrorDialog() {
     const failure = useHttpFailure();
     const t = (key: string) => lookUp(key);
     const copy = copyFor(failure?.status ?? 500, failure?.readOnly, allIsKept());
+    const reload = () => {
+        // Another member's page brings nothing of this one's back.
+        if (failure?.status !== 409) {
+            leaveWithWhatIsKept();
+        }
+        window.location.reload();
+    };
     // The failure is already cleared when the dialog hands focus back.
     const returnTo = useRef<HTMLElement | null>(null);
 
@@ -114,7 +121,7 @@ export function HttpErrorDialog() {
                     <Button variant="outline" onClick={dismissHttpFailure}>
                         {t('Close')}
                     </Button>
-                    {copy.action === 'reload' && <Button onClick={() => { leaveWithWhatIsKept(); window.location.reload(); }}>{t('Reload')}</Button>}
+                    {copy.action === 'reload' && <Button onClick={reload}>{t('Reload')}</Button>}
                     {copy.action === 'sign-in' && <Button onClick={() => void signIn()}>{t('Sign in')}</Button>}
                 </div>
             </DialogContent>
