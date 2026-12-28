@@ -112,11 +112,6 @@ not in the background, so a new link or button needs nothing for it. A link pres
 is not asked for again, which would throw away the answer on its way. A write by `fetch`, as in a conversation, is no
 visit: it shows its own state, or calls `showOnItsWay()`.
 
-A page seen within the last ten minutes stands at once when a link leads to it again, as it was, and the answer then takes its
-place ([`seen-pages.ts`](../../resources/js/lib/seen-pages.ts)): the same as Back does, so a page that bears being read again
-after a Back needs nothing for it. A form, a conversation and a list read on for long wait for the answer, and any write forgets
-every page.
-
 ## With a keyboard
 
 - **Tab follows the writing.** What is written comes first and what sets it after, wherever that is drawn: the

@@ -2,8 +2,8 @@ import type { router as inertiaRouter } from '@inertiajs/react';
 import { fetchAhead } from '@/lib/page-modules';
 import type { PageProps } from '@/types';
 
-/** The pages the bottom tabs and the menu open. */
-export const PLACES = ['home/issue', 'timeline/index', 'diary/feed', 'community/list', 'group/talk/index', 'notifications/index', 'message/conversations/index'];
+/** What the bottom tabs open, then what a member goes on to from there, then what the menu opens. */
+export const PLACES = ['home/issue', 'community/list', 'diary/feed', 'notifications/index', 'group/talk/index', 'diary/show', 'timeline/index', 'message/conversations/index'];
 
 /** A page has mostly shown its pictures by then. */
 const WAIT_MS = 3_000;

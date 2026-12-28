@@ -27,7 +27,6 @@ import { aFetchAheadFailed, pageModules, pagePath } from '@/lib/page-modules';
 import { preloadPlaces } from '@/lib/preload-places';
 import { installPlaceReturn } from '@/lib/page-box';
 import { installPutKeyboardAway } from '@/lib/put-keyboard-away';
-import { createSeenPages } from '@/lib/seen-pages';
 import { installSubmitKey } from '@/lib/submit-key';
 import { installReferrerPolicy } from '@/lib/referrer-policy';
 import { installRefreshOnReturn } from '@/lib/refresh-on-return';
@@ -59,8 +58,6 @@ const offFirstNavigate = router.on('navigate', () => {
 // Before Inertia starts, so a popstate reaches the guard's listener ahead of the router's.
 installUnsavedGuard(router);
 
-const seenPages = createSeenPages();
-
 void createInertiaApp({
     // The head manager owns the title write (docs/internals/notifications.md, "Liveness"); auth
     // pages share no `unread`, so no prefix survives a SPA logout.
@@ -70,7 +67,7 @@ void createInertiaApp({
     defaults: {
         // Inertia asks this for every visit, and it is the one place a destination can decline
         // being scrolled.
-        visitOptions: (href, options) => ({ ...conversationVisitOptions(options), ...seenPages.asLastSeen(href, options) }),
+        visitOptions: (_href: string, options: { preserveScroll?: unknown }) => conversationVisitOptions(options),
     },
     resolve: (name, page) =>
         trackPageLanding(
@@ -107,7 +104,6 @@ void createInertiaApp({
         installRetryImages();
         installViewportPan();
         installVisitMark(router);
-        seenPages.install(router);
         // Before the app mounts likewise: a page that revalidates on a restore has to find the
         // record already there when it arrives.
         installHistoryRestore();
