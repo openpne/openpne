@@ -23,9 +23,12 @@ test('a list is made, one member takes something on, and another ticks it', asyn
     await expect(theirs.getByRole('button', { name: 'I will do it: Book the hall' })).toBeHidden();
     await theirs.goto('/todo');
     const tick = theirs.getByRole('checkbox', { name: 'Done: Book the hall' });
+    const saved = theirs.waitForResponse((response) => response.url().endsWith('/done'));
     // Twice in a row, as a shaking finger does: it is ticked once.
     await tick.dblclick();
     await expect(tick).toBeChecked();
+    // It looks ticked before it is saved, and another page read at once would show it as it was.
+    await saved;
 
     await page.reload();
     await expect(page.getByText('All done')).toBeVisible();
@@ -127,8 +130,10 @@ test('what is asked for in talk is made into a to-do, which leads back to it', a
 
     // Done, it is still found from there.
     await page.goto(`/groups/${group}/todo`);
+    const saved = page.waitForResponse((response) => response.url().endsWith('/done'));
     await page.getByRole('checkbox').click();
     await expect(page.getByRole('checkbox')).toBeChecked();
+    await saved;
     await page.goto(`/groups/${group}/talk`);
     await page.getByRole('link', { name: 'To-do, done: Please book the hall' }).click();
     await expect(page.getByRole('checkbox', { name: 'Done: Please book the hall' })).toBeChecked();
