@@ -620,8 +620,12 @@ OPENPNE_SIGN_IN_COMPANY_REGISTERS=example.com,example.co.jp
 - **They are a member at once**, under the name the service gives. Where it gives none, or the site
   requires a profile item at registration, they fill in the form first.
 - **The registration mode** does not matter, except that nobody joins while registration is closed.
-- **To keep someone out**, stop their sign-in in the admin panel, or their account at the service. A member you
-  delete can sign in again as a new one.
+- **On a site that has members already**, one who registered with another address and has not connected their account
+  is a newcomer to it, and gets a second membership. Have such members connect the account, or change their address,
+  before you set it: `php artisan openpne:check` counts them.
+- **To keep someone out**, stop their account at the service. Stopping their sign-in in the admin panel is enough
+  only for a member with the address they have there, or with the account connected; a member you delete can sign
+  in again as a new one.
 
 **External sign-in only.** The login page has the services alone, and no password is asked for or taken:
 
@@ -633,13 +637,18 @@ OPENPNE_SIGN_IN_EXTERNAL_ONLY=true
   the members who cannot sign in any more, having neither connected an account nor an address by which
   `OWNS_ADDRESSES` would know them.
 - **When the service is down**, nobody can sign in. Take the line out of `.env` (and run `php artisan optimize`
-  again if the site uses it), and the passwords members had work as before.
+  again if the site uses it), and the passwords members had work as before,
+  except for whoever cancelled the registration of a passkey or an app meanwhile, who sets a new one.
 - **A passkey or an authenticator app** is still asked for as the second step of whoever has set one up. A passkey alone
   signs nobody in.
 - **When someone's account at the service was made anew**, it is another account to the site. With
   `OWNS_ADDRESSES` set, an administrator disconnects the old one from the member's row in the admin panel, and the
   new one is connected by its address at the next sign-in.
-- **Identity checks** go by signing in at the service again, so it has to send `auth_time` (above).
+- **Identity checks** go by signing in at the service again, so it has to send `auth_time` (above). Where it does not,
+  nobody without a passkey can open the admin panel or change their account: open the panel once by the account, as a
+  member without a password, before you rely on it.
+- **Mail templates you have edited** may still tell members to change their password: look through those of the
+  sign-in notices.
 - **Do not set it on a site behind an access proxy** that signs members in: that needs no login page.
 
 ## 6. Background work

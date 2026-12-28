@@ -13,6 +13,7 @@ use App\Models\Member;
 use App\Notifications\Member\ExternalAccountConnectedNotification;
 use App\Support\SecurityLog;
 use App\Support\SurfaceResolver;
+use Illuminate\Database\Eloquent\Builder;
 
 /** The accounts elsewhere that sign a member in, as their settings show them. */
 final class ExternalAccounts
@@ -34,6 +35,18 @@ final class ExternalAccounts
         $issuers = ExternalAccount::where('member_id', $member->getKey())->pluck('issuer')->all();
 
         return array_values(array_filter(Provider::all(), static fn (Provider $provider): bool => in_array($provider->issuer, $issuers, true)));
+    }
+
+    /** @return list<string> the `issuer_hash` of the providers whose accounts an address connects again */
+    public static function issuersByAddress(): array
+    {
+        return array_values(array_map(static fn (Provider $provider): string => hash('sha256', $provider->issuer), array_filter(Provider::all(), static fn (Provider $provider): bool => $provider->ownsAddresses)));
+    }
+
+    /** @return Builder<ExternalAccount> those the member can do without, as their address connects the one they have now at its next sign-in */
+    public static function replaceable(Member $member): Builder
+    {
+        return ExternalAccount::where('member_id', $member->getKey())->whereIn('issuer_hash', filled($member->email) ? self::issuersByAddress() : []);
     }
 
     /** The services a member whose password is not asked for signs in with: a new password here does not shut out who holds an account there. */

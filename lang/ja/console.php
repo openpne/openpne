@@ -88,6 +88,8 @@ return [
         'sign_in_provider_lacks' => '.env の OPENPNE_SIGN_IN_PROVIDERS にある「:provider」ではログインできません。.env に、名前が :settings で終わる設定が無いか、issuer が https:// で始まっていません。',
         'sign_in_provider_unread' => ':provider の情報を :issuer から読めないため、:provider のアカウントではログインできません(:reason)。',
         'sign_in_registers' => ':provider でログインした人のうち、メールアドレスが :domains の人は、自動でメンバーになります。',
+        'sign_in_registers_closed' => '登録を受け付けない設定なので、:provider でログインしても、自動ではメンバーになりません。管理画面の「登録設定」で、招待された人だけでも登録できるようにしてください。',
+        'sign_in_registers_unknown' => ':provider でログインした人のうち、メールアドレスが :domains の人は、自動でメンバーになります。ただし、別のメールアドレスで登録していて、アカウントをまだ接続していないメンバーがいます: :count人。その人が :provider でログインすると、2人目のメンバーとして登録されます。先に設定で接続してもらうか、メールアドレスを :provider のものに変えてもらってください。',
         'sign_in_registers_owns' => '.env に :registers がありますが、:provider でログインしても、自動ではメンバーになりません。:owns=true も要ります。先に docs/installing.md の "For an organization" を読んでください。',
         'sign_in_registers_anyone' => ':provider のアカウントは誰でも作れるため、ログインしても自動ではメンバーになりません。.env の :registers には、組織のドメインだけを書いてください。',
         'sign_in_registers_domain' => '.env の :registers (:domains) が example.com,example.co.jp のようなドメインの並びではないため、:provider でログインしても、自動ではメンバーになりません。',

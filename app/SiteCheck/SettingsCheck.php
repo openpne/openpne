@@ -8,6 +8,7 @@ use App\Auth\External\Provider;
 use App\Auth\External\ProviderClient;
 use App\Auth\ProxySignIn\ProxySignIn;
 use App\Auth\SignedToken\PublishedKeys;
+use App\Features\Auth\RegistrationMode;
 use App\Models\ExternalAccount;
 use App\Models\Member;
 use App\Services\SnsSettingService;
@@ -211,8 +212,29 @@ final class SettingsCheck
             $about = ['provider' => $provider->name, 'registers' => $setting.'_REGISTERS', 'owns' => $setting.'_OWNS_ADDRESSES', 'domains' => implode(', ', $provider->registers)];
             $wrong = $provider->registersWrongly();
 
-            return $wrong === null ? Finding::ok('sign_in_registers', 'sign_in_registers', $about) : Finding::fail('sign_in_registers', 'sign_in_registers_'.$wrong, $about);
+            if ($wrong !== null) {
+                return Finding::fail('sign_in_registers', 'sign_in_registers_'.$wrong, $about);
+            }
+            if (RegistrationMode::current() === RegistrationMode::Closed) {
+                return Finding::warn('sign_in_registers', 'sign_in_registers_closed', $about);
+            }
+            $unknown = self::unknownTo($provider);
+
+            return $unknown === 0 ? Finding::ok('sign_in_registers', 'sign_in_registers', $about) : Finding::warn('sign_in_registers', 'sign_in_registers_unknown', $about + ['count' => $unknown]);
         }, Provider::all())));
+    }
+
+    /** The members whom neither an account nor their address tells the provider's from a newcomer, and who would register again. */
+    private static function unknownTo(Provider $provider): int
+    {
+        return Member::query()->whereNull('owner_member_id')
+            ->whereNotIn('id', ExternalAccount::where('issuer_hash', hash('sha256', $provider->issuer))->select('member_id'))
+            ->where(static fn (Builder $address): Builder => $address->whereNull('email')->when($provider->registers !== ['*'], static fn (Builder $elsewhere): Builder => $elsewhere->orWhereNot(static function (Builder $theirs) use ($provider): void {
+                foreach ($provider->registers as $domain) {
+                    $theirs->orWhereRaw('lower(email) like ?', ['%@'.$domain]);
+                }
+            })))
+            ->count();
     }
 
     /** Null while passwords are used. */

@@ -19,6 +19,7 @@ use App\Models\Member;
 use App\Models\RegistrationToken;
 use App\Rules\NewEmailAddress;
 use Illuminate\Contracts\Session\Session;
+use Illuminate\Database\DeadlockException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Exceptions\HttpResponseException;
@@ -26,6 +27,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 /**
  * Registering with an account elsewhere in the place of a password (docs/internals/security.md, "Without a password"). Who may
@@ -89,7 +91,8 @@ final class ExternalRegistration
 
         $form = route('register.form', ['token' => $issued]);
         try {
-            return ($this->complete)(RegistrationToken::where('token', hash('sha256', $issued))->firstOrFail(), $this->untouchedForm($identity), $identity);
+            // On a site's first day everyone comes at once.
+            return retry(3, fn (): Member => ($this->complete)(RegistrationToken::where('token', hash('sha256', $issued))->firstOrFail(), $this->untouchedForm($identity), $identity), 50, static fn (Throwable $e): bool => $e instanceof DeadlockException);
         } catch (ValidationException) {
             self::keep($session, $identity, $form);
 
@@ -195,7 +198,9 @@ final class ExternalRegistration
         $form = $session->get(self::SLOT.'.form');
 
         return is_string($form) && $form === route('register.form', ['token' => basename($form)])
-            && RegistrationToken::where('token', hash('sha256', basename($form)))->where('email', $address)->where('invite_link_id', $link?->getKey())->live()->exists() ? $form : null;
+            && ($open = RegistrationToken::where('token', hash('sha256', basename($form)))->where('email', $address)->where('invite_link_id', $link?->getKey())->live()->first()) !== null
+            // The mode may have changed since.
+            && RegistrationMode::current()->allows($open->source, AdminRoleInvite::liveFor($address)) ? $form : null;
     }
 
     private static function keep(Session $session, Identity $identity, string $form): void

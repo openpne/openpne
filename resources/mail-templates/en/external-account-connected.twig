@@ -9,7 +9,11 @@ If you did not do this, someone else can use your {{ provider }} account. Secure
 {% else %}
 If you did not do this, set a new password on this page. That disconnects it and logs out every device:
 {% endif %}
-{% if external_only %}{{ config_url }}{% else %}{{ reset_url }}{% endif %}
+{% if external_only %}
+{{ config_url }}
+{% else %}
+{{ reset_url }}
+{% endif %}
 
 If that does not work, please contact us immediately:
 {{ op_config.admin_mail_address }}

@@ -92,7 +92,7 @@ export default function Join() {
                                 </Field>
                             </div>
                             <div className="py-5">
-                                <Field label={t('Login ID')} htmlFor="login_id" error={errorOf.login_id} help={t('You sign in with it. 3 to 32 lowercase letters, digits, and . _ -, beginning with a letter. Other members do not see it.')} required>
+                                <Field label={t('Login ID')} htmlFor="login_id" error={errorOf.login_id} help={externalOnly ? t('3 to 32 lowercase letters, digits, and . _ -, beginning with a letter. Other members do not see it.') : t('You sign in with it. 3 to 32 lowercase letters, digits, and . _ -, beginning with a letter. Other members do not see it.')} required>
                                     <Input id="login_id" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={32} required value={data.login_id} onChange={(e) => setData('login_id', e.target.value)} />
                                 </Field>
                             </div>

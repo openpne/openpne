@@ -38,7 +38,7 @@ final readonly class Identity
         $owned = $address !== null && in_array($said ?? true, [true, 'true'], true) && $provider->answersFor($address, is_string($domain) ? $domain : null) ? $address : null;
         $signedInAt = $claims->auth_time ?? null;
         $registers = $owned !== null && $provider->registers($owned, is_string($domain) ? $domain : null);
-        $name = $registers && is_string($claims->name ?? null) ? trim(mb_scrub($claims->name)) : '';
+        $name = $registers && is_string($claims->name ?? null) ? Str::trim((string) preg_replace('/\p{Cc}+/u', ' ', mb_scrub($claims->name))) : '';
 
         return new self(
             $provider,

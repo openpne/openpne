@@ -173,6 +173,7 @@ function Register({ reauth }: { reauth: ReauthState }) {
 
 function PasskeyCard({ passkey, last, onlyWayIn, reauth }: { passkey: PasskeyRow; last: boolean; onlyWayIn: boolean; reauth: ReauthState }) {
     const t = useT();
+    const { externalOnly } = usePage<PageProps>().props;
     const { absolute } = useDateFormat();
     const [checking, setChecking] = useState(false);
     const name = passkey.name ?? t('Passkey');
@@ -197,7 +198,7 @@ function PasskeyCard({ passkey, last, onlyWayIn, reauth }: { passkey: PasskeyRow
                     {t('Remove')}
                 </Button>
             </div>
-            {onlyWayIn && <p className="text-sm text-muted-foreground">{t('This is your only way to sign in. Set a password first, or add another way.')}</p>}
+            {onlyWayIn && <p className="text-sm text-muted-foreground">{externalOnly ? t('This is your only way to sign in, so it cannot be removed.') : t('This is your only way to sign in. Set a password first, or add another way.')}</p>}
             <ReauthDialog
                 open={checking}
                 onOpenChange={setChecking}

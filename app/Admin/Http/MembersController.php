@@ -112,7 +112,7 @@ final class MembersController extends Controller
         if ($operation->needsFreshProof() && ($entry = FreshProof::missing($request, $actor)) !== null) {
             return $entry;
         }
-        if (! $operation->isOfferedOn($member->loadExists(MemberOperation::EXISTS), $actor)) {
+        if (! $operation->isOfferedOn($member->loadExists(MemberOperation::exists()), $actor)) {
             return redirect(self::list($request), 303)->with('error', __('The member has changed since this list was shown. Check the list and try again.'));
         }
 

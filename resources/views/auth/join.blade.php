@@ -37,7 +37,7 @@
                     <td>
                         <input type="text" class="input_text" id="register_login_id" name="login_id" value="{{ old('login_id') }}" maxlength="32" autocomplete="username" autocapitalize="none" spellcheck="false" required>
                         @error('login_id')<p class="error">{{ $message }}</p>@enderror
-                        <div class="help">{{ __('You sign in with it. 3 to 32 lowercase letters, digits, and . _ -, beginning with a letter. Other members do not see it.') }}</div>
+                        <div class="help">{{ \App\Auth\External\ExternalSignInOnly::inForce() ? __('3 to 32 lowercase letters, digits, and . _ -, beginning with a letter. Other members do not see it.') : __('You sign in with it. 3 to 32 lowercase letters, digits, and . _ -, beginning with a letter. Other members do not see it.') }}</div>
                     </td>
                 </tr>
                 @if ($external['account'] === null)

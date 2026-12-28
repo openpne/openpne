@@ -330,20 +330,20 @@ Route::middleware([NoReferrer::class, 'throttle:password-reset'])->group(functio
     // The challenge GET is deliberately unthrottled (vendor parity): a refresh or back-navigation
     // render must not consume the code-guess budget before the member has typed anything.
     Route::get('/two-factor-challenge', [TwoFactorAuthenticatedSessionController::class, 'create'])
-        ->middleware('guest:member')->name('two-factor.login');
+        ->middleware([EnsurePasswordSignIn::SECOND_STEP, 'guest:member'])->name('two-factor.login');
     Route::post('/two-factor-challenge', [TwoFactorAuthenticatedSessionController::class, 'store'])
-        ->middleware(['guest:member', 'throttle:two-factor'])->name('two-factor.login.store');
+        ->middleware([EnsurePasswordSignIn::SECOND_STEP, 'guest:member', 'throttle:two-factor'])->name('two-factor.login.store');
 
     // The options GET carries no limiter, as at the login screen; an assertion cannot be guessed, so
     // its POST shares the login screen's per-IP budget, and only the recovery code is keyed by member.
     Route::get('/login/passkey', [PasskeyChallengeController::class, 'create'])
-        ->middleware('guest:member')->block()->name('login.passkey');
+        ->middleware([EnsurePasswordSignIn::SECOND_STEP, 'guest:member'])->block()->name('login.passkey');
     Route::get('/login/passkey/options', [PasskeyChallengeController::class, 'options'])
-        ->middleware('guest:member')->block()->name('login.passkey.options');
+        ->middleware([EnsurePasswordSignIn::SECOND_STEP, 'guest:member'])->block()->name('login.passkey.options');
     Route::post('/login/passkey', [PasskeyChallengeController::class, 'store'])
-        ->middleware(['guest:member', 'throttle:passkey-login'])->block()->name('login.passkey.store');
+        ->middleware([EnsurePasswordSignIn::SECOND_STEP, 'guest:member', 'throttle:passkey-login'])->block()->name('login.passkey.store');
     Route::post('/login/passkey/recovery', [PasskeyChallengeController::class, 'recovery'])
-        ->middleware(['guest:member', 'throttle:passkey-challenge'])->block()->name('login.passkey.recovery');
+        ->middleware([EnsurePasswordSignIn::SECOND_STEP, 'guest:member', 'throttle:passkey-challenge'])->block()->name('login.passkey.recovery');
 
     // The callback stands outside the guest gate, as a member comes back through it who connects an account.
     Route::controller(ExternalSignInController::class)->prefix('/login/with/{provider}')->where(['provider' => '[a-z][a-z0-9_]*'])->middleware([NoStore::class, 'throttle:external-sign-in'])->group(function () {

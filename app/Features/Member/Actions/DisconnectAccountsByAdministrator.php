@@ -8,13 +8,13 @@ use App\Auth\SessionRevocation;
 use App\Features\AdminOperations\Actions\RecordAdminOperation;
 use App\Features\AdminOperations\AdminOperationType;
 use App\Features\Member\AdministratorLock;
-use App\Models\ExternalAccount;
+use App\Features\Member\ExternalAccounts;
 use App\Models\Member;
 use App\Support\SecurityLog;
 use Illuminate\Support\Facades\DB;
 
 /**
- * For a member whose account at the provider was replaced by another, which their address connects at its next sign-in
+ * For a member whose account at the provider was replaced by another, which their address connects at its next sign-in, and so only at a provider that owns its addresses
  * (docs/internals/security.md, "External sign-in only"). Refuses an actor as DisableMemberMfaByAdministrator does.
  */
 final class DisconnectAccountsByAdministrator
@@ -28,7 +28,7 @@ final class DisconnectAccountsByAdministrator
                 return null;
             }
             $locked = Member::whereKey($member->getKey())->lockForUpdate()->firstOrFail();
-            $count = ExternalAccount::where('member_id', $locked->getKey())->delete();
+            $count = ExternalAccounts::replaceable($locked)->delete();
             if ($count > 0) {
                 SessionRevocation::revokeMember($locked);
             }

@@ -390,7 +390,7 @@
                                         {{ $passkey['lastUsedAt'] ? __('Last used :date', ['date' => LocalizedDate::dateTime(Carbon::parse($passkey['lastUsedAt']))]) : __('Never used') }}
                                     </p>
                                     @if ($passkeys['onlyWayIn'])
-                                        <p>{{ __('This is your only way to sign in. Set a password first, or add another way.') }}</p>
+                                        <p>{{ \App\Auth\WaysIn::whyKept() }}</p>
                                     @else
                                         <form method="GET" action="{{ route('member.reauth.show', ['purpose' => 'passkey-remove']) }}">
                                             <input type="hidden" name="subject" value="{{ $passkey['id'] }}">

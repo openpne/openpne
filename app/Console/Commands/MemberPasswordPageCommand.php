@@ -9,6 +9,7 @@ use App\Auth\External\Provider;
 use App\Console\Commands\Concerns\FindsMemberArgument;
 use App\Features\AdminOperations\Actions\RecordAdminOperation;
 use App\Features\AdminOperations\AdminOperationType;
+use App\Features\Member\ExternalAccounts;
 use App\Features\PasswordHelp\PasswordHelp;
 use App\Models\PasswordPage;
 use App\Support\SecurityLog;
@@ -28,7 +29,7 @@ class MemberPasswordPageCommand extends Command
     {
         $member = $this->memberArgument();
         $problem = match (true) {
-            ExternalSignInOnly::inForce() => 'Members of this site sign in with '.implode(', ', array_column(Provider::all(), 'name')).' only (OPENPNE_SIGN_IN_EXTERNAL_ONLY), so a password signs nobody in. An administrator disconnects an account they no longer have from the member list.',
+            ExternalSignInOnly::inForce() => 'Members of this site sign in with '.implode(', ', array_column(Provider::all(), 'name')).' only (OPENPNE_SIGN_IN_EXTERNAL_ONLY), so a password signs nobody in.'.(ExternalAccounts::issuersByAddress() === [] ? '' : ' An administrator disconnects an account they no longer have from the member list.'),
             $member === null => 'Member ['.$this->shownMemberArgument().'] not found.',
             $member->isAiAccount() => 'An AI account has no password.',
             $member->withdrawal_started_at !== null => 'This member is being withdrawn.',

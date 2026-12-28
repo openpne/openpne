@@ -42,7 +42,7 @@ final class WaysIn
     public static function whyKept(): string
     {
         return ExternalSignInOnly::inForce()
-            ? __('This is your only way to sign in, so it stays connected.')
+            ? __('This is your only way to sign in, so it cannot be removed.')
             : __('This is your only way to sign in. Set a password first, or add another way.');
     }
 }

@@ -88,6 +88,8 @@ return [
         'sign_in_provider_lacks' => 'Nobody can sign in with ":provider" of OPENPNE_SIGN_IN_PROVIDERS, as its settings in .env that end in :settings are missing, or the issuer does not begin with https://.',
         'sign_in_provider_unread' => 'Nobody can sign in with :provider, as what it says about itself could not be read from :issuer (:reason).',
         'sign_in_registers' => 'Whoever signs in with :provider and has an address at :domains becomes a member.',
+        'sign_in_registers_closed' => 'Nobody becomes a member by signing in with :provider while registration is closed. Open it, to invited people at least, under Settings > Registration in the admin panel.',
+        'sign_in_registers_unknown' => 'Whoever signs in with :provider and has an address at :domains becomes a member. Members with another address who have not connected their account: :count. If one of them signs in there, they get a second membership. Have them connect it in the settings first, or change their address to the one they have there.',
         'sign_in_registers_owns' => 'Nobody becomes a member by signing in with :provider, although :registers is set in .env. That also needs :owns=true: read docs/installing.md first, "For an organization".',
         'sign_in_registers_anyone' => 'Nobody becomes a member by signing in with :provider, as anyone can have an account there. :registers in .env has to name the domains of your organization and nothing else.',
         'sign_in_registers_domain' => 'Nobody becomes a member by signing in with :provider, as :registers in .env (:domains) is not a list of domains such as example.com,example.co.jp.',

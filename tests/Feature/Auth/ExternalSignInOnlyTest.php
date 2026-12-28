@@ -126,6 +126,24 @@ class ExternalSignInOnlyTest extends TestCase
         $this->assertAuthenticatedAs($this->hanako, 'member');
     }
 
+    /** Begun before the setting was, and finished after it. */
+    public function test_a_second_step_after_a_password_goes_no_further(): void
+    {
+        $this->hanako->passkeys()->create(['name' => 'phone', 'credential_id' => Str::random(20), 'credential' => []]);
+        config(['openpne.external_sign_in_only' => false]);
+        $this->post('/login', ['email' => 'hanako@example.com', 'password' => self::SECRET])->assertRedirect(route('login.passkey'));
+        $this->get('/login/passkey')->assertOk();
+
+        config(['openpne.external_sign_in_only' => true]);
+        foreach (['/login/passkey', '/two-factor-challenge'] as $page) {
+            $this->get($page)->assertRedirect('/login')->assertSessionHas('error');
+        }
+        $this->post('/login/passkey/recovery', ['recovery_code' => 'x'])->assertRedirect('/login');
+        $this->post('/two-factor-challenge', ['code' => '123456'])->assertRedirect('/login');
+        $this->getJson('/login/passkey/options')->assertNotFound();
+        $this->assertGuest('member');
+    }
+
     // The settings
 
     public function test_the_settings_have_nothing_about_a_password(): void
@@ -136,7 +154,7 @@ class ExternalSignInOnlyTest extends TestCase
         foreach (['/member/config/password', '/member/config/password-help'] as $page) {
             $this->get($page)->assertRedirect(route('member.config'));
         }
-        $this->post('/member/config/password', ['password' => 'another-long-secret', 'password_confirmation' => 'another-long-secret'])->assertRedirect(route('member.config'));
+        $this->post('/member/config/password', ['password' => 'another-long-secret', 'password_confirmation' => 'another-long-secret'])->assertRedirect(route('member.config'))->assertSessionHas('error');
         $this->assertTrue(Hash::check(self::SECRET, (string) $this->hanako->fresh()?->password));
         foreach ([ReauthPurpose::PasswordChange, ReauthPurpose::PasswordCode] as $purpose) {
             $this->assertFalse($purpose->admits($this->hanako, null));
@@ -179,7 +197,7 @@ class ExternalSignInOnlyTest extends TestCase
         $this->logInMember($this->hanako);
 
         $this->assertFalse(ReauthPurpose::ExternalAccountDisconnect->admits($this->hanako, (string) $this->account->id));
-        $this->post("/member/config/external-accounts/{$this->account->id}/disconnect")->assertSessionHas('error', 'This is your only way to sign in, so it stays connected.');
+        $this->post("/member/config/external-accounts/{$this->account->id}/disconnect")->assertSessionHas('error', 'This is your only way to sign in, so it cannot be removed.');
         $this->assertTrue(ReauthPurpose::PasskeyRemove->admits($this->hanako, (string) $passkey->getKey()));
     }
 
@@ -192,6 +210,26 @@ class ExternalSignInOnlyTest extends TestCase
         $this->post('/member/config/second-factor/undo/'.$token)->assertRedirect('/login')->assertSessionHas('status', 'The registration has been cancelled and every device logged out.');
         $this->assertNotNull($this->account->fresh());
         $this->assertSame(0, $this->hanako->passkeys()->count());
+    }
+
+    /** A stranger who got in connected theirs: her address lets her in again, and not them. */
+    public function test_taking_back_a_registration_puts_a_strangers_account_out(): void
+    {
+        config(['openpne.sign_in_providers.company.owns_addresses' => true]);
+        $passkey = $this->hanako->passkeys()->create(['name' => 'phone', 'credential_id' => Str::random(20), 'credential' => []]);
+        $token = DB::transaction(fn () => UndoableRegistrations::record($this->hanako, $passkey))->rawToken;
+        $this->post('/member/config/second-factor/undo/'.$token)->assertRedirect('/login');
+        $this->assertNull($this->account->fresh());
+
+        $this->through('/login/with/company', ['sub' => 'her-own'])->assertRedirect(route('home'));
+        $this->assertAuthenticatedAs($this->hanako, 'member');
+    }
+
+    public function test_a_provider_that_does_not_say_when_sends_nobody_to_a_closed_page(): void
+    {
+        $this->logInMember($this->hanako);
+        $this->through(route('member.reauth.external', ['provider' => 'company', 'purpose' => 'email-change']))
+            ->assertSessionHas('error', 'Example does not say when you signed in there, so this site cannot tell that it is you. Use a passkey if you have one. If not, please ask whoever runs this site.');
     }
 
     // An account that was replaced
@@ -220,7 +258,12 @@ class ExternalSignInOnlyTest extends TestCase
         $this->actingAsAdmin($this->createAdmin());
         $this->withoutVite();
         $this->post("/admin/members/{$this->hanako->id}/disconnect-accounts")->assertSessionHas('error');
-        config(['openpne.sign_in_providers.company.owns_addresses' => true, 'openpne.external_sign_in_only' => false]);
+        // One without an address would come back as nobody.
+        config(['openpne.sign_in_providers.company.owns_addresses' => true]);
+        $this->hanako->forceFill(['email' => null, 'login_id' => 'hanako'])->save();
+        $this->post("/admin/members/{$this->hanako->id}/disconnect-accounts")->assertSessionHas('error');
+        $this->hanako->forceFill(['email' => 'hanako@example.com'])->save();
+        config(['openpne.external_sign_in_only' => false]);
         $this->post("/admin/members/{$this->hanako->id}/disconnect-accounts")->assertSessionHas('error');
         $this->assertNotNull($this->account->fresh());
     }
@@ -289,6 +332,27 @@ class ExternalSignInOnlyTest extends TestCase
             }
             foreach (['new_login', 'new_login_external', 'second_step_failed_external', 'external_connected', 'external_connected_by_address', 'joined_by_link', 'address_asked', 'address_added', 'codes_paused', 'codes_paused_external', 'app_added', 'passkey_added'] as $reason) {
                 $this->assertStringNotContainsStringIgnoringCase($word, NotificationKindLabel::accountSecurity(['reason' => $reason, 'name' => 'Example', 'device' => 'a phone']), $reason);
+            }
+        }
+    }
+
+    /** Twig takes the line break after a tag that ends a line. */
+    public function test_every_address_in_the_mails_stands_on_a_line_of_its_own(): void
+    {
+        foreach (['en', 'ja'] as $locale) {
+            foreach ([MailTemplate::MfaEnabled, MailTemplate::PasskeyRegistered, MailTemplate::ExternalAccountConnected, MailTemplate::SecondFactorUndone, MailTemplate::MfaCodesPaused, MailTemplate::MfaLoginCodesPaused, MailTemplate::NewBrowserLogin, MailTemplate::SecondStepFailed] as $template) {
+                foreach ([[true, null], [false, null], [false, 'Example'], [true, 'Example']] as [$only, $provider]) {
+                    $body = app(MailTemplateService::class)->render($template, $locale, [
+                        'external_only' => $only, 'provider' => $provider, 'by_address' => false, 'undo_url' => 'https://example.test/undo', 'config_url' => 'https://example.test/config',
+                        'password_url' => 'https://example.test/pw', 'reset_url' => 'https://example.test/reset', 'login' => ['at' => 'then', 'device' => 'a phone'],
+                    ])->body;
+                    foreach (explode("\n", $body) as $line) {
+                        $this->assertMatchesRegularExpression('#^(?!.*https://example\.test)|^https://example\.test/\w+$#', $line, "{$locale} {$template->value}");
+                    }
+                    if (str_contains($body, 'https://example.test')) {
+                        $this->assertMatchesRegularExpression('#https://example\.test/\w+\n\n#', $body, "{$locale} {$template->value}");
+                    }
+                }
             }
         }
     }

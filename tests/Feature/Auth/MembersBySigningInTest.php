@@ -198,6 +198,28 @@ class MembersBySigningInTest extends TestCase
         $this->assertNull(Member::where('email', 'jiro@example.com')->sole()->inviter_id);
     }
 
+    public function test_a_form_left_open_is_not_gone_back_to_once_the_mode_stopped_it(): void
+    {
+        app(IssueRegistrationToken::class)('jiro@example.com', RegistrationTokenSource::MemberInvite, Member::find(1));
+        $this->jiroSignsIn(['name' => null])->assertRedirect();
+        $this->setSnsSetting(SnsSettingKey::RegistrationMode, 'admin_only');
+        $this->jiroSignsIn()->assertRedirect(route('home'));
+        $this->assertDatabaseHas('members', ['email' => 'jiro@example.com']);
+    }
+
+    /** @return array<string, array{string}> */
+    public static function blankNames(): array
+    {
+        return ['a full-width space' => ["\u{3000}"], 'control characters' => ["\t\u{7}\n"]];
+    }
+
+    #[DataProvider('blankNames')]
+    public function test_a_name_the_form_would_refuse_is_asked_for(string $name): void
+    {
+        $this->assertStringContainsString('/register/', (string) $this->jiroSignsIn(['name' => $name])->headers->get('Location'));
+        $this->assertDatabaseCount('members', 1);
+    }
+
     public function test_an_administrator_who_was_invited_becomes_one(): void
     {
         AdminRoleInvite::create(['email' => 'jiro@example.com', 'expires_at' => now()->addDay()->getTimestamp(), 'created_at' => now()]);
@@ -224,7 +246,17 @@ class MembersBySigningInTest extends TestCase
     public function test_the_check_says_whom_it_registers_or_why_nobody(): void
     {
         $message = static fn (): string => implode(',', array_column(app(SettingsCheck::class)->registeringProviders(), 'message'));
+        $first = Member::find(1);
+        $first?->forceFill(['email' => null, 'login_id' => 'first'])->save();
+        $this->assertSame('sign_in_registers_unknown', $message());
+        $first?->forceFill(['email' => 'First@Example.CO.JP'])->save();
         $this->assertSame('sign_in_registers', $message());
+        $first?->forceFill(['email' => 'first@sub.example.com'])->save();
+        $this->assertSame('sign_in_registers_unknown', $message());
+        $this->connected('sub-of-first', $first);
+        $this->assertSame('sign_in_registers', $message());
+        $this->setSnsSetting(SnsSettingKey::RegistrationMode, 'closed');
+        $this->assertSame('sign_in_registers_closed', $message());
         config(['openpne.sign_in_providers.company.owns_addresses' => false]);
         $this->assertSame('sign_in_registers_owns', $message());
         config(['openpne.sign_in_providers.company.owns_addresses' => true, 'openpne.sign_in_providers.company.registers' => 'everyone']);

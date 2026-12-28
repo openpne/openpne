@@ -167,7 +167,9 @@ final class NotificationKindLabel
         $name = is_string($data['name'] ?? null) ? $data['name'] : '-';
 
         if (ExternalSignInOnly::inForce() && ($told = self::withoutPassword($data['reason'] ?? null, $name, $device)) !== null) {
-            return $told.' '.__('If it was not you, secure the account you sign in with, then log out your other devices in the settings.');
+            return $told.' '.(in_array($data['reason'] ?? null, ['joined_by_link', 'address_added'], true)
+                ? __('Also secure the account you sign in with, and log out your other devices in the settings.')
+                : __('If it was not you, secure the account you sign in with, then log out your other devices in the settings.'));
         }
 
         return match ($data['reason'] ?? null) {
@@ -205,11 +207,12 @@ final class NotificationKindLabel
     {
         return match ($reason) {
             'new_login', 'new_login_external' => __('A new device (:device) logged in to your account.', ['device' => $device]),
+            'second_step_failed' => __('Someone entered your password on :device but did not pass the two-factor check.', ['device' => $device]),
             'second_step_failed_external' => __('Someone signed in with your :name account on :device but did not pass the two-factor check.', ['name' => $name, 'device' => $device]),
             'external_connected_by_address', 'external_connected' => __('Your :name account was connected, and it can sign you in.', ['name' => $name]),
-            'joined_by_link' => __(':name registered with the invite link you made for one person, and is now your %friend%.', ['name' => $name]),
+            'joined_by_link' => __(':name registered with the invite link you made for one person, and is now your %friend%. If you did not make one, end the %friend% link.', ['name' => $name]),
             'address_asked' => __('A confirmation link was sent to add an email address to your account.'),
-            'address_added' => __('An email address was added to your account.'),
+            'address_added' => __('An email address was added to your account. If it was not you, change the address in the settings.'),
             'codes_paused_external', 'codes_paused' => __('Authenticator app codes are paused after too many wrong ones.'),
             default => null,
         };

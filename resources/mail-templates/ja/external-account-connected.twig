@@ -9,7 +9,11 @@
 {% else %}
 心当たりがない場合は、次のページで新しいパスワードを設定してください。接続が切れ、すべての端末からログアウトします。
 {% endif %}
-{% if external_only %}{{ config_url }}{% else %}{{ reset_url }}{% endif %}
+{% if external_only %}
+{{ config_url }}
+{% else %}
+{{ reset_url }}
+{% endif %}
 
 設定できない場合は、至急下記までご連絡ください。
 {{ op_config.admin_mail_address }}

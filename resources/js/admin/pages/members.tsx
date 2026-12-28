@@ -1,4 +1,4 @@
-import { Link, router } from '@inertiajs/react';
+import { Link, router, usePage } from '@inertiajs/react';
 import { Download, Ellipsis, Pencil } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { csrfToken } from '@/admin/admin-layout';
@@ -13,6 +13,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { Heading } from '@/components/ui/heading';
 import { Input } from '@/components/ui/input';
 import { useT } from '@/lib/i18n';
+import type { PageProps } from '@/types';
 import type { ProfileFormField } from '@/pages/member/types';
 
 /** App\Admin\Members\MemberOperation */
@@ -182,6 +183,7 @@ function RowMenu({ row }: { row: MemberRow }) {
 
 function useOperationCopy(row: MemberRow): Record<Operation, { label: string; description: string; danger: boolean; confirmLabel?: string }> {
     const t = useT();
+    const { externalOnly } = usePage<PageProps>().props;
     const { name } = row;
 
     return {
@@ -201,11 +203,13 @@ function useOperationCopy(row: MemberRow): Record<Operation, { label: string; de
             description: [
                 t('The member will be able to log in again.'),
                 row.aiOwner === null &&
-                    (row.isMailed
-                        ? t(
-                              'The password is still the one from before. If somebody else got into the account, first make sure that the email address is the member\'s own, and have the member set a new password by the reset mail from the login page.',
-                          )
-                        : t('The password is still the one from before. If somebody else got into the account, have the member set a new one right away.')),
+                    (externalOnly
+                        ? t('If somebody else got into the account, have the member secure the account they sign in with first.')
+                        : row.isMailed
+                          ? t(
+                                'The password is still the one from before. If somebody else got into the account, first make sure that the email address is the member\'s own, and have the member set a new password by the reset mail from the login page.',
+                            )
+                          : t('The password is still the one from before. If somebody else got into the account, have the member set a new one right away.')),
                 row.aiOwner === null && row.hasTwoFactor && t('The two-factor authentication is as it was too, passkeys included. In that case remove it before you allow the login.'),
             ]
                 .filter((line) => line !== false)
@@ -241,10 +245,15 @@ function useOperationCopy(row: MemberRow): Record<Operation, { label: string; de
         'remove-second-factor': {
             label: t('Remove two-factor authentication'),
             description: [
-                t(
-                    "Confirm that the request comes from :name before you remove it. This removes the member's two-factor authentication entirely, recovery codes included, and the member then signs in with their password, or with an external account they have connected, alone. One who has neither has to set a password first, as after forgetting one.",
-                    { name },
-                ),
+                externalOnly
+                    ? t(
+                          "Confirm that the request comes from :name before you remove it. This removes the member's two-factor authentication entirely, recovery codes included, and the member then signs in with their external account alone.",
+                          { name },
+                      )
+                    : t(
+                          "Confirm that the request comes from :name before you remove it. This removes the member's two-factor authentication entirely, recovery codes included, and the member then signs in with their password, or with an external account they have connected, alone. One who has neither has to set a password first, as after forgetting one.",
+                          { name },
+                      ),
                 t('Anyone signed in as the member is signed out.'),
                 row.isMailed ? t('The member is told by email.') : t('No mail reaches the member, so a notification on the site tells them.'),
             ].join('\n'),

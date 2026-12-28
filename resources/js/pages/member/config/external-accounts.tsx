@@ -57,7 +57,7 @@ function AccountRow({ row, held, reauth }: { row: Row; held: boolean; reauth: Re
             {account?.onlyWayIn && (
                 <p className="text-sm text-muted-foreground">
                     {externalOnly ? (
-                        t('This is your only way to sign in, so it stays connected.')
+                        t('This is your only way to sign in, so it cannot be removed.')
                     ) : (
                         <>
                             {t('This is your only way to sign in. Set a password first, or add another way.')}{' '}

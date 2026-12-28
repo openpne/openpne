@@ -32,7 +32,7 @@ final class MemberList extends AdminList
     {
         app(ViewerRelations::class)->warmEveryBlockOf($this->actor);
 
-        return Member::query()->withExists(MemberOperation::EXISTS)->with(['inviter', 'owner']);
+        return Member::query()->withExists(MemberOperation::exists())->with(['inviter', 'owner']);
     }
 
     protected function searches(): array
