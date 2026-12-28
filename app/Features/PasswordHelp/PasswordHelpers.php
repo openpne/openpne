@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\PasswordHelp;
 
+use App\Auth\External\ExternalSignInOnly;
 use App\Auth\MemberSessions;
 use App\Auth\PasswordAuthority;
 use App\Auth\Reauth\ReauthPurpose;
@@ -89,6 +90,10 @@ final class PasswordHelpers
      */
     public static function notice(Member $member): ?array
     {
+        if (ExternalSignInOnly::inForce()) {
+            return null;
+        }
+
         if ($member->isReachedByMail()) {
             return null;
         }

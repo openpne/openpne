@@ -16,7 +16,10 @@
             @if (\App\Features\Profile\AdministratorEdits::allowed())
                 <p>{{ __('Administrators can change your %nickname% and profile items. You are told in your notifications when they do.') }}</p>
             @endif
-            @include('auth._register-with', ['or' => __('Or choose a password:')])
+            @php($waits = $external['account'] === null && \App\Auth\External\ExternalSignInOnly::inForce())
+            {{-- Nothing but an account registers there, so the form waits for one. --}}
+            @include('auth._register-with', ['or' => $waits ? null : __('Or choose a password:')])
+            @unless ($waits)
             @if ($external['account'] !== null)
                 <input type="hidden" name="{{ \App\Features\Auth\ExternalRegistration::FIELD }}" value="1">
             @endif
@@ -25,7 +28,7 @@
                 <tr>
                     <th><label for="register_name">{{ __('%nickname%') }} <x-classic.required-mark /></label></th>
                     <td>
-                        <input type="text" class="input_text" id="register_name" name="name" value="{{ old('name') }}" maxlength="255" autocomplete="nickname" autofocus required>
+                        <input type="text" class="input_text" id="register_name" name="name" value="{{ old('name', $external['nickname']) }}" maxlength="255" autocomplete="nickname" autofocus required>
                         @error('name')<p class="error">{{ $message }}</p>@enderror
                     </td>
                 </tr>
@@ -72,6 +75,7 @@
                     <li><input type="submit" class="input_submit" value="{{ __('Register') }}"></li>
                 </ul>
             </div>
+            @endunless
         </form>
     </x-classic.parts>
 @endsection

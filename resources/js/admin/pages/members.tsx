@@ -16,7 +16,7 @@ import { useT } from '@/lib/i18n';
 import type { ProfileFormField } from '@/pages/member/types';
 
 /** App\Admin\Members\MemberOperation */
-type Operation = 'grant-administrator' | 'revoke-administrator' | 'reject-login' | 'allow-login' | 'let-propose' | 'stop-proposing' | 'let-propose-settings' | 'stop-proposing-settings' | 'remove-second-factor' | 'withdraw';
+type Operation = 'grant-administrator' | 'revoke-administrator' | 'reject-login' | 'allow-login' | 'let-propose' | 'stop-proposing' | 'let-propose-settings' | 'stop-proposing-settings' | 'remove-second-factor' | 'disconnect-accounts' | 'withdraw';
 
 interface MemberRow {
     id: number;
@@ -52,7 +52,7 @@ interface Props extends ScreenProps {
     export: { url: string; maxSelected: number };
 }
 
-const NEEDS_PROOF: Operation[] = ['grant-administrator', 'remove-second-factor'];
+const NEEDS_PROOF: Operation[] = ['grant-administrator', 'remove-second-factor', 'disconnect-accounts'];
 
 export default function MembersPage({ title, note, links, list, sameValueFields, export: exporter }: Props) {
     const t = useT();
@@ -247,6 +247,14 @@ function useOperationCopy(row: MemberRow): Record<Operation, { label: string; de
                 ),
                 t('Anyone signed in as the member is signed out.'),
                 row.isMailed ? t('The member is told by email.') : t('No mail reaches the member, so a notification on the site tells them.'),
+            ].join('\n'),
+            danger: true,
+        },
+        'disconnect-accounts': {
+            label: t('Disconnect external accounts'),
+            description: [
+                t('For a member whose account at the company or the service was made anew. The next sign-in with an account that has the email address of :name connects that one.', { name }),
+                t('Anyone signed in as the member is signed out.'),
             ].join('\n'),
             danger: true,
         },

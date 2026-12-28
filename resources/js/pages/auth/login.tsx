@@ -31,7 +31,8 @@ export default function Login({ mail = true, loginId = false, registrationOpen =
     const t = useT();
     // Classic renders these flashes in its layout, so without this a flow that ends at the
     // sign-in screen ends silently on Modern.
-    const { status, error } = usePage<PageProps>().props.flash;
+    const { flash, externalOnly } = usePage<PageProps>().props;
+    const { status, error } = flash;
     const { data, setData, post, processing, errors, reset } = useForm({
         email: '',
         password: '',
@@ -85,6 +86,19 @@ export default function Login({ mail = true, loginId = false, registrationOpen =
     }
 
     const signIn = t('Sign in');
+    const providerLinks = providers.map((provider) => (
+        // Leaves the site, so not an Inertia visit.
+        <a key={provider.key} href={`/login/with/${provider.key}`} className={cn(buttonVariants({ variant: externalOnly && providers.length === 1 ? 'default' : 'outline' }), 'w-full')}>
+            {t('Sign in with :name', { name: provider.name })}
+        </a>
+    ));
+    const register = registrationOpen && (
+        <p className="text-center text-sm text-muted-foreground">
+            <Link href="/register" className="text-link hover:underline">
+                {t('Create an account')}
+            </Link>
+        </p>
+    );
 
     return (
         <AuthLayout title={signIn} intro={loginMessage ? <RichBody body={loginMessage.body} bodyHtml={loginMessage.bodyHtml} /> : undefined}>
@@ -93,60 +107,56 @@ export default function Login({ mail = true, loginId = false, registrationOpen =
             {error && <FlashMessage variant="error">{error}</FlashMessage>}
             {status && <FlashMessage>{status}</FlashMessage>}
 
-            <form onSubmit={(e) => void submit(e)} className="space-y-4">
-                <Field label={loginId ? t('Email or login ID') : t('Email')} htmlFor="email" error={errors.email}>
-                    <Input
-                        id="email"
-                        type={loginId ? 'text' : 'email'}
-                        name="email"
-                        autoComplete={loginId ? 'username webauthn' : 'email webauthn'}
-                        autoCapitalize="none"
-                        spellCheck={false}
-                        autoFocus
-                        required
-                        value={data.email}
-                        onChange={(e) => setData('email', e.target.value)}
-                    />
-                </Field>
-
-                <Field label={t('Password')} htmlFor="password" error={errors.password}>
-                    <Input id="password" type="password" name="password" autoComplete="current-password" required value={data.password} onChange={(e) => setData('password', e.target.value)} />
-                </Field>
-
-                <div className="flex justify-end">
-                    <Link href={mail ? '/forgot-password' : '/password-help'} className="text-sm text-link hover:underline">
-                        {t('Forgot your password?')}
-                    </Link>
+            {externalOnly ? (
+                <div className="space-y-4">
+                    {providerLinks}
+                    {register}
                 </div>
+            ) : (
+                <form onSubmit={(e) => void submit(e)} className="space-y-4">
+                    <Field label={loginId ? t('Email or login ID') : t('Email')} htmlFor="email" error={errors.email}>
+                        <Input
+                            id="email"
+                            type={loginId ? 'text' : 'email'}
+                            name="email"
+                            autoComplete={loginId ? 'username webauthn' : 'email webauthn'}
+                            autoCapitalize="none"
+                            spellCheck={false}
+                            autoFocus
+                            required
+                            value={data.email}
+                            onChange={(e) => setData('email', e.target.value)}
+                        />
+                    </Field>
 
-                {captchaRequired && (
-                    <div className="space-y-1">
-                        <altcha-widget key={widgetKey} ref={widget} challenge={challengeUrl} />
-                        {errors.altcha && <p className="text-sm text-destructive">{errors.altcha}</p>}
-                    </div>
-                )}
+                    <Field label={t('Password')} htmlFor="password" error={errors.password}>
+                        <Input id="password" type="password" name="password" autoComplete="current-password" required value={data.password} onChange={(e) => setData('password', e.target.value)} />
+                    </Field>
 
-                <Button type="submit" loading={processing || waiting} className="w-full">
-                    {signIn}
-                </Button>
-
-                <PasskeySignIn disabled={processing || waiting} />
-
-                {providers.map((provider) => (
-                    // Leaves the site, so not an Inertia visit.
-                    <a key={provider.key} href={`/login/with/${provider.key}`} className={cn(buttonVariants({ variant: 'outline' }), 'w-full')}>
-                        {t('Sign in with :name', { name: provider.name })}
-                    </a>
-                ))}
-
-                {registrationOpen && (
-                    <p className="text-center text-sm text-muted-foreground">
-                        <Link href="/register" className="text-link hover:underline">
-                            {t('Create an account')}
+                    <div className="flex justify-end">
+                        <Link href={mail ? '/forgot-password' : '/password-help'} className="text-sm text-link hover:underline">
+                            {t('Forgot your password?')}
                         </Link>
-                    </p>
-                )}
-            </form>
+                    </div>
+
+                    {captchaRequired && (
+                        <div className="space-y-1">
+                            <altcha-widget key={widgetKey} ref={widget} challenge={challengeUrl} />
+                            {errors.altcha && <p className="text-sm text-destructive">{errors.altcha}</p>}
+                        </div>
+                    )}
+
+                    <Button type="submit" loading={processing || waiting} className="w-full">
+                        {signIn}
+                    </Button>
+
+                    <PasskeySignIn disabled={processing || waiting} />
+
+                    {providerLinks}
+
+                    {register}
+                </form>
+            )}
         </AuthLayout>
     );
 }

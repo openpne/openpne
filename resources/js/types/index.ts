@@ -128,6 +128,8 @@ export interface PageProps {
     passwordUnprepared?: boolean;
     /** On every page: someone is setting this member's password with a helper's word, or has. */
     /** Where a forgotten password is set anew, for a member who never sees the login page (an access proxy signs them in). */
+    /** The site leaves signing in to identity providers alone, so nothing speaks of a password. */
+    externalOnly?: boolean;
     passwordRecovery?: string | null;
     passwordHelpNotice?: PasswordHelpNoticeProps | null;
     snsLogo: SnsLogo;

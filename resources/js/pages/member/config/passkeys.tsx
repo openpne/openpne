@@ -1,4 +1,4 @@
-import { router } from '@inertiajs/react';
+import { router, usePage } from '@inertiajs/react';
 import { Passkeys } from '@laravel/passkeys';
 import type { PublicKeyCredentialCreationOptionsJSON } from '@simplewebauthn/browser';
 import { KeyRound, TriangleAlert } from 'lucide-react';
@@ -13,6 +13,7 @@ import { useT } from '@/lib/i18n';
 import { passkeyErrorKey, registerPasskey } from '@/lib/passkeys';
 import type { ReauthState } from '@/lib/reauth-methods';
 import { useDateFormat } from '@/lib/use-date-format';
+import type { PageProps } from '@/types';
 
 interface PasskeyRow {
     id: number;
@@ -36,10 +37,11 @@ interface Props {
 
 function Explanation({ password }: { password: boolean }) {
     const t = useT();
+    const { externalOnly } = usePage<PageProps>().props;
 
     return (
         <div className="space-y-3">
-            <p className="text-sm text-foreground">{t('A passkey is a simple, safe way to sign in without your password.')}</p>
+            {!externalOnly && <p className="text-sm text-foreground">{t('A passkey is a simple, safe way to sign in without your password.')}</p>}
             <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
                 <li>{t('Nothing to remember, nothing to type.')}</li>
                 <li>{t('You sign in the way you unlock your device: fingerprint, face or PIN.')}</li>

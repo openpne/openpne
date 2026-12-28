@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Auth\Reauth;
 
+use App\Auth\External\ExternalSignInOnly;
 use App\Features\Member\ExternalAccounts;
 use App\Models\ExternalAccount;
 use App\Models\Member;
@@ -100,7 +101,7 @@ final class ExternalProof
     {
         $proof = $session->get(self::SLOT);
         // A password that has been set since is what is asked for from then on.
-        if (! is_array($proof) || filled($member->getAuthPassword())) {
+        if (! is_array($proof) || ExternalSignInOnly::asksPasswordOf($member)) {
             return null;
         }
         $age = now()->getTimestamp() - (int) ($proof['at'] ?? 0);

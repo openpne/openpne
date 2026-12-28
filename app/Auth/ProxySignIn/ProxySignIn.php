@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Auth\ProxySignIn;
 
+use App\Auth\External\ExternalSignInOnly;
 use App\Support\SiteMail;
 use Illuminate\Http\Request;
 
@@ -66,7 +67,7 @@ final class ProxySignIn
     public static function passwordRecoveryUrl(Request $request): ?string
     {
         return match (true) {
-            self::address($request) === null => null,
+            self::address($request) === null || ExternalSignInOnly::inForce() => null,
             SiteMail::enabled() => route('password.request'),
             default => route('password_help'),
         };

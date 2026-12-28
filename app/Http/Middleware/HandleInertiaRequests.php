@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Admin\AdminApp;
 use App\Admin\Look\LookScreen;
+use App\Auth\External\ExternalSignInOnly;
 use App\Auth\MemberSessions;
 use App\Auth\ProxySignIn\ProxySignIn;
 use App\Features\GroupTalk\Queries\NavTalkRooms;
@@ -154,6 +155,7 @@ class HandleInertiaRequests extends Middleware
                 ] : null,
             ],
             'readOnly' => fn () => ReadOnlySite::declared(),
+            'externalOnly' => fn () => ExternalSignInOnly::inForce(),
             'passwordRecovery' => fn () => $user === null ? null : ProxySignIn::passwordRecoveryUrl($request),
             'passwordHelpNotice' => fn () => $user === null ? null : PasswordHelpers::notice($user),
             // On the first page alone, as it stays until they do something.

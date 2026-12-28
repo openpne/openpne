@@ -1,14 +1,18 @@
+import { usePage } from '@inertiajs/react';
 import { buttonVariants } from '@/components/ui/button';
 import { useT } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
+import type { PageProps } from '@/types';
 
 /** What the server's `ExternalRegistration::shown()` reports: the account the form is filled in with, or the providers to choose one of. */
 export interface RegisterExternal {
     account: { name: string; label: string | null; declineUrl: string } | null;
     providers: { name: string; url: string }[];
+    /** What the provider calls the person, where it makes them a member. */
+    nickname?: string;
 }
 
-export function RegisterProviders({ providers, or }: { providers: RegisterExternal['providers']; or: string }) {
+export function RegisterProviders({ providers, or }: { providers: RegisterExternal['providers']; or: string | null }) {
     const t = useT();
     if (providers.length === 0) {
         return null;
@@ -22,13 +26,14 @@ export function RegisterProviders({ providers, or }: { providers: RegisterExtern
                     {t('Register with :name', { name: provider.name })}
                 </a>
             ))}
-            <p className="text-center text-sm text-muted-foreground">{or}</p>
+            {or !== null && <p className="text-center text-sm text-muted-foreground">{or}</p>}
         </div>
     );
 }
 
 export function RegisterAccount({ account }: { account: NonNullable<RegisterExternal['account']> }) {
     const t = useT();
+    const { externalOnly } = usePage<PageProps>().props;
 
     return (
         <div className="space-y-1">
@@ -39,7 +44,7 @@ export function RegisterAccount({ account }: { account: NonNullable<RegisterExte
             </p>
             <p className="text-sm">
                 <a href={account.declineUrl} className="text-link hover:underline">
-                    {t('Use a password instead')}
+                    {externalOnly ? t('Use another account') : t('Use a password instead')}
                 </a>
             </p>
         </div>

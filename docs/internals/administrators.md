@@ -130,7 +130,7 @@ longer an administrator by the time it takes its locks (the `actor` argument of 
 
 ## Locks
 
-Every grant and revoke, and an administrator's removal of a member's second factors, locks all
+Every grant and revoke, and an administrator's removal of a member's second factors or external accounts, locks all
 administrator rows (`AdministratorLock`), then the target member's row, in one transaction, so a revoke
 committed first refuses the revoked administrator's next one. A registration's grant takes neither: it writes the row it has just inserted,
 and an administrator added can break no rule a revoke checks. A withdrawal's mark and a login rejection lock the member's row and

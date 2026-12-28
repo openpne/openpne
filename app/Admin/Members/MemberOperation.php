@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Admin\Members;
 
+use App\Auth\External\ExternalSignInOnly;
+use App\Auth\External\Provider;
 use App\Features\AiProposals\ProposalLeave;
 use App\Features\Member\ListedSecondFactor;
 use App\Models\Member;
@@ -21,16 +23,19 @@ enum MemberOperation: string
     case LetProposeSettings = 'let-propose-settings';
     case StopProposingSettings = 'stop-proposing-settings';
     case RemoveSecondFactor = 'remove-second-factor';
+    case DisconnectAccounts = 'disconnect-accounts';
     case Withdraw = 'withdraw';
+
+    public const array EXISTS = ['passkeys', 'externalAccounts'];
 
     /** Those that leave a way in which outlives the session (docs/internals/administrators.md, "The panel's entry"). */
     public function needsFreshProof(): bool
     {
-        return $this === self::GrantAdministrator || $this === self::RemoveSecondFactor;
+        return in_array($this, [self::GrantAdministrator, self::RemoveSecondFactor, self::DisconnectAccounts], true);
     }
 
     /**
-     * @param  Member  $member  loaded withExists('passkeys')
+     * @param  Member  $member  loaded withExists(self::EXISTS)
      * @return list<self>
      */
     public static function offered(Member $member, Member $actor): array
@@ -54,6 +59,8 @@ enum MemberOperation: string
             self::LetProposeSettings => self::mayBeLet($member, ProposalLeave::Settings),
             self::StopProposingSettings => $member->mayPropose(ProposalLeave::Settings),
             self::RemoveSecondFactor => ListedSecondFactor::held($member) && ! $self,
+            // Elsewhere a new password does it; here the member's address connects the account they have now.
+            self::DisconnectAccounts => ! $self && (bool) $member->getAttribute('external_accounts_exists') && ExternalSignInOnly::inForce() && array_any(Provider::all(), static fn (Provider $provider): bool => $provider->ownsAddresses),
             self::Withdraw => $rejectable && (int) $member->getKey() !== 1,
         };
     }

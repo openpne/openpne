@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Features\Auth;
 
 use App\Auth\External\Attempt;
+use App\Auth\External\ExternalSignInOnly;
 use App\Auth\External\Identity;
 use App\Auth\External\Provider;
 use App\Auth\External\ProviderClient;
@@ -128,7 +129,19 @@ class ExternalSignInController extends Controller
         // Looked for again once the member is read: a new password disconnects it, and a login has to be from before or after.
         $member = $account?->member !== null && ExternalAccount::whereKey($account->getKey())->exists() ? $account->member : $this->memberByAddress($identity);
         if ($member instanceof ExternalAccount) {
-            return $this->toLogin(__('You have another :name account connected. Sign in with that one, or sign in here and disconnect it in the settings.', ['name' => $provider->name]));
+            return $this->toLogin(ExternalSignInOnly::inForce()
+                ? __('You have another :name account connected. Sign in with that one. If you no longer have it, please ask the administrator to disconnect it.', ['name' => $provider->name])
+                : __('You have another :name account connected. Sign in with that one, or sign in here and disconnect it in the settings.', ['name' => $provider->name]));
+        }
+        if ($member === null && ($enrolled = $this->registration->enrol($request->session(), $identity)) !== null) {
+            if ($enrolled instanceof RedirectResponse) {
+                return $enrolled;
+            }
+            Inertia::clearHistory();
+            ExternalAccount::where('identity_hash', $identity->key())->update(['last_used_at' => now()]);
+            SecurityLog::event('external_sign_in.registered', ['member_id' => $enrolled->getKey(), 'provider' => $provider->key]);
+
+            return RegistrationController::enter($request, $enrolled, byAccount: true);
         }
         if ($member === null) {
             $registering = $this->registration->next($request->session(), $identity, null);
@@ -136,6 +149,10 @@ class ExternalSignInController extends Controller
                 return $registering;
             }
             SecurityLog::refusal('external_sign_in.unknown', ['provider' => $provider->key]);
+
+            if (ExternalSignInOnly::inForce()) {
+                return $this->toLogin(__('This :name account is not connected to a member. Please ask the administrator.', ['name' => $provider->name]));
+            }
 
             return $this->toLogin($provider->ownsAddresses && $identity->address !== null
                 ? __('No member has the address :email. If you are already a member, sign in here and change your address to it.', ['email' => $identity->address])

@@ -512,6 +512,40 @@ A member may have no password at all, having registered with an account elsewher
   password nor passkey is not disconnected, nor is the last passkey of one with neither password nor account removed.
   Both are judged again under the member's lock.
 
+### Members by signing in
+
+A provider with `registers` makes a member of whoever signs in there and is none yet
+([`ExternalRegistration::enrol()`](../../app/Features/Auth/ExternalRegistration.php)).
+
+- **The operator vouches for the domain, the provider for the address.** `registers` counts only beside `owns_addresses`, and
+  is a list of whole domains or `*`. A list with anything else in it registers nobody, rather than fewer than was meant. At Google,
+  where anyone has an account, the organization (`hd`) has to be listed, whatever the address.
+- **It is a source of its own** (`RegistrationTokenSource::Provider`), which every registration mode but `closed` admits: the
+  operator has invited everyone there. An invitation waiting for the address is used when the mode still allows
+  it, so that who invited the member is kept and an invited administrator becomes one.
+- **The form is passed over** by sending it as it would be drawn, so whatever it refuses is shown in the form, with the name filled in.
+- **A member is never made twice**: the address is looked up first, and one whose login was rejected is told so. A deleted
+  member's account is a newcomer's, as nothing of a deleted member is kept.
+- **The scope `profile`**, for the name, is asked for only by a provider that registers.
+
+### External sign-in only
+
+`openpne.external_sign_in_only` ([`ExternalSignInOnly`](../../app/Auth/External/ExternalSignInOnly.php)) leaves the providers
+as the only way in. It is not in force while none of them can be used.
+
+- **Every route that takes, sets or recovers a password is closed** (`EnsurePasswordSignIn`), and so is the passkey as a first
+  step. The passwords are kept and work again when the setting goes.
+- **The second factor is still asked for.** Whether the provider asked for one is not looked at.
+- **An identity check goes by the account**, also for a member with a password, whose password then proves nothing. A member with a
+  password and no account that signs them in still gives the password: they are signed in since before the setting, and could not connect an account otherwise.
+- **The last account stays**, whatever password or passkey the member has. Taking back a registration leaves the accounts
+  too, for the same reason; the member is sent to the login page and not to a new password.
+- **An account made anew at the provider** has another `sub`, and the address does not open the member's while the old one is
+  connected. An administrator disconnects it (`DisconnectAccountsByAdministrator`), which ends the member's sessions. That is offered only where
+  a provider owns its addresses, as nothing else would let the member in again.
+- **The texts** in the mails, notices and guides leave out the password, and tell a member who sees a sign-in that was not theirs to secure
+  the account at the provider and to log out the other devices.
+
 ## Sign-in notices
 
 Two mails tell a member that someone else holds their password, so that they can put that person out:

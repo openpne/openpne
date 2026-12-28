@@ -156,7 +156,7 @@ export default function ConfigRecoveryCodes({ hasTotp, hasPasskey, count, arrive
                             <RecoveryCodesNotice message={t('You have no usable recovery codes. Create some in case you can no longer use your two-factor authentication.')} />
                         )}
                         <p className="text-sm text-muted-foreground">
-                            {t('Use one with your password when you cannot use your two-factor authentication. Each code works once.')}
+                            {reauth.password ? t('Use one with your password when you cannot use your two-factor authentication. Each code works once.') : t('Use one when you cannot use your two-factor authentication. Each code works once.')}
                         </p>
                         <p className="text-sm text-muted-foreground">
                             {t('In case you lose a device, set up two-factor authentication on another device too, and keep your recovery codes somewhere safe.')}

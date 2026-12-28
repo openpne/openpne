@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Member;
 
+use App\Auth\External\ExternalSignInOnly;
 use App\Auth\External\Identity;
 use App\Auth\External\Provider;
 use App\Auth\WaysIn;
@@ -35,10 +36,10 @@ final class ExternalAccounts
         return array_values(array_filter(Provider::all(), static fn (Provider $provider): bool => in_array($provider->issuer, $issuers, true)));
     }
 
-    /** The services a member without a password signs in with: a new password here does not shut out who holds an account there. */
+    /** The services a member whose password is not asked for signs in with: a new password here does not shut out who holds an account there. */
     public static function inPlaceOfPassword(object $told): ?string
     {
-        $providers = $told instanceof Member && blank($told->getAuthPassword()) ? array_column(self::usable($told), 'name') : [];
+        $providers = $told instanceof Member && ! ExternalSignInOnly::asksPasswordOf($told) ? array_column(self::usable($told), 'name') : [];
 
         return $providers === [] ? null : implode(', ', $providers);
     }

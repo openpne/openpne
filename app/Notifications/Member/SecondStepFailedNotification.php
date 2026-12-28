@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Notifications\Member;
 
+use App\Auth\External\ExternalSignInOnly;
 use App\Auth\SecondStepNotice;
 use App\Features\Member\MemberConfigCategory;
 use App\Mail\Template\MailTemplate;
@@ -66,6 +67,7 @@ class SecondStepFailedNotification extends Notification implements HeldAddress, 
         $timezone = (string) config('app.timezone');
 
         return $this->mailFromTemplate(MailTemplate::SecondStepFailed, [
+            'external_only' => ExternalSignInOnly::inForce(),
             'login' => [
                 'at' => LocalizedDate::dateTime(Carbon::createFromTimestamp($this->at, $timezone))." ({$timezone})",
                 'device' => $this->device ?? __('Unknown device'),

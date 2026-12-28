@@ -374,6 +374,7 @@ enum MailTemplate: string
                 isConfigurable: false,
                 caption: 'Authenticator app set up',
                 variables: [
+                    'external_only' => ['help' => 'Whether only an account of another service signs members in to this site.', 'sample' => false],
                     'undo_url' => ['help' => 'The link that cancels the registration.', 'sample' => 'https://example.test/member/config/second-factor/undo/token'],
                 ],
             ),
@@ -388,6 +389,7 @@ enum MailTemplate: string
                 isConfigurable: false,
                 caption: 'Passkey registered',
                 variables: [
+                    'external_only' => ['help' => 'Whether only an account of another service signs members in to this site.', 'sample' => false],
                     'undo_url' => ['help' => 'The link that cancels the registration.', 'sample' => 'https://example.test/member/config/second-factor/undo/token'],
                 ],
             ),
@@ -402,6 +404,8 @@ enum MailTemplate: string
                 isConfigurable: false,
                 caption: 'External account connected',
                 variables: [
+                    'external_only' => ['help' => 'Whether only an account of another service signs members in to this site.', 'sample' => false],
+                    'config_url' => ['help' => 'The URL of the member’s settings.', 'sample' => 'https://example.test/config'],
                     'provider' => ['help' => 'The name of the service the account is of.', 'sample' => 'Google'],
                     'by_address' => ['help' => 'Whether the address alone connects an account of the service.', 'sample' => false],
                     'reset_url' => ['help' => 'The URL for resetting a forgotten password.', 'sample' => 'https://example.test/reset'],
@@ -412,6 +416,7 @@ enum MailTemplate: string
                 isConfigurable: false,
                 caption: 'Registration cancelled from a mailed link',
                 variables: [
+                    'external_only' => ['help' => 'Whether only an account of another service signs members in to this site.', 'sample' => false],
                     'reset_url' => ['help' => 'The URL for resetting a forgotten password.', 'sample' => 'https://example.test/reset'],
                 ],
             ),
@@ -420,6 +425,8 @@ enum MailTemplate: string
                 isConfigurable: false,
                 caption: 'Authenticator app codes paused',
                 variables: [
+                    'external_only' => ['help' => 'Whether only an account of another service signs members in to this site.', 'sample' => false],
+                    'config_url' => ['help' => 'The URL of the member’s settings.', 'sample' => 'https://example.test/config'],
                     'provider' => ['help' => 'The names of the services whose accounts sign in a member who has no password; empty for one who has.', 'sample' => ''],
                 ],
             ),
@@ -428,6 +435,7 @@ enum MailTemplate: string
                 isConfigurable: false,
                 caption: 'Authenticator app codes paused at sign-in',
                 variables: [
+                    'external_only' => ['help' => 'Whether only an account of another service signs members in to this site.', 'sample' => false],
                     'provider' => ['help' => 'The name of the service whose account was the first step; empty after a password.', 'sample' => ''],
                 ],
             ),
@@ -436,6 +444,7 @@ enum MailTemplate: string
                 isConfigurable: false,
                 caption: 'Login notice',
                 variables: [
+                    'external_only' => ['help' => 'Whether only an account of another service signs members in to this site.', 'sample' => false],
                     'login.at' => ['help' => 'The date and time of the sign-in.', 'sample' => '2026-01-01 12:00 (Asia/Tokyo)'],
                     'login.device' => ['help' => 'The browser and the system it says it runs on.', 'sample' => 'Chrome (Windows)'],
                     'provider' => ['help' => 'The names of the services whose accounts sign in a member who has no password; empty for one who has.', 'sample' => ''],
@@ -449,6 +458,7 @@ enum MailTemplate: string
                 isConfigurable: false,
                 caption: 'Two-factor check failed after the right password',
                 variables: [
+                    'external_only' => ['help' => 'Whether only an account of another service signs members in to this site.', 'sample' => false],
                     'provider' => ['help' => 'The name of the service whose account was the first step; empty after a password.', 'sample' => ''],
                     'login.at' => ['help' => 'The date and time of the sign-in.', 'sample' => '2026-01-01 12:00 (Asia/Tokyo)'],
                     'login.device' => ['help' => 'The browser and the system it says it runs on.', 'sample' => 'Chrome (Windows)'],

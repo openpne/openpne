@@ -2,6 +2,7 @@
 
 namespace App\Notifications\Member;
 
+use App\Auth\External\ExternalSignInOnly;
 use App\Mail\Template\MailTemplate;
 use App\Notifications\Concerns\RendersMailTemplate;
 use App\Notifications\Concerns\TellsOnSiteWithoutMail;
@@ -31,6 +32,7 @@ class MfaEnabledNotification extends Notification implements ShouldBeEncrypted, 
     public function toMail(object $notifiable): MailMessage
     {
         return $this->mailFromTemplate(MailTemplate::MfaEnabled, [
+            'external_only' => ExternalSignInOnly::inForce(),
             // Unset in a job queued before it existed.
             'undo_url' => isset($this->rawUndoToken) ? route('member.second-factor.undo', ['token' => $this->rawUndoToken]) : null,
         ]);

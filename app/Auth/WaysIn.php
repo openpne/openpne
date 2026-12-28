@@ -4,12 +4,13 @@ declare(strict_types=1);
 
 namespace App\Auth;
 
+use App\Auth\External\ExternalSignInOnly;
 use App\Features\Member\ExternalAccounts;
 use App\Models\ExternalAccount;
 use App\Models\Member;
 use Illuminate\Validation\ValidationException;
 
-/** What a member without a password signs in with, whose last must stay (docs/internals/security.md, "Without a password"). */
+/** What signs a member in, whose last must stay (docs/internals/security.md, "Without a password"). */
 final class WaysIn
 {
     public static function isLastPasskey(Member $member, int $passkeyId): bool
@@ -20,7 +21,10 @@ final class WaysIn
     /** False for an account of a provider that is no longer set up, which signs nobody in. */
     public static function isLastAccount(Member $member, ExternalAccount $account): bool
     {
-        return blank($member->getAuthPassword()) && ExternalAccounts::providerOf($account) !== null && count(array_unique(array_column(ExternalAccounts::usable($member), 'issuer'))) === 1 && ! $member->passkeys()->exists();
+        // Where nothing else signs anyone in, neither a password nor a passkey stands in for it.
+        $others = ! ExternalSignInOnly::inForce() && (filled($member->getAuthPassword()) || $member->passkeys()->exists());
+
+        return ! $others && ExternalAccounts::providerOf($account) !== null && count(array_unique(array_column(ExternalAccounts::usable($member), 'issuer'))) === 1;
     }
 
     /**
@@ -37,6 +41,8 @@ final class WaysIn
 
     public static function whyKept(): string
     {
-        return __('This is your only way to sign in. Set a password first, or add another way.');
+        return ExternalSignInOnly::inForce()
+            ? __('This is your only way to sign in, so it stays connected.')
+            : __('This is your only way to sign in. Set a password first, or add another way.');
     }
 }

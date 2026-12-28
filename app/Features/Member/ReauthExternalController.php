@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Features\Member;
 
 use App\Auth\External\Attempt;
+use App\Auth\External\ExternalSignInOnly;
 use App\Auth\External\Provider;
 use App\Auth\External\ProviderClient;
 use App\Auth\External\SignInFailed;
@@ -26,7 +27,7 @@ class ReauthExternalController extends Controller
         $purpose = is_string($named) ? ReauthPurpose::tryFrom($named) : null;
         $subject = is_string($request->query('subject')) ? $request->query('subject') : null;
         $provider = array_find(ExternalAccounts::usable($viewer), static fn (Provider $one): bool => $one->key === $provider);
-        abort_if($provider === null || $purpose === null || filled($viewer->getAuthPassword()), 404);
+        abort_if($provider === null || $purpose === null || ExternalSignInOnly::asksPasswordOf($viewer), 404);
         abort_unless($purpose === ReauthPurpose::AdminEntry ? $viewer->canAccessAdmin() : $purpose->admits($viewer, $subject), 404);
 
         $attempt = Attempt::toConfirm((string) ReauthLogin::identifier($request->session()), $purpose, $subject);

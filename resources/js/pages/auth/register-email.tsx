@@ -15,7 +15,8 @@ type Props = { action: string; providers?: RegisterExternal['providers']; honeyp
 export default function RegisterEmail({ action, providers = [], honeypot, captcha, challengeUrl }: Props) {
     const t = useT();
     // Shown when redirected back here from a spent/expired link (the completion route flashes status).
-    const { status, error } = usePage<PageProps>().props.flash;
+    const { flash, externalOnly } = usePage<PageProps>().props;
+    const { status, error } = flash;
     const { data, setData, post, processing, errors } = useForm<Record<string, string>>({
         email: '',
         [honeypot]: '',
@@ -47,7 +48,7 @@ export default function RegisterEmail({ action, providers = [], honeypot, captch
             {status && <FlashMessage>{status}</FlashMessage>}
             {error && <FlashMessage variant="error">{error}</FlashMessage>}
 
-            <RegisterProviders providers={providers} or={t('Or register with a password:')} />
+            <RegisterProviders providers={providers} or={externalOnly ? t('Or get a registration link by email:') : t('Or register with a password:')} />
 
             <p className="text-sm text-muted-foreground">
                 {t('Enter your email and we will send you a registration link.')}

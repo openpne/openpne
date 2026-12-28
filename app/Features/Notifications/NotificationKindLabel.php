@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Notifications;
 
+use App\Auth\External\ExternalSignInOnly;
 use App\Features\AiAccount\OwnerDisclosure;
 use App\Features\GroupEvent\EventArrangementChange;
 use App\Features\GroupEvent\Notifications\EventParticipationNews;
@@ -165,6 +166,10 @@ final class NotificationKindLabel
         $device = is_string($data['device'] ?? null) ? $data['device'] : __('Unknown device');
         $name = is_string($data['name'] ?? null) ? $data['name'] : '-';
 
+        if (ExternalSignInOnly::inForce() && ($told = self::withoutPassword($data['reason'] ?? null, $name, $device)) !== null) {
+            return $told.' '.__('If it was not you, secure the account you sign in with, then log out your other devices in the settings.');
+        }
+
         return match ($data['reason'] ?? null) {
             'new_login' => __('A new device (:device) logged in to your account. If it was not you, change your password.', ['device' => $device]),
             'new_login_external' => __('A new device (:device) logged in to your account. If it was not you, secure your :name account, then log that device out in the settings.', ['name' => $name, 'device' => $device]),
@@ -192,6 +197,21 @@ final class NotificationKindLabel
             'codes_paused_external' => __('Authenticator app codes are paused after too many wrong ones, entered after a sign-in with your :name account. If it was not you, secure that account. If you also have a password here, disconnect it in the settings.', ['name' => $name]),
             'codes_paused' => __('Authenticator app codes are paused after too many wrong ones. If it was not you, change your password.'),
             default => __('New notification'),
+        };
+    }
+
+    /** What happened alone, for those whose advice is about a password. */
+    private static function withoutPassword(mixed $reason, string $name, string $device): ?string
+    {
+        return match ($reason) {
+            'new_login', 'new_login_external' => __('A new device (:device) logged in to your account.', ['device' => $device]),
+            'second_step_failed_external' => __('Someone signed in with your :name account on :device but did not pass the two-factor check.', ['name' => $name, 'device' => $device]),
+            'external_connected_by_address', 'external_connected' => __('Your :name account was connected, and it can sign you in.', ['name' => $name]),
+            'joined_by_link' => __(':name registered with the invite link you made for one person, and is now your %friend%.', ['name' => $name]),
+            'address_asked' => __('A confirmation link was sent to add an email address to your account.'),
+            'address_added' => __('An email address was added to your account.'),
+            'codes_paused_external', 'codes_paused' => __('Authenticator app codes are paused after too many wrong ones.'),
+            default => null,
         };
     }
 

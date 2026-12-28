@@ -6,6 +6,7 @@ use App\Features\Auth\AddressRegisteredMeanwhile;
 use App\Features\Auth\MemberCapacity;
 use App\Features\Auth\MemberCapacityReached;
 use App\Features\Auth\RegistrationLinkUnusable;
+use App\Features\Auth\RegistrationMode;
 use App\Features\Auth\RegistrationTokenSource;
 use App\Mail\Template\MailUrlMapper;
 use App\Models\AdminRoleInvite;
@@ -17,6 +18,7 @@ use App\Rules\NewEmailAddress;
 use App\Rules\NewLoginId;
 use Carbon\CarbonInterface;
 use Closure;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
@@ -76,7 +78,10 @@ class IssueRegistrationToken
     public function unmailedToken(string $email, RegistrationTokenSource $source, ?Member $inviter = null, ?InviteLink $link = null, bool $toMailbox = false): IssueResult|string
     {
         $email = Str::lower(Str::trim($email));
-        [$result, $raw] = $this->issue($email, $source, $inviter, link: $link, renews: self::isInvited($email), toMailbox: $toMailbox);
+        $invited = self::invited($email)->first();
+        // One the mode has stopped since does not stand in the way of whom a provider registers.
+        $renews = $invited !== null && ($source !== RegistrationTokenSource::Provider || RegistrationMode::current()->allows($invited->source, AdminRoleInvite::liveFor($email)));
+        [$result, $raw] = $this->issue($email, $source, $inviter, link: $link, renews: $renews, toMailbox: $toMailbox);
 
         return $raw ?? $result;
     }
@@ -84,7 +89,13 @@ class IssueRegistrationToken
     /** Whether someone chose to invite the address and that link still works. */
     public static function isInvited(string $email): bool
     {
-        return RegistrationToken::where('email', Str::lower($email))->live()->whereIn('source', RegistrationTokenSource::PERSONAL)->exists();
+        return self::invited(Str::lower($email))->exists();
+    }
+
+    /** @return Builder<RegistrationToken> */
+    private static function invited(string $email): Builder
+    {
+        return RegistrationToken::where('email', $email)->live()->whereIn('source', RegistrationTokenSource::PERSONAL);
     }
 
     /**
@@ -120,7 +131,7 @@ class IssueRegistrationToken
 
             if ($link !== null || $renews) {
                 // Whoever holds the link can enter any address, so a personal invitation to it is mailed again rather than replaced by one that ends with the link.
-                if (RegistrationToken::where('email', $email)->live()->whereIn('source', RegistrationTokenSource::PERSONAL)->update(['token' => hash('sha256', $raw)]) > 0) {
+                if (self::invited($email)->update(['token' => hash('sha256', $raw)]) > 0) {
                     self::leaveToMailbox($email, $toMailbox);
 
                     return;

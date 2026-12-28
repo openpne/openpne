@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Auth;
 
+use App\Auth\External\ExternalSignInOnly;
 use App\Captcha\Captcha;
 use App\Compat\RouteParityRegistry;
 use App\Features\Auth\Actions\RegisterWithoutEmail;
@@ -40,7 +41,7 @@ class JoinWithoutEmailController extends Controller
             // A link for one person is handed to that person, who can tell from the name that it is theirs.
             'inviter' => $link->max_uses === 1 ? $link->member->name : null,
             // The inviter becomes a friend, whom the person may ask to help with a forgotten password.
-            'mayAskHelp' => $link->max_uses === 1 && Feature::Friend->enabled(),
+            'mayAskHelp' => $link->max_uses === 1 && Feature::Friend->enabled() && ! ExternalSignInOnly::inForce(),
             'honeypot' => SpamTrap::HONEYPOT,
             'captcha' => $captcha->enabled(),
             'challengeUrl' => route('altcha.challenge'),
@@ -87,6 +88,9 @@ class JoinWithoutEmailController extends Controller
         ExternalSignInController::login($request, $member, byAccount: $account !== null);
         $request->session()->regenerate();
         ExternalRegistration::forget($request->session());
+        if (ExternalSignInOnly::inForce()) {
+            return redirect()->route('home')->with('status', __('Your account is ready.'));
+        }
         PasswordHelp::showNext($code);
 
         return redirect()->to(PasswordHelp::settingsUrl(joined: true));

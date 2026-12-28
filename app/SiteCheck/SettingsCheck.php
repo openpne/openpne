@@ -8,10 +8,13 @@ use App\Auth\External\Provider;
 use App\Auth\External\ProviderClient;
 use App\Auth\ProxySignIn\ProxySignIn;
 use App\Auth\SignedToken\PublishedKeys;
+use App\Models\ExternalAccount;
+use App\Models\Member;
 use App\Services\SnsSettingService;
 use App\Support\MailFromAddress;
 use App\Support\SiteMail;
 use App\Support\SnsSettingKey;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Redis;
 use Throwable;
@@ -195,6 +198,44 @@ final class SettingsCheck
 
             return Finding::ok('sign_in_provider', 'sign_in_provider', ['provider' => $provider->name, 'url' => $provider->callbackUrl()]);
         }, Provider::keys());
+    }
+
+    /** @return list<Finding> one for each provider that is to register people */
+    public function registeringProviders(): array
+    {
+        return array_values(array_filter(array_map(static function (Provider $provider): ?Finding {
+            if ($provider->registers === []) {
+                return null;
+            }
+            $setting = 'OPENPNE_SIGN_IN_'.strtoupper($provider->key);
+            $about = ['provider' => $provider->name, 'registers' => $setting.'_REGISTERS', 'owns' => $setting.'_OWNS_ADDRESSES', 'domains' => implode(', ', $provider->registers)];
+            $wrong = $provider->registersWrongly();
+
+            return $wrong === null ? Finding::ok('sign_in_registers', 'sign_in_registers', $about) : Finding::fail('sign_in_registers', 'sign_in_registers_'.$wrong, $about);
+        }, Provider::all())));
+    }
+
+    /** Null while passwords are used. */
+    public function externalSignInOnly(): ?Finding
+    {
+        if (! filter_var(config('openpne.external_sign_in_only'), FILTER_VALIDATE_BOOL)) {
+            return null;
+        }
+        $providers = Provider::all();
+        if ($providers === []) {
+            return Finding::fail('external_sign_in_only', 'external_sign_in_only_ignored');
+        }
+
+        $byAddress = array_any($providers, static fn (Provider $provider): bool => $provider->ownsAddresses);
+        $shutOut = Member::query()->whereNull('owner_member_id')->where('is_login_rejected', false)
+            ->when($byAddress, static fn (Builder $others): Builder => $others->whereNull('email'))
+            ->whereNotIn('id', ExternalAccount::whereIn('issuer_hash', array_values(array_map(static fn (Provider $provider): string => hash('sha256', $provider->issuer), $providers)))->select('member_id'))
+            ->count();
+        $names = ['providers' => implode(', ', array_column($providers, 'name'))];
+
+        return $shutOut === 0
+            ? Finding::ok('external_sign_in_only', 'external_sign_in_only', $names)
+            : Finding::warn('external_sign_in_only', 'external_sign_in_only_shut_out', $names + ['count' => $shutOut]);
     }
 
     public function queue(): ?Finding

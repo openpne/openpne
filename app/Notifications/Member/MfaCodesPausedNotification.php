@@ -2,6 +2,7 @@
 
 namespace App\Notifications\Member;
 
+use App\Auth\External\ExternalSignInOnly;
 use App\Features\Member\ExternalAccounts;
 use App\Mail\Template\MailTemplate;
 use App\Notifications\Concerns\RendersMailTemplate;
@@ -39,6 +40,6 @@ class MfaCodesPausedNotification extends Notification implements ShouldQueue
 
     public function toMail(object $notifiable): MailMessage
     {
-        return $this->mailFromTemplate(MailTemplate::MfaCodesPaused, ['provider' => ExternalAccounts::inPlaceOfPassword($notifiable)]);
+        return $this->mailFromTemplate(MailTemplate::MfaCodesPaused, ['external_only' => ExternalSignInOnly::inForce(), 'config_url' => route('member.config'), 'provider' => ExternalAccounts::inPlaceOfPassword($notifiable)]);
     }
 }
