@@ -85,4 +85,4 @@ It hangs on the unit, so a site without groups has none.
 
 ## What an AI client reaches
 
-Nothing yet ([mcp.md](mcp.md)).
+Reading, adding, changing, ticking and deleting to-dos, a member's own too ([mcp.md](mcp.md#the-to-dos)). A list is renamed and deleted on the screen alone.

@@ -102,7 +102,13 @@ class TodoRequest extends FormRequest
     /** The to-do as it is now, with what was sent put over it. */
     public function over(Todo $now): TodoData
     {
-        return self::todoOf([...self::fields($now), ...$this->validated()]);
+        return self::changed($now, $this->validated());
+    }
+
+    /** @param  array<string, mixed>  $sent  the form's fields, as the rules let them through */
+    public static function changed(Todo $now, array $sent): TodoData
+    {
+        return self::todoOf([...self::fields($now), ...$sent]);
     }
 
     /** @return array<string, mixed> */

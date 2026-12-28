@@ -128,21 +128,21 @@ class GroupTodoController extends Controller
     {
         $viewer = $this->viewer();
         if ($request->validated('list') === null) {
-            $count = $import->intoNewList($viewer, $group, $request->validated('name'), $request->todos());
+            $made = $import->intoNewList($viewer, $group, $request->validated('name'), $request->todos());
         } else {
             $list = $group->todoLists()->find($request->validated('list'))
                 ?? throw ValidationException::withMessages(['list' => __('Someone has deleted this list.')]);
-            $count = $import($viewer, $list->setRelation('group', $group), $request->todos());
+            $made = $import($viewer, $list->setRelation('group', $group), $request->todos());
         }
 
-        return $this->toWhereItWasSentFrom($request, $group)->with('status', self::imported($count));
+        return $this->toWhereItWasSentFrom($request, $group)->with('status', self::imported(count($made)));
     }
 
     public function importOwn(ImportTodosRequest $request, ImportTodos $import): RedirectResponse
     {
-        $count = $import($this->viewer(), null, $request->todos());
+        $made = $import($this->viewer(), null, $request->todos());
 
-        return $this->toWhereItWasSentFrom($request)->with('status', self::imported($count));
+        return $this->toWhereItWasSentFrom($request)->with('status', self::imported(count($made)));
     }
 
     private static function imported(int $count): string

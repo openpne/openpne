@@ -30,7 +30,7 @@ class CreateTodo
         }
 
         return DB::transaction(function () use ($author, $list, $data, $from): Todo {
-            TodoRules::holdList($list);
+            TodoRules::holdList($list, $author);
             $shared = $list !== null && ! $list->is_plain;
             if ($shared && $data->assigneeId !== null) {
                 TodoRules::assertInGroup($data->assigneeId, (int) $list->group_id);

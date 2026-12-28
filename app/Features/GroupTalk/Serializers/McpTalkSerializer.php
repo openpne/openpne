@@ -16,6 +16,7 @@ use App\Models\GroupMessage;
 use App\Models\GroupMessageMention;
 use App\Models\GroupTopic;
 use App\Models\Member;
+use App\Models\Todo;
 use App\Support\Feature;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
@@ -34,9 +35,10 @@ class McpTalkSerializer
     /**
      * @param  array<int, GroupMessage>  $parents
      * @param  list<array{emoji: string, count: int, mine: bool}>  $reactions
-     * @return array{id: int, body: string, sticker: string|null, poll: array<string, mixed>|null, authorId: int|null, authorName: string|null, authorIsAi: bool, createdAt: string, editedAt: string|null, cursor: string, hasImages: bool, imageCount: int, fileCount: int, mentions: list<int>, calendarEntry: array{entryId: int, title: string, day: string}|null, keptTopics: list<array{topicId: int, title: string}>, inReplyTo: array{id: int, authorId: int|null}|null, reactions: list<array{emoji: string, count: int, mine: bool, name?: string}>}
+     * @param  bool  $seesTodos  whether the viewer is a member of the group, whose to-dos others do not learn of
+     * @return array{id: int, body: string, sticker: string|null, poll: array<string, mixed>|null, authorId: int|null, authorName: string|null, authorIsAi: bool, createdAt: string, editedAt: string|null, cursor: string, hasImages: bool, imageCount: int, fileCount: int, mentions: list<int>, calendarEntry: array{entryId: int, title: string, day: string}|null, todo: array{todoId: int, title: string, done: bool}|null, keptTopics: list<array{topicId: int, title: string}>, inReplyTo: array{id: int, authorId: int|null}|null, reactions: list<array{emoji: string, count: int, mine: bool, name?: string}>}
      */
-    public static function message(GroupMessage $message, array $parents, Member $viewer, array $reactions = []): array
+    public static function message(GroupMessage $message, array $parents, Member $viewer, array $reactions = [], bool $seesTodos = false): array
     {
         $attachments = PostAttachments::partition($message->images);
         $images = $attachments['images']->count();
@@ -60,6 +62,7 @@ class McpTalkSerializer
                 ->values()
                 ->all(),
             'calendarEntry' => self::calendarEntry($message->calendarEntry),
+            'todo' => $seesTodos ? self::todo($message->todo) : null,
             'keptTopics' => self::keptTopics($message),
             'inReplyTo' => self::inReplyTo($message, $parents),
             'reactions' => McpReactionSerializer::chips($reactions),
@@ -74,6 +77,12 @@ class McpTalkSerializer
             'title' => $entry->title,
             'day' => $entry->firstDay() ?? $entry->start_date->format('Y-m-d'),
         ];
+    }
+
+    /** @return array{todoId: int, title: string, done: bool}|null */
+    private static function todo(?Todo $todo): ?array
+    {
+        return $todo === null || ! Feature::GroupTodo->enabled() ? null : ['todoId' => (int) $todo->getKey(), 'title' => $todo->title, 'done' => $todo->done_at !== null];
     }
 
     /** @return list<array{topicId: int, title: string}> */
@@ -111,10 +120,10 @@ class McpTalkSerializer
      * @param  array<int, list<array{emoji: string, count: int, mine: bool}>>  $reactions  keyed by message id
      * @return array{memberCount: int, messages: list<array<string, mixed>>, hasOlder: bool, hasNewer: bool, previousCursor: string|null, nextCursor: string|null}
      */
-    public static function page(GroupTalkPage $page, int $memberCount, array $parents, Member $viewer, array $reactions): array
+    public static function page(GroupTalkPage $page, int $memberCount, array $parents, Member $viewer, array $reactions, bool $seesTodos): array
     {
         $messages = $page->messages
-            ->map(fn (GroupMessage $message): array => self::message($message, $parents, $viewer, $reactions[(int) $message->getKey()] ?? []))
+            ->map(fn (GroupMessage $message): array => self::message($message, $parents, $viewer, $reactions[(int) $message->getKey()] ?? [], $seesTodos))
             ->values()
             ->all();
 
@@ -215,6 +224,11 @@ class McpTalkSerializer
                 'title' => $schema->string()->required(),
                 'day' => $schema->string()->required()->description('The first day it is on.'),
             ])->nullable()->required()->description('The entry of the group\'s calendar made from this message; null while there is none.'),
+            'todo' => $schema->object([
+                'todoId' => $schema->integer()->required(),
+                'title' => $schema->string()->required(),
+                'done' => $schema->boolean()->required(),
+            ])->nullable()->required()->description('The to-do of the group made from this message; null while there is none, or where you are not in the group.'),
             'keptTopics' => $schema->array()->items($schema->object([
                 'topicId' => $schema->integer()->required(),
                 'title' => $schema->string()->required(),
