@@ -37,7 +37,7 @@ const message: TalkMessage = {
     images: [],
     files: [],
     reactions: [],
-    calendarEntry: null, todo: null, keptTopics: [],
+    calendarEntry: null, todo: null, keptTopics: [], saved: false,
     inReplyTo: null,
     linkCard: null, linkCardControl: null, videos: [], poll: null, linkedPoll: null,
     createdAt: '2026-08-16T10:00:00+09:00',
@@ -47,12 +47,14 @@ const message: TalkMessage = {
 
 function renderRow(
     over: Partial<TalkMessage> = {},
-    props: { calendar?: TalkRowCalendar; todo?: TalkRowTodo; canReply?: boolean; onReply?: () => void; onJumpToReply?: (parent: { id: number; cursor: string }) => void; onOpenActions?: (row: HTMLElement) => void } = {},
+    props: { calendar?: TalkRowCalendar; todo?: TalkRowTodo; canReply?: boolean; onReply?: () => void; onJumpToReply?: (parent: { id: number; cursor: string }) => void; onOpenActions?: (row: HTMLElement) => void; saved?: boolean; onToggleSaved?: () => void } = {},
 ) {
     return renderWithProviders(
         <div role="list">
             <TalkMessageRow
                 groupId={7}
+                saved={props.saved ?? false}
+                onToggleSaved={props.onToggleSaved ?? vi.fn()}
                 calendar={props.calendar ?? null}
                 todo={props.todo ?? null}
                 message={{ ...message, ...over }}
@@ -72,7 +74,7 @@ function renderRow(
 function renderInertRow(onOpenActions: (row: HTMLElement) => void = vi.fn()) {
     return renderWithProviders(
         <div role="list">
-            <TalkMessageRow groupId={7} calendar={null} todo={null}
+            <TalkMessageRow groupId={7} saved={false} onToggleSaved={vi.fn()} calendar={null} todo={null}
                 message={{ ...message, body: '', canDelete: false }}
                 onEdit={vi.fn()}
                 onDelete={vi.fn()}
@@ -86,7 +88,7 @@ function renderInertRow(onOpenActions: (row: HTMLElement) => void = vi.fn()) {
     );
 }
 
-test('a press on a row with nothing to open raises no sheet', () => {
+test('a press opens the sheet for a reader who can only put the message aside', () => {
     vi.useFakeTimers();
     stubCoarsePointer();
     clipboard(null);
@@ -95,7 +97,16 @@ test('a press on a row with nothing to open raises no sheet', () => {
 
     press(document.querySelector('[data-talk-message-id]')!);
 
-    expect(onOpenActions).not.toHaveBeenCalled();
+    expect(onOpenActions).toHaveBeenCalledOnce();
+});
+
+test('a message put aside says so and leads to the list, and its bar takes it out', () => {
+    const onToggleSaved = vi.fn();
+    renderRow({}, { saved: true, onToggleSaved });
+
+    expect(screen.getByRole('link', { name: 'Read later' }).getAttribute('href')).toBe('/groups/saved');
+    fireEvent.click(screen.getByRole('button', { name: 'Take out of Read later' }));
+    expect(onToggleSaved).toHaveBeenCalledOnce();
 });
 
 test('a press on a row with something to open raises the sheet and hands over the row', () => {
@@ -144,7 +155,7 @@ const liveReply = {
 test.each([false, true])('a row (grouped: %s) offers reacting, replying and deleting by name', (grouped) => {
     renderWithProviders(
         <div role="list">
-            <TalkMessageRow groupId={7} calendar={null} todo={null}
+            <TalkMessageRow groupId={7} saved={false} onToggleSaved={vi.fn()} calendar={null} todo={null}
                 message={message}
                 onEdit={vi.fn()}
                 onDelete={vi.fn()}
@@ -174,7 +185,7 @@ test.each([false, true])('a row (grouped: %s) offers reacting, replying and dele
 test('an empty vocabulary (reactions switched off) takes the reaction controls out of a row its reader may post in', () => {
     const { container } = renderWithProviders(
         <div role="list">
-            <TalkMessageRow groupId={7} calendar={null} todo={null}
+            <TalkMessageRow groupId={7} saved={false} onToggleSaved={vi.fn()} calendar={null} todo={null}
                 message={message}
                 onEdit={vi.fn()}
                 onDelete={vi.fn()}
@@ -253,7 +264,7 @@ test('the row carries the time alone, beside the author rather than at the far e
 test('a folded row keeps its time in the gutter, spoken as well as drawn', () => {
     const { container } = renderWithProviders(
         <div role="list">
-            <TalkMessageRow groupId={7} calendar={null} todo={null}
+            <TalkMessageRow groupId={7} saved={false} onToggleSaved={vi.fn()} calendar={null} todo={null}
                 message={message}
                 onEdit={vi.fn()}
                 onDelete={vi.fn()}
@@ -457,7 +468,7 @@ test('the bar offers editing only where the server allows it', () => {
 test('a folded row by an AI account speaks the AI mark, in words no copy picks up', () => {
     const { container } = renderWithProviders(
         <div role="list">
-            <TalkMessageRow groupId={7} calendar={null} todo={null}
+            <TalkMessageRow groupId={7} saved={false} onToggleSaved={vi.fn()} calendar={null} todo={null}
                 message={{ ...message, author: { ...message.author!, isAi: true } }}
                 onEdit={vi.fn()}
                 onDelete={vi.fn()}

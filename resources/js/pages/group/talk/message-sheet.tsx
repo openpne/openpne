@@ -30,6 +30,7 @@ export function TalkMessageSheet({
     onToggle,
     onShowReactors,
     onReply,
+    save,
     onAddToCalendar,
     onAddToTodos,
     keep,
@@ -49,6 +50,7 @@ export function TalkMessageSheet({
     onToggle: (emoji: string, mine: boolean) => void;
     onShowReactors: (returnFocusTo: HTMLElement | null) => void;
     onReply: () => void;
+    save: { saved: boolean; onToggle: () => void };
     onAddToCalendar?: () => void;
     onAddToTodos?: () => void;
     keep?: { label: string; onKeep: () => void };
@@ -73,6 +75,7 @@ export function TalkMessageSheet({
             onToggle={onToggle}
             onShowReactors={onShowReactors}
             onReply={canReply ? onReply : undefined}
+            save={save}
             onAddToCalendar={onAddToCalendar}
             onAddToTodos={onAddToTodos}
             keep={keep}

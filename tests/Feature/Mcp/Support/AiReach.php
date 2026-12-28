@@ -153,6 +153,9 @@ final class AiReach
         'diary.comment.history' => 'the diaries the caller commented on',
         'timeline.friend' => 'the posts of friends alone, which list-timeline-posts mixes with everyone\'s',
         'group.photos' => 'the pictures of a group in one list',
+        'group.talk.saved.index' => 'the messages the person put aside to read later',
+        'group.talk.saved.store' => 'putting a message there',
+        'group.talk.saved.delete' => 'taking a message out of there',
         'message.chat.withdrawn' => 'the conversation with members who left, which list-conversations names and no tool opens',
         'message.chat.withdrawn.read' => 'marking that conversation read',
     ];
@@ -408,7 +411,9 @@ final class AiReach
      *
      * @var array<string, string> kind and key with a colon between => what is missing
      */
-    public const MISSING_SHOWN = [];
+    public const MISSING_SHOWN = [
+        'talk message:saved' => 'whether the person put it aside to read later, which goes with the list of them',
+    ];
 
     /**
      * The tool that opens what a notification leads to, by its id. list-notifications gives every kind in words, so a new kind that
