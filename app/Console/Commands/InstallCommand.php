@@ -5,6 +5,8 @@ namespace App\Console\Commands;
 use App\Auth\PassportKeys;
 use App\Database\DatabaseServer;
 use App\Database\DatabaseServerProbe;
+use App\Services\SnsSettingService;
+use App\Setup\SiteSize;
 use Database\Seeders\InstallSeeder;
 use Illuminate\Console\Command;
 use Illuminate\Database\Connection;
@@ -14,13 +16,13 @@ use Throwable;
 
 class InstallCommand extends Command
 {
-    protected $signature = 'openpne:install';
+    protected $signature = 'openpne:install {--large : For a site of more than about 100 members: its talks start by notifying of mentions and replies only}';
 
     protected $description = 'Create the schema and the initial data of a new site';
 
     private const PROBE = 'openpne_install_probe';
 
-    public function handle(DatabaseServerProbe $servers): int
+    public function handle(DatabaseServerProbe $servers, SnsSettingService $settings): int
     {
         $connection = DB::connection();
         $server = $this->server($servers, $connection->getConfig());
@@ -47,6 +49,10 @@ class InstallCommand extends Command
         }
         if ($this->call('db:seed', ['--class' => InstallSeeder::class, '--force' => true]) !== self::SUCCESS) {
             return self::FAILURE;
+        }
+
+        if ($this->option('large') && ! SiteSize::Large->start($settings)) {
+            $this->warn('--large changed nothing, as the site has members already. "Talk notification default" in the admin panel is the same choice.');
         }
 
         $this->makeSignInKeys();

@@ -579,12 +579,13 @@ log gets the message as it came.
 ## Site setup
 
 `php artisan openpne:setup` is the questions-and-answers way in for a shared host: it writes a new
-site's `.env`, then runs `openpne:install` and, once `openpne:check`'s web part passes, asks for an
-address and runs `openpne:admin:invite` with it unchanged. It runs only on a terminal. Run again, it
+site's `.env`, then runs `openpne:install` and, once `openpne:check`'s web part passes, asks how
+many people the site is for ([notifications.md](notifications.md#the-per-member-catalog)) and for an
+address, and runs `openpne:admin:invite` with the address unchanged. It runs only on a terminal. Run again, it
 goes on from the first step not yet done. A database **holds a site** when `members`, or
 `admin_users` while that table remains, has a row, or when `sns_settings` holds
 `admin_users_rows_dropped_at`, which the migration dropping `admin_users` writes where it deleted
-administrators. The link is asked for only where neither table has a row.
+administrators. The size and the link are asked for only where neither table has a row.
 
 Setup refuses a MySQL or MariaDB database with tables in it, unless its `migrations` holds OpenPNE's
 first one, as a stopped install leaves: a backup and its restore take the whole database.

@@ -11,6 +11,7 @@ use App\Database\DatabaseServerProbe;
 use App\Database\SqliteBackup;
 use App\Rules\NewEmailAddress;
 use App\Rules\NewLoginId;
+use App\Services\SnsSettingService;
 use App\Setup\BackupLine;
 use App\Setup\EnvFile;
 use App\Setup\EnvValue;
@@ -19,6 +20,7 @@ use App\Setup\PrivateFile;
 use App\Setup\ProxyList;
 use App\Setup\SetupHost;
 use App\Setup\SetupLock;
+use App\Setup\SiteSize;
 use App\Setup\StopSetup;
 use App\SiteCheck\BackupTools;
 use App\SiteCheck\Finding;
@@ -366,6 +368,7 @@ class SetupCommand extends Command
         $this->cron();
         // Last, once the web is known to answer: the link is what the operator opens next.
         if (! $anyone) {
+            $this->askSize();
             $this->inviteAdmin();
         }
 
@@ -820,6 +823,17 @@ class SetupCommand extends Command
         }
 
         return null;
+    }
+
+    private function askSize(): void
+    {
+        $settings = $this->laravel->make(SnsSettingService::class);
+        $this->newLine();
+        $size = SiteSize::from((string) select($this->text('size'), [
+            SiteSize::Small->value => $this->text('size_small'),
+            SiteSize::Large->value => $this->text('size_large'),
+        ], SiteSize::startedWith($settings)->value, hint: $this->text('size_hint')));
+        $size->start($settings);
     }
 
     private function inviteAdmin(): void

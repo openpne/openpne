@@ -262,6 +262,10 @@ php artisan key:generate
 php artisan openpne:install               # the schema, the initial data and the keys AI apps sign in with
 ```
 
+For more than about 100 people, run `php artisan openpne:install --large` instead: talks then start by
+notifying members of mentions and replies only, not of every message. The administrator can change it
+later, under "Talk notification default" in the community settings.
+
 `key:generate` writes `APP_KEY` into `.env`. Sessions and everything the site encrypts depend on
 it: keep it with your backups, and do not generate it again.
 
