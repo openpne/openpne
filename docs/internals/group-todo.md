@@ -57,7 +57,7 @@ The two presses that work this way are asynchronous visits, so `use-todo.ts` loa
 "Bring from another app" takes pasted lines, or the table an app exports as CSV, and puts them on one list
 ([`read-import.ts`](../../resources/js/pages/group/todo/read-import.ts), `ImportTodos`). **No app is read by its name**, since each would have to be
 followed as its format changes. A table is known by the words over its columns, in English and Japanese, and the member can choose other
-columns. The browser reads it and shows what will be added; only that is sent, all of it or nothing.
+columns. Headings that say nothing known may be the first to-do, which the member says. The browser reads it and shows what will be added; only that is sent, all of it or nothing.
 
 - What cannot be read as one day, such as "every Monday", goes into the note. So does a title longer than 200 characters.
 - What is done is left out unless asked for. The names of who was in charge are not read: they are nobody's on this site.

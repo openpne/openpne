@@ -64,8 +64,11 @@ final class TodoRules
         $open = $list === null
             ? $open->where('owner_id', $member->getKey())
             : $open->whereIn('todo_list_id', TodoList::query()->where('group_id', $list->group_id)->select('id'));
-        if ($more > 0 && $open->count() + $more > self::MOST_OPEN) {
-            throw ValidationException::withMessages(['title' => __('There are :max to-dos still to be done here. Mark some as done or delete them first.', ['max' => self::MOST_OPEN])]);
+        $now = $open->count();
+        if ($more > 0 && $now + $more > self::MOST_OPEN) {
+            throw ValidationException::withMessages(['title' => $more === 1
+                ? __('There are :max to-dos still to be done here. Mark some as done or delete them first.', ['max' => self::MOST_OPEN])
+                : __('Up to :max to-dos can be open here, and :open are. :brought more do not fit.', ['max' => self::MOST_OPEN, 'open' => $now, 'brought' => $more])]);
         }
     }
 }

@@ -33,7 +33,7 @@ interface Props {
     open: boolean;
     /** null for the member's own. */
     groupId: number | null;
-    lists?: Pick<TodoList, 'id' | 'name'>[];
+    lists?: Pick<TodoList, 'id' | 'name' | 'plain'>[];
     onClose: () => void;
 }
 
@@ -61,12 +61,14 @@ export function ImportDialog({ open, groupId, lists = [], onClose }: Props) {
 }
 
 interface Read {
+    /** Of the file, without its ending. */
+    name: string;
     rows: Row[];
     table: Table | null;
     columns: Columns | null;
 }
 
-function ImportForm({ groupId, lists, onUnsaved, onDone }: Pick<Props, 'groupId'> & { lists: Pick<TodoList, 'id' | 'name'>[]; onUnsaved: (unsaved: boolean) => void; onDone: () => void }) {
+function ImportForm({ groupId, lists, onUnsaved, onDone }: Pick<Props, 'groupId'> & { lists: Pick<TodoList, 'id' | 'name' | 'plain'>[]; onUnsaved: (unsaved: boolean) => void; onDone: () => void }) {
     const t = useT();
     const id = useId();
     const { siteDay } = useDateFormat();
@@ -80,6 +82,10 @@ function ImportForm({ groupId, lists, onUnsaved, onDone }: Pick<Props, 'groupId'
     useUnsavedGuard(text !== '' || read !== null);
 
     const show = (of: string, name: string, named: boolean) => {
+        if (isJson(of)) {
+            setRefused(t('No to-dos were found in it.'));
+            return;
+        }
         const table = readTable(of, named);
         const columns = table === null ? null : guess(table.head);
         // The headings say nothing that is known here: the first column is the likeliest, and the member sees it.
@@ -93,7 +99,7 @@ function ImportForm({ groupId, lists, onUnsaved, onDone }: Pick<Props, 'groupId'
         }
         setRefused(null);
         setFrom('');
-        setRead({ rows, table, columns });
+        setRead({ name, rows, table, columns });
         form.setData('name', name.slice(0, 60));
         onUnsaved(true);
     };
@@ -165,20 +171,31 @@ function ImportForm({ groupId, lists, onUnsaved, onDone }: Pick<Props, 'groupId'
     const inSource = read.rows.filter(({ list }) => from === '' || list === from);
     const doneCount = inSource.filter(({ done }) => done).length;
     const rows = inSource.filter(({ done }) => withDone || !done);
-    const isNew = groupId !== null && form.data.list === '';
-    const setColumn = (part: keyof Columns, column: number) => {
-        const columns = { ...read.columns!, [part]: column };
-        setFrom('');
-        setRead({ ...read, columns, rows: rowsOf(read.table!, columns, today, siteDay) });
+    // One that was deleted meanwhile is not there to choose.
+    const onto = lists.find(({ id: of }) => String(of) === form.data.list) ?? null;
+    const isNew = groupId !== null && onto === null;
+    const called = (name: string) => form.setData('name', name.slice(0, 60));
+    const readAnew = (table: Table, columns: Columns) => {
+        if (from !== '') {
+            setFrom('');
+            called(read.name);
+        }
+        setRead({ ...read, table, columns, rows: rowsOf(table, columns, today, siteDay) });
+    };
+    const setHeaded = (headed: boolean) => {
+        const { head, rows: lines } = read.table!;
+        readAnew({ known: false, head: headed ? lines[0]! : head.map(() => ''), rows: headed ? lines.slice(1) : [head, ...lines] }, read.columns!);
     };
     const labels: Record<keyof Columns, string> = { title: t('What to do'), due: t('Due'), note: t('Note'), done: t('Done or not'), list: t('List') };
 
     const submit = (event: FormEvent) => {
         event.preventDefault();
-        form.transform(({ list, name }) => ({ list: list === '' ? null : Number(list), name: isNew ? name : null, todos: rows.map((row) => ({ title: row.title, note: row.note, due: row.due, done: row.done })) }));
+        form.transform(({ name }) => ({ list: onto?.id ?? null, name: isNew ? name : null, todos: rows.map((row) => ({ title: row.title, note: row.note, due: row.due, done: row.done })) }));
         form.post(groupId === null ? '/todo/import' : `/groups/${groupId}/todo/import`, { preserveScroll: true, preserveState: true, onSuccess: onDone });
     };
-    const { list: listError, name: nameError, ...others } = form.errors as Record<string, string>;
+    const { list: listError, name: nameError, ...rest } = form.errors as Record<string, string>;
+    // With no list left there is no field for it to stand under.
+    const others = lists.length === 0 && listError !== undefined ? { list: listError, ...rest } : rest;
 
     return (
         <form onSubmit={submit} className="space-y-4">
@@ -189,7 +206,7 @@ function ImportForm({ groupId, lists, onUnsaved, onDone }: Pick<Props, 'groupId'
                     <div className="grid grid-cols-2 gap-3">
                         {PARTS.map((part) => (
                             <Field key={part} label={labels[part]}>
-                                <Select size="compact" value={read.columns![part]} onChange={(event) => setColumn(part, Number(event.target.value))}>
+                                <Select size="compact" value={read.columns![part]} onChange={(event) => readAnew(read.table!, { ...read.columns!, [part]: Number(event.target.value) })}>
                                     {part !== 'title' && <option value={-1}>{t('None')}</option>}
                                     {read.table!.head.map((cell, column) => (
                                         <option key={column} value={column}>
@@ -200,6 +217,7 @@ function ImportForm({ groupId, lists, onUnsaved, onDone }: Pick<Props, 'groupId'
                             </Field>
                         ))}
                     </div>
+                    {!read.table.known && <CheckboxField className="mt-3" label={t('The first line is headings')} checked={read.table.head.some((cell) => cell !== '')} onChange={(event) => setHeaded(event.target.checked)} />}
                 </fieldset>
             )}
             {sources.length > 1 && (
@@ -208,7 +226,7 @@ function ImportForm({ groupId, lists, onUnsaved, onDone }: Pick<Props, 'groupId'
                         value={from}
                         onChange={(event) => {
                             setFrom(event.target.value);
-                            form.setData('name', event.target.value.slice(0, 60));
+                            called(event.target.value === '' ? read.name : event.target.value);
                         }}
                     >
                         <option value="">{t('All of it')}</option>
@@ -221,10 +239,10 @@ function ImportForm({ groupId, lists, onUnsaved, onDone }: Pick<Props, 'groupId'
                 </Field>
             )}
             {doneCount > 0 && <CheckboxField label={t('Bring what is done too (:count)', { count: doneCount })} checked={withDone} onChange={(event) => setWithDone(event.target.checked)} />}
-            <Preview id={id} rows={rows} />
+            <Preview id={id} rows={rows} withDays={onto?.plain !== true} />
             {groupId !== null && lists.length > 0 && (
                 <Field label={t('Put them on')} error={listError}>
-                    <Select value={form.data.list} onChange={(event) => form.setData('list', event.target.value)}>
+                    <Select value={onto?.id ?? ''} onChange={(event) => form.setData('list', event.target.value)}>
                         <option value="">{t('A new list')}</option>
                         {lists.map((one) => (
                             <option key={one.id} value={one.id}>
@@ -268,7 +286,7 @@ function ImportForm({ groupId, lists, onUnsaved, onDone }: Pick<Props, 'groupId'
     );
 }
 
-function Preview({ id, rows }: { id: string; rows: Row[] }) {
+function Preview({ id, rows, withDays }: { id: string; rows: Row[]; /** A plain list keeps none. */ withDays: boolean }) {
     const t = useT();
     const words = useDueWords();
 
@@ -284,7 +302,7 @@ function Preview({ id, rows }: { id: string; rows: Row[] }) {
                     {rows.slice(0, SHOWN).map((row, at) => (
                         <li key={at} className="py-2">
                             <p className={row.done ? 'line-clamp-2 wrap-anywhere text-muted-foreground line-through' : 'line-clamp-2 wrap-anywhere'}>{row.title}</p>
-                            {row.due !== null && <p className="text-xs text-muted-foreground">{t('By :day', { day: words(row.due) })}</p>}
+                            {withDays && row.due !== null && <p className="text-xs text-muted-foreground">{t('By :day', { day: words(row.due) })}</p>}
                             {row.note !== null && <p className="line-clamp-2 text-xs wrap-anywhere text-muted-foreground">{row.note}</p>}
                         </li>
                     ))}

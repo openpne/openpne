@@ -28,7 +28,11 @@ class ImportTodos
      */
     public function intoNewList(Member $author, Group $group, string $name, array $todos): int
     {
-        return DB::transaction(fn (): int => $this($author, ($this->save)($author, $group, null, $name, false)->setRelation('group', $group), $todos), attempts: 3);
+        return DB::transaction(function () use ($author, $group, $name, $todos): int {
+            self::holdAlone($author, $group);
+
+            return $this($author, ($this->save)($author, $group, null, $name, false)->setRelation('group', $group), $todos);
+        }, attempts: 3);
     }
 
     /**
@@ -45,6 +49,7 @@ class ImportTodos
         }
 
         return DB::transaction(function () use ($author, $list, $todos): int {
+            self::holdAlone($author, $list?->group);
             TodoRules::holdList($list);
             TodoRules::assertRoom($author, $list, count(array_filter($todos, static fn (ImportedTodo $todo): bool => ! $todo->done)));
             $now = now();
@@ -63,5 +68,11 @@ class ImportTodos
 
             return count($todos);
         }, attempts: 3);
+    }
+
+    /** Two at once would each find room for hundreds. Taken first, as a list made here holds the group's row too. */
+    private static function holdAlone(Member $author, ?Group $group): void
+    {
+        ($group ?? $author)->newQuery()->whereKey(($group ?? $author)->getKey())->lockForUpdate()->first(['id']);
     }
 }

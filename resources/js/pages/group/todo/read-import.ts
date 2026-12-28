@@ -18,6 +18,8 @@ export interface Row {
 export interface Table {
     head: string[];
     rows: string[][];
+    /** Whether the headings say something that is known here. If not, they may be the first to-do. */
+    known: boolean;
 }
 
 export const PARTS = ['title', 'due', 'note', 'done', 'list'] as const;
@@ -32,15 +34,18 @@ const [FIRST_DAY, LAST_DAY] = ['1900-01-01', '2199-12-31'];
 
 /** In the order they are looked for: a table with both a "Title" and a "Content" has its note in the second. */
 const HEADINGS: Record<keyof Columns, string[]> = {
-    title: ['title', 'task name', 'card name', 'task', 'to-do', 'todo', 'name', 'subject', 'summary', 'content', 'タイトル', '件名', 'タスク名', 'カード名', 'タスク', 'todo名', 'やること', '項目', '名前', '内容'],
-    due: ['due date', 'due', 'due on', 'deadline', 'date', 'end date', '期限日', '期限', '期日', '締め切り', '締切', '締切日', '日付'],
+    title: ['title', 'task name', 'card name', 'task', 'to-do', 'todo', 'name', 'subject', 'summary', 'content', 'タイトル', '件名', '題名', 'タスク名', 'カード名', 'タスク', 'todo名', 'やること', '項目', '名前', '内容'],
+    due: ['due date', 'due', 'due on', 'date', 'deadline', 'end date', '期限日', '期限', '期日', '締め切り', '締切', '締切日', '日付'],
     note: ['notes', 'note', 'description', 'card description', 'content', 'comment', 'details', 'body', '備考', 'メモ', 'ノート', '説明', '詳細', '内容', 'コメント'],
-    done: ['completed at', 'completion date', 'completed time', 'completed', 'done', 'status', 'complete', '完了日', '完了日時', '完了', '済み', '済', '状態', 'ステータス', '進捗'],
+    done: ['completed at', 'completion date', 'completed time', 'completed date', 'date completed', 'completed', 'done', 'due complete', 'status', 'complete', 'progress', '完了日', '完了日時', '完了', '済み', '済', '状態', 'ステータス', '進捗'],
     list: ['list name', 'list', 'section/column', 'section', 'project', 'project name', 'projects', 'リスト名', 'リスト', 'セクション', 'プロジェクト', 'プロジェクト名', '分類', 'カテゴリ'],
 };
 /** An export that has its headings and comments as rows of their own says so in one of these. */
 const KINDS = ['type', 'kind'];
-const NO_TASK = /^(section|note|comment|heading)$/i;
+const NO_TASK = /^(section|note|comment|heading|meta)$/i;
+
+/** Also of characters that take no room, which the server would refuse as nothing. */
+const isBlank = (text: string): boolean => /^[\s\u00AD\u200B-\u200F\u2060\uFEFF\u3164]*$/.test(text);
 
 const plain = (cell: string): string => cell.normalize('NFKC').trim().toLowerCase();
 
@@ -103,13 +108,13 @@ export function readTable(text: string, named = false): Table | null {
     const found = [',', '\t', ';'].map((separator) => {
         const rows = cells(lines, separator);
         // Some exports open with lines about themselves.
-        const at = rows.slice(0, 20).findIndex((row) => row.length > 1 && guess(row).title >= 0 && row.filter((cell) => Object.values(HEADINGS).some((words) => words.includes(plain(cell)))).length > 1);
+        const at = rows.slice(0, 20).findIndex((row, i) => row.length > 1 && rows.slice(0, i).every((before) => before.length < row.length) && guess(row).title >= 0 && row.filter((cell) => Object.values(HEADINGS).some((words) => words.includes(plain(cell)))).length > 1);
 
         return { rows, at, width: rows[Math.max(at, 0)]?.length ?? 0 };
     });
-    const best = found.filter(({ at }) => at >= 0).sort((a, b) => b.width - a.width)[0] ?? (named ? found.map((one) => ({ ...one, at: 0 })).sort((a, b) => b.width - a.width)[0] : undefined);
+    const best = found.filter(({ at }) => at >= 0).sort((a, b) => b.width - a.width)[0] ?? (named && found.some(({ width }) => width > 1) ? found.map((one) => ({ ...one, at: 0 })).sort((a, b) => b.width - a.width)[0] : undefined);
 
-    return best === undefined || best.rows.length === 0 ? null : { head: best.rows[best.at]!.map((cell) => cell.trim()), rows: best.rows.slice(best.at + 1) };
+    return best === undefined || best.rows.length === 0 ? null : { head: best.rows[best.at]!.map((cell) => cell.trim()), rows: best.rows.slice(best.at + 1), known: found.some(({ at }) => at >= 0) };
 }
 
 export function guess(head: string[]): Columns {
@@ -137,8 +142,13 @@ const dayFirst = (values: string[]): boolean => values.some((value) => Number(SL
 /** null for what names no single day, such as "every Monday". `siteDay` tells the day of an instant. */
 function readDay(value: string, ofDayFirst: boolean, today: string, siteDay: (iso: string) => string | null): string | null {
     const text = value.normalize('NFKC').trim();
-    if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}.*(?:Z|[+-]\d{2}:?\d{2})$/i.test(text)) {
-        const at = new Date(text.replace(/([+-]\d{2})(\d{2})$/, '$1:$2'));
+    // From one day to another.
+    if (/→|->|〜|~|–|—|から|\s(?:-|to)\s/.test(text)) {
+        return null;
+    }
+    const instant = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)\s*(?:(Z|UTC)|([+-]\d{2}):?(\d{2}))$/i.exec(text);
+    if (instant !== null) {
+        const at = new Date(`${instant[1]}T${instant[2]}${instant[4] === undefined ? 'Z' : `${instant[4]}:${instant[5]}`}`);
 
         return Number.isNaN(at.getTime()) ? null : siteDay(at.toISOString());
     }
@@ -166,14 +176,25 @@ function readDay(value: string, ofDayFirst: boolean, today: string, siteDay: (is
 }
 
 /** A state in a word, or the time it was done at. */
-const isDone = (value: string): boolean => /^(done|completed?|closed|true|yes|x|[12]|✓|✔|☑|済み?|完了(済み?)?|はい|\d{4}[-/年].*|\d{1,2}[/.-]\d{1,2}[/.-]\d{4}.*)$/i.test(value.normalize('NFKC').trim());
+const isDone = (value: string): boolean => {
+    const text = value.normalize('NFKC').replace(/\uFE0F/g, '').trim();
+
+    return /^(done|completed?|closed|finished|resolved|true|yes|x|[12]|100%|[✓✔✅☑☒○◯〇レ]|完了|はい|(?!未).*済み?)$/iu.test(text) || /^\d{4}[-/.年]|^\d{1,2}[/.-]\d{1,2}[/.-]\d{2}|^(?=.*\b\d{4}\b)(?=.*\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec))/i.test(text);
+};
+
+/** By whole characters, as the server counts them: half an emoji is no text to send. */
+function cut(text: string, most: number): string {
+    const units = Array.from(text);
+
+    return units.length > most ? `${units.slice(0, most - 1).join('')}…` : text;
+}
 
 /** Cut to what a to-do holds. A title too long to hold is kept whole in the note. */
 function held(title: string, notes: string[]): Pick<Row, 'title' | 'note'> {
-    const long = title.length > TITLE_MOST;
+    const long = Array.from(title).length > TITLE_MOST;
     const note = [...(long ? [title] : []), ...notes].map((one) => one.trim()).filter((one) => one !== '').join('\n');
 
-    return { title: long ? `${title.slice(0, TITLE_MOST - 1)}…` : title, note: note === '' ? null : note.length > NOTE_MOST ? `${note.slice(0, NOTE_MOST - 1)}…` : note };
+    return { title: cut(title, TITLE_MOST), note: note === '' ? null : cut(note, NOTE_MOST) };
 }
 
 export function rowsOf(table: Table, columns: Columns, today: string, siteDay: (iso: string) => string | null): Row[] {
@@ -182,7 +203,7 @@ export function rowsOf(table: Table, columns: Columns, today: string, siteDay: (
     const ofDayFirst = dayFirst(table.rows.map((row) => cell(row, 'due')));
 
     return table.rows
-        .filter((row) => cell(row, 'title') !== '' && (kind < 0 || !NO_TASK.test((row[kind] ?? '').trim())))
+        .filter((row) => !isBlank(cell(row, 'title')) && (kind < 0 || !NO_TASK.test((row[kind] ?? '').trim())))
         .map((row) => {
             const said = cell(row, 'due');
             const day = readDay(said, ofDayFirst, today, siteDay);
@@ -204,6 +225,6 @@ export function linesOf(text: string, today: string): Row[] {
             const [front, box] = BULLET.exec(line) ?? ['', undefined];
             const { title, due } = readTodo(line.slice(front.length), today);
 
-            return title === '' ? [] : [{ ...held(title, []), due, done: box !== undefined && /[xX☑☒■✓✔✅]/u.test(box), list: '' }];
+            return isBlank(title) ? [] : [{ ...held(title, []), due, done: box !== undefined && /[xX☑☒■✓✔✅]/u.test(box), list: '' }];
         });
 }

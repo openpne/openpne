@@ -37,7 +37,7 @@ test('a table is known by the words over its columns, in Japanese and English', 
 
 test('sections and comments between the tasks are left out, and a day that comes back goes to the note', () => {
     assert.deepEqual(
-        read('TYPE,CONTENT,DESCRIPTION,PRIORITY,INDENT,AUTHOR,RESPONSIBLE,DATE,DATE_LANG\nsection,Kitchen,,,,,,,\ntask,Water the plants,,1,1,,,every Monday,en\nnote,A comment,,,,,,,\ntask,Milk,2 l,4,1,,,2027-01-04,en\n').map(({ title, note, due }) => [title, note, due]),
+        read('TYPE,CONTENT,DESCRIPTION,PRIORITY,INDENT,AUTHOR,RESPONSIBLE,DATE,DATE_LANG,DEADLINE\nmeta,view_style=list,,,,,,,,\nsection,Kitchen,,,,,,,,\ntask,Water the plants,,1,1,,,every Monday,en\nnote,A comment,,,,,,,\ntask,Milk,2 l,4,1,,,2027-01-04,en\n').map(({ title, note, due }) => [title, note, due]),
         [['Water the plants', 'every Monday', null], ['Milk', '2 l', '2027-01-04']],
     );
 });
@@ -59,7 +59,9 @@ test('which of 3/4/2027 is the month is told by the other days of the column', (
 test('text that is no table is not taken for one, and a file named as one is', () => {
     assert.equal(readTable('牛乳、卵\n名前,を書く\nパン'), null);
     assert.equal(readTable(''), null);
-    assert.deepEqual(readTable('a,b\nc,d', true), { head: ['a', 'b'], rows: [['c', 'd']] });
+    assert.deepEqual(readTable('a,b\nc,d', true), { head: ['a', 'b'], rows: [['c', 'd']], known: false });
+    assert.equal(readTable('牛乳\n卵', true), null, 'one column without a heading is lines');
+    assert.deepEqual(readTable('#,題,状況\n12,タスク,完了\n', true)!.head, ['#', '題', '状況'], 'a to-do is not taken for the headings');
 });
 
 test('what does not fit is kept in the note as far as that holds', () => {
@@ -67,6 +69,32 @@ test('what does not fit is kept in the note as far as that holds', () => {
     assert.equal(row!.title.length, 200);
     assert.equal(row!.note, 'あ'.repeat(300));
     assert.equal(read(`Title,Notes\na,${'b'.repeat(3000)}`)[0]!.note!.length, 2000);
+});
+
+test('an emoji is not cut in two, and a line of nothing to see is no to-do', () => {
+    const [row] = linesOf(`${'あ'.repeat(198)}😀${'い'.repeat(20)}`, TODAY);
+    assert.equal(row!.title, `${'あ'.repeat(198)}😀…`);
+    assert.deepEqual(brief(linesOf('牛乳\n\u200B\n卵', TODAY)), [['牛乳', null, false], ['卵', null, false]]);
+});
+
+test('what is done is known by a mark, a word or the day of it', () => {
+    const done = (value: string) => read(`Title,Completed\na,"${value}"\n`)[0]!.done;
+    for (const value of ['○', '✔️', '✅', 'レ', '対応済み', '済', '100%', 'Finished', 'December 5, 2026', '5 Dec 2026', '2026.12.05', '12/5/26', '2026-12-05T10:00:00Z']) {
+        assert.equal(done(value), true, value);
+    }
+    for (const value of ['', '未済', '未完了', '進行中', '50%', '0', 'No', 'Not started', 'In progress', '×']) {
+        assert.equal(done(value), false, value);
+    }
+    assert.equal(read('Title,Progress\na,Completed\n')[0]!.done, true);
+});
+
+test('a range is no day, and an instant may be written with a space', () => {
+    const due = (value: string) => read(`Title,Due\na,"${value}"\n`).map((row) => [row.due, row.note])[0];
+    for (const value of ['January 9, 2027 → January 12, 2027', '2027/01/09 → 2027/01/12', '2027年1月9日 → 2027年1月12日', '2027-01-09 - 2027-01-12']) {
+        assert.deepEqual(due(value), [null, value]);
+    }
+    assert.deepEqual(due('2027-01-08 15:00:00 +0000'), ['2027-01-09', null]);
+    assert.deepEqual(due('2027-01-09 10:00'), ['2027-01-09', null]);
 });
 
 test('Shift_JIS, UTF-8 and UTF-16 are read', () => {
