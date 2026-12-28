@@ -1,4 +1,4 @@
-import { CalendarPlus, Copy, ListTodo, NotebookPen, Pencil, Reply, TextSelect, Trash2, Users } from 'lucide-react';
+import { Bookmark, BookmarkX, CalendarPlus, Copy, ListTodo, NotebookPen, Pencil, Reply, TextSelect, Trash2, Users } from 'lucide-react';
 import { useLayoutEffect, useRef } from 'react';
 import { ActionSheet, SHEET_GROUP, SHEET_ITEM } from './action-sheet';
 import { CopyLinkButton } from './copy-link-item';
@@ -49,6 +49,8 @@ export interface RowSheetProps {
     onShowReactors?: (returnFocusTo: HTMLElement | null) => void;
     /** Absent where the row cannot be answered in place. */
     onReply?: () => void;
+    /** Absent where the row cannot be put aside to read later. */
+    save?: { saved: boolean; onToggle: () => void };
     /** Absent where the row cannot be put in a calendar. */
     onAddToCalendar?: () => void;
     /** Absent where the row cannot be made into a to-do. */
@@ -73,10 +75,11 @@ export interface RowSheetProps {
 }
 
 /** Whether a press on a row has anything to open: the sheet's own gate, so a press never raises an empty one. */
-export function rowSheetOpens(props: { body: string; chips: ReactionChip[]; canReact: boolean; onShowReactors?: unknown; onReply?: unknown; onDelete?: unknown; link?: unknown }): boolean {
+export function rowSheetOpens(props: { body: string; chips: ReactionChip[]; canReact: boolean; onShowReactors?: unknown; onReply?: unknown; save?: unknown; onDelete?: unknown; link?: unknown }): boolean {
     return (
         props.canReact ||
         props.onReply !== undefined ||
+        props.save !== undefined ||
         props.onDelete !== undefined ||
         (props.onShowReactors !== undefined && props.chips.length > 0) ||
         props.body.trim() !== '' ||
@@ -89,7 +92,7 @@ export function rowSheetOpens(props: { body: string; chips: ReactionChip[]; canR
  * suppresses the selection lens. Every choice that opens something closes the sheet before that
  * arrives: two modals over each other would fight over the focus. A copied link is answered in the sheet.
  */
-export function RowSheet({ body, author, createdAt, images, files, chips, vocabulary, canReact, onToggle, onShowReactors, onReply, onAddToCalendar, onAddToTodos, keep, onEdit, onDelete, link, returnFocusTo, onSelectText, onClose, title, deleteLabel }: RowSheetProps) {
+export function RowSheet({ body, author, createdAt, images, files, chips, vocabulary, canReact, onToggle, onShowReactors, onReply, save, onAddToCalendar, onAddToTodos, keep, onEdit, onDelete, link, returnFocusTo, onSelectText, onClose, title, deleteLabel }: RowSheetProps) {
     const t = useT();
     const canCopy = canCopyText(body);
     const canLink = link !== undefined && canCopyLink();
@@ -134,7 +137,7 @@ export function RowSheet({ body, author, createdAt, images, files, chips, vocabu
                 </div>
             )}
 
-            {(onReply !== undefined || onEdit !== undefined || (onShowReactors !== undefined && chips.length > 0) || hasBody || canCopy || canLink) && (
+            {(onReply !== undefined || save !== undefined || onEdit !== undefined || (onShowReactors !== undefined && chips.length > 0) || hasBody || canCopy || canLink) && (
                 <div className={SHEET_GROUP}>
                     {onReply !== undefined && (
                         <button
@@ -148,6 +151,20 @@ export function RowSheet({ body, author, createdAt, images, files, chips, vocabu
                         >
                             <Reply className="size-5 shrink-0" aria-hidden />
                             {t('Reply')}
+                        </button>
+                    )}
+
+                    {save !== undefined && (
+                        <button
+                            type="button"
+                            className={SHEET_ITEM}
+                            onClick={() => {
+                                save.onToggle();
+                                onClose();
+                            }}
+                        >
+                            {save.saved ? <BookmarkX className="size-5 shrink-0" aria-hidden /> : <Bookmark className="size-5 shrink-0" aria-hidden />}
+                            {save.saved ? t('Take out of Read later') : t('Read later')}
                         </button>
                     )}
 

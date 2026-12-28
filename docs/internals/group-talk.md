@@ -130,6 +130,22 @@ last message names the topic. The links are written in the topic's own transacti
 and a renamed or deleted topic bumps that message for the open screens. A message of another group is passed over. A diary leaves no trace in the talk, since its title
 may be private.
 
+## Read later
+
+A reader puts a message aside from its sheet or its bar, and finds it again under "Read later" beside the lists of groups
+([`SavedMessages`](../../app/Features/GroupTalk/SavedMessages.php)). It is the reader's own: nobody is notified and no
+answer to anyone else tells of it. Whoever may read a talk may put its messages aside, a member of the group or not.
+
+- The list asks for read access again (`GroupTalkAccess::whereViewable`), so what a group closed to the reader said goes out of
+  the list, and comes back with the access.
+- `saved` goes with each message, read once for a page. Putting one aside bumps no version, being nobody else's
+  news, so another tab of the same reader learns of it when it loads.
+- The list pages by the place of the last row and not by number: taking messages out while reading moves none past the reader.
+- What was pressed is kept outside the page ([`saved-messages.ts`](../../resources/js/lib/saved-messages.ts)): Back restores
+  a talk with the messages it was first sent, from before the press. The site stamps both a page (`savedAsOf`) and a press (`at`), and a
+  page read after a press goes by what the site says.
+- Classic has neither the action nor the list, as OpenPNE 3 had none, and its address leads to the member's groups.
+
 ## Unread
 
 The read cursor is the `(talk_read_at, talk_read_message_id)` pair on the **membership row**, so a

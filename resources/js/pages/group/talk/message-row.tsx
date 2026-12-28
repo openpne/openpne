@@ -1,5 +1,5 @@
 import { Link } from '@inertiajs/react';
-import { CalendarCheck, CalendarPlus, Check, Link as LinkIcon, ListTodo, NotebookPen, Pencil, Reply, Trash2, X } from 'lucide-react';
+import { Bookmark, BookmarkX, CalendarCheck, CalendarPlus, Check, Link as LinkIcon, ListTodo, NotebookPen, Pencil, Reply, Trash2, X } from 'lucide-react';
 import { type ReactNode, useRef } from 'react';
 import { AiChip } from '@/components/ai-chip';
 import { speakerName } from '@/components/speaker-name';
@@ -161,6 +161,8 @@ export function TalkMessageRow({
     onDelete,
     onOpenActions,
     onReply,
+    saved,
+    onToggleSaved,
     calendar,
     todo,
     keep = null,
@@ -178,6 +180,9 @@ export function TalkMessageRow({
     onDelete: (id: number) => void;
     onOpenActions: (row: HTMLElement) => void;
     onReply: () => void;
+    /** Whether the viewer put it aside to read later. */
+    saved: boolean;
+    onToggleSaved: () => void;
     /** Null where the viewer may not write in the group's calendar. */
     calendar: TalkRowCalendar | null;
     todo: TalkRowTodo | null;
@@ -208,6 +213,7 @@ export function TalkMessageRow({
         canReact,
         onShowReactors: reactions.onShowReactors,
         onReply: canReply ? () => {} : undefined,
+        save: true,
         onDelete: message.canDelete ? () => {} : undefined,
         link: () => '',
     });
@@ -234,6 +240,14 @@ export function TalkMessageRow({
             <Polls of={message} className="mt-2" />
             <ImageGrid images={message.images} variant="boxed" className={hasBody ? 'mt-2' : grouped ? undefined : 'mt-1'} />
             <FileChips files={message.files} className="mt-2" />
+            {saved && (
+                <p className="mt-1 text-xs">
+                    <Link href="/groups/saved" className="inline-flex min-h-6 items-center gap-1 text-link hover:underline">
+                        <Bookmark className="size-3.5 shrink-0" aria-hidden />
+                        {t('Read later')}
+                    </Link>
+                </p>
+            )}
             {message.calendarEntry !== null ? (
                 <p className="mt-1 text-xs">
                     <Link href={`/groups/${groupId}/calendar?day=${message.calendarEntry.day}`} className="inline-flex min-h-6 max-w-full items-center gap-1 text-link hover:underline">
@@ -284,9 +298,8 @@ export function TalkMessageRow({
         </>
     );
 
-    // canCopyLink puts the bar on rows whose reader has no other power — an Everyone room's
-    // non-member — deliberately: an address is takeable by anyone who may read the message.
-    const actions = choice === null && (canReact || canReply || message.canDelete || canCopyLink()) && (
+    // Never empty: whoever may read a message, a non-member of an Everyone room included, may put it aside and take its address.
+    const actions = choice === null && (
         <AwakeBar>
             {canReact && (
                 <>
@@ -313,6 +326,11 @@ export function TalkMessageRow({
                     </button>
                 </Tip>
             )}
+            <Tip label={saved ? t('Take out of Read later') : t('Read later')}>
+                <button type="button" onClick={onToggleSaved} className={ICON_BUTTON}>
+                    {saved ? <BookmarkX className="size-4" aria-hidden /> : <Bookmark className="size-4" aria-hidden />}
+                </button>
+            </Tip>
             {calendar !== null && message.calendarEntry === null && (
                 <Tip label={t('Add to the calendar')}>
                     <button type="button" onClick={calendar.onAdd} className={ICON_BUTTON}>

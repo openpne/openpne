@@ -10,6 +10,7 @@ import { useConfirm } from '@/components/confirm-dialog';
 import { Button } from '@/components/ui/button';
 import { Panel } from '@/components/ui/surface';
 import { chipsWithPending, isPending, noPending, withoutPending, withPending, type PendingReactions, type ReactionOp } from '@/lib/reactions/overlay';
+import { type SavedHere, useSavedMessages } from '@/lib/saved-messages';
 import { raiseHttpFailure } from '@/lib/http-exception';
 import { digestPlacement, dividerBeforeId, readThroughBoundary } from '@/lib/chat/unread';
 import { atFoot, useChatPosition } from '@/lib/chat/use-chat-position';
@@ -71,6 +72,7 @@ interface TalkProps extends PageProps {
      * (docs/internals/group-talk.md, "The version is the second watermark").
      */
     reactionsVersion: number;
+    savedAsOf: number;
     /** Lets the page hear at once of something new; null on a site without a hub (lib/live.ts). */
     live: LiveTicket | null;
     /** The one set the site offers (docs/internals/reactions.md, "The vocabulary"). */
@@ -91,12 +93,13 @@ const appendMentions =
 
 /** One object, for the stretches without a tap on the wire. */
 const NONE_PENDING = noPending();
+const NONE_SAVED: SavedHere = new Map();
 
 export default function GroupTalkIndex() {
     const t = useT();
     const date = useDateFormat();
     const confirm = useConfirm();
-    const { group, page, anchor, canPost, canAddToCalendar, canAddToTodos, canPostTopic, membersOnly, isMember, joinPending, talkUnreadSnapshot, unreadDigest, reactionsVersion, live, reactionVocabulary, stickers, enabledFeatures } =
+    const { group, page, anchor, canPost, canAddToCalendar, canAddToTodos, canPostTopic, membersOnly, isMember, joinPending, talkUnreadSnapshot, unreadDigest, reactionsVersion, savedAsOf, live, reactionVocabulary, stickers, enabledFeatures } =
         usePage<TalkProps>().props;
     // Memoized because the stream's poll and reads hang off their identity: a fresh object each render
     // would tear the interval down and start it again.
@@ -358,6 +361,11 @@ export default function GroupTalkIndex() {
         void stream.react(messageId, emoji, op).then(settle, settle);
     };
 
+    // Of the messages the stream was seeded with, which a later answer for the page's props does not replace.
+    const [asOf] = useState(savedAsOf);
+    const { savedHere, setSaved } = useSavedMessages(asOf);
+    const isSaved = (message: TalkMessage) => savedHere.get(message.id) ?? message.saved;
+
     const latest = useRef<RowHandlers>(null!);
     latest.current = {
         edit: (message) => startEdit(message),
@@ -367,6 +375,7 @@ export default function GroupTalkIndex() {
             sheet.open(id, row);
         },
         reply: stageReply,
+        toggleSaved: (message, saved) => void setSaved(group.id, message.id, saved),
         addToCalendar: setArranging,
         addToTodos: setAsking,
         keep: toggleChosen,
@@ -383,6 +392,7 @@ export default function GroupTalkIndex() {
             remove: (id) => latest.current.remove(id),
             openActions: (id, row) => latest.current.openActions(id, row),
             reply: (message) => latest.current.reply(message),
+            toggleSaved: (message, saved) => latest.current.toggleSaved(message, saved),
             addToCalendar: (message) => latest.current.addToCalendar(message),
             addToTodos: (message) => latest.current.addToTodos(message),
             keep: (message) => latest.current.keep(message),
@@ -467,6 +477,7 @@ export default function GroupTalkIndex() {
                                         opened={opened}
                                         endsTalk={opened !== null && atLatest && stretch === stretches.at(-1)}
                                         pendingReactions={[...pendingReactions.values()].some((tap) => holds(tap.targetId)) ? pendingReactions : NONE_PENDING}
+                                        savedHere={[...savedHere.keys()].some(holds) ? savedHere : NONE_SAVED}
                                         vocabulary={reactionVocabulary}
                                         canPost={canPost}
                                         canAddToCalendar={canAddToCalendar}
@@ -508,6 +519,7 @@ export default function GroupTalkIndex() {
                     onToggle={(emoji, mine) => toggleReaction(sheetMessage.id, emoji, mine)}
                     onShowReactors={(opener) => setReactorsFor({ id: sheetMessage.id, opener })}
                     onReply={() => stageReply(sheetMessage)}
+                    save={{ saved: isSaved(sheetMessage), onToggle: () => void setSaved(group.id, sheetMessage.id, !isSaved(sheetMessage)) }}
                     onAddToCalendar={canAddToCalendar && sheetMessage.calendarEntry === null && sheetMessage.body.trim() !== '' ? () => setArranging(sheetMessage) : undefined}
                     onAddToTodos={canAddToTodos && sheetMessage.todo === null && sheetMessage.body.trim() !== '' ? () => setAsking(sheetMessage) : undefined}
                     keep={sheetKeepLabel === null || !keepable(sheetMessage) ? undefined : { label: sheetKeepLabel, onKeep: () => toggleChosen(sheetMessage) }}

@@ -36,6 +36,8 @@ export interface TalkMessage extends ChatStreamRow, MaybeSticker {
     keptTopics: { id: number; name: string }[];
     /** The answered message, or null. A reply always starts a fresh turn (lib/chat/message-grouping). */
     inReplyTo: TalkReplyReference | null;
+    /** Put aside by the viewer to read later, as the server last said. */
+    saved: boolean;
     isOwn: boolean;
     /** Set by a change to the words, never by a reaction or a link card. */
     editedAt: string | null;

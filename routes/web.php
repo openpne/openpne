@@ -54,6 +54,7 @@ use App\Features\GroupEvent\GroupEventReactionController;
 use App\Features\GroupTalk\GroupTalkController;
 use App\Features\GroupTalk\GroupTalkReactionController;
 use App\Features\GroupTalk\GroupTalkSearchController;
+use App\Features\GroupTalk\SavedMessageController;
 use App\Features\GroupTodo\GroupTodoController;
 use App\Features\GroupTopic\GroupBoardSearchController;
 use App\Features\GroupTopic\GroupTopicCommentController;
@@ -1258,6 +1259,13 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
             ->whereNumber(['group', 'message'])->name('group.talk.delete.show');
         Route::post('/groups/{group}/talk/messages/{message}/delete', 'delete')
             ->whereNumber(['group', 'message'])->name('group.talk.delete');
+        Route::controller(SavedMessageController::class)->name('group.talk.saved.')->group(function () {
+            Route::get('/groups/saved', 'index')->name('index');
+            Route::post('/groups/{group}/talk/messages/{message}/save', 'store')
+                ->whereNumber(['group', 'message'])->middleware('throttle:reaction')->name('store');
+            Route::post('/groups/{group}/talk/messages/{message}/save/delete', 'delete')
+                ->whereNumber(['group', 'message'])->middleware('throttle:reaction')->name('delete');
+        });
     });
 
     // Add and remove are two URLs rather than one toggle, so a retry or a double tap settles at the
