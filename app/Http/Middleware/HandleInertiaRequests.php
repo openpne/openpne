@@ -123,6 +123,7 @@ class HandleInertiaRequests extends Middleware
                     'error' => fn () => $request->session()->get('error'),
                 ],
                 'readOnly' => fn () => ReadOnlySite::declared(),
+                'externalOnly' => fn () => ExternalSignInOnly::inForce(),
                 'locale' => $locale,
                 'timezone' => config('app.timezone'),
                 'imageUpload' => fn () => ImageUploadPolicy::shared(),

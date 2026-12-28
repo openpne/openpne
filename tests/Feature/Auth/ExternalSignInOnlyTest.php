@@ -243,6 +243,7 @@ class ExternalSignInOnlyTest extends TestCase
         $admin = $this->createAdmin();
         $this->actingAsAdmin($admin);
         $this->withoutVite();
+        $this->get('/admin/members')->assertInertia(fn (Assert $page) => $page->where('externalOnly', true));
         $this->post("/admin/members/{$this->hanako->id}/disconnect-accounts")->assertSessionHas('status', 'The external accounts of the member were disconnected');
         $this->assertDatabaseHas('admin_operations', ['operation' => 'member.accounts_disconnected', 'member_id' => $this->hanako->id]);
         // Once.
