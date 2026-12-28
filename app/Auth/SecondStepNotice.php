@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Auth;
 
+use App\Features\Auth\SecondLoginStep;
 use App\Models\Member;
+use App\Notifications\Member\AccountSecurityNotification;
 use App\Notifications\Member\SecondStepFailedNotification;
 use App\Support\SiteLocale;
 use App\Support\UserAgentLabel;
@@ -33,6 +35,14 @@ final class SecondStepNotice
             }
         } catch (Throwable $e) {
             report($e);
+
+            return;
+        }
+
+        $via = $request->hasSession() ? $request->session()->get(SecondLoginStep::VIA) : null;
+        if (is_string($via)) {
+            // The mail speaks of a password.
+            rescue(fn () => $member->notify(new AccountSecurityNotification('second_step_failed_external', UserAgentLabel::for($request->userAgent()), $via)));
 
             return;
         }

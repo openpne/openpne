@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Listeners\Auth;
 
 use App\Auth\AdminEntry;
+use App\Features\Auth\ExternalSignInController;
 use App\Http\Middleware\SignInThroughProxy;
 use App\Models\Member;
 use App\Support\SecurityLog;
@@ -22,6 +23,7 @@ class StampAdminEntry
     {
         if ($event->guard !== 'member' || ! $event->user instanceof Member
             || request()->attributes->has(SignInThroughProxy::SIGNING_IN)
+            || request()->attributes->has(ExternalSignInController::SIGNING_IN)
             || ! AdminEntry::stampOnTheWay(app('session.store'), $event->user)) {
             return;
         }

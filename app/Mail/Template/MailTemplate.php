@@ -43,6 +43,7 @@ enum MailTemplate: string
     case MfaDisabled = 'mfa-disabled';
     case PasskeyRegistered = 'passkey-registered';
     case PasskeyRemoved = 'passkey-removed';
+    case ExternalAccountConnected = 'external-account-connected';
     case SecondFactorUndone = 'second-factor-undone';
     case MfaCodesPaused = 'mfa-codes-paused';
     case MfaLoginCodesPaused = 'mfa-login-codes-paused';
@@ -395,6 +396,15 @@ enum MailTemplate: string
                 isConfigurable: false,
                 caption: 'Passkey removed',
                 variables: [],
+            ),
+            self::ExternalAccountConnected => new MailTemplateDefinition(
+                op3SourceName: null,
+                isConfigurable: false,
+                caption: 'External account connected',
+                variables: [
+                    'provider' => ['help' => 'The name of the service the account is of.', 'sample' => 'Google'],
+                    'reset_url' => ['help' => 'The URL for resetting a forgotten password.', 'sample' => 'https://example.test/reset'],
+                ],
             ),
             self::SecondFactorUndone => new MailTemplateDefinition(
                 op3SourceName: null,

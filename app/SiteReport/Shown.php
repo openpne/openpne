@@ -19,9 +19,9 @@ final readonly class Shown
         'url' => 'address', 'location' => 'address', 'hub' => 'address', 'issuer' => 'address',
         'reason' => 'code', 'status' => 'code',
         'path' => 'path', 'base' => 'path', 'public' => 'path', 'mysql' => 'path', 'php' => 'path',
-        'list' => 'list',
+        'list' => 'list', 'settings' => 'list',
         // Written in .env.
-        'connection' => 'word', 'current' => 'word', 'driver' => 'word', 'live' => 'word', 'transport' => 'word', 'value' => 'word',
+        'connection' => 'word', 'current' => 'word', 'driver' => 'word', 'live' => 'word', 'provider' => 'word', 'transport' => 'word', 'value' => 'word',
         'cap' => 'plain', 'cli' => 'plain', 'count' => 'plain', 'days' => 'plain',
         'env' => 'plain', 'fits' => 'plain', 'free' => 'plain', 'last' => 'plain', 'length' => 'plain', 'library' => 'plain',
         'mariadb_minimum' => 'plain', 'max' => 'plain', 'minimum' => 'plain', 'minutes' => 'plain', 'mode' => 'plain',

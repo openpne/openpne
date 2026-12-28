@@ -2,6 +2,7 @@
 
 namespace App\Features\Auth;
 
+use App\Auth\External\Provider;
 use App\Captcha\Captcha;
 use App\Models\Member;
 use App\Support\SiteMail;
@@ -15,7 +16,7 @@ use Illuminate\Http\Request;
  */
 class LoginFormData
 {
-    /** @return array{mail: bool, loginId: bool, registrationOpen: bool, captchaRequired: bool, challengeUrl: string} */
+    /** @return array{mail: bool, loginId: bool, registrationOpen: bool, captchaRequired: bool, providers: list<array{key: string, name: string}>, challengeUrl: string} */
     public static function for(Request $request): array
     {
         $captcha = app(Captcha::class);
@@ -28,6 +29,7 @@ class LoginFormData
             // Surface the challenge once this IP has tripped the failure threshold, so the widget is
             // on the form before the gated submit needs it.
             'captchaRequired' => $captcha->enabled() && app(LoginThrottle::class)->challengeRequired(ThrottleAddress::of($request)),
+            'providers' => array_values(array_map(static fn (Provider $provider): array => ['key' => $provider->key, 'name' => $provider->name], Provider::all())),
             'challengeUrl' => route('altcha.challenge'),
         ];
     }

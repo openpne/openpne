@@ -4,4 +4,5 @@
     'challengeUrl' => $challengeUrl,
     'mail' => $mail,
     'loginId' => $loginId,
+    'providers' => $providers,
 ])

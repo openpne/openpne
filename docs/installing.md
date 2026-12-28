@@ -543,8 +543,51 @@ OPENPNE_PROXY_SIGN_IN_AUDIENCE=<the AUD tag>
   own with a Bypass policy). Each checks its own key.
 
 Another proxy works when it sends a signed JWT with an `email` in a header and publishes its keys as a
-JWK set on a public address: name them with `OPENPNE_PROXY_SIGN_IN_HEADER`, `OPENPNE_PROXY_SIGN_IN_KEYS_URL`
+JWK set at an `https://` address: name them with `OPENPNE_PROXY_SIGN_IN_HEADER`, `OPENPNE_PROXY_SIGN_IN_KEYS_URL`
 and `OPENPNE_PROXY_SIGN_IN_LOGOUT_URL`. How it works: [security.md](internals/security.md#signing-in-through-an-access-proxy).
+
+### Sign in with Google or another account (optional)
+
+Members can sign in with an account they have elsewhere, beside their password: Google, LINE, or any
+service that speaks OpenID Connect, such as Microsoft Entra ID, Okta, Auth0 or a Keycloak of your own. At the
+service, register the site as a web application (a confidential client) with this redirect URI, the name
+being the one you give the service below:
+
+```
+https://sns.example.com/login/with/google/callback
+```
+
+Then name each service in `.env`, with the client ID and secret it gave you:
+
+```ini
+OPENPNE_SIGN_IN_PROVIDERS=google,company
+OPENPNE_SIGN_IN_GOOGLE_CLIENT_ID=
+OPENPNE_SIGN_IN_GOOGLE_CLIENT_SECRET=
+OPENPNE_SIGN_IN_COMPANY_NAME="Example Inc."
+OPENPNE_SIGN_IN_COMPANY_ISSUER=https://login.microsoftonline.com/<tenant ID>/v2.0
+OPENPNE_SIGN_IN_COMPANY_CLIENT_ID=
+OPENPNE_SIGN_IN_COMPANY_CLIENT_SECRET=
+```
+
+`google` and `line` need no more than that. Any other name is yours to choose (letters, digits and `_`) and
+needs the issuer, the address under which the service publishes `/.well-known/openid-configuration`; it has to
+begin with `https://` and may be inside your own network. `php artisan openpne:check` says for each whether it
+could be read, and which redirect URI to register, which goes by `APP_URL`.
+
+- **A member connects the account first**, under "External accounts" in the settings, after an identity check.
+  Until then the login page says that the account is not connected. The address on the account decides nothing.
+- **Your own organization's service** can do without that step: with
+  `OPENPNE_SIGN_IN_COMPANY_OWNS_ADDRESSES=true`, whoever signs in there is the member with the same email
+  address, and is connected at the first sign-in. Set it only for a service whose addresses are handed out by
+  you or by someone you trust as much: whoever can put a member's address on an account there can sign in as
+  them. For Google it then covers Gmail addresses and those of organizations on Google Workspace.
+- **It signs in members only.** Nobody is registered by it.
+- **The password stays**, for identity checks and the admin panel's entry, and so does two-factor
+  authentication. A new password disconnects the accounts, and the member connects them again.
+- **An account stopped at the service** cannot sign in any more, but devices signed in already stay so until
+  they are logged out. To put a member out at once, stop their sign-in in the admin panel.
+
+How it works: [security.md](internals/security.md#signing-in-through-an-identity-provider).
 
 ## 6. Background work
 

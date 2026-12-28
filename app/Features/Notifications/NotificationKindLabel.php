@@ -169,6 +169,8 @@ final class NotificationKindLabel
             'new_login' => __('A new device (:device) logged in to your account. If it was not you, change your password.', ['device' => $device]),
             'password_changed' => __('Your password was changed on :device. If it was not you, please ask whoever runs this site.', ['device' => $device]),
             'second_step_failed' => __('Someone entered your password on :device but did not pass the two-factor check. If it was not you, change your password.', ['device' => $device]),
+            'second_step_failed_external' => __('Someone signed in with your :name account on :device but did not pass the two-factor check. If it was not you, secure that account and disconnect it in the settings.', ['name' => $name, 'device' => $device]),
+            'external_connected' => __('Your :name account was connected, and it can sign you in. If it was not you, change your password, which disconnects it.', ['name' => $name]),
             'app_added' => __('An authenticator app was added to your account. If it was not you, please ask whoever runs this site.'),
             'app_removed' => __('A two-factor authentication method was removed from your account.'),
             'passkey_added' => __('A passkey was added to your account. If it was not you, please ask whoever runs this site.'),

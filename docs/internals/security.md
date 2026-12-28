@@ -427,12 +427,12 @@ person an access proxy in front of the site vouches for.
 - **Only the signed header counts** ([`ProxyAssertion`](../../app/Auth/ProxySignIn/ProxyAssertion.php)): an
   RSA or EC signature by a key the proxy publishes, the issuer, the audience and an expiry. The audience is
   what keeps a token the same proxy made for another site out. A header with the bare address is never read.
-- **The keys are cached for an hour** ([`ProxyKeys`](../../app/Auth/ProxySignIn/ProxyKeys.php)) and read again for
+- **The keys are cached for an hour** ([`PublishedKeys`](../../app/Auth/SignedToken/PublishedKeys.php)) and read again for
   a key id not held, at most once in ten seconds, since anyone who reaches the server can name one. The other
   requests that meet a new key wait for that reading, up to three seconds. While the keys cannot be read, the
   ones held serve for a day. Without them nobody can be told from anybody: a request of a login in use is
-  answered 503 and the login stays. They are read through `SafeHttpFetcher`, so a proxy that
-  publishes them on a private address does not work.
+  answered 503 and the login stays. They are read over https alone, from
+  whatever address the setting names ([outbound-http.md](outbound-http.md#addresses-the-operator-chose)).
 - **The member is the one with the address**, on each sign-in; no other link between the two is stored. Only the
   case of ASCII letters and the punycode of the domain may differ, as MySQL also finds a member by an address
   that looks alike ([text-comparison.md](text-comparison.md#identifiers)), and no password is typed here. An
@@ -454,6 +454,35 @@ person an access proxy in front of the site vouches for.
   proxy has shown whose address it is.
 - **A logout goes on to the proxy's**, or the next page would sign the member in again.
 - `/mcp` and the OAuth token endpoint have no session and are not touched by any of this.
+
+## Signing in through an identity provider
+
+The providers in `openpne.sign_in_providers` (`.env` only, since whoever names one can be anyone) sign members in by
+the authorization code flow of OpenID Connect ([`ProviderClient`](../../app/Auth/External/ProviderClient.php)), as a
+confidential client with PKCE.
+
+- **An answer counts only in the browser that asked**
+  ([`Attempt`](../../app/Auth/External/Attempt.php)): `state`, `nonce` and the verifier are in the session for 15
+  minutes, for five tabs at the most, and are spent by the first answer. An `iss` in the answer has to be the provider's.
+- **The token has to hold** ([`SignedToken`](../../app/Auth/SignedToken/SignedToken.php), which the access proxy's
+  goes through as well): the signature, by a published key or, as LINE does it, by the client's secret; the issuer,
+  the audience, an expiry and the nonce.
+- **The account is known by the issuer and `sub`**, as a digest, since some databases would take two that differ in
+  case for one. A member has one account of each provider, and an account belongs to one member.
+- **An account nobody connected signs nobody in.** The page does not offer to connect it after the next sign-in:
+  on a shared computer that can be somebody else's. It is connected from the settings, after an identity check, and
+  what comes back is taken under the same login alone.
+- **`owns_addresses`** connects an account at its first sign-in to the member with its confirmed address, compared as at the
+  access proxy. An address that goes to somebody else later comes with another account, and does not open the
+  member's, who has one of this provider already. Of Google's addresses only those Google itself answers for count.
+- **The second factor is asked for** as after a password. A wrong one there is told on the site and not by the mail, which
+  speaks of a password.
+- **What it does not stand for**: an identity check, and by itself the admin panel's entry. With a second factor given
+  after it, it opens the panel as a password with one does.
+- **Every new password disconnects the accounts** (`PasswordHelpers::settle()`), as does taking back a registration:
+  the notices about a sign-in that was not the member's tell them to change the password, and that has to be enough.
+- **Disconnecting one** ends the member's other sessions, since it may have been what they were begun with.
+- Signing out here does not sign out at the provider, and an account stopped there keeps the sessions it has here.
 
 ## Sign-in notices
 

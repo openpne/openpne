@@ -26,10 +26,15 @@ trait ProvesBySubject
         }
         if (! $this->reauthPurpose()->admits($viewer, $this->reauthSubject())) {
             $why = $this->reauthPurpose()->refusedBecause($viewer);
-            throw $why === null ? new ReauthTargetGone : new HttpResponseException(redirect()->to(PasswordHelp::settingsUrl())->with('error', $why));
+            throw $why === null ? new ReauthTargetGone : new HttpResponseException(redirect()->to($this->settingsUrl())->with('error', $why));
         }
 
         return true;
+    }
+
+    protected function settingsUrl(): string
+    {
+        return PasswordHelp::settingsUrl();
     }
 
     /** @return array<string, mixed> */

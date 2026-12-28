@@ -25,6 +25,13 @@ call is unavailable.
 Nothing reads `~/.netrc`: libcurl's default ignores it, Guzzle never sets
 `CURLOPT_NETRC`, and its curl handler refuses the raw option from the `curl` sub-array.
 
+### Addresses the operator chose
+
+The keys of an access proxy and an identity provider's own addresses come from `.env`, or from the document of the
+provider named there, and are often inside the operator's network. `toOperatorAddress()` gives a fetcher that
+takes any address and port for these, over https alone, and follows no redirect; the rest of the guard, the pin among it, stays.
+`OutboundEgressBoundaryTest` names its callers: nothing a member typed may reach it.
+
 ## Time spent on slow servers
 
 One queue process often sends everything a site has to send, and a member chooses both the pages the link

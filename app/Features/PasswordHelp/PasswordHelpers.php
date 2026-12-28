@@ -7,6 +7,7 @@ namespace App\Features\PasswordHelp;
 use App\Auth\MemberSessions;
 use App\Auth\PasswordAuthority;
 use App\Auth\Reauth\ReauthPurpose;
+use App\Models\ExternalAccount;
 use App\Models\InviteLink;
 use App\Models\Member;
 use App\Models\PasswordCode;
@@ -259,6 +260,8 @@ final class PasswordHelpers
     {
         $id = (int) $locked->getKey();
         PasswordPage::whereKey($id)->delete();
+        // The notices of a sign-in that was not the member's say to change the password, which has to be enough.
+        ExternalAccount::where('member_id', $id)->delete();
         PasswordHelpRequest::where('member_id', $id)->whereNull('used_at')->whereNull('stopped_at')->update(['stopped_at' => now()]);
         self::takeBackGiven($id);
 

@@ -61,6 +61,8 @@ class TextCollationTest extends TestCase
         'openpne4_upgrade_state(step_key)' => 'constant',
         'look_back_omissions(source_type,source_id)' => 'constant',
         'passkeys(credential_id)' => 'machine',
+        'external_accounts(identity_hash)' => 'machine',
+        'external_accounts(member_id,issuer_hash)' => 'machine',
         'password_help_requests(token_hash)' => 'machine',
         'password_pages(token_hash)' => 'machine',
         'password_reset_tokens(email)' => 'identifier',

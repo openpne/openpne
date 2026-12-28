@@ -7,6 +7,7 @@ namespace App\Http\Middleware;
 use App\Auth\ProxySignIn\ProxySignIn;
 use App\Auth\SessionGuard;
 use App\Auth\TwoFactorLoginRequest;
+use App\Auth\VouchedAddress;
 use App\Features\Auth\PasskeyChallenge;
 use App\Models\Member;
 use App\Support\ReadOnlySite;
@@ -75,7 +76,7 @@ final class SignInThroughProxy
             }
 
             // A login by password, or one from before the setting was turned on, is taken as this person's unless the address is another member's.
-            $owner = $before === null ? ProxySignIn::memberOf($address) : null;
+            $owner = $before === null ? VouchedAddress::member($address) : null;
             if ($before === null && ($owner === null || $owner->is($member))) {
                 $session->put(self::SESSION_KEY, $person);
 
@@ -93,7 +94,7 @@ final class SignInThroughProxy
             return null;
         }
 
-        $owner = ProxySignIn::memberOf($address);
+        $owner = VouchedAddress::member($address);
         if ($owner === null || $owner->is_login_rejected) {
             $request->attributes->set(ProxySignIn::REFUSED, $owner === null ? ProxySignIn::UNKNOWN : ProxySignIn::STOPPED);
 

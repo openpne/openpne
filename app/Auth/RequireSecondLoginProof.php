@@ -3,6 +3,7 @@
 namespace App\Auth;
 
 use App\Features\Auth\PasskeyChallenge;
+use App\Features\Auth\SecondLoginStep;
 use Laravel\Fortify\Actions\RedirectIfTwoFactorAuthenticatable;
 
 /**
@@ -15,6 +16,7 @@ class RequireSecondLoginProof extends RedirectIfTwoFactorAuthenticatable
     public function handle($request, $next)
     {
         $member = $this->validateCredentials($request);
+        $request->session()->forget(SecondLoginStep::VIA);
 
         if ($member->hasEnabledTwoFactorAuthentication()) {
             app(PasskeyChallenge::class)->end($request->session());

@@ -443,6 +443,9 @@
                 @if ($codeWillEnd !== null)
                     <p>{{ $codeWillEnd === 'mail' ? __('When you change your password, the password reset code you have stops working. If you forget the new password, your email address lets you set another.') : __('When you change your password, any password reset code you have stops working, and anyone who helps with your password no longer does. You can prepare them again in the settings.') }}</p>
                 @endif
+                @if ($disconnects)
+                    <p>{{ __('Your external accounts are disconnected when you change your password. Connect them again afterwards.') }}</p>
+                @endif
                 @if ($passwordGrant !== null)
                     <form method="POST" action="{{ route('member.config.password') }}">
                         @csrf
@@ -539,6 +542,38 @@
                     </form>
                 </x-classic.parts>
             @endif
+            @break
+
+        @case(MemberConfigCategory::ExternalAccounts)
+            <x-classic.parts id="member_config_external_accounts" name="form" :title="__('External accounts')">
+                <div class="block">{{ __('You can sign in here with an account of another service once you connect it.') }}</div>
+                @if ($externalAccounts['held'])
+                    <div class="block">{{ __('Your password was set with the help of another member, so nothing can be connected or disconnected for now.') }}</div>
+                @endif
+                <table>
+                    @foreach ($externalAccounts['rows'] as $row)
+                        <tr>
+                            <th>{{ $row['name'] }}</th>
+                            <td>
+                                @if ($row['account'] === null)
+                                    {{ __('Not connected') }}
+                                    @unless ($externalAccounts['held'])
+                                        <a href="{{ route('member.reauth.show', ['purpose' => 'external-account-connect', 'subject' => $row['provider']]) }}">{{ __('Connect :name', ['name' => $row['name']]) }}</a>
+                                    @endunless
+                                @else
+                                    {{ $row['account']['label'] ?? __('Connected') }}
+                                    @unless ($externalAccounts['held'])
+                                        <a href="{{ route('member.reauth.show', ['purpose' => 'external-account-disconnect', 'subject' => $row['account']['id']]) }}">{{ __('Disconnect :name', ['name' => $row['name']]) }}</a>
+                                    @endunless
+                                    <br>
+                                    {{ __('Connected :date', ['date' => LocalizedDate::dateTime(Carbon::parse($row['account']['connectedAt']))]) }} ·
+                                    {{ $row['account']['lastUsedAt'] ? __('Last used :date', ['date' => LocalizedDate::dateTime(Carbon::parse($row['account']['lastUsedAt']))]) : __('Never used') }}
+                                @endif
+                            </td>
+                        </tr>
+                    @endforeach
+                </table>
+            </x-classic.parts>
             @break
 
         @case(MemberConfigCategory::PasswordHelp)

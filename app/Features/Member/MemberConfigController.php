@@ -143,6 +143,10 @@ class MemberConfigController extends Controller
                     $category = null;
                 }
 
+                if ($category === MemberConfigCategory::ExternalAccounts && ! ExternalAccounts::hasPage($viewer)) {
+                    $category = null;
+                }
+
                 if ($category === MemberConfigCategory::PasswordHelp && ! PasswordHelp::hasPage($viewer)) {
                     $category = null;
                 }
@@ -186,6 +190,8 @@ class MemberConfigController extends Controller
                         ? ['offered' => PasswordHelp::offeredTo($viewer), 'madeAt' => PasswordCode::usable()->find($viewer->getKey())?->created_at, 'expired' => PasswordCode::where('expires_at', '<=', now())->whereKey($viewer->getKey())->exists(), 'shown' => PasswordHelp::shown(), 'joined' => $request->boolean('joined')]
                         : null,
                     'passwordHelpers' => $category === MemberConfigCategory::PasswordHelp ? PasswordHelpers::page($viewer, classic: true) : null,
+                    'externalAccounts' => $category === MemberConfigCategory::ExternalAccounts ? ['rows' => ExternalAccounts::rows($viewer), 'held' => PasswordHelpers::hold($viewer) !== null] : null,
+                    'disconnects' => $category === MemberConfigCategory::Password && ExternalAccounts::hasAny($viewer),
                     'passwordHelpNotice' => PasswordHelpers::notice($viewer),
                     'codeWillEnd' => $category === MemberConfigCategory::Password && PasswordHelp::endsWithPassword($viewer)
                         ? ($viewer->isReachedByMail() ? 'mail' : 'code')
@@ -265,7 +271,7 @@ class MemberConfigController extends Controller
     {
         $viewer = $this->viewer();
 
-        return Inertia::render('member/config/password', ['loginName' => $viewer->email ?? $viewer->login_id ?? '', 'endsPrepared' => PasswordHelp::endsWithPassword($viewer), 'byMail' => $viewer->isReachedByMail(), 'reauth' => ReauthMethods::of($viewer)]);
+        return Inertia::render('member/config/password', ['loginName' => $viewer->email ?? $viewer->login_id ?? '', 'endsPrepared' => PasswordHelp::endsWithPassword($viewer), 'byMail' => $viewer->isReachedByMail(), 'disconnects' => ExternalAccounts::hasAny($viewer), 'reauth' => ReauthMethods::of($viewer)]);
     }
 
     public function editWithdrawal(): InertiaResponse

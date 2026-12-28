@@ -3,7 +3,7 @@
      gate, or a profile-page choice the policy allows), the access block category while the unit is
      switched on or the member has a block to lift, the diary category only while the unit is
      switched on, the AI category while an AI can sign in to the site, or to a member with AI accounts or
-     connections to look after, the password reset code to a member who has one or whom no mail reaches, the recovery codes to a member holding a second factor, and the general category (the surface
+     connections to look after, the password reset code to a member who has one or whom no mail reaches, the external accounts while a provider is set or the member has one connected, the recovery codes to a member holding a second factor, and the general category (the surface
      picker) only while both surfaces are served. --}}
 @props(['current' => null, 'publicFlagAvailable' => null, 'aiAvailable' => null])
 @php($publicFlagAvailable ??= \App\Features\Profile\ProfilePageVisibility::privacyCategoryAvailable())
@@ -17,6 +17,7 @@
             @continue($category === \App\Features\Member\MemberConfigCategory::Ai && ! $aiAvailable)
             @continue($category === \App\Features\Member\MemberConfigCategory::General && ! \App\Support\SurfaceResolver::coexists())
             @continue($category === \App\Features\Member\MemberConfigCategory::PasswordHelp && ! \App\Features\PasswordHelp\PasswordHelp::hasPage(auth()->user()))
+            @continue($category === \App\Features\Member\MemberConfigCategory::ExternalAccounts && ! \App\Features\Member\ExternalAccounts::hasPage(auth()->user()))
             @continue($category === \App\Features\Member\MemberConfigCategory::RecoveryCodes && ! auth()->user()->holdsSecondFactor())
             <li @class(['current' => $current === $category])>
                 @if ($current === $category)

@@ -666,6 +666,7 @@ const STATIC_CHROME: Record<string, Partial<Chrome>> = {
     'member/config/email': { form: true, context: CONFIG_CONTEXT },
     'member/config/password': { form: true, context: CONFIG_CONTEXT },
     'member/config/mfa': { form: true, context: CONFIG_CONTEXT },
+    'member/config/external-accounts': { form: true, context: CONFIG_CONTEXT },
     'member/config/password-help': { form: true, context: CONFIG_CONTEXT },
     'member/config/passkeys': { form: true, context: CONFIG_CONTEXT },
     'member/config/recovery-codes': { form: true, context: CONFIG_CONTEXT },

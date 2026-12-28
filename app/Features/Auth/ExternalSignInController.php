@@ -1,0 +1,175 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Features\Auth;
+
+use App\Auth\External\Attempt;
+use App\Auth\External\Identity;
+use App\Auth\External\Provider;
+use App\Auth\External\ProviderClient;
+use App\Auth\External\SignInFailed;
+use App\Auth\TwoFactorLoginRequest;
+use App\Auth\VouchedAddress;
+use App\Features\Member\Actions\ConnectExternalAccount;
+use App\Features\Member\ExternalAccounts;
+use App\Http\Controllers\Controller;
+use App\Models\ExternalAccount;
+use App\Models\Member;
+use App\Support\ReadOnlySite;
+use App\Support\SecurityLog;
+use Illuminate\Auth\AuthenticationException;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Inertia\Inertia;
+
+/** Leaving for an identity provider and coming back (docs/internals/security.md, "Signing in through an identity provider"). */
+class ExternalSignInController extends Controller
+{
+    /** On the request while the provider's word alone signs a member in, which opens no admin panel (StampAdminEntry). */
+    public const string SIGNING_IN = 'openpne.external_sign_in.under_way';
+
+    public function __construct(private readonly ProviderClient $client) {}
+
+    public function start(Request $request, string $provider): RedirectResponse
+    {
+        $provider = Provider::find($provider) ?? abort(404);
+        if (ReadOnlySite::declared()) {
+            return $this->toLogin(__('Nothing can be written just now.'));
+        }
+
+        $attempt = Attempt::make();
+        try {
+            $url = $this->client->authorizationUrl($provider, $attempt);
+        } catch (SignInFailed $e) {
+            return $this->toLogin($this->failed($provider, $e));
+        }
+        $attempt->keep($request->session(), $provider);
+
+        return redirect()->away($url);
+    }
+
+    /** What the provider sends back is in the address, so nothing here is drawn: every answer leads on. */
+    public function callback(Request $request, string $provider, ConnectExternalAccount $connect): RedirectResponse
+    {
+        $provider = Provider::find($provider) ?? abort(404);
+        $said = static fn (string $name): string => is_string($request->query($name)) ? $request->query($name) : '';
+        $attempt = Attempt::take($request->session(), $provider, $said('state'));
+        $member = Auth::guard('member')->user();
+
+        if ($attempt === null) {
+            // Back, or a reload, once it has done its work.
+            return $member instanceof Member ? redirect()->route('home') : $this->toLogin(__('This sign-in is no longer valid. Please sign in again.'));
+        }
+
+        $connecting = $attempt->login !== null;
+        $back = fn (string $error): RedirectResponse => $connecting ? $this->toSettings()->with('error', $error) : $this->toLogin($error);
+        if ($said('error') === 'access_denied') {
+            return $back(__('You came back from :name without signing in there.', ['name' => $provider->name]));
+        }
+
+        try {
+            // Where it says who answers, that has to be the one asked (RFC 9207).
+            if ($said('iss') !== '' && rtrim($said('iss'), '/') !== $provider->issuer) {
+                throw new SignInFailed('issuer of the answer');
+            }
+            if ($said('code') === '') {
+                throw new SignInFailed('answer: '.($said('error') ?: 'no code'));
+            }
+            $identity = $this->client->identity($provider, $attempt, $said('code'));
+        } catch (SignInFailed $e) {
+            return $back($this->failed($provider, $e));
+        }
+
+        if (! $connecting) {
+            return $member instanceof Member ? redirect()->route('home') : $this->signIn($request, $identity);
+        }
+
+        if (! $member instanceof Member) {
+            return $this->toLogin(__('This sign-in is no longer valid. Please sign in again.'));
+        }
+        try {
+            $refused = $connect($member, $identity, (string) $attempt->login, $request->session());
+        } catch (AuthenticationException) {
+            return $this->toSettings()->with('error', __('Some time has passed, so please confirm it is you again.'));
+        }
+
+        return $refused === null
+            ? $this->toSettings()->with('status', __('Your :name account is connected. You can sign in with it from now on.', ['name' => $provider->name]))
+            : $this->toSettings()->with('error', $refused);
+    }
+
+    private function signIn(Request $request, Identity $identity): RedirectResponse
+    {
+        $provider = $identity->provider;
+        $account = ExternalAccount::holding($identity);
+        $member = $account?->member ?? $this->memberByAddress($identity);
+        if ($member === null) {
+            SecurityLog::refusal('external_sign_in.unknown', ['provider' => $provider->key]);
+
+            return $this->toLogin($provider->ownsAddresses && $identity->address !== null
+                ? __('No member has the address :email. If you are already a member, sign in here and change your address to it.', ['email' => $identity->address])
+                : __('This :name account is not connected to a member yet. If you are already a member, sign in here first, then connect it under "External accounts" in the settings.', ['name' => $provider->name]));
+        }
+        if ($member->is_login_rejected || $member->isAiAccount()) {
+            SecurityLog::event('external_sign_in.refused', ['member_id' => $member->getKey(), 'provider' => $provider->key]);
+
+            return $this->toLogin(__('You cannot sign in now. Please ask the administrator.'));
+        }
+
+        $session = $request->session();
+        // Whoever signed in here before leaves the browser's history unreadable.
+        Inertia::clearHistory();
+        SecurityLog::event('external_sign_in.accepted', ['member_id' => $member->getKey(), 'provider' => $provider->key]);
+        ExternalAccount::where('identity_hash', $identity->key())->update(['last_used_at' => now()]);
+        $next = SecondLoginStep::begin($session, $member, $provider->name);
+        if ($next !== null) {
+            return $next;
+        }
+
+        // What a half-finished sign-in by password left.
+        $session->forget(['login.id', TwoFactorLoginRequest::GENERATION, PasskeyChallenge::SLOT, PasskeyChallenge::OPTIONS_SLOT]);
+        $request->attributes->set(self::SIGNING_IN, true);
+        Auth::guard('member')->login($member);
+        $request->attributes->remove(self::SIGNING_IN);
+
+        return redirect()->intended(route('home'));
+    }
+
+    /**
+     * The account is kept from then on: an address handed to somebody else later comes with another account, and the
+     * member who has one of this provider is no longer found by it.
+     */
+    private function memberByAddress(Identity $identity): ?Member
+    {
+        $member = $identity->address === null ? null : VouchedAddress::member($identity->address);
+        if ($member === null || $member->is_login_rejected || $member->isAiAccount()) {
+            return $member;
+        }
+        if (! ExternalAccount::connect((int) $member->getKey(), $identity)) {
+            // The same person in another tab, or an account that is not the one the member has.
+            return ExternalAccount::holding($identity)?->member;
+        }
+        ExternalAccounts::tellConnected($member, $identity);
+
+        return $member;
+    }
+
+    private function failed(Provider $provider, SignInFailed $e): string
+    {
+        SecurityLog::refusal('external_sign_in.failed', ['provider' => $provider->key, 'reason' => $e->getMessage()]);
+
+        return __('Signing in with :name did not work just now. Please try again in a moment.', ['name' => $provider->name]);
+    }
+
+    private function toLogin(string $error): RedirectResponse
+    {
+        return redirect()->route('login')->with('error', $error);
+    }
+
+    private function toSettings(): RedirectResponse
+    {
+        return redirect()->to(ExternalAccounts::settingsUrl());
+    }
+}

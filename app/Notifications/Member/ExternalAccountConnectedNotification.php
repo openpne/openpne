@@ -1,0 +1,43 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Notifications\Member;
+
+use App\Mail\Template\MailTemplate;
+use App\Notifications\Concerns\RendersMailTemplate;
+use App\Notifications\Concerns\TellsOnSiteWithoutMail;
+use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Notifications\Messages\MailMessage;
+use Illuminate\Notifications\Notification;
+
+class ExternalAccountConnectedNotification extends Notification implements ShouldQueue
+{
+    use Queueable;
+    use RendersMailTemplate;
+    use TellsOnSiteWithoutMail {
+        toArray as private told;
+    }
+
+    public function __construct(private readonly string $provider, string $locale)
+    {
+        $this->locale($locale);
+    }
+
+    protected function securityEvent(): string
+    {
+        return 'external_connected';
+    }
+
+    /** @return array<string, mixed> */
+    public function toArray(object $notifiable): array
+    {
+        return $this->told($notifiable) + ['name' => $this->provider];
+    }
+
+    public function toMail(object $notifiable): MailMessage
+    {
+        return $this->mailFromTemplate(MailTemplate::ExternalAccountConnected, ['provider' => $this->provider, 'reset_url' => route('password.request')]);
+    }
+}

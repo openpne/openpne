@@ -1,0 +1,73 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Features\Member;
+
+use App\Auth\External\Identity;
+use App\Auth\External\Provider;
+use App\Models\ExternalAccount;
+use App\Models\Member;
+use App\Notifications\Member\ExternalAccountConnectedNotification;
+use App\Support\SecurityLog;
+use App\Support\SurfaceResolver;
+
+/** The accounts elsewhere that sign a member in, as their settings show them. */
+final class ExternalAccounts
+{
+    /** Also where a provider was taken away and an account of it is left, which the member may remove. */
+    public static function hasPage(Member $member): bool
+    {
+        return ! $member->isAiAccount() && (Provider::all() !== [] || self::hasAny($member));
+    }
+
+    public static function hasAny(Member $member): bool
+    {
+        return ExternalAccount::where('member_id', $member->getKey())->exists();
+    }
+
+    public static function settingsUrl(): string
+    {
+        return SurfaceResolver::resolve(request(), 'member') === SurfaceResolver::CLASSIC
+            ? route('member.config', ['category' => MemberConfigCategory::ExternalAccounts->value])
+            : route('member.config.external-accounts.edit');
+    }
+
+    /** @return list<array{provider: string|null, name: string, account: array{id: int, label: string|null, connectedAt: string, lastUsedAt: string|null}|null}> */
+    public static function rows(Member $member): array
+    {
+        $held = ExternalAccount::where('member_id', $member->getKey())->orderBy('id')->get()->keyBy('issuer');
+        $rows = [];
+        foreach (Provider::all() as $provider) {
+            $rows[] = ['provider' => $provider->key, 'name' => $provider->name, 'account' => self::shown($held->pull($provider->issuer))];
+        }
+        foreach ($held as $account) {
+            $rows[] = ['provider' => null, 'name' => self::nameOf($account), 'account' => self::shown($account)];
+        }
+
+        return $rows;
+    }
+
+    public static function nameOf(ExternalAccount $account): string
+    {
+        return array_find(Provider::all(), static fn (Provider $provider): bool => $provider->issuer === $account->issuer)?->name
+            ?? (string) parse_url($account->issuer, PHP_URL_HOST);
+    }
+
+    public static function tellConnected(Member $member, Identity $identity): void
+    {
+        SecurityLog::event('external_account.connected', ['member_id' => $member->getKey(), 'provider' => $identity->provider->key]);
+        rescue(static fn () => $member->notify(new ExternalAccountConnectedNotification($identity->provider->name, $member->locale ?? app()->getLocale())));
+    }
+
+    /** @return array{id: int, label: string|null, connectedAt: string, lastUsedAt: string|null}|null */
+    private static function shown(?ExternalAccount $account): ?array
+    {
+        return $account === null ? null : [
+            'id' => $account->id,
+            'label' => $account->label,
+            'connectedAt' => $account->created_at->toIso8601String(),
+            'lastUsedAt' => $account->last_used_at?->toIso8601String(),
+        ];
+    }
+}

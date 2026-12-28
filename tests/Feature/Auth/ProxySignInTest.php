@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Auth;
 
-use App\Auth\ProxySignIn\ProxyKeys;
+use App\Auth\ProxySignIn\ProxySignIn;
 use App\Auth\Reauth\ReauthLogin;
 use App\Features\Auth\RegistrationMode;
 use App\Http\Middleware\SignInThroughProxy;
@@ -78,7 +78,7 @@ class ProxySignInTest extends TestCase
         foreach ($keys as $id => $key) {
             $held[$id] = self::jwk($id, $key);
         }
-        Cache::put('proxy-sign-in.keys.'.hash('sha256', ProxyKeys::url()), ['at' => now()->getTimestamp() - $age, 'keys' => $held]);
+        Cache::put('signing-keys.keys.'.hash('sha256', ProxySignIn::keysUrl()), ['at' => now()->getTimestamp() - $age, 'keys' => $held]);
     }
 
     /** @param array<string, mixed> $claims */
@@ -447,7 +447,7 @@ class ProxySignInTest extends TestCase
         $next = self::newKey();
         Sleep::fake();
         Sleep::whenFakingSleep(fn () => $this->holdKeys(['k2' => $next]));
-        Cache::put('proxy-sign-in.asked.'.hash('sha256', ProxyKeys::url()), 'reading');
+        Cache::put('signing-keys.asked.'.hash('sha256', ProxySignIn::keysUrl()), 'reading');
 
         $this->visit('/member/config', $this->token('hanako@example.com', kid: 'k2', key: $next))->assertOk();
         $this->assertAuthenticatedAs($member, 'member');
