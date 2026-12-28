@@ -23,9 +23,12 @@ test('a list is made, one member takes something on, and another ticks it', asyn
     await expect(theirs.getByRole('button', { name: 'I will do it: Book the hall' })).toBeHidden();
     await theirs.goto('/todo');
     const tick = theirs.getByRole('checkbox', { name: 'Done: Book the hall' });
+    // Shown before it is saved.
+    const saved = theirs.waitForResponse((response) => response.url().endsWith('/done'));
     // Twice in a row, as a shaking finger does: it is ticked once.
     await tick.dblclick();
     await expect(tick).toBeChecked();
+    await saved;
 
     await page.reload();
     await expect(page.getByText('All done')).toBeVisible();

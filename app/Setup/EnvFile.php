@@ -45,12 +45,31 @@ final class EnvFile
      */
     public static function set(string $path, string $key, string $value): ?string
     {
+        return self::setAll($path, [$key => $value]);
+    }
+
+    /**
+     * Sets these keys at once, or none, and leaves every other key reading as it did.
+     *
+     * @param  array<string, string>  $values
+     * @param  bool  $keepsGroup  throws rather than leave the file closed to a web server that reads it through its group
+     * @return string|null as create()
+     */
+    public static function setAll(string $path, array $values, bool $keepsGroup = false): ?string
+    {
+        // Renaming over a link would leave its target, which the next release is linked to, as it was.
+        $path = realpath($path) ?: $path;
         $contents = File::get($path);
-        $temp = PrivateFile::temp(dirname($path), self::TEMP_PREFIX, $contents, fileperms($path) & 0o777);
+        $mode = fileperms($path) & 0o777;
+        $temp = PrivateFile::temp(dirname($path), self::TEMP_PREFIX, $contents, $mode);
 
         try {
-            Env::writeVariables([$key => $value], $temp, true);
-            $expected = [$key => $value] + self::read($contents);
+            $kept = filegroup($temp) === filegroup($path) || @chgrp($temp, (int) filegroup($path));
+            if ($keepsGroup && ! $kept && ($mode & 0o044) === 0o040) {
+                throw new RuntimeException("{$path} could not keep its group.");
+            }
+            Env::writeVariables($values, $temp, true);
+            $expected = $values + self::read($contents);
 
             return self::mismatch($temp, $expected, exact: true) ?? self::rename($temp, $path);
         } finally {

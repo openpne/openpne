@@ -88,7 +88,7 @@ class MemberOperationsTest extends TestCase
         $this->giveLiveFactor($this->admin);
 
         foreach ([
-            [$this->primary, 'reject-login'], [$this->primary, 'withdraw'],
+            [$this->primary, 'withdraw'],
             [$other, 'reject-login'], [$other, 'withdraw'],
             [$rejected, 'grant-administrator'], [$ai, 'grant-administrator'],
             [$this->admin, 'revoke-administrator'], [$this->admin, 'remove-second-factor'], [$this->admin, 'withdraw'],

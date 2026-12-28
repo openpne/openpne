@@ -1158,6 +1158,12 @@ update and after a change to the server.
   (`openpne:member:change-email`; on a site that sends no mail, `openpne:member:password-page` for the new password), any second factor its owner did not set up
   (`openpne:member:disable-mfa` removes them all and signs the account out), and a new password. Look
   through the operation history before giving the role back.
+- **When an administrator leaves, or cannot be reached any more**, give yourself the role (`openpne:admin:grant`, or
+  `openpne:admin:invite` if you are not a member), then run `php artisan openpne:member:cut-off <ID or address>` for them. It ends
+  every way they have into the site, keeps their posts, and lists what only you can judge.
+- **When `.env`, a backup or the server may be in someone else's hands**, or whoever left had access to them, run
+  `php artisan openpne:replace-keys` as the user the site runs as. It makes the keys anew, signs everyone out, and lists what to change elsewhere and what
+  to ask of the members. Do not use `key:generate` for this: members with two-factor authentication could no longer sign in.
 
 ## Moving from an address under a path
 

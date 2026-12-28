@@ -82,26 +82,12 @@ class RejectMemberLoginTest extends TestCase
         $this->assertSame((string) $this->admin->getKey(), $context['admin_member_id']);
     }
 
-    public function test_primary_member_cannot_have_login_rejected_and_leaves_no_side_effects(): void
+    public function test_the_primary_member_is_rejected_as_any_other_once_they_hold_no_role(): void
     {
-        // Unreachable through the UI, which hides the action for id 1.
-        config(['session.driver' => 'database']);
         $primary = Member::findOrFail(1);
-        $primary->forceFill(['is_login_rejected' => false])->save();
-        DB::table('sessions')->insert([
-            'id' => 'primary-device', 'user_id' => $primary->getKey(),
-            'payload' => base64_encode('{}'), 'last_activity' => now()->getTimestamp(),
-        ]);
 
-        try {
-            $this->reject($primary);
-            $this->fail('Expected the primary member to be un-rejectable.');
-        } catch (\RuntimeException) {
-            // expected
-        }
+        $this->reject($primary);
 
-        $this->assertFalse($primary->fresh()->is_login_rejected);
-        $this->assertDatabaseHas('sessions', ['id' => 'primary-device']);
-        $this->assertCount(0, $this->securityRecords('member.banned'));
+        $this->assertTrue($primary->fresh()->is_login_rejected);
     }
 }
