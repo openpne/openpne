@@ -57,8 +57,6 @@ test.use({ locale: 'ja-JP' });
 test.describe.configure({ mode: 'default' });
 
 async function drawn(page: Page): Promise<void> {
-    // A main of its own, which the page then takes the place of.
-    await expect(page.locator('[data-first-screen]')).toHaveCount(0);
     await expect(page.locator('main')).not.toBeEmpty();
     await expect(page.getByText('エディターを読み込み中')).toBeHidden();
 }

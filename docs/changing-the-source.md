@@ -67,8 +67,6 @@ How a part of OpenPNE works is in [`internals/`](internals): read the page for t
     from it. Give the section an `id` of its own; it stands at the end until `App\Support\ModernMenu::SECTIONS` names it. A link, to a
     page of yours or to another site, needs no source: an administrator adds it in *Settings → Site look settings*, under *Menu*.
   - The Classic menu is not in the source: add the page under Navigation in the admin panel.
-- **What a phone shows of a talk or a diary entry**: the pages themselves are `resources/js/pages/group/talk/` and `resources/js/pages/diary/show.tsx`, and until the scripts have come a phone shows the same made with Blade,
-  in `resources/views/first-screen/`. Change both, or take the page's line out of `DRAWERS` in `app/Support/FirstScreen.php` ([first-screen.md](internals/first-screen.md)).
 - **A screen in the admin panel**: [admin-navigation.md](internals/admin-navigation.md#a-screen-of-the-sites-own).
 - **A look of your own for Modern**, beyond the colors, corners and text size that a setting takes: a stylesheet of your own (`resources/css/site.css`) that one line in `resources/css/app.css` imports. Colors are the
   variables under `:root` and `.dark` in that file (`--background`, not `--color-background`) and sizes are in `rem`. Set the light ones under

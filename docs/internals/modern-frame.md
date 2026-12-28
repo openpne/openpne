@@ -7,8 +7,7 @@ Which surface a request gets (Classic or Modern) is a separate, earlier question
 [feature-modules.md](feature-modules.md). What a screen *is* (a hub, a form, a compose sheet, a
 conversation, the place it is inside) comes from the chrome registry in
 [`lib/member-chrome.ts`](../../resources/js/lib/member-chrome.ts); this document is what the
-frame draws from those answers. What a phone shows of it before the scripts have come is in
-[first-screen.md](first-screen.md).
+frame draws from those answers.
 
 ## The phone header
 

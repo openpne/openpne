@@ -1,15 +1,8 @@
 /**
  * Two messages from the worker (public/sw.js): `open-offer`, answered on the port it carries, then
  * `open` with the URL. The listener must be registered before DOMContentLoaded, from the entry
- * module's top level, because the container drops a worker's messages nobody was listening for. A page
- * with a first screen starts the module later, and holds them until then (resources/views/app.blade.php).
+ * module's top level, because the container drops a worker's messages nobody was listening for.
  */
-declare global {
-    interface Window {
-        heldWorkerMessages?: () => MessageEvent[];
-    }
-}
-
 export interface NotificationOpen {
     handleMessage: (event: MessageEvent) => void;
     /** The router can take a visit now; a destination that arrived earlier is followed. */
@@ -51,7 +44,6 @@ export function installNotificationOpen(visit: (url: string) => void): Notificat
     const open = createNotificationOpen(visit);
     if ('serviceWorker' in navigator) {
         navigator.serviceWorker.addEventListener('message', open.handleMessage);
-        window.heldWorkerMessages?.().forEach(open.handleMessage);
     }
 
     return open;

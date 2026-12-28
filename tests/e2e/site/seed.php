@@ -10,8 +10,6 @@ declare(strict_types=1);
 //   seed.php talk <group> <id> <count>  so many messages of a member in a group's talk, numbered from 1
 //   seed.php link-card <url> <title>  the preview of a page elsewhere, as if it had been fetched
 //   seed.php diary <id>                a member's diary
-//   seed.php diaries <name>            a member and five diaries of another's to read, and one of their own: long, untitled, decorated, with a card within its text, with a picture
-//   seed.php talks <name>              a member and five talks: a short one, a long one, one read some way back, one with much unread, and one with a day named near its end
 //   seed.php how-to                    the steps read-how-to gives on this site, for each look
 //   seed.php long-names                a member with long names on every screen, and those screens
 
@@ -31,9 +29,7 @@ use App\Features\GroupCalendar\Data\CalendarEntryData;
 use App\Features\GroupEvent\Actions\CreateEvent;
 use App\Features\GroupEvent\Actions\CreateEventComment;
 use App\Features\GroupEvent\Data\GroupEventFormData;
-use App\Features\GroupTalk\Actions\AddMessageReaction;
 use App\Features\GroupTalk\Actions\CreateGroupMessage;
-use App\Features\GroupTalk\Actions\MarkTalkRead;
 use App\Features\GroupTopic\Actions\CreateTopic;
 use App\Features\GroupTopic\Actions\CreateTopicComment;
 use App\Features\GroupTopic\Data\GroupTopicFormData;
@@ -50,7 +46,6 @@ use App\Models\Group;
 use App\Models\LinkCard;
 use App\Models\Member;
 use App\Services\SnsSettingService;
-use App\Support\BodyFormat;
 use App\Support\LinkCardStatus;
 use App\Support\SnsSettingKey;
 use App\Support\Surface;
@@ -101,83 +96,6 @@ if (($argv[1] ?? '') === 'thread') {
     $author = Member::findOrFail($argv[2]);
     $post = $run(CreateTimelinePost::class, $author, new TimelinePostFormData('A long thread', Visibility::Members));
     echo json_encode([$post->id, array_map(static fn (int $n): int => $run(CreateReply::class, $author, $post, "Reply no. $n")->id, range(1, (int) $argv[3]))]);
-    exit(0);
-}
-
-// For friends only: a site's other tests share its lists.
-if (($argv[1] ?? '') === 'diaries') {
-    [$reader, $other] = [$member($argv[2]), $member("{$argv[2]} & a friend with a name longer than a phone is wide")];
-    $run(SendFriendRequest::class, $other, $reader);
-    $run(AcceptFriendRequest::class, $reader, $other);
-    $write = static fn (Member $who, string $title, string $body, BodyFormat $format = BodyFormat::Plain, array $images = []): int => $run(CreateDiary::class, $who, new DiaryFormData($title, $body, Visibility::Friends, $format), $images)->id;
-    $walk = "We met at the station & walked up.\n\n  <b>Bring</b> water: https://hills.example/a/very/long/address/that/has/no/place/to/break/at/all.html 。\n";
-    $url = "https://hills.example/{$reader->id}";
-    app(SnsSettingService::class)->put(SnsSettingKey::LinkCardEnabled, true);
-    LinkCard::create(['url_hash' => LinkUrl::hash($url), 'url' => $url, 'title' => 'The hills', 'status' => LinkCardStatus::Ok, 'fetched_at' => now(), 'expires_at' => now()->addWeek()]);
-    echo json_encode($signIn($reader) + ['diaries' => [
-        'long' => $write($other, 'A long walk in the hills, 山の一日とそのあとの長い帰り道のこと', $walk.implode("\n", array_map(static fn (int $n): string => "Line {$n}", range(1, 60)))),
-        'untitled' => $write($other, '', $walk),
-        'decorated' => $write($other, 'Decorated', "## The way up\n\nA **steep** one, [the map](https://hills.example/map):\n\n- water\n- bread\n\n> Slowly\n\n```\ncode\n```\n", BodyFormat::Markdown),
-        'carded' => $write($other, 'With a card', $walk.str_repeat('It was a good day. ', 30)."\n\n{$url}\n\nAfter the card."),
-        'pictured' => $write($other, 'With a picture', $walk, images: [UploadedFile::fake()->image('p.png', 400, 300)]),
-        'own' => $write($reader, 'My own', 'Short.'),
-    ]]);
-    exit(0);
-}
-
-if (($argv[1] ?? '') === 'talks') {
-    [$reader, $other] = [$member($argv[2]), $member('鈴木 Ken')];
-    // Noon, so that no turn falls apart at midnight.
-    $noon = now()->subDays(2)->setTime(12, 0);
-    $talk = static function (string $of) use ($argv, $group, $run, $reader, $other, $noon): Group {
-        Date::setTestNow($noon->copy()->subDay());
-        $made = $group($other, "{$argv[2]} {$of}");
-        $run(JoinGroup::class, $reader, $made);
-
-        return $made;
-    };
-    $say = static function (Group $in, Member $who, int $minute, string $body, mixed ...$more) use ($run, $noon) {
-        Date::setTestNow($noon->copy()->addMinutes($minute));
-
-        return $run(CreateGroupMessage::class, $who, $in, $body, ...$more);
-    };
-    $picture = static fn (int $wide, int $high): UploadedFile => UploadedFile::fake()->image('p.png', $wide, $high);
-    $varied = static function (Group $in, int $from) use ($say, $run, $reader, $other, $picture): array {
-        $asked = $say($in, $other, $from, "Shall we meet at the station?\n<b>Bring</b> water & bread: https://hills.example/a/very/long/address/that/has/no/place/to/break/at/all.html 。");
-        $said = [$asked, $say($in, $other, $from + 1, '  spaces  kept  '), $say($in, $reader, $from + 2, 'Yes, let us', inReplyTo: $asked)];
-        $said[] = $say($in, $reader, $from + 3, '@鈴木 Ken 🏔️ see you there', [['member_id' => $other->id, 'offset' => 0, 'length' => 7]]);
-        $said[] = $say($in, $other, $from + 4, '', images: [$picture(400, 300)]);
-        $said[] = $say($in, $other, $from + 5, 'three of them', images: [$picture(300, 400), $picture(300, 300), $picture(500, 200)]);
-        // The next day.
-        $said[] = $say($in, $other, $from + 24 * 60, 'Thank you, that was a good walk.');
-        foreach ([$reader, $other] as $fan) {
-            $run(AddMessageReaction::class, $fan, end($said), '👍');
-        }
-        $run(AddMessageReaction::class, $other, $said[4], '❤️');
-
-        return $said;
-    };
-    $short = $talk('short');
-    $varied($short, 0);
-    $long = $talk('long');
-    foreach (range(1, 60) as $n) {
-        $say($long, $n % 3 === 0 ? $reader : $other, $n, "Line {$n}");
-    }
-    $varied($long, 70);
-    $behind = $talk('behind');
-    $lines = array_map(static fn (int $n) => $say($behind, $other, $n, "Line {$n}"), range(1, 8));
-    $away = $talk('away');
-    $missed = array_map(static fn (int $n) => $say($away, $other, $n, "Line {$n}"), range(1, 60));
-    // A page puts a button under the message with a day in it.
-    $dated = $talk('dated');
-    foreach (range(1, 60) as $n) {
-        $say($dated, $n < 50 ? $other : $reader, $n, $n === 59 ? '8月20日 18:30に集合です' : "Line {$n}");
-    }
-    Date::setTestNow();
-    foreach ([[$short, null], [$long, null], [$behind, $lines[4]], [$away, $missed[47]], [$dated, null]] as [$in, $last]) {
-        $run(MarkTalkRead::class, $reader, $in, $last?->id);
-    }
-    echo json_encode($signIn($reader) + ['talks' => ['short' => $short->id, 'long' => $long->id, 'behind' => $behind->id, 'away' => $away->id, 'dated' => $dated->id]]);
     exit(0);
 }
 
