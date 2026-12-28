@@ -123,6 +123,33 @@ class AiAccountsLeaveWithOwnerTest extends TestCase
         $this->actingAs($this->admin)->get($drop)->assertOk()->assertDontSee('AI accounts are');
     }
 
+    public function test_closing_a_group_names_those_whose_owner_is_not_in_it(): void
+    {
+        $this->group->update(['topic_read_access' => TopicReadAccess::Everyone]);
+        $this->seat($this->ai);
+        $this->seat(Member::factory()->aiAccount($this->admin)->create(['name' => 'Beside its owner']));
+
+        $this->assertSame('Group settings saved.', $this->saveAs(TopicReadAccess::MembersOnly));
+
+        $this->group->refresh()->update(['topic_read_access' => TopicReadAccess::Everyone]);
+        $this->take('drop');
+        $this->assertSame('Group settings saved.', $this->saveAs(TopicReadAccess::Everyone));
+        $said = $this->saveAs(TopicReadAccess::MembersOnly);
+        $this->assertStringContainsString('go on reading it: Helper. If', $said);
+        // It is in the group all the same, and saving once more is not closing it.
+        $this->assertContains($this->ai->getKey(), $this->seated());
+        $this->assertSame('Group settings saved.', $this->saveAs(TopicReadAccess::MembersOnly));
+    }
+
+    private function saveAs(TopicReadAccess $access): string
+    {
+        $this->actingAs($this->admin)->post('/groups/edit?id='.$this->group->getKey(), [
+            'name' => $this->group->name, 'description' => 'About', 'register_policy' => 'open', 'topic_read_access' => $access->slug(), 'topic_post_authority' => 'members',
+        ])->assertSessionHasNoErrors()->assertSessionHas('status');
+
+        return (string) session('status');
+    }
+
     /** @param  list<string>  $names  as Modern's two pages have them */
     private function assertNamed(array $names): void
     {

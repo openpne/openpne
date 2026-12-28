@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace App\Support;
 
+use App\Auth\ProxySignIn\ProxySignIn;
 use App\Auth\SessionGuard;
 use App\Features\Member\Actions\WithdrawalStarted;
 use App\Http\Middleware\StartSession;
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
+use Inertia\Inertia;
 
 /**
  * The bounce a guest gets from a page that needs a login: OpenPNE 3's notice plus the
@@ -35,6 +38,19 @@ final class GuestLoginRedirect
             // session stay, so a third press is answered the same.
             session()->migrate();
             session()->flash('status', WithdrawalStarted::notice());
+
+            return route('login');
+        }
+
+        // Behind an access proxy the login page signs the member in and goes on, or says why it cannot.
+        if (ProxySignIn::address(request()) !== null) {
+            // Their login had run out, and the login page would begin another for whoever sits here next.
+            if (request()->routeIs('logout') && ($url = ProxySignIn::logoutUrl(request())) !== null) {
+                throw new HttpResponseException(Inertia::location($url));
+            }
+            if (! request()->isMethodSafe() && ! request()->expectsJson()) {
+                session()->flash('error', __('Your login had ended, so what you sent was not saved. Please send it again.'));
+            }
 
             return route('login');
         }

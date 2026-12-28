@@ -30,6 +30,7 @@ use App\Features\GroupTalk\Queries\LatestGroupMessage;
 use App\Features\GroupTalk\Queries\TalkUnreadSnapshot;
 use App\Features\GroupTalk\Queries\UnreadTalkCounts;
 use App\Features\GroupTalk\Serializers\TalkRoomSerializer;
+use App\Features\GroupTodo\Queries\ReadTodos;
 use App\Features\GroupTopic\GroupTopicAccess;
 use App\Features\GroupTopic\Queries\RecentGroupTopics;
 use App\Features\GroupTopic\TopicPostAuthority;
@@ -72,7 +73,9 @@ class GroupController extends Controller
 
     private const UPCOMING_DAYS = 60;
 
-    public function show(Request $request, int $group, ShowGroup $query, RecentGroupTopics $recentTopics, RecentGroupEvents $recentEvents, LatestGroupMessage $latestMessage, TalkUnreadSnapshot $talkUnread, ConsumeNotificationRows $feedRows, CalendarItems $calendar): View|InertiaResponse
+    private const TODOS = 3;
+
+    public function show(Request $request, int $group, ShowGroup $query, RecentGroupTopics $recentTopics, RecentGroupEvents $recentEvents, LatestGroupMessage $latestMessage, TalkUnreadSnapshot $talkUnread, ConsumeNotificationRows $feedRows, CalendarItems $calendar, ReadTodos $todos): View|InertiaResponse
     {
         $found = $query($group);
         abort_if($found === null, 404);
@@ -135,7 +138,7 @@ class GroupController extends Controller
                     'canViewTalk' => $canViewTalk,
                 ]);
             },
-            SurfaceResolver::MODERN => function () use ($found, $viewer, $role, $isPending, $isTransferNominee, $transferNote, $sidebarMembers, $staff, $topics, $canPostTopic, $events, $canPostEvent, $canViewTalk, $talkPreview, $talkUnreadCount, $openSections, $calendar) {
+            SurfaceResolver::MODERN => function () use ($found, $viewer, $role, $isPending, $isTransferNominee, $transferNote, $sidebarMembers, $staff, $topics, $canPostTopic, $events, $canPostEvent, $canViewTalk, $talkPreview, $talkUnreadCount, $openSections, $calendar, $todos) {
                 $canManage = $role?->canManage() ?? false;
                 $canJoin = $role === null && ! $isPending;
                 $canLeave = $role !== null && $role !== GroupRole::Admin;
@@ -169,6 +172,7 @@ class GroupController extends Controller
                     talkUnread: $talkUnreadCount,
                     about: GroupSerializer::about($found, $staff),
                     upcoming: $upcoming,
+                    todos: $openSections['todo'] ? $todos->ahead((int) $found->getKey(), self::TODOS) : null,
                     eventParts: OwnEventParts::of($viewer, [...$events ?? [], ...$upcoming['events'] ?? []]),
                 ));
             },
@@ -346,6 +350,7 @@ class GroupController extends Controller
     {
         $group = $this->optionalGroupFrom($request);
         $created = $group === null;
+        $readBefore = $group?->topic_read_access;
 
         try {
             if ($group === null) {
@@ -359,8 +364,10 @@ class GroupController extends Controller
                 ->withInput()->with('error', $this->messageFor($e->reason));
         }
 
+        $note = $readBefore === null ? null : SeatRemoval::noteOnClosing($group->refresh(), $readBefore);
+
         return $this->redirectToShow($group)
-            ->with('status', $created ? __('%Community% created.') : __('%Community% settings saved.'));
+            ->with('status', $created ? __('%Community% created.') : implode(' ', array_filter([__('%Community% settings saved.'), $note])));
     }
 
     public function showJoin(Request $request): View|RedirectResponse

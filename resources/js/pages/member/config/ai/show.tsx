@@ -348,7 +348,7 @@ function TokenPanel({ account, tokens, reauth }: { account: MemberRef; tokens: T
 
             return;
         }
-        if ((response.status !== 201 && response.status !== 409) || answer === null) {
+        if ((response.status !== 201 && response.status !== 409) || answer === null || (answer.token ?? answer.status ?? answer.error) === undefined) {
             raiseHttpFailure(response.status, from);
 
             return;

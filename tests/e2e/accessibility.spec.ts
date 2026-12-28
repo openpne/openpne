@@ -43,7 +43,8 @@ test('nothing that floats over a phone screen hides what the keyboard stands on'
         await page.goto('/timeline/new');
         await page.getByRole('textbox').first().fill(line);
         await page.getByRole('button', { name: 'Post', exact: true }).click();
-        await expect(page).toHaveURL(/\/timeline$/);
+        // The first post of the whole run, to a site that has just started: a slow runner of CI takes its time over it.
+        await expect(page).toHaveURL(/\/timeline$/, { timeout: 15_000 });
         await expect(page.getByText(line)).toBeVisible();
     }
 

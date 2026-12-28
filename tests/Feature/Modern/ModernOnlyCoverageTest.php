@@ -95,7 +95,7 @@ class ModernOnlyCoverageTest extends TestCase
         'upload_file.index',
         'member.config.mfa.edit', 'member.config.recovery-codes.edit', 'member.config.passkeys.edit', 'member.config.devices.edit', 'member.config.connections.guide', 'member.config.notifications.edit', 'member.config.ai',
         'group.search', 'group.list_mine', 'group.edit', 'group.members', 'group.members.pending',
-        'group.recent', 'group.calendar.mine', 'group.topics.recent', 'group.events.recent',
+        'group.recent', 'group.calendar.mine', 'group.todo.mine', 'group.topics.recent', 'group.events.recent',
         'message.chat.index', 'message.chat.new', 'message.chat.withdrawn',
         'member.invite',
         'notifications.index',

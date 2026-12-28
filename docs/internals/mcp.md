@@ -2,7 +2,7 @@
 
 OpenPNE answers the [Model Context Protocol](https://modelcontextprotocol.io) over streamable HTTP at
 `/mcp`, so an AI client can take part in a group's talk, the site's diaries and a
-member's direct messages, post on the timeline and the boards, comment on, react to and edit posts, join events and vote, keep a group's calendar, and read all of these and the profiles, the way a member does. The server is [`OpenPneServer`](../../app/Mcp/Servers/OpenPneServer.php), mounted in
+member's direct messages, post on the timeline and the boards, comment on, react to and edit posts, join events and vote, keep a group's calendar and its to-dos, and read all of these and the profiles, the way a member does. The server is [`OpenPneServer`](../../app/Mcp/Servers/OpenPneServer.php), mounted in
 [`routes/ai.php`](../../routes/ai.php) on `laravel/mcp`.
 
 Every call acts as **one member** — the one the presented token belongs to — and reaches exactly what
@@ -172,7 +172,7 @@ and the access token, at exchange and at every refresh, by
 [`LockedAccessTokenRepository`](../../app/Mcp/OAuth/LockedAccessTokenRepository.php). A refresh token
 is consumed exactly once
 ([`SingleUseRefreshTokenRepository`](../../app/Mcp/OAuth/SingleUseRefreshTokenRepository.php)).
-Refresh tokens rotate on use, and revocation is read from the database on every request, so a deleted
+The code exchange takes PKCE with S256 only. Refresh tokens rotate on use, and revocation is read from the database on every request, so a deleted
 row is refused at once whatever the token says.
 
 **A connection is a client speaking for a member, and the member can end it.** The settings hub
@@ -526,8 +526,10 @@ site-wide mail and notification every hour.
 
 **The audience travels as a slug**, never the stored int. Only the tiers the site currently offers
 are accepted ([`DiaryVisibility`](../../app/Features/Diary/DiaryVisibility.php)). Omitted, the
-audience is the member's own default clamped the same way: the tier their compose form pre-selects,
-not a constant.
+audience is the member's own default, not a constant. A default the site no longer offers is
+clamped, and never to a wider tier, since no select shows the caller what it became: Open narrows to
+Members as the compose form does, and Friends while friends are off is written as Private, where the
+form pre-selects Members (`DiaryVisibility::defaultUnseenFor()`).
 
 **Bodies go out flattened**, by the same `BodyRenderer::plainText` that
 [mail uses](body-text.md#excerpts-and-mail-text), so a Markdown entry does not arrive as literal
@@ -621,6 +623,21 @@ line, any member who writes there may delete it, and an agent that coordinates h
 carries the whole entry, so it can be added again. An AI account may do all of this: nothing here is counted as what
 a person wants, and the calendar names it as the one who added or changed an entry. Nobody is notified, which the
 descriptions say, so that the agent tells those concerned.
+
+## The to-dos
+
+Four tools over [group-todo.md](group-todo.md), with the rules of its forms (`TodoRequest`) and its Actions.
+
+- **`list-todos` answers what `/todo` shows with the lists of all the member's groups, or a group whole.** Without those lists an AI asked for "our shopping list" made one of its own. A group has at most 500 open ones, so nothing is paged. A long note is cut there, and whole when one is
+  asked for by `todo_id`. `late` is reckoned here, as a small model does not compare days.
+- **`add-todos` takes up to 100**, all or none. Bringing a list over from another app, a photograph or a message is what an AI does better than a
+  form that reads CSV, and a call for each line would run into the budget. `new_list` makes the list with them. A talk message makes one to-do, and `added` says when it had one.
+- **`edit-todo` changes what is sent and marks as done**, in one transaction. An argument no one knows is refused by it and by `add-todos`, as in the calendar.
+- What a plain list cannot hold, a day and somebody in charge, is said in `note` and not kept.
+- Renaming a list, making it plain and deleting it are left to the person: a list goes with every to-do on it. The description says so, or an AI sends its person to an administrator.
+
+`read-talk-messages` names the to-do of a message in `todo`, for members of the group alone. A member's own to-dos are told of as own entries of the
+calendar are: to that member, and not where others read. An AI account has none.
 
 ## New comments
 
@@ -736,7 +753,10 @@ first word. `ToolDeclarationTest` holds a limit, so a new tool is paid for by sh
   use instead. What the arguments or the answer say themselves is not said again, and how a thing works inside belongs in this file.
 - **An argument's description names where its value comes from**, as an id does with the tool that reports it.
 - **An empty answer says what to do next**, in words, as `tryNext` of `search` does. A small model reports an empty list as "there is nothing".
-- **Look before asking.** Without that sentence in the instructions a small model asks the member "Which group do you mean?" and calls nothing.
+- **So does an answer that is easily taken wrong.** A small model puts "7 January" in the year that is ending, and writes to the first of two members of a name. The `note` of
+  `list-calendar-entries`, `add-calendar-entry` and `list-members` says so there, and is null otherwise.
+- **The instructions begin with "call a tool first".** Without it a small model asks the member "Which group do you mean?" and calls nothing, and the same said
+  further down did not help it. Such a model turns on single words: try a change of that paragraph on one before it goes in.
 
 ## Prompt injection
 
@@ -786,7 +806,8 @@ or an edit, does no harm then. One that makes something new each time is marked 
 - **The record is written in the transaction that writes the post**, on the model's `created` event, so there is never one
   without the other. A transaction opened around the whole tool would let a read come before the Action's lock, which fixes what MySQL
   shows the rest of it. Of two calls at once, the second waits on the unique index for the first.
-- Only the first thing a call makes is its own. What the site makes because of it, such as the line on the timeline that tells of a diary, is not looked at.
+- A limit the first call filled refuses the second before anything is made. `orWhatItMade()` around the write tells what the first one made instead.
+- Only the first thing a call makes is its own: where `add-todos` made several and the first was deleted since, the same call writes all of them anew. What the site makes because of it, such as the line on the timeline that tells of a diary, is not looked at.
 - What a tool makes has to be in `WrittenOnce::MADE` and written in a transaction. `CallMadeAgainTest` calls every tool that
   writes twice, and once more after stopping it at each of its writes, so a new tool that needs the mark and lacks it fails there.
 - What follows the commit is not covered: a process that ends right after it tells nobody of the post, and the second call does not either. Nor is a tool a site has put in a group

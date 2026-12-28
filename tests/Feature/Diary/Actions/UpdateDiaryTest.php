@@ -84,4 +84,17 @@ class UpdateDiaryTest extends TestCase
 
         $this->assertDatabaseHas('diaries', ['id' => $diary->getKey(), 'title' => 'Original']);
     }
+
+    /** Each page loads the diary before it waits for the other's save. */
+    public function test_a_save_that_waited_for_another_stands_whole(): void
+    {
+        $owner = Member::factory()->create();
+        $diary = Diary::factory()->create(['member_id' => $owner->getKey(), 'visibility' => Visibility::Private]);
+        $waiting = $diary->fresh();
+
+        app(UpdateDiary::class)($owner, $diary, new DiaryFormData('For the members', 'b', Visibility::Members), ImageEdit::none());
+        app(UpdateDiary::class)($owner, $waiting, new DiaryFormData('Only for me', 'b', Visibility::Private), ImageEdit::none());
+
+        $this->assertSame(['Only for me', Visibility::Private], [$diary->fresh()->title, $diary->fresh()->visibility]);
+    }
 }

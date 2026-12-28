@@ -29,6 +29,13 @@ export function copyFor(status: number, readOnly = false, kept = false): Copy {
             return { title: 'You cannot do that', body: 'This action is not allowed for your account.', action: 'close' };
         case 404:
             return { title: 'Not Found', body: 'The page or item is no longer there.', action: 'close' };
+        // Of a visit, only the answer to a page drawn for another member (App\Http\Middleware\RefusePageOfAnotherMember).
+        case 409:
+            return {
+                title: 'You are signed in to another account',
+                body: 'This page was opened for another account than the one signed in now. Reload it to continue. If you have written something here, close this and copy it first, as it will be lost.',
+                action: 'reload',
+            };
         case 413:
             return { title: 'Too large to send', body: 'Shorten the text or reduce the attachments, then send it again.', action: 'close' };
         case 429:

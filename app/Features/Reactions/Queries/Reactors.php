@@ -3,18 +3,19 @@
 namespace App\Features\Reactions\Queries;
 
 use App\Features\Member\Serializers\MemberRefSerializer;
-use App\Features\Reactions\ReactionVocabulary;
 use App\Models\Concerns\HasReactions;
 use App\Models\Member;
 use App\Models\Reaction;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Arr;
 
 class Reactors
 {
     /** Past this the dialog has the exact count and no more names. */
     public const PER_EMOJI = 100;
+
+    public function __construct(private readonly ReactionAggregates $aggregates) {}
 
     /**
      * @param  Model&HasReactions  $reactable
@@ -24,22 +25,10 @@ class Reactors
     {
         $lens = FriendReactors::lensOf($viewer);
 
-        $counts = DB::table('reactions')
-            ->where('reactable_type', $reactable->getMorphClass())
-            ->where('reactable_id', $reactable->getKey())
-            ->select('emoji')
-            ->selectRaw('count(*) as total')
-            ->groupBy('emoji')
-            // The chips' own order, so the dialog reads in the order the row it was opened from does.
-            ->orderByRaw('min(created_at)')
-            ->orderByRaw('min(id)')
-            ->get();
-
-        return ReactionVocabulary::dress($counts->map(fn (object $row): array => [
-            'emoji' => (string) $row->emoji,
-            'count' => (int) $row->total,
-            'members' => $this->members($reactable, (string) $row->emoji, $lens),
-        ])->values()->all());
+        return array_map(fn (array $chip): array => [
+            ...Arr::except($chip, 'mine'),
+            'members' => $this->members($reactable, $chip['emoji'], $lens),
+        ], $this->aggregates->of($viewer, $reactable));
     }
 
     /**

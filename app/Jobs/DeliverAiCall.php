@@ -11,6 +11,7 @@ use App\Features\AiAccount\TokenActorEligibility;
 use App\Models\AiCallDelivery;
 use App\Models\AiCallDestination;
 use App\Outbound\OutboundException;
+use App\Outbound\WaitAllowance;
 use App\Support\Feature;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -80,15 +81,26 @@ class DeliverAiCall implements ShouldQueue
             return;
         }
 
+        // By the owner, who has several accounts and each of them several receivers. Without a worker the calls hold up no mail.
+        $allowance = WaitAllowance::holdsUpMails() ? WaitAllowance::callsFor((int) $destination->member->owner_member_id) : null;
+        if ($allowance?->isSpent()) {
+            $this->wait($delivery, $allowance->secondsUntilRenewed());
+
+            return;
+        }
+
         // Before it is sent: a process stopped in the middle must not start a Claude task a second time.
         $delivery->update(['attempts' => $delivery->attempts + 1, 'result' => null]);
 
+        $begun = microtime(true);
         try {
             $status = $sender->send($destination, $delivery->call)->status;
         } catch (OutboundException $e) {
             $this->notDelivered($delivery, $destination, $e->isBlocked() ? 'refused' : 'no-answer', again: ! $e->isBlocked() && $destination->kind !== DestinationKind::ClaudeTask);
 
             return;
+        } finally {
+            $allowance?->spend(microtime(true) - $begun);
         }
 
         if ($status >= 200 && $status < 300) {

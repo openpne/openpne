@@ -36,7 +36,7 @@ class NotificationSettingsPageTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
                 ->component('member/config/notifications')
-                ->has('form.groups', 8)
+                ->has('form.groups', 9)
                 ->where('form.groups.0.key', 'timeline')
                 ->where('form.groups.0.caption', __('%Activity%'))
                 // Five, not six: timeline_new_post_community went dormant at the group-talk cutover.
@@ -70,16 +70,18 @@ class NotificationSettingsPageTest extends TestCase
                 ->where('form.groups.4.kinds.2.kind', 'group_talk_new_message')
                 ->where('form.groups.4.kinds.2.web', false)
                 ->where('form.groups.4.kinds.2.mail', false)
-                ->where('form.groups.5.key', 'friend_link')
-                ->has('form.groups.5.kinds', 2)
-                ->where('form.groups.5.kinds.0.kind', 'friend_link_confirm')
-                ->where('form.groups.5.kinds.0.web', true)
-                ->where('form.groups.6.key', 'direct_message')
-                ->where('form.groups.6.kinds.0.mail', false)
-                ->where('form.groups.6.kinds.1.dependOnNot', 'direct_message_new')
-                ->where('form.groups.7.key', 'reactions')
-                ->where('form.groups.7.kinds.0.kind', 'reaction_received')
-                ->where('form.groups.7.kinds.0.channels', ['web']),
+                ->where('form.groups.5.key', 'group_todo')
+                ->where('form.groups.5.kinds.0.channels', ['web'])
+                ->where('form.groups.6.key', 'friend_link')
+                ->has('form.groups.6.kinds', 2)
+                ->where('form.groups.6.kinds.0.kind', 'friend_link_confirm')
+                ->where('form.groups.6.kinds.0.web', true)
+                ->where('form.groups.7.key', 'direct_message')
+                ->where('form.groups.7.kinds.0.mail', false)
+                ->where('form.groups.7.kinds.1.dependOnNot', 'direct_message_new')
+                ->where('form.groups.8.key', 'reactions')
+                ->where('form.groups.8.kinds.0.kind', 'reaction_received')
+                ->where('form.groups.8.kinds.0.channels', ['web']),
             );
     }
 
@@ -130,7 +132,7 @@ class NotificationSettingsPageTest extends TestCase
                 ->component('member/config/notifications')
                 ->where('push.vapidPublicKey', config('webpush.vapid.public_key'))
                 ->where('pushSettings.enabled', true)
-                ->has('form.groups', 8)
+                ->has('form.groups', 9)
                 ->where('form.groups.0.kinds.0.kind', 'timeline_new_post'),
             );
     }
@@ -145,7 +147,7 @@ class NotificationSettingsPageTest extends TestCase
                 ->where('push', null)
                 // The controller still ships the pause-switch value; the UI hides on the null shared prop.
                 ->where('pushSettings.enabled', true)
-                ->has('form.groups', 8),
+                ->has('form.groups', 9),
             );
     }
 
@@ -269,7 +271,7 @@ class NotificationSettingsPageTest extends TestCase
                     ->every(fn (array $kind): bool => $kind['dependOnNot'] === null))
                 ->where('form.groups.0.kinds.0.kind', 'timeline_new_post')
                 ->where('form.groups.1.kinds.0.kind', 'diary_new_post')
-                ->where('form.groups.5.kinds.0.kind', 'direct_message_new'),
+                ->where('form.groups.6.kinds.0.kind', 'direct_message_new'),
             );
 
         $classic = $this->actingAs($member)->get('/member/config?category=notification')

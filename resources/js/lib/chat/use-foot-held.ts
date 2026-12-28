@@ -1,5 +1,5 @@
 import { type RefObject, useLayoutEffect } from 'react';
-import { keyScroll, PAGE_BOX, pageScroll } from '../page-box.ts';
+import { keyScroll, PAGE_BOX, pageScroll, PUT_BACK_EVENT } from '../page-box.ts';
 import { COMPOSER } from './composer.ts';
 
 /** Within this of its foot a conversation still follows what is said. */
@@ -73,6 +73,12 @@ export function useFootHeld(live: RefObject<boolean>): void {
             }
             place = page.top();
         };
+        const onPutBack = () => {
+            below = page.below();
+            place = page.top();
+            height = box.clientHeight;
+            length = box.scrollHeight;
+        };
         const onPress = () => {
             clearTimeout(release);
             pressed = true;
@@ -114,6 +120,7 @@ export function useFootHeld(live: RefObject<boolean>): void {
             observer.observe(box.firstElementChild);
         }
         box.addEventListener('scroll', onScroll, { passive: true });
+        box.addEventListener(PUT_BACK_EVENT, onPutBack);
         box.addEventListener('wheel', onTaken, { passive: true });
         box.addEventListener('focusin', onFocus);
         document.addEventListener('keydown', onKey, true);
@@ -126,6 +133,7 @@ export function useFootHeld(live: RefObject<boolean>): void {
             observer.disconnect();
             clearTimeout(release);
             box.removeEventListener('scroll', onScroll);
+            box.removeEventListener(PUT_BACK_EVENT, onPutBack);
             box.removeEventListener('wheel', onTaken);
             box.removeEventListener('focusin', onFocus);
             document.removeEventListener('keydown', onKey, true);

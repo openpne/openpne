@@ -33,6 +33,9 @@ export interface FeedItem {
 /** They tell of no member, on purpose or since there is none, and the blank face would read as a withdrawn one's. */
 const OF_NOBODY = new Set(['group_event_place_given', 'group_join_approved']);
 
+/** A title, and when or where on lines of their own. */
+const THREE_LINES = new Set(['group_event_arrangements_changed', 'group_event_place_given', 'group_todo_put_in_charge']);
+
 export function NotificationRow({ item }: { item: FeedItem }) {
     const t = useT();
     const OwnMark = item.contentKind !== null && OF_NOBODY.has(item.kind) ? CONTENT_KINDS[item.contentKind].icon : null;
@@ -69,8 +72,7 @@ export function NotificationRow({ item }: { item: FeedItem }) {
                     <span
                         className={cn(
                             'whitespace-pre-line break-words text-sm text-muted-foreground',
-                            // Title, date and place, one line each.
-                            item.kind === 'group_event_arrangements_changed' || item.kind === 'group_event_place_given' ? 'line-clamp-3' : 'line-clamp-2',
+                            THREE_LINES.has(item.kind) ? 'line-clamp-3' : 'line-clamp-2',
                         )}
                     >
                         {item.excerpt}

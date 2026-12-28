@@ -23,6 +23,13 @@ Reports are read and answered on a best-effort basis; the project does not commi
 time. Please keep a report private until a release that fixes it is published. There is no bug
 bounty.
 
+## Vulnerable dependencies
+
+The locked PHP and JavaScript packages are checked against the known advisories every four hours, on
+every pull request, and again before a release, which is not published while one is open unless it is
+found not to affect OpenPNE. Like a report, an advisory is acted on at best effort, with no committed
+time; a fix reaches a site as a new release.
+
 ## Scope
 
 This policy covers the OpenPNE code in this repository. A problem with one site — its

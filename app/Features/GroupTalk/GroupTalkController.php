@@ -20,6 +20,7 @@ use App\Features\GroupTalk\Queries\TalkAbsenceDigest;
 use App\Features\GroupTalk\Queries\TalkUnreadSnapshot;
 use App\Features\GroupTalk\Queries\TouchedGroupMessages;
 use App\Features\GroupTalk\Serializers\GroupMessageSerializer;
+use App\Features\GroupTodo\GroupTodoAccess;
 use App\Features\GroupTopic\GroupTopicAccess;
 use App\Features\GroupTopic\TopicReadAccess;
 use App\Features\Member\Serializers\MemberRefSerializer;
@@ -160,6 +161,7 @@ class GroupTalkController extends Controller
             'anchor' => $anchor === null ? null : ['messageId' => $anchor->getKey(), 'day' => $day],
             'canPost' => $permissions->canPost,
             'canAddToCalendar' => Feature::GroupCalendar->enabled() && GroupCalendarAccess::canWrite($group, $viewer),
+            'canAddToTodos' => Feature::GroupTodo->enabled() && GroupTodoAccess::canUse($group, $viewer),
             'canPostTopic' => Feature::GroupTopic->enabled() && GroupTopicAccess::canPostTopic($group, $viewer),
             // Whether what is said here is read by fewer people than a diary may be.
             'membersOnly' => $group->topic_read_access === TopicReadAccess::MembersOnly,

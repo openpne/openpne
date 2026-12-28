@@ -16,17 +16,17 @@ final readonly class Shown
 {
     /** What fills a placeholder of the check's lines, by its name; one that is not here is left out. */
     public const array PLACEHOLDERS = [
-        'url' => 'address', 'location' => 'address', 'hub' => 'address',
+        'url' => 'address', 'location' => 'address', 'hub' => 'address', 'issuer' => 'address',
         'reason' => 'code', 'status' => 'code',
         'path' => 'path', 'base' => 'path', 'public' => 'path', 'mysql' => 'path', 'php' => 'path',
         'list' => 'list',
         // Written in .env.
         'connection' => 'word', 'current' => 'word', 'driver' => 'word', 'live' => 'word', 'transport' => 'word', 'value' => 'word',
-        'cap' => 'plain', 'cli' => 'plain', 'count' => 'plain',
-        'env' => 'plain', 'fits' => 'plain', 'last' => 'plain', 'length' => 'plain', 'library' => 'plain',
+        'cap' => 'plain', 'cli' => 'plain', 'count' => 'plain', 'days' => 'plain',
+        'env' => 'plain', 'fits' => 'plain', 'free' => 'plain', 'last' => 'plain', 'length' => 'plain', 'library' => 'plain',
         'mariadb_minimum' => 'plain', 'max' => 'plain', 'minimum' => 'plain', 'minutes' => 'plain', 'mode' => 'plain',
         'mysql_minimum' => 'plain', 'name' => 'plain', 'need_post' => 'plain', 'need_upload' => 'plain', 'needed' => 'plain',
-        'post' => 'plain', 'sapi' => 'plain', 'server' => 'plain', 'upload' => 'plain',
+        'post' => 'plain', 'sapi' => 'plain', 'seconds' => 'plain', 'server' => 'plain', 'size' => 'plain', 'upload' => 'plain',
         'version' => 'plain',
     ];
 

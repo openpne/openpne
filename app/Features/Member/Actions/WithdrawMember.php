@@ -15,6 +15,7 @@ use App\Features\Diary\DiaryThreadLock;
 use App\Features\Group\Actions\DeleteGroup;
 use App\Features\Group\GroupRole;
 use App\Features\GroupEvent\EventWaitingList;
+use App\Features\GroupTodo\Actions\ReleaseTodos;
 use App\Features\Member\Events\MemberWithdrawn;
 use App\Features\Polls\PollSweep;
 use App\Features\Timeline\Actions\DeleteTimelinePost;
@@ -32,6 +33,7 @@ use App\Support\ViewerRelations;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Contracts\Session\Session;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Password;
 use RuntimeException;
 
 /**
@@ -232,6 +234,8 @@ class WithdrawMember
                 $left = EventWaitingList::leftBy((int) $id);
                 $swept = $this->sweepTimeline($id) + $this->sweepDiaries($id);
 
+                // Keyed by the address, which the next member may register with.
+                Password::broker(config('fortify.passwords'))->deleteToken($locked);
                 $locked->delete(); // MemberObserver purges the member's files after this commit
 
                 return true;
@@ -391,6 +395,7 @@ class WithdrawMember
                 }
 
                 $locked->delete();
+                app(ReleaseTodos::class)($group, [(int) $member->getKey()]);
 
                 // A transfer nominating the leaving member dies with the seat, and a leaving admin's note goes with them (docs/internals/group-boards.md, "The group row is the lock").
                 if ((int) $group->pending_admin_member_id === (int) $member->getKey()) {

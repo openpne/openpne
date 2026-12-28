@@ -22,10 +22,10 @@ cd "$(git rev-parse --show-toplevel)"
 die() { printf '::error::%s\n' "$*" >&2; exit 1; }
 commit() { git rev-parse --verify --quiet "$1^{commit}" || die "$1 is not a commit in this repository"; }
 
-# Names that are a release tag (v4.0.0-alpha.1, v4.0.0) or a release branch; a branch that only
-# starts like one (release/4.0.0-alpha.2-copy-fix) is somebody's work, not a release.
+# Names that are a release tag (v2027.01.01, v4.0.0-alpha.5) or a release branch; a branch that only
+# starts like one (release/2027.01.01-copy-fix) is somebody's work, not a release.
 tag_re='^v[0-9][^/]*$'
-branch_re='^release/[0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta|rc)\.[0-9]+)?$'
+branch_re="^release/$version_re\$"
 
 # A checkout that did not fetch them would see none and pass every check below for ever.
 in_sync() { # in_sync <what> <ls-remote flag> <remote pattern> <prefix to strip> <name pattern> <local names>

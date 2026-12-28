@@ -101,6 +101,47 @@ class BodyLengthCapTest extends TestCase
         $this->assertSame(OPENPNE_MAX_BODY_BYTES + 1, ftell($body));
     }
 
+    private function names(int $count): string
+    {
+        return '{'.implode(',', array_map(static fn (int $i): string => '"'.$i.'":0', range(1, $count))).'}';
+    }
+
+    public function test_more_names_than_the_limit_are_refused_wherever_they_stand(): void
+    {
+        $half = intdiv(OPENPNE_MAX_BODY_KEYS, 2);
+
+        $this->assertFalse(openpne_json_keys_exceed($this->names(OPENPNE_MAX_BODY_KEYS)));
+        $this->assertTrue(openpne_json_keys_exceed($this->names(OPENPNE_MAX_BODY_KEYS + 1)));
+        $this->assertFalse(openpne_json_keys_exceed('['.$this->names($half).','.$this->names($half).']'));
+        $this->assertTrue(openpne_json_keys_exceed('['.$this->names($half).','.$this->names($half + 1).']'));
+        // Broken JSON is decoded up to its fault, so what stands before it counts.
+        $this->assertTrue(openpne_json_keys_exceed(substr($this->names(OPENPNE_MAX_BODY_KEYS + 1), 0, -1)));
+
+        $stream = fopen('php://memory', 'r+');
+        fwrite($stream, $this->names(OPENPNE_MAX_BODY_KEYS + 1));
+        rewind($stream);
+        $this->assertTrue(openpne_body_length_exceeded(['REQUEST_METHOD' => 'GET', 'CONTENT_TYPE' => 'application/json'], $stream));
+        // Text that nothing decodes may hold any number of colons.
+        rewind($stream);
+        $this->assertFalse(openpne_body_length_exceeded(['REQUEST_METHOD' => 'POST', 'CONTENT_TYPE' => 'text/plain'], $stream));
+    }
+
+    public function test_a_colon_in_a_string_and_the_items_of_a_list_are_no_names(): void
+    {
+        $colons = str_repeat(':', OPENPNE_MAX_BODY_KEYS + 1);
+
+        foreach (['', '"', '\\', '\\"', '"\\'] as $edge) {
+            $text = $edge.$colons.$edge;
+            $this->assertFalse(openpne_json_keys_exceed(json_encode(['css' => $text, $text => $text])));
+            // The string ends where it should, so what follows it is counted.
+            $this->assertTrue(openpne_json_keys_exceed('['.json_encode($text).','.$this->names(OPENPNE_MAX_BODY_KEYS + 1).']'));
+        }
+        $this->assertFalse(openpne_json_keys_exceed(json_encode(range(0, OPENPNE_MAX_BODY_KEYS * 2))));
+        $this->assertFalse(openpne_json_keys_exceed('"\\'));
+        $this->assertFalse(openpne_json_keys_exceed('"'));
+        $this->assertFalse(openpne_json_keys_exceed(''));
+    }
+
     public function test_a_body_that_cannot_be_opened_is_refused(): void
     {
         $this->assertTrue(openpne_body_exceeds([], false));

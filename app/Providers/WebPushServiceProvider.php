@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Notifications\Push\PushPatience;
 use App\Outbound\PushClientFactory;
 use GuzzleHttp\Psr7\HttpFactory;
 use Minishlink\WebPush\WebPush;
@@ -27,6 +28,8 @@ class WebPushServiceProvider extends PackageWebPushServiceProvider
     {
         parent::boot();
 
+        $this->app->scoped(PushPatience::class);
+
         $config = $this->webPushConfig();
 
         $this->app->when(WebPushChannel::class)
@@ -42,6 +45,6 @@ class WebPushServiceProvider extends PackageWebPushServiceProvider
     /** @param  array<string, mixed>  $options */
     protected function webPushClient(array $options): ClientInterface
     {
-        return (new PushClientFactory)->make($options);
+        return (new PushClientFactory)->make($options, fn (float $seconds) => $this->app->make(PushPatience::class)->transferred($seconds));
     }
 }

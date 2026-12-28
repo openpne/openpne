@@ -40,6 +40,8 @@ final class SafeHttpFetcher
         private readonly int $requestTimeout,
         private readonly int $fetchTimeout,
         private readonly int $maxRedirects,
+        /** Whether a host that has used up its time is passed over (WaitAllowance::holdsUpMails()). */
+        private readonly bool $restsSlowHosts,
     ) {}
 
     /**
@@ -57,8 +59,19 @@ final class SafeHttpFetcher
         $current = $url;
 
         for ($hop = 0; $hop <= $this->maxRedirects; $hop++) {
-            $target = $this->validate($current);
-            [$response, $capped] = $this->send($target, $maxBytes, $deadline);
+            // At every hop and for every picture: the slow host is not always the one the member's URL names.
+            $allowance = WaitAllowance::linkCardsOf($current);
+            if ($this->restsSlowHosts && $allowance->isSpent()) {
+                throw OutboundException::resting('Host of ['.self::describe($current).'] has used up its time.', $allowance->secondsUntilRenewed());
+            }
+
+            $begun = microtime(true);
+            try {
+                $target = $this->validate($current);
+                [$response, $capped] = $this->send($target, $maxBytes, $deadline);
+            } finally {
+                $allowance->spendIfSlow(microtime(true) - $begun);
+            }
 
             $location = $this->redirectTarget($response, $target);
 

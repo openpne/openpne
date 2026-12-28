@@ -1,3 +1,5 @@
+import { pageMemberHeader } from './page-member.ts';
+
 /**
  * Laravel sets a URL-encoded XSRF cookie and its CSRF middleware accepts the decoded value in an
  * `X-XSRF-TOKEN` header. Inertia handles its own, and there is no axios in the stack to do it for
@@ -29,9 +31,13 @@ export function currentXsrfCookieName(): string {
     return xsrfCookieName(document.querySelector('meta[name="xsrf-cookie"]')?.getAttribute('content'));
 }
 
-/** The `X-XSRF-TOKEN` header for a fetch, or `{}` when the cookie is absent. */
+/**
+ * The `X-XSRF-TOKEN` header for a fetch, left out when the cookie is absent. With it goes the member the page was
+ * drawn for (lib/page-member.ts): the cookie is the browser's and says nothing of the page, and this is the one
+ * place every fetch that writes passes through.
+ */
 export function xsrfHeader(): Record<string, string> {
     const raw = readCookie(document.cookie, currentXsrfCookieName());
 
-    return raw ? { 'X-XSRF-TOKEN': decodeURIComponent(raw) } : {};
+    return { ...(raw ? { 'X-XSRF-TOKEN': decodeURIComponent(raw) } : {}), ...pageMemberHeader() };
 }

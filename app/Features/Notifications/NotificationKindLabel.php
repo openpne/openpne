@@ -11,6 +11,7 @@ use App\Features\Profile\AdministratorEdits;
 use App\Notifications\CommentReason;
 use App\Notifications\GroupEvent\EventArrangementsChangedNotification;
 use App\Notifications\GroupEvent\EventPlaceGivenNotification;
+use App\Notifications\GroupTodo\PutInChargeNotification;
 use App\Support\LocalizedDate;
 use Illuminate\Support\Str;
 
@@ -30,7 +31,7 @@ final class NotificationKindLabel
         $name = $actorName ?? __('%Withdrawn_member%');
         $cause = $reason === null ? null : CommentReason::tryFrom($reason);
 
-        $inGroup = $groupName === null ? null : self::inGroup($kind, $cause, ['name' => $name, 'group' => $groupName]);
+        $inGroup = $groupName === null ? null : self::inGroup($kind, $reason, $cause, ['name' => $name, 'group' => $groupName]);
         if ($inGroup !== null) {
             return $inGroup;
         }
@@ -70,12 +71,15 @@ final class NotificationKindLabel
             'timeline_replied' => $cause === CommentReason::Related
                 ? __(':name commented on a %activity% post you commented on.', ['name' => $name])
                 : __(':name commented on your %activity% post.', ['name' => $name]),
+            PutInChargeNotification::KIND => $reason === PutInChargeNotification::SEVERAL
+                ? __(':name put you in charge of several to-dos.', ['name' => $name])
+                : __(':name put you in charge of a to-do.', ['name' => $name]),
             default => __('New notification'),
         };
     }
 
     /** @param array{name: string, group: string} $names */
-    private static function inGroup(?string $kind, ?CommentReason $cause, array $names): ?string
+    private static function inGroup(?string $kind, ?string $reason, ?CommentReason $cause, array $names): ?string
     {
         return match ($kind) {
             'group_topic_commented' => match ($cause) {
@@ -100,6 +104,9 @@ final class NotificationKindLabel
                 ? __(':name replied to your message in the talk of :group.', $names)
                 : __(':name mentioned you in the talk of :group.', $names),
             'group_talk_new_message' => __(':name posted in the talk of :group.', $names),
+            PutInChargeNotification::KIND => $reason === PutInChargeNotification::SEVERAL
+                ? __(':name put you in charge of several to-dos in :group.', $names)
+                : __(':name put you in charge of a to-do in :group.', $names),
             default => null,
         };
     }

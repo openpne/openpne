@@ -83,7 +83,7 @@ Try it with `--dry-run` first, which only counts them. Without `--days` it delet
 **One user runs everything**: PHP for the web server, every `php artisan` command, cron and the
 queue worker. A command run as someone else, `root` included, leaves files in `storage/` that the
 site cannot write to afterwards, and the next request that needs one answers with a 500
-(`sudo chown -R <site user>: /srv/openpne` puts that right).
+(`sudo chown -R <site user>:<its group> /srv/openpne` puts that right).
 
 That user owns one directory, with the release in a directory of its own inside:
 
@@ -312,7 +312,7 @@ process at `memory_limit` or the size `openpne:check` states, whichever is large
 A request body is bounded in four places, in this order. The web server refuses one over
 `client_max_body_size` (Apache: `LimitRequestBody`) before PHP reads it. PHP leaves a form over
 `post_max_size` unread. The site then refuses a body that is not a form, such as JSON, with 413 once
-it passes 1 MiB, before the framework reads it. Last, the site answers 413 to any body whose declared length is
+it passes 1 MiB, or a JSON body once it names more than 10,000 keys, before the framework reads it. Last, the site answers 413 to any body whose declared length is
 over `post_max_size`. A request past `memory_limit` fails alone. Keep the web server's limit at
 `post_max_size`, and lower both only as far as the upload caps allow.
 
@@ -343,6 +343,8 @@ server {
         fastcgi_pass unix:/run/php/openpne.sock;
         fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
         include fastcgi_params;
+        # Only for a port other than 80 and 443: the name and port of APP_URL. Debian's fastcgi_params leaves the port out.
+        # fastcgi_param HTTP_HOST sns.example.com:8080;
         gzip off;
     }
 
@@ -510,6 +512,39 @@ grep -rh --include='security-*.log' login.success storage/logs | sort | tail -n 
 If its `ip` is the address you connect from (from the same network, the first field of
 `echo $SSH_CLIENT` in your own SSH session), leave the setting empty. If it is the proxy's, every
 member has it: name the proxies, as whoever runs them lists them.
+
+### Sign in through an access proxy (optional)
+
+Where a service in front of the site already asks everyone to sign in, such as Cloudflare Access, the site
+can take its word for who they are, and nobody types a password a second time. In the application's
+settings at Cloudflare, copy the team domain and the **Application Audience (AUD) Tag** into `.env`:
+
+```ini
+OPENPNE_PROXY_SIGN_IN_ISSUER=https://example.cloudflareaccess.com
+OPENPNE_PROXY_SIGN_IN_AUDIENCE=<the AUD tag>
+```
+
+`php artisan openpne:check` then says whether the proxy's keys can be read.
+
+- **The email address decides.** Whoever the proxy lets through is signed in as the member with that
+  address. Where there is none, the login page says so. A member with another address signs in there
+  with the password and changes the address in the settings. A new person can register without a mail
+  where anyone may register, and otherwise needs an invitation.
+- **The password stays.** It is asked for before a sensitive change and at the admin panel's entry, with a
+  link for whoever forgot it, and signs in where the proxy signs nobody in. A second factor is not asked for at a sign-in through the
+  proxy: require it there.
+- **Whom to let in is decided at the proxy.** Signing a member's other devices out does not hold for long,
+  as the proxy signs them in again. To keep a member out, stop their sign-in in the admin panel or remove
+  them at the proxy.
+- **Close the ways around the proxy** all the same (a tunnel, or a firewall that takes only the proxy's
+  addresses). A request that comes past it signs nobody in by itself, but meets the ordinary login page.
+- **AI apps do not get through the proxy's own login page.** To use them, let `/mcp`,
+  `/oauth/token`, `/oauth/register` and `/.well-known/*` past it (at Cloudflare, an application of their
+  own with a Bypass policy). Each checks its own key.
+
+Another proxy works when it sends a signed JWT with an `email` in a header and publishes its keys as a
+JWK set on a public address: name them with `OPENPNE_PROXY_SIGN_IN_HEADER`, `OPENPNE_PROXY_SIGN_IN_KEYS_URL`
+and `OPENPNE_PROXY_SIGN_IN_LOGOUT_URL`. How it works: [security.md](internals/security.md#signing-in-through-an-access-proxy).
 
 ## 6. Background work
 
@@ -849,8 +884,7 @@ the role, in the admin panel's member list or with `php artisan openpne:admin:gr
 Go through [Keep the site safe](#keep-the-site-safe) before the first members come. If an AI helped on the server,
 [take its access away](ai-help-without-members-data.md#installing) first: from then on it could read what members write.
 
-- **When something does not work**, `php artisan openpne:check` says what the site lacks. To ask an AI, or anyone else, give them the output of
-  `php artisan openpne:report` instead, which leaves out what members wrote and the site's addresses; a log does not.
+- **When something does not work**, see [When something goes wrong](#when-something-goes-wrong).
 
 - **A member who can use neither their password nor their mailbox** cannot reset the password by mail.
   Once you are sure who is asking, `php artisan openpne:member:change-email <id or current address> <new address>`
@@ -885,6 +919,39 @@ Go through [Keep the site safe](#keep-the-site-safe) before the first members co
   from an archive brings a new one, and [updating.md](updating.md) closes it again.
 - `storage/` and `.env` can live outside the release's directory as well
   ([runtime.md](internals/runtime.md)); an update then carries neither.
+
+## When something goes wrong
+
+Start with `php artisan openpne:check`, as the site user. It tries the disk, the database, the mail server and the pages, and says what to
+do about each thing it finds. The error behind a page that fails is in `storage/logs/laravel-<date>.log`; where nothing is written there, in the
+log of the web server or of PHP-FPM. To ask an AI, or anyone else, give them the output of `php artisan openpne:report`, which leaves out what
+members wrote; a log does not. `.env` holds keys and passwords, so do not print the whole of it where others read along.
+
+- **Every page fails after `.env` was edited**: a value with a space in it needs quotes (`APP_NAME="Our site"`), and the site user has to be
+  able to read the file. Do not make a new `APP_KEY`: the second factors of members cannot be read with another one.
+- **Every page answers 400**: the address in the browser is not the one in `APP_URL`. When the site moves to another address, change `APP_URL`,
+  run `php artisan optimize` again if the site uses it, and restart the queue worker. Passkeys belong to the old address, so members
+  sign in with a password and add a new one.
+- **Modern pages stay blank at an address with a port**, such as `http://sns.example.com:8080`: the page asks for its scripts at
+  the address without the port. With nginx, set `HTTP_HOST` as the server block of [step 4](#either-nginx-with-php-fpm) shows.
+- **Only the front page opens, and the others answer 404**: the web server does not hand addresses to `index.php`. With Apache, that takes
+  `public/.htaccess` and `AllowOverride All`; with nginx, the `try_files` line of [step 4](#4-serve-it).
+- **502**: PHP-FPM does not run, or listens on another socket than the web server asks (`systemctl status php8.5-fpm`).
+- **Nobody can sign in, and the login page comes back**: `SESSION_DOMAIN` in `.env` is another site's. Leave it out.
+- **The site can be read but takes nothing, or fails since work on the server**: files belong to another user, or the disk is full.
+  [One user runs everything](#the-site-user-and-its-directory) says how to give them back; `df -h` and `df -i` show the disk.
+- **Large pictures are refused**: one of the limits of [step 4](#4-serve-it), of which the web server's is separate from PHP's, or
+  `max_allowed_packet` of MySQL or MariaDB, which has to be larger than the largest file.
+- **Pictures show as broken**: `php artisan openpne:image-cache rebuild` draws the smaller copies again.
+- **Mail does not arrive**: the check signs in to the mail server and says what it answers. What failed on the way is listed by
+  `php artisan queue:failed`. Once the cause is gone, `php artisan queue:flush --hours=168` drops what is older than a
+  week, and then `php artisan queue:retry all` sends the rest again. A link for a new password in it may have ended by then, and the member asks
+  for another. After a change to the `MAIL_` lines, restart the queue worker.
+- **Nothing is sent at all, notifications included**: the queue worker does not run (`systemctl status openpne-worker`, and
+  `journalctl -u openpne-worker` for the reason).
+- **The database refuses the site**: a password that was changed on the server is changed in `.env` too, and in the file a backup reads it from.
+- **SQLite says that the database is locked, or malformed**: `fuser -v <the database file>` names the program that keeps it locked. For a damaged file,
+  keep a copy of it as it is, then [put back a backup](#restoring-a-backup).
 
 ## Restoring a backup
 

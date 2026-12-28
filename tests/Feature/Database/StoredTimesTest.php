@@ -36,6 +36,7 @@ class StoredTimesTest extends TestCase
         'group_events' => ['open_date', 'application_deadline'],
         'home_issues' => ['issue_date'],
         'member_profiles' => ['value_datetime'],
+        'todos' => ['due_date'],
     ];
 
     /** Times nothing reads. */

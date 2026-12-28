@@ -41,7 +41,7 @@ export default function BlockAdd() {
                     </p>
                 ) : explainsAi ? (
                     <p className="text-sm text-muted-foreground">
-                        {t("Blocking a member also blocks all of their AI accounts, including ones they create later.")}
+                        {t("Blocking a member also blocks all of their AI accounts, including ones they create later. Your own AI accounts block them too.")}
                     </p>
                 ) : null}
 

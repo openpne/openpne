@@ -14,6 +14,7 @@ use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 use Symfony\Component\Mailer\Exception\UnexpectedResponseException;
 use Symfony\Component\Mailer\Transport\Smtp\SmtpTransport;
 use Symfony\Component\Mailer\Transport\Smtp\Stream\SocketStream;
+use Symfony\Component\Mime\Address;
 use Throwable;
 
 /** Sends one mail at once, past the queue, and says why it could not (docs/internals/runtime.md, "Test mail"). */
@@ -68,6 +69,39 @@ final class MailTest
         }
 
         return $sent === null ? __('Something on this site stopped the mail before it was sent.') : null;
+    }
+
+    /**
+     * Signs in to the mail server and names the sender, without a mail: null where it takes both, and for a mailer that
+     * is not SMTP.
+     */
+    public function refusal(string $mailer): ?string
+    {
+        try {
+            $sender = (new Address(MailFromAddress::sender()))->getEncodedAddress();
+        } catch (Throwable) {
+            // It can be a setting in the database, which then does not answer: no fault of the mail server.
+            $sender = null;
+        }
+        try {
+            $transport = $this->mailer($mailer)->getSymfonyTransport();
+            if (! $transport instanceof SmtpTransport) {
+                return null;
+            }
+            $transport->start();
+            try {
+                if ($sender !== null) {
+                    $transport->executeCommand("MAIL FROM:<{$sender}>\r\n", [250]);
+                    $transport->executeCommand("RSET\r\n", [250]);
+                }
+            } finally {
+                $transport->stop();
+            }
+        } catch (Throwable $e) {
+            return $this->withoutSettings($mailer, $e->getMessage());
+        }
+
+        return null;
     }
 
     private function mailer(string $name): Mailer

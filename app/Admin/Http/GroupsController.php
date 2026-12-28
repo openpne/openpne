@@ -12,6 +12,7 @@ use App\Features\AdminOperations\AdminOperationSubject;
 use App\Features\AdminOperations\AdminOperationType;
 use App\Features\Group\Actions\AddAllMembers;
 use App\Features\Group\Actions\DeleteGroup;
+use App\Features\Group\SeatRemoval;
 use App\Http\Controllers\Controller;
 use App\Models\Group;
 use App\Support\SameOriginReferer;
@@ -36,11 +37,13 @@ final class GroupsController extends Controller
     {
         $values = $request->validate(GroupListScreen::rules($group), attributes: GroupListScreen::attributes());
 
+        $readBefore = $group->topic_read_access;
         $recorder->editing($group);
         $group->update($values);
         $recorder->saved($group, created: false);
+        $note = SeatRemoval::noteOnClosing($group, $readBefore);
 
-        return redirect(GroupListScreen::listUrl((string) $request->getQueryString()), 303)->with('status', __('Saved'));
+        return redirect(GroupListScreen::listUrl((string) $request->getQueryString()), 303)->with('status', implode(' ', array_filter([__('Saved'), $note])));
     }
 
     public function destroy(Request $request, Group $group, PanelOperationRecorder $recorder, DeleteGroup $delete): RedirectResponse

@@ -6,7 +6,7 @@ OpenPNE 3's `communityTopic` and `communityEvent` modules of `opCommunityTopicPl
 feature modules whose shared shapes are pinned by tests rather than by a common base class.
 
 Talk has its own document ([group-talk.md](group-talk.md)), and so has the calendar, which
-shows events among its entries ([group-calendar.md](group-calendar.md)). All of these share the group's
+shows events among its entries ([group-calendar.md](group-calendar.md)). The to-dos, for members alone, are in [group-todo.md](group-todo.md). The others share the group's
 `topic_read_access`; `topic_post_authority` gates topics, events and the calendar, and not talk.
 
 ## Site-wide recent lists
@@ -93,6 +93,8 @@ seats of their AI accounts under the same lock, sub-admins included, and the con
 - Nothing stops the owner from having an account join again where joining is open, as they could themselves.
   Where it needs approval, the group's admin decides, on an application that was already waiting too.
 - An account that is in a group its owner is not in was let in as itself, and stays when the group is closed later.
+  Its owner may also have left while every member could read the group, so whoever closes it, a manager or an administrator in the panel, is told
+  the names of such accounts and can drop them.
 
 ## Tearing a group down
 

@@ -55,6 +55,8 @@ class PasswordHelpersTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        // The front page lists who joined before the last 06:00, so it may not pass between the members and the page.
+        $this->travelTo('2026-08-28 09:00:00');
         config(['session.driver' => 'database']);
         Member::factory()->create(['id' => 1]);
         $this->hanako = Member::factory()->create(['name' => 'Hanako', 'password' => Hash::make(self::PASSWORD)]);

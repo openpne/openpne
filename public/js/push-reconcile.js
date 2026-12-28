@@ -121,6 +121,9 @@
         if (status >= 200 && status < 300) {
             return 'confirm';
         }
+        if (status === 409) {
+            return 'keep'; // another member has signed in since this page was drawn; their own page rebinds it
+        }
         if (knownForeign) {
             return 'unsubscribe'; // a subscription we know is another member's is shed on any non-2xx
         }
@@ -172,6 +175,8 @@
                 // subscription we know is someone else's, so an unconfirmed rebind must shed it.
                 var knownForeign = !!marker && marker.endpoint === sub.endpoint && marker.memberId !== memberId;
                 var meta = document.querySelector('meta[name="csrf-token"]');
+                // Who the page was drawn for: refused when someone else has signed in since.
+                var member = document.querySelector('meta[name="page-member"]');
                 var json = sub.toJSON();
                 fetch('/push/subscriptions', {
                     method: 'POST',
@@ -180,6 +185,7 @@
                         'Content-Type': 'application/json',
                         Accept: 'application/json',
                         'X-CSRF-TOKEN': meta ? meta.getAttribute('content') : '',
+                        'X-Page-Member': member ? member.getAttribute('content') : '',
                     },
                     body: JSON.stringify({ endpoint: json.endpoint, keys: json.keys }),
                 })

@@ -345,11 +345,12 @@ see the content gets only the stored reactor's name.
 [`ReactionNotificationChannel`](../../app/Features/Reactions/Notifications/ReactionNotificationChannel.php)
 writes it in one transaction whose first statement locks the recipient's `members` row, so deliveries
 to one recipient run one at a time and a late one for an older reaction does nothing. The current row
-is read with a locking read: mark-read paths take no member lock, and under REPEATABLE READ a plain
-read would miss a mark-read committed after the snapshot. Every condition (units, opt-in, login
-rejection, the reaction still held, not the author's own, block, access, a quieted talk room) is checked before
-queueing and decided again inside that transaction, so a reaction withdrawn before it runs sends
-nothing. Read-all can deadlock with the replacement's insert; whichever side InnoDB rolls back
+is read without a lock: whether it was read decides nothing, and a locking read that finds no row holds
+the gap that other recipients' rows go into, so deliveries to several members at once would deadlock.
+Every condition (units, opt-in, login rejection, the reaction still held, not the author's own, block,
+access, a quieted talk room) is checked before queueing and decided again inside that transaction, so a
+reaction withdrawn before it runs sends nothing. Of a talk message its author is told only while a
+member of the group, even where the room is open to others to read. Read-all can deadlock with the replacement's insert; whichever side InnoDB rolls back
 retries. The channel is not `database`, so a reaction is never pushed ([Web push](#web-push)) and
 has no mail.
 
@@ -397,7 +398,8 @@ immediately before each channel send
 [`DiaryNotificationEligibility`](../../app/Features/Diary/DiaryNotificationEligibility.php),
 and [`DirectMessageReceivedNotification`](../../app/Notifications/DirectMessage/DirectMessageReceivedNotification.php)'s
 own, which re-reads the recipient's opt-out for that channel too). `via()` cannot serve this: it runs
-at enqueue time, and `SendQueuedNotifications` replays the channels decided back then.
+at enqueue time, and `SendQueuedNotifications` replays the channels decided back then. The push is a
+second job and asks again for itself ([below](#web-push)).
 
 Two of those re-checks are **`database`-only**, and are the delivery-time half of the rule that a read
 target spends its rows: a direct message whose receipt is already read, and a talk mention the
@@ -430,6 +432,12 @@ web + mail, and the **web** opt-in gates both the row and the push. The nudge se
 `WebPushChannel`, so it cannot re-enter the filter. The listener's guards are ordered
 config → subscription probe → member toggle, since most members have no device; a broadcast asks the first two for a
 whole chunk at once.
+
+The nudge is a job of its own and may wait behind others, so its `shouldSend()` asks again what may have
+changed since the row: the keys, the member's pause, a ban, and a block between the member and whoever the
+row is about. Four kinds pass over the block, because their rows are written across one as well: the
+changed date or place, the request to take over a group, the appointment as a sub-administrator and being put in charge of a to-do. What
+the member can no longer open leaves the body out instead.
 
 The payload ([`WebPushNudge`](../../app/Notifications/Push/WebPushNudge.php)) carries as its title
 the same sentence the feed row renders (`NotificationKindLabel`), as its body a preview of what the
@@ -477,7 +485,7 @@ a shared browser cannot keep delivering the previous member's pushes whichever s
 member signs in on, once a re-POST succeeds. They re-POST only on an ownership transition: a
 per-browser marker skips a binding already confirmed for the same member and sign-in, since a POST on every load
 would trip the store route's `throttle:30,1`. A re-POST that fails sheds a subscription the marker
-shows is another member's on any non-2xx or a dropped request; our own or an ownership-unknown one is shed only on a
+shows is another member's on any non-2xx but 409 (another member signed in since the page was drawn; theirs rebinds it) or a dropped request; our own or an ownership-unknown one is shed only on a
 definitive refusal, so a 408/425/429/5xx or a dropped request keeps it until the next navigation
 retries (not a timer), which extends the window the payload paragraph accepts.
 
@@ -497,6 +505,6 @@ browser refuses the new subscription, the device is left unsubscribed, so the se
 turn it on rather than claiming it receives. A page redrawn from the tab's history carries an earlier
 key, so only the newest key the tab has met counts.
 
-That endpoint is a URL the site later POSTs to, on a client that neither validates the destination nor
+That endpoint is a URL the site later POSTs to, on a client that neither resolves the destination nor
 pins the connection — see [outbound-http.md](outbound-http.md#the-push-endpoint-seam) for what holds
 its shape.

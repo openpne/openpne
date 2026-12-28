@@ -7,6 +7,7 @@ declare(strict_types=1);
 //   seed.php admin <name>              one who can also open the admin panel
 //   seed.php group <name> <id> [<id>…]  a group, run by the first member and joined by the others
 //   seed.php thread <id> <count>       a member's timeline post with so many replies: [the post, its replies]
+//   seed.php talk <group> <id> <count>  so many messages of a member in a group's talk, numbered from 1
 //   seed.php link-card <url> <title>  the preview of a page elsewhere, as if it had been fetched
 //   seed.php diary <id>                a member's diary
 //   seed.php how-to                    the steps read-how-to gives on this site, for each look
@@ -29,6 +30,9 @@ use App\Features\GroupEvent\Actions\CreateEvent;
 use App\Features\GroupEvent\Actions\CreateEventComment;
 use App\Features\GroupEvent\Data\GroupEventFormData;
 use App\Features\GroupTalk\Actions\CreateGroupMessage;
+use App\Features\GroupTodo\Actions\CreateTodo;
+use App\Features\GroupTodo\Actions\SaveTodoList;
+use App\Features\GroupTodo\Data\TodoData;
 use App\Features\GroupTopic\Actions\CreateTopic;
 use App\Features\GroupTopic\Actions\CreateTopicComment;
 use App\Features\GroupTopic\Data\GroupTopicFormData;
@@ -95,6 +99,13 @@ if (($argv[1] ?? '') === 'thread') {
     $author = Member::findOrFail($argv[2]);
     $post = $run(CreateTimelinePost::class, $author, new TimelinePostFormData('A long thread', Visibility::Members));
     echo json_encode([$post->id, array_map(static fn (int $n): int => $run(CreateReply::class, $author, $post, "Reply no. $n")->id, range(1, (int) $argv[3]))]);
+    exit(0);
+}
+
+if (($argv[1] ?? '') === 'talk') {
+    $group = Group::findOrFail($argv[2]);
+    $author = Member::findOrFail($argv[3]);
+    echo json_encode(array_map(static fn (int $n): int => $run(CreateGroupMessage::class, $author, $group, "Message no. $n".str_repeat(' and what the harbour looked like', $n % 9))->id, range(1, (int) $argv[4])));
     exit(0);
 }
 
@@ -190,6 +201,10 @@ Date::setTestNow();
 $siteDay = static fn (int $ahead): string => now()->addDays($ahead)->format('Y-m-d');
 $run(CreateCalendarEntry::class, $friends[0], $groups[0], new CalendarEntryData('山の上のロッジに泊まって星と朝焼けの写真を撮る週末の合宿', $siteDay(0), $siteDay(3), null, null, '高尾山口駅の改札を出てすぐ右の広場', "寝袋を持ってきてください。\n{$url}"));
 $run(CreateCalendarEntry::class, $friends[1], $groups[1], new CalendarEntryData('International_Photography_and_Travel_Enthusiasts_Meeting', $siteDay(0), $siteDay(0), '19:00', '21:30', $url));
+$todos = $run(SaveTodoList::class, $friends[0], $groups[0], null, '山の上のロッジに泊まる週末の合宿の準備', false);
+$run(CreateTodo::class, $friends[0], $todos, new TodoData('ロッジに電話して布団の数と夕食の時間を確かめておく', null, $siteDay(-2), $reader->id));
+$run(CreateTodo::class, $friends[0], $todos, new TodoData('International_Photography_and_Travel_Enthusiasts_Association', $url, $siteDay(1), $friends[0]->id));
+$run(CreateTodo::class, $friends[1], $todos, new TodoData('ロッジに電話して布団の数と夕食の時間を確かめておく'));
 // More than a phone shows at once, for what floats over the end of a conversation to have something to hide.
 for ($n = 0; $n < 9; $n++) {
     $run(CreateGroupMessage::class, $friends[$n % 3], $groups[0], "次の写真です。{$url}");

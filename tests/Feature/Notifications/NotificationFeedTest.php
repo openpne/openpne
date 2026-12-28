@@ -132,6 +132,7 @@ class NotificationFeedTest extends TestCase
             'group_admin_transfer_requested' => [['group_id' => 1], 'group'],
             'group_sub_admin_appointed' => [['group_id' => 1], 'group'],
             'group_join_approved' => [['group_id' => 1], 'group'],
+            'group_todo_put_in_charge' => [['group_id' => 1, 'todo_id' => 1], 'todo'],
             'group_talk_mention' => [['message_id' => 1], 'talk'],
             'group_talk_new_message' => [['group_id' => 1], 'talk'],
             'timeline_mentioned' => [['post_id' => 1], 'timeline'],

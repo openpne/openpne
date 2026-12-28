@@ -23,6 +23,8 @@ use App\Models\McpWrite;
 use App\Models\Member;
 use App\Models\Poll;
 use App\Models\TimelinePost;
+use App\Models\Todo;
+use App\Models\TodoList;
 use App\Support\Feature;
 use App\Support\SnsSettingKey;
 use Closure;
@@ -50,7 +52,7 @@ class CallMadeAgainTest extends McpTestCase
     {
         parent::setUp();
         config(['openpne.throttle.mcp' => 0, 'openpne.throttle.posting' => 0, 'openpne.throttle.direct_message' => 0, 'openpne.throttle.reaction' => 0]);
-        foreach ([Feature::DirectMessage, Feature::Reactions, Feature::Polls, Feature::GroupEvent, Feature::Timeline, Feature::GroupCalendar, Feature::Stickers] as $feature) {
+        foreach ([Feature::DirectMessage, Feature::Reactions, Feature::Polls, Feature::GroupEvent, Feature::Timeline, Feature::GroupCalendar, Feature::GroupTodo, Feature::Stickers] as $feature) {
             $this->setSnsSetting($feature->settingKey(), true);
         }
         $this->travelTo('2027-01-04 03:00:00');
@@ -68,6 +70,7 @@ class CallMadeAgainTest extends McpTestCase
         $event = fn (): GroupEvent => GroupEvent::factory()->create(['group_id' => $group, 'member_id' => $this->me->getKey(), 'open_date' => '2027-02-01', 'application_deadline' => null, 'capacity' => null]);
         $timeline = fn (): TimelinePost => TimelinePost::factory()->create(['member_id' => $this->other->getKey(), 'visibility' => 1]);
         $entry = fn (array $of = []): GroupCalendarEntry => GroupCalendarEntry::factory()->create(['group_id' => $group, 'member_id' => $this->me->getKey(), 'start_date' => '2027-01-05', 'end_date' => '2027-01-05', ...$of]);
+        $todo = fn (): Todo => Todo::factory()->create(['todo_list_id' => TodoList::factory()->create(['group_id' => $group])->getKey()]);
         $sent = function (): DirectMessage {
             $message = DirectMessage::factory()->create(['sender_id' => $this->other->getKey()]);
             DirectMessageRecipient::factory()->create(['direct_message_id' => $message->getKey(), 'recipient_id' => $this->me->getKey()]);
@@ -101,6 +104,11 @@ class CallMadeAgainTest extends McpTestCase
             'add-calendar-entry' => ['group_id' => $group, 'title' => 'Camp', 'date' => '2027-01-05'],
             'add-calendar-entry: my own' => ['title' => 'Dentist', 'date' => '2027-01-05'],
             'add-calendar-entry: from a message' => ['group_id' => $group, 'title' => 'Camp', 'date' => '2027-01-05', 'talk_message_id' => $this->say($this->group, $this->other, 'On the 5th')->getKey()],
+            'add-todos' => ['group_id' => $group, 'todos' => [['title' => 'Hall'], ['title' => 'Food']]],
+            'add-todos: my own' => ['todos' => [['title' => 'Dentist']]],
+            'add-todos: from a message' => ['group_id' => $group, 'todos' => [['title' => 'Hall']], 'talk_message_id' => $this->say($this->group, $this->other, 'Book it')->getKey()],
+            'edit-todo' => ['todo_id' => $todo()->getKey(), 'done' => true, 'title' => 'New'],
+            'delete-todo' => ['todo_id' => $todo()->getKey()],
             'mark-talk-read' => ['group_id' => $group, 'message_id' => $this->say($this->group, $this->other, 'x')->getKey()],
             'add-talk-reaction', 'remove-talk-reaction' => ['group_id' => $group, 'message_id' => $this->say($this->group, $this->other, 'x')->getKey(), 'emoji' => ReactionVocabulary::offered()[0]['emoji']],
             'mark-direct-messages-read' => ['member_id' => $this->other->getKey(), 'message_id' => $sent()->getKey()],
@@ -127,7 +135,7 @@ class CallMadeAgainTest extends McpTestCase
         $cases = [
             'post-talk-message', 'post-diary', 'post-diary-comment', 'post-comment', 'post-comment: an event', 'post-comment: the timeline',
             'post-timeline-post', 'post-topic', 'post-event', 'post-poll', 'send-direct-message', 'send-sticker', 'send-sticker: a direct message',
-            'add-calendar-entry', 'add-calendar-entry: my own', 'add-calendar-entry: from a message', 'mark-talk-read', 'add-talk-reaction',
+            'add-calendar-entry', 'add-calendar-entry: my own', 'add-calendar-entry: from a message', 'add-todos', 'add-todos: my own', 'add-todos: from a message', 'edit-todo', 'delete-todo', 'mark-talk-read', 'add-talk-reaction',
             'remove-talk-reaction', 'mark-direct-messages-read', 'add-reaction', 'remove-reaction', 'edit-post', 'edit-event',
             'set-event-participation', 'set-event-non-member', 'edit-calendar-entry', 'edit-calendar-entry: one day', 'skip-calendar-day',
             'delete-calendar-entry', 'vote-in-poll', 'mark-notifications-read', 'propose-post-deletion', 'propose-stopping-login', 'propose-setting-change',

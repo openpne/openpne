@@ -30,6 +30,8 @@ export interface TalkMessage extends ChatStreamRow, MaybeSticker {
     reactions: ChatReactionChip[];
     /** The entry of the group's calendar made from it. */
     calendarEntry: { title: string; day: string } | null;
+    /** The to-do made from it, for the members of the group alone. */
+    todo: { id: number; title: string; done: boolean } | null;
     /** The topics made from what was said up to this message. */
     keptTopics: { id: number; name: string }[];
     /** The answered message, or null. A reply always starts a fresh turn (lib/chat/message-grouping). */

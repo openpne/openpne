@@ -241,4 +241,14 @@ class GroupListTest extends TestCase
     {
         return $this->get(GroupListScreen::getUrl().'?'.http_build_query($query))->assertOk()->inertiaProps('list.rows');
     }
+
+    public function test_closing_a_group_names_the_ai_accounts_whose_owner_is_not_in_it(): void
+    {
+        $group = Group::factory()->create(['topic_read_access' => TopicReadAccess::Everyone]);
+        GroupMember::factory()->create(['group_id' => $group, 'member_id' => Member::factory()->aiAccount(Member::factory()->create())->create(['name' => 'Helper'])]);
+
+        $this->post(GroupListScreen::getUrl().'/'.$group->id, ['topic_read_access' => TopicReadAccess::MembersOnly->value])->assertRedirect();
+
+        $this->assertStringContainsString('go on reading it: Helper. If', (string) session('status'));
+    }
 }

@@ -17,9 +17,11 @@ use App\Models\LinkCard;
 use App\Outbound\OutboundException;
 use App\Outbound\OutboundLimit;
 use App\Outbound\SafeHttpFetcher;
+use App\Outbound\WaitAllowance;
 use App\Support\LinkCardStatus;
 use Carbon\CarbonImmutable;
 use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Bus\Dispatcher;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -45,6 +47,11 @@ class FetchLinkCard implements ShouldBeUnique, ShouldQueue
 
     /** Only after a burst has settled is a second attempt at the same URL worth queueing. */
     public int $uniqueFor = 300;
+
+    /** How often the job was put off, and when it stops: a page of the entry itself asks again. */
+    public int $postponed = 0;
+
+    private const MAX_POSTPONED = 20;
 
     public function __construct(public readonly int $linkCardId) {}
 
@@ -83,6 +90,15 @@ class FetchLinkCard implements ShouldBeUnique, ShouldQueue
             return;
         }
 
+        $isCounted = WaitAllowance::holdsUpMails();
+        foreach ($isCounted ? [WaitAllowance::linkCardsOf($card->url), WaitAllowance::linkCards()] : [] as $allowance) {
+            if ($allowance->isSpent()) {
+                $this->postpone($card, $allowance->secondsUntilRenewed());
+
+                return;
+            }
+        }
+
         // The claim's own `status != internal` condition answers the row this check cannot: one
         // already marked internal whose URL has stopped reading as ours after a host was renamed.
         $lease = $card->claimFetch(self::LEASE_SECONDS);
@@ -91,13 +107,23 @@ class FetchLinkCard implements ShouldBeUnique, ShouldQueue
             return; // Another worker holds it.
         }
 
-        $deadline = microtime(true) + OutboundLimit::of('job_timeout', 20);
+        $begun = microtime(true);
+        $deadline = $begun + OutboundLimit::of('job_timeout', 20);
         $imported = null;
 
         try {
             $attributes = $this->fetched($card, $fetcher, $extractor, $oembed, $images, $deadline, $imported);
-        } catch (OutboundException) {
+        } catch (OutboundException $e) {
+            if ($e->isResting()) {
+                $this->postpone($card, $e->retryAfter, $lease);
+
+                return;
+            }
             $attributes = $this->failed($card);
+        } finally {
+            if ($isCounted) {
+                WaitAllowance::linkCards()->spend(microtime(true) - $begun);
+            }
         }
 
         $previous = $card->image_file_id;
@@ -120,6 +146,30 @@ class FetchLinkCard implements ShouldBeUnique, ShouldQueue
         if (! $drawn && ($attributes['status'] ?? null) === LinkCardStatus::Ok) {
             TalkCardDelivery::filled($card);
         }
+    }
+
+    /** A new job rather than a release, which would count as a try. SQS delays a job by 15 minutes at most. */
+    private function postpone(LinkCard $card, int $untilRenewed, ?CarbonImmutable $lease = null): void
+    {
+        if ($this->postponed >= self::MAX_POSTPONED) {
+            return;
+        }
+
+        // Spread out, so that they do not come back all at once.
+        $wait = $untilRenewed + random_int(1, min(600, 60 * ($this->postponed + 1)));
+
+        // The row waits as long as the job, or every page that shows the card would queue one more.
+        $waits = $lease === null
+            ? $card->claimFetch($wait) !== null
+            : $card->completeFetch($lease, ['next_attempt_at' => CarbonImmutable::now()->addSeconds($wait)]);
+        if (! $waits) {
+            return;
+        }
+
+        $later = new self($this->linkCardId);
+        $later->postponed = $this->postponed + 1;
+        // Past the unique lock, which this job still holds.
+        app(Dispatcher::class)->dispatch($later->delay($wait));
     }
 
     /**
@@ -148,10 +198,20 @@ class FetchLinkCard implements ShouldBeUnique, ShouldQueue
 
         $metadata = $extractor->extract($response->body, $response->charset(), $response->url);
 
+        $pictureLater = false;
+
         // The second request is only worth making when the page left something out; a page that
         // described itself fully has already answered.
         if ($metadata->oembedUrl !== null && (! $metadata->isUsable() || $metadata->imageUrl === null)) {
-            $metadata = $metadata->completedWith($oembed->fetch($metadata->oembedUrl, $deadline));
+            try {
+                $metadata = $metadata->completedWith($oembed->fetch($metadata->oembedUrl, $deadline));
+            } catch (OutboundException $e) {
+                // With nothing to show yet the whole card is put off.
+                if (! $metadata->isUsable()) {
+                    throw $e;
+                }
+                $pictureLater = true;
+            }
         }
 
         if (! $metadata->isUsable()) {
@@ -160,13 +220,12 @@ class FetchLinkCard implements ShouldBeUnique, ShouldQueue
             return $this->failed($card);
         }
 
-        $pictureLater = false;
-
         try {
             $image = $metadata->imageUrl === null ? null : $images->import($metadata->imageUrl, $card->id, $deadline);
-        } catch (ImageProcessorUnavailableException) {
+        } catch (ImageProcessorUnavailableException|OutboundException) {
             // The text renders now and the picture is asked for again after the backoff; bytes the
             // sidecar cannot load are an outage too, so a broken og:image cannot fail the job at will.
+            // So does a picture whose host has used up its time.
             $image = null;
             $pictureLater = true;
         }

@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
-import { TalkMessageRow, type TalkRowCalendar } from './message-row';
+import { TalkMessageRow, type TalkRowCalendar, type TalkRowTodo } from './message-row';
 import { fakeT } from '@/lib/test-i18n';
 import { stubCoarsePointer } from '@/lib/test-pointer';
 import { renderWithProviders } from '@/lib/test-render';
@@ -37,7 +37,7 @@ const message: TalkMessage = {
     images: [],
     files: [],
     reactions: [],
-    calendarEntry: null, keptTopics: [],
+    calendarEntry: null, todo: null, keptTopics: [],
     inReplyTo: null,
     linkCard: null, linkCardControl: null, videos: [], poll: null, linkedPoll: null,
     createdAt: '2026-08-16T10:00:00+09:00',
@@ -47,13 +47,14 @@ const message: TalkMessage = {
 
 function renderRow(
     over: Partial<TalkMessage> = {},
-    props: { calendar?: TalkRowCalendar; canReply?: boolean; onReply?: () => void; onJumpToReply?: (parent: { id: number; cursor: string }) => void; onOpenActions?: (row: HTMLElement) => void } = {},
+    props: { calendar?: TalkRowCalendar; todo?: TalkRowTodo; canReply?: boolean; onReply?: () => void; onJumpToReply?: (parent: { id: number; cursor: string }) => void; onOpenActions?: (row: HTMLElement) => void } = {},
 ) {
     return renderWithProviders(
-        <ul>
+        <div role="list">
             <TalkMessageRow
                 groupId={7}
                 calendar={props.calendar ?? null}
+                todo={props.todo ?? null}
                 message={{ ...message, ...over }}
                 onEdit={vi.fn()}
                 onDelete={vi.fn()}
@@ -63,15 +64,15 @@ function renderRow(
                 canReply={props.canReply ?? true}
                 reactions={{ chips: [], vocabulary: offering('👍'), canReact: true, onToggle: vi.fn(), onShowReactors: vi.fn(), reactorsUrl: '/groups/1/talk/messages/7/reactions' }}
             />
-        </ul>,
+        </div>,
     );
 }
 
 /** A row with nothing a press could open — no react, reply, delete, chip, clipboard, or words to select. */
 function renderInertRow(onOpenActions: (row: HTMLElement) => void = vi.fn()) {
     return renderWithProviders(
-        <ul>
-            <TalkMessageRow groupId={7} calendar={null}
+        <div role="list">
+            <TalkMessageRow groupId={7} calendar={null} todo={null}
                 message={{ ...message, body: '', canDelete: false }}
                 onEdit={vi.fn()}
                 onDelete={vi.fn()}
@@ -81,7 +82,7 @@ function renderInertRow(onOpenActions: (row: HTMLElement) => void = vi.fn()) {
                 canReply={false}
                 reactions={{ chips: [], vocabulary: offering('\u{1F44D}'), canReact: false, onToggle: vi.fn(), onShowReactors: vi.fn(), reactorsUrl: '/groups/1/talk/messages/7/reactions' }}
             />
-        </ul>,
+        </div>,
     );
 }
 
@@ -142,8 +143,8 @@ const liveReply = {
  *  names exist to be reached at all. */
 test.each([false, true])('a row (grouped: %s) offers reacting, replying and deleting by name', (grouped) => {
     renderWithProviders(
-        <ul>
-            <TalkMessageRow groupId={7} calendar={null}
+        <div role="list">
+            <TalkMessageRow groupId={7} calendar={null} todo={null}
                 message={message}
                 onEdit={vi.fn()}
                 onDelete={vi.fn()}
@@ -154,7 +155,7 @@ test.each([false, true])('a row (grouped: %s) offers reacting, replying and dele
                 grouped={grouped}
                 reactions={{ chips: [], vocabulary: offering('👍'), canReact: true, onToggle: vi.fn(), onShowReactors: vi.fn(), reactorsUrl: '/groups/1/talk/messages/7/reactions' }}
             />
-        </ul>,
+        </div>,
     );
 
     // The head of the vocabulary is in the row itself for a mouse, and by name only behind the picker the button opens.
@@ -172,8 +173,8 @@ test.each([false, true])('a row (grouped: %s) offers reacting, replying and dele
 
 test('an empty vocabulary (reactions switched off) takes the reaction controls out of a row its reader may post in', () => {
     const { container } = renderWithProviders(
-        <ul>
-            <TalkMessageRow groupId={7} calendar={null}
+        <div role="list">
+            <TalkMessageRow groupId={7} calendar={null} todo={null}
                 message={message}
                 onEdit={vi.fn()}
                 onDelete={vi.fn()}
@@ -183,7 +184,7 @@ test('an empty vocabulary (reactions switched off) takes the reaction controls o
                 canReply={true}
                 reactions={{ chips: [], vocabulary: [], canReact: true, onToggle: vi.fn(), onShowReactors: vi.fn(), reactorsUrl: '/groups/1/talk/messages/7/reactions' }}
             />
-        </ul>,
+        </div>,
     );
 
     expect(screen.queryByRole('button', { name: '👍' })).toBeNull();
@@ -251,8 +252,8 @@ test('the row carries the time alone, beside the author rather than at the far e
 
 test('a folded row keeps its time in the gutter, spoken as well as drawn', () => {
     const { container } = renderWithProviders(
-        <ul>
-            <TalkMessageRow groupId={7} calendar={null}
+        <div role="list">
+            <TalkMessageRow groupId={7} calendar={null} todo={null}
                 message={message}
                 onEdit={vi.fn()}
                 onDelete={vi.fn()}
@@ -263,7 +264,7 @@ test('a folded row keeps its time in the gutter, spoken as well as drawn', () =>
                 grouped
                 reactions={{ chips: [], vocabulary: offering('👍'), canReact: true, onToggle: vi.fn(), onShowReactors: vi.fn(), reactorsUrl: '/groups/1/talk/messages/7/reactions' }}
             />
-        </ul>,
+        </div>,
     );
 
     // Counted rather than located: a selector down the row's boxes resolves to the gutter only by
@@ -455,8 +456,8 @@ test('the bar offers editing only where the server allows it', () => {
 
 test('a folded row by an AI account speaks the AI mark, in words no copy picks up', () => {
     const { container } = renderWithProviders(
-        <ul>
-            <TalkMessageRow groupId={7} calendar={null}
+        <div role="list">
+            <TalkMessageRow groupId={7} calendar={null} todo={null}
                 message={{ ...message, author: { ...message.author!, isAi: true } }}
                 onEdit={vi.fn()}
                 onDelete={vi.fn()}
@@ -467,7 +468,7 @@ test('a folded row by an AI account speaks the AI mark, in words no copy picks u
                 grouped
                 reactions={{ chips: [], vocabulary: offering('👍'), canReact: true, onToggle: vi.fn(), onShowReactors: vi.fn(), reactorsUrl: '/groups/1/talk/messages/7/reactions' }}
             />
-        </ul>,
+        </div>,
     );
 
     const stamps = [...container.querySelectorAll('time')];
@@ -539,4 +540,21 @@ test('a day read out of the words is offered for the calendar, and once it is th
     renderRow({ calendarEntry: { title: 'Meeting', day: '2027-01-20' } }, { calendar });
     expect(screen.queryByRole('button', { name: /calendar/ })).toBeNull();
     expect(screen.getByRole('link', { name: 'In the calendar: Meeting' }).getAttribute('href')).toBe('/groups/7/calendar?day=2027-01-20');
+});
+
+test('a day to do it by is offered for the to-dos, and once there is one the row says so and whether it is done', () => {
+    const onAdd = vi.fn();
+    const todo = { due: 'Sat, Jan 9', onAdd };
+    renderRow({}, { todo });
+    fireEvent.click(screen.getByRole('button', { name: 'Add to the to-dos, by Sat, Jan 9' }));
+    expect(onAdd).toHaveBeenCalledOnce();
+    cleanup();
+
+    renderRow({ todo: { id: 5, title: 'Book the hall', done: false } }, { todo });
+    expect(screen.queryByRole('button', { name: /to-dos/ })).toBeNull();
+    expect(screen.getByRole('link', { name: 'To-do: Book the hall' }).getAttribute('href')).toBe('/groups/7/todo#todo-5');
+    cleanup();
+
+    renderRow({ todo: { id: 5, title: 'Book the hall', done: true } });
+    expect(screen.getByRole('link', { name: 'To-do, done: Book the hall' })).toBeTruthy();
 });

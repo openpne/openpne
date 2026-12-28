@@ -4,7 +4,9 @@ namespace App\Auth;
 
 use App\Auth\Reauth\ReauthGrants;
 use App\Auth\Reauth\ReauthLogin;
+use App\Http\Middleware\SignInThroughProxy;
 use App\Models\Member;
+use App\Models\ReauthEnding;
 use App\Session\MemberSessionLifetime;
 use App\Support\CookiePrefix;
 use Illuminate\Auth\Events\CurrentDeviceLogout;
@@ -118,12 +120,19 @@ class SessionGuard extends BaseSessionGuard
         // Stamped even with no absolute lifetime here: ReauthLogin::holds() judges a grant's login by it.
         $this->session->put($this->signedInAtKey(), now()->getTimestamp());
         $this->session->put($this->loginKeyName(), bin2hex(random_bytes(16)));
-        $this->session->forget([ReauthGrants::SLOT, $this->withdrawalStartedKey()]);
+        $this->session->forget([ReauthGrants::SLOT, $this->withdrawalStartedKey(), SignInThroughProxy::SESSION_KEY]);
         if ($this->name === 'member') {
             KnownBrowsers::beginLogin($this->session);
         }
 
         parent::login($user, $remember && $this->recallerEnabled);
+    }
+
+    /** Nobody is signed in for the rest of this request, while the session keeps its login for the next. */
+    public function actAsGuest(): void
+    {
+        $this->user = null;
+        $this->loggedOut = true;
     }
 
     /** Set in a session whose login ended because its member's withdrawal started. */
@@ -167,7 +176,23 @@ class SessionGuard extends BaseSessionGuard
     private function revoked(Authenticatable $user): bool
     {
         return $user instanceof Member
-            && ($user->is_login_rejected || (int) $this->session->get($this->generationKey(), 0) !== (int) ($user->session_generation ?? 0));
+            && ($user->is_login_rejected || (int) $this->session->get($this->generationKey(), 0) !== (int) ($user->session_generation ?? 0)
+                || $this->broughtBack());
+    }
+
+    /**
+     * Whether a logout ended this login and a request then under way saved its session again
+     * (docs/internals/sessions.md, "Revocation"). The array driver keeps nothing from one request to the next.
+     */
+    private function broughtBack(): bool
+    {
+        if ($this->name !== 'member' || config('session.driver') === 'array') {
+            return false;
+        }
+
+        $key = ReauthLogin::key($this->session);
+
+        return $key !== null && ReauthEnding::whereKey($key)->exists();
     }
 
     /** Keeps the CSRF token, as an over-age session does, and drops the rest, so nothing it held carries into a later sign-in on this device. */

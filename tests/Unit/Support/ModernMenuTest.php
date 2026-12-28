@@ -47,10 +47,10 @@ class ModernMenuTest extends TestCase
     /** As after an update that added one. */
     public function test_a_section_the_stored_menu_does_not_name_follows_the_one_it_ships_after(): void
     {
-        $ids = array_values(array_diff(['settings', 'timeline', 'groups', 'diary', 'otherHome', 'friends', 'messages', 'notifications', 'search', 'files'], ['calendar']));
+        $ids = array_values(array_diff(['settings', 'timeline', 'groups', 'diary', 'otherHome', 'friends', 'messages', 'notifications', 'search', 'files'], ['calendar', 'todo']));
         $menu = self::read(['entries' => array_map(static fn (string $id): array => ['id' => $id, 'shown' => true], $ids), 'bar' => []]);
 
-        $this->assertSame(['settings', 'timeline', 'groups', 'calendar', 'diary'], array_slice(array_column($menu['entries'], 'id'), 0, 5));
+        $this->assertSame(['settings', 'timeline', 'groups', 'calendar', 'todo', 'diary'], array_slice(array_column($menu['entries'], 'id'), 0, 6));
         $this->assertSame(['home'], $menu['bar']);
     }
 

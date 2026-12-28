@@ -10,7 +10,7 @@ vi.mock('@/lib/i18n', () => ({ useT: () => fakeT }));
 
 // The tiles are the router's links; the stand-in keeps the anchor and lets a test see whether the
 // click was let through as a visit.
-const ALL_ON = { diary: true, directMessage: true, timeline: true, group: true, groupTopic: true, groupEvent: true, groupTalk: true, groupCalendar: true, friend: true, mcp: true, reactions: true };
+const ALL_ON = { diary: true, directMessage: true, timeline: true, group: true, groupTopic: true, groupEvent: true, groupTalk: true, groupCalendar: true, groupTodo: true, friend: true, mcp: true, reactions: true };
 
 const inertia = vi.hoisted(() => ({
     component: 'group/talk/index',
@@ -75,7 +75,7 @@ afterEach(() => {
     vi.unstubAllGlobals();
 });
 
-const cyclists = (section: 'talk' | 'topic' | 'event' | 'members' = 'talk', open = { talk: true, calendar: true, topic: true, event: true }): ChromeScope => ({
+const cyclists = (section: 'talk' | 'topic' | 'event' | 'members' = 'talk', open = { talk: true, calendar: true, todo: true, topic: true, event: true }): ChromeScope => ({
     kind: 'group',
     id: 7,
     name: 'Cyclists',
@@ -108,6 +108,7 @@ test('the name says whether the sections are open, and opening lands on the curr
         '/groups/7',
         '/groups/7/talk',
         '/groups/7/calendar',
+        '/groups/7/todo',
         '/groups/7/topics',
         '/groups/7/events',
         '/groups/7/photos',
@@ -221,7 +222,7 @@ test('while open, a sheet over the page takes every press outside the panel', as
 });
 
 test('a board the viewer may not open is not offered', () => {
-    renderWithProviders(<PlaceSwitch scope={cyclists('members', { talk: false, calendar: false, topic: false, event: false })} variant="phone" />);
+    renderWithProviders(<PlaceSwitch scope={cyclists('members', { talk: false, calendar: false, todo: false, topic: false, event: false })} variant="phone" />);
 
     expect(within(openOn()).getAllByRole('link').map((link) => link.textContent)).toEqual(['Top page', 'Members']);
 });

@@ -213,7 +213,8 @@ reload either. A screen must not need one of them:
 - **A refusal leaves the page standing** and is said in a dialog
   ([`http-error-dialog.tsx`](../../resources/js/components/http-error-dialog.tsx)). A form sent after the login ended
   is answered 401 rather than sent to the login page (`bootstrap/app.php`), so what was written can still be
-  copied; signing in from the dialog leads back to the same page.
+  copied; signing in from the dialog leads back to the same page. A write from a tab that another member has
+  signed in beside is answered 409 the same way ([security.md](security.md#a-page-drawn-for-another-member)).
 - **A document that stands alone has a way on.** Every error page links to the front page, and 500 and 503 to
   themselves. When a script of the app cannot be fetched, `app.blade.php` shows a line with a link to reload
   in place of an empty page.

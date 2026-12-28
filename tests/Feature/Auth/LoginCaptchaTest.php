@@ -161,6 +161,34 @@ class LoginCaptchaTest extends TestCase
         $this->assertAuthenticatedAs($member);
     }
 
+    public function test_a_solved_captcha_has_a_limit_of_its_own(): void
+    {
+        config()->set('openpne.captcha.altcha.cost', 100);
+        $this->freezeTime();
+        $member = Member::factory()->create();
+
+        for ($i = 0; $i < 20; $i++) {
+            $this->withServerVariables(['REMOTE_ADDR' => '2001:db8:1:2::'.dechex($i + 1)])
+                ->post('/login', ['email' => $member->email, 'password' => 'wrong-password', 'altcha' => $this->solvedPayload()])
+                ->assertRedirect();
+        }
+
+        $this->withServerVariables(['REMOTE_ADDR' => '2001:db8:1:2::ff'])
+            ->post('/login', ['email' => $member->email, 'password' => 'wrong-password', 'altcha' => $this->solvedPayload()])
+            ->assertTooManyRequests();
+    }
+
+    public function test_the_questions_of_one_ipv6_network_share_the_count(): void
+    {
+        $this->freezeTime();
+        for ($i = 1; $i <= 60; $i++) {
+            $this->withServerVariables(['REMOTE_ADDR' => '2001:db8:1:2::'.dechex($i)])->getJson('/altcha/challenge')->assertOk();
+        }
+
+        $this->withServerVariables(['REMOTE_ADDR' => '2001:db8:1:2::ff'])->getJson('/altcha/challenge')->assertTooManyRequests();
+        $this->withServerVariables(['REMOTE_ADDR' => '2001:db8:1:3::1'])->getJson('/altcha/challenge')->assertOk();
+    }
+
     public function test_no_captcha_is_required_when_the_feature_is_disabled(): void
     {
         $this->setSnsSetting(SnsSettingKey::CaptchaEnabled, false);

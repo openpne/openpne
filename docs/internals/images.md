@@ -469,7 +469,7 @@ never signed for a value the request brought, which without the `__Host-` prefix
 same site could have planted. It is host-only whatever `session.domain` says, `HttpOnly`,
 `SameSite=Lax`, exempt from cookie encryption so the check can read it, and expires when the session
 cookie of the same response does ([sessions.md](sessions.md), "Lifetimes"). A member login replaces
-it whether or not the fast path is on; a member logout, and the sign-out the guard or `auth.session`
+it whether or not the fast path is on, and each page a member asks for renews it; a member logout, and the sign-out the guard or `auth.session`
 forces on a revoked device, expire it.
 
 **The published file.** [`ImageFastPath::sync()`](../../app/Files/ImageFastPath.php) writes
@@ -501,7 +501,7 @@ What follows from deciding at render time rather than at fetch time:
   when the File is deleted ([file-storage.md](file-storage.md), "Deleting a file"), and for as long
   as the published `v` or `APP_KEY` differs from the one they were signed under.
 - A device whose session row was removed (the device list, an administrator) keeps its image cookie,
-  so the same holds for it until that cookie expires or a member signs in there. So does a browser
+  so the same holds for it until it next asks for a page, that cookie expires or a member signs in there. So does a browser
   that receives a response signed before a logout after the logout's own.
 - Switching the fast path off takes effect at the next request the application answers, or when the
   command is run. While workers of two releases share a storage directory each rewrites the file, and

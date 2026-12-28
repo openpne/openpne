@@ -67,9 +67,9 @@ export class SendFailed extends Error {
         super('send failed');
     }
 
-    /** Sending again cannot work until the member has signed in. */
+    /** Sending again from this page cannot work: its login has ended, or another member has signed in since (409). */
     get loginEnded(): boolean {
-        return this.status === 401 || this.status === 419;
+        return this.status === 401 || this.status === 419 || this.status === 409;
     }
 }
 

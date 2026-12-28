@@ -10,6 +10,7 @@ use App\Features\GroupEvent\GroupEventAccess;
 use App\Features\GroupEvent\GroupEventCommentThread;
 use App\Features\GroupEvent\Notifications\EventParticipationNews;
 use App\Features\GroupTalk\GroupTalkAccess;
+use App\Features\GroupTodo\GroupTodoAccess;
 use App\Features\GroupTopic\GroupTopicAccess;
 use App\Features\GroupTopic\GroupTopicCommentThread;
 use App\Features\Member\MemberDisplayName;
@@ -38,11 +39,13 @@ use App\Models\TimelinePost;
 use App\Models\Vendor\DatabaseNotification;
 use App\Notifications\GroupEvent\EventArrangementsChangedNotification;
 use App\Notifications\GroupEvent\EventParticipationNotification;
+use App\Notifications\GroupTodo\PutInChargeNotification;
 use App\Notifications\Member\AdministratorNoticeNotification;
 use App\Notifications\Member\ProfileEditedByAdministratorNotification;
 use App\Support\Stream\StreamCursor;
 use App\Support\Stream\StreamPage;
 use App\Support\Stream\StreamProps;
+use App\Support\SurfaceResolver;
 use Closure;
 use Illuminate\Support\Collection;
 use Inertia\ScrollProp;
@@ -154,6 +157,7 @@ class NotificationFeedSerializer
             'group_sub_admin_appointed' => $data['appointer_id'] ?? null,
             'diary_posted', 'group_talk_mention', 'group_talk_new_message', 'group_topic_posted', 'group_event_posted', 'timeline_mentioned', 'timeline_posted' => $data['author_id'] ?? null,
             EventArrangementsChangedNotification::KIND => $data['editor_id'] ?? null,
+            PutInChargeNotification::KIND => $data['by_id'] ?? null,
             EventParticipationNotification::KIND => EventParticipationNews::fromRow($data)->newestId(),
             // About the reader's own accounts, so the row wears the reader's own face.
             OwnerDisclosure::NOTIFICATION, 'account_security', AdministratorNoticeNotification::KIND => (int) $row->notifiable_id,
@@ -189,6 +193,7 @@ class NotificationFeedSerializer
             NotificationTargetType::GroupJoinRequests => self::groupJoinRequestsUrl($row, $target->id),
             NotificationTargetType::TalkMessage => self::groupTalkUrl($row, $target->id),
             NotificationTargetType::TalkRoom => self::groupTalkRoomUrl($row, $target->id),
+            NotificationTargetType::Todos => self::todoUrl($row, $target->id),
             NotificationTargetType::TimelinePost => self::timelineUrl($row, $target->id),
             NotificationTargetType::AiAccounts => '/member/config/ai',
             NotificationTargetType::OwnProfileForm => '/member/edit/profile',
@@ -255,6 +260,7 @@ class NotificationFeedSerializer
             NotificationTargetType::Event => 'event',
             NotificationTargetType::Group, NotificationTargetType::GroupJoinRequests => 'group',
             NotificationTargetType::TalkMessage, NotificationTargetType::TalkRoom => 'talk',
+            NotificationTargetType::Todos => 'todo',
             NotificationTargetType::TimelinePost => 'timeline',
             null => null,
         };
@@ -425,6 +431,21 @@ class NotificationFeedSerializer
         return $viewer !== null && GroupTalkAccess::canView($group, $viewer)
             ? '/groups/'.$group->getKey().'/talk'
             : null;
+    }
+
+    /** Opened at the to-do; one that is gone by now leaves the group's others. */
+    private static function todoUrl(DatabaseNotification $row, int $groupId): ?string
+    {
+        $group = Group::find($groupId);
+        $viewer = Member::find($row->notifiable_id);
+
+        if ($group === null || $viewer === null || ! GroupTodoAccess::canUse($group, $viewer)) {
+            return null;
+        }
+
+        // The group's list is Modern alone, the member's own page is not.
+        return (SurfaceResolver::resolve(request(), 'group') === SurfaceResolver::CLASSIC ? '/todo' : '/groups/'.$group->getKey().'/todo')
+            .'#todo-'.NotificationPreview::id($row->data, 'todo_id');
     }
 
     /**
