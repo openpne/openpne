@@ -40,6 +40,9 @@ final class ReplaceKeysCommandTest extends TestCase
 
     protected function setUp(): void
     {
+        // A parallel run hands its processes the key of `.env` in the environment, where the command refuses it. The application reads it from the file again.
+        putenv('APP_KEY');
+        unset($_ENV['APP_KEY'], $_SERVER['APP_KEY']);
         parent::setUp();
         $this->captureSecurityLog();
         $this->directory = sys_get_temp_dir().'/openpne-replace-keys-'.bin2hex(random_bytes(4));
