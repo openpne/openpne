@@ -42,6 +42,8 @@ class ClassicHomeTest extends TestCase
     public function test_root_is_the_front_page_when_the_default_surface_is_modern(): void
     {
         config(['openpne.surface_mode' => 'modern_default']);
+        // Were 06:00 to pass between the member and the page, the page would publish an issue with that member in it.
+        $this->travelTo('2026-08-28 09:00:00');
         $member = Member::factory()->create();
 
         // Nothing has ever been published, and the front page is still a page.
@@ -53,6 +55,7 @@ class ClassicHomeTest extends TestCase
     public function test_the_modern_front_page_carries_the_issue_that_was_published_last(): void
     {
         config(['openpne.surface_mode' => 'modern_default']);
+        $this->travelTo('2026-08-28 09:00:00');
         $issue = HomeIssue::factory()->create();
         HomeIssueItem::factory()->forSource(Diary::factory()->create())->create([
             'home_issue_id' => $issue->getKey(),
