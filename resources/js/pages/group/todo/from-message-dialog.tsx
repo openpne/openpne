@@ -48,21 +48,21 @@ export function TodoFromMessage({ message, groupId, onSave, onClose }: Props) {
 
 type Choice = Pick<TodoList, 'id' | 'name' | 'plain'>;
 
-/** The group's lists as they are now, asked for once: a talk stays open for days. Null until they are here. */
-function useLists(groupId: number): Choice[] | null {
-    const [lists, setLists] = useState<Choice[] | null>(null);
+/** The group's lists as they are now, for a talk stays open for days. Null until they are here, and 'failed' where they did not come. */
+function useLists(groupId: number): [Choice[] | 'failed' | null, askAgain: () => void] {
+    const [lists, setLists] = useState<Choice[] | 'failed' | null>(null);
+    const [times, setTimes] = useState(0);
     useEffect(() => {
         const stop = new AbortController();
         fetch(`/groups/${groupId}/todo/lists`, { headers: { Accept: 'application/json' }, credentials: 'same-origin', signal: stop.signal })
             .then((answer) => (answer.ok ? (answer.json() as Promise<{ lists: Choice[] }>) : null))
-            .then((answer) => answer !== null && setLists(answer.lists))
-            // Without them the server puts it on the first one.
-            .catch(() => {});
+            .then((answer) => setLists(answer?.lists ?? 'failed'))
+            .catch(() => !stop.signal.aborted && setLists('failed'));
 
         return () => stop.abort();
-    }, [groupId]);
+    }, [groupId, times]);
 
-    return lists;
+    return [lists, () => setTimes((now) => now + 1)];
 }
 
 function AskedForm({ message, groupId, onSave, onUnsaved, onDone }: { message: Asked; groupId: number; onSave: Props['onSave']; onUnsaved: (unsaved: boolean) => void; onDone: () => void }) {
@@ -76,7 +76,9 @@ function AskedForm({ message, groupId, onSave, onUnsaved, onDone }: { message: A
         return () => onUnsaved(false);
     }, [isDirty, onUnsaved]);
 
-    const lists = useLists(groupId);
+    const [answer, askAgain] = useLists(groupId);
+    // Without them the server puts it on the first one.
+    const lists = answer === 'failed' ? [] : answer;
     const usual = lists?.find(({ plain }) => !plain);
     const choices = lists === null ? [{ id: '' as const, name: t('Loading…'), plain: false }] : usual === undefined ? [{ id: '' as const, name: t('To-dos'), plain: false }, ...lists] : lists;
     const data = { ...form.data, list: form.data.list === '' ? String(usual?.id ?? '') : form.data.list };
@@ -110,6 +112,10 @@ function AskedForm({ message, groupId, onSave, onUnsaved, onDone }: { message: A
             } else {
                 // `name` is said of a list that had to be made for it.
                 const { name, ...errors } = { ...refused?.errors };
+                if (errors.list !== undefined) {
+                    form.setData('list', '');
+                    askAgain();
+                }
                 form.setError(name !== undefined ? { ...errors, list: name } : Object.keys(errors).length === 0 ? { title: t('Could not save. Try again.') } : errors);
             }
             setSaving(false);
@@ -124,7 +130,7 @@ function AskedForm({ message, groupId, onSave, onUnsaved, onDone }: { message: A
                 </Heading>
             </DialogTitle>
             <p className="line-clamp-4 rounded-field bg-muted px-3 py-2 text-sm whitespace-pre-wrap wrap-anywhere">{message.body}</p>
-            <TodoFields data={data} errors={form.errors} set={(field, value) => form.setData(field, value)} groupId={groupId} current={null} lists={choices} listShown />
+            <TodoFields data={data} errors={form.errors} set={(field, value) => form.setData(field, value)} groupId={groupId} current={null} lists={choices} listShown={answer !== 'failed'} />
             <Button type="submit" loading={saving}>
                 {t('Add')}
             </Button>

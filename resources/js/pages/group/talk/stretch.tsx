@@ -73,7 +73,8 @@ const TalkRow = memo(function TalkRow({
     const dueWords = useDueWords();
     const addable = canAddToCalendar && message.calendarEntry === null && message.body.trim() !== '';
     const written = date.siteDay(message.createdAt) ?? today;
-    const asked = canAddToTodos && message.todo === null && message.body.trim() !== '' ? askedIn(message.body, written, today) : null;
+    const asked = canAddToTodos && message.body.trim() !== '' ? askedIn(message.body, written, today) : null;
+    // What must be done by a day is no appointment, also once it is a to-do.
     const read = addable ? draftFrom(message.body, written, today) : null;
 
     return (
@@ -81,7 +82,7 @@ const TalkRow = memo(function TalkRow({
             message={message}
             groupId={groupId}
             calendar={read === null ? null : { when: read.offered && asked?.offered !== true ? when.whole(read.draft) : null, onAdd: () => handlers.addToCalendar(message) }}
-            todo={asked === null ? null : { due: asked.offered ? dueWords(asked.due!) : null, onAdd: () => handlers.addToTodos(message) }}
+            todo={asked === null || message.todo !== null ? null : { due: asked.offered ? dueWords(asked.due!) : null, onAdd: () => handlers.addToTodos(message) }}
             keep={keepLabel === null || !keepable(message) ? null : { label: keepLabel, onKeep: () => handlers.keep(message) }}
             choice={chosen === null ? null : { chosen, onToggle: keepLabel !== null && keepable(message) ? () => handlers.keep(message) : null }}
             onEdit={() => handlers.edit(message)}

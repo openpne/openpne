@@ -103,7 +103,7 @@ test('what another member changed while the form was open is not written back', 
 test('what is asked for in talk is made into a to-do, which leads back to it', async ({ newMember }) => {
     const { page, ...olga } = await newMember('Olga');
     const { page: theirs, ...pim } = await newMember('Pim');
-    const group = newGroup('Choir', olga, pim);
+    const group = newGroup('Brass band', olga, pim);
     await page.goto(`/groups/${group}/talk`);
     const soon = new Date(Date.now() + 9 * 864e5);
     await page.getByRole('textbox', { name: 'Message' }).fill(`Please book the hall by ${soon.getMonth() + 1}/${soon.getDate()}`);
@@ -124,4 +124,12 @@ test('what is asked for in talk is made into a to-do, which leads back to it', a
     await theirs.getByRole('button', { name: 'Please book the hall', exact: true }).click();
     await theirs.getByRole('link', { name: 'What was said in the talk' }).click();
     await expect(theirs).toHaveURL(/\/talk\?m=\d+/);
+
+    // Done, it is still found from there.
+    await page.goto(`/groups/${group}/todo`);
+    await page.getByRole('checkbox').click();
+    await expect(page.getByRole('checkbox')).toBeChecked();
+    await page.goto(`/groups/${group}/talk`);
+    await page.getByRole('link', { name: 'To-do, done: Please book the hall' }).click();
+    await expect(page.getByRole('checkbox', { name: 'Done: Please book the hall' })).toBeChecked();
 });

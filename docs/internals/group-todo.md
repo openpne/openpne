@@ -58,7 +58,7 @@ Most of what has to be done is said in talk, so a message can be made into a to-
 one day still ahead which something must be done by ("1/9までに", "by 1/9"), this is offered on a button
 ([`from-message.ts`](../../resources/js/pages/group/todo/from-message.ts)), in place of the calendar's
 ([group-calendar.md](group-calendar.md#from-a-talk-message)). "1/5まで" alone is not: it says as often how long something lasts. Where one
-line says what to do, the name is filled in from it for the member to change.
+line says what to do, the name is filled in from it for the member to change; another day in it, as of the party to be answered for, stays there.
 
 **A message makes one to-do** (`group_message_id`, unique), under talk's write lock, so two members pressing at once make one and both see
 it ([`AddMessageToTodos`](../../app/Features/GroupTodo/Actions/AddMessageToTodos.php)). It goes on the list picked, or on the first that is not plain; a group with none is given one.
