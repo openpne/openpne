@@ -38,7 +38,7 @@ class ReauthController extends Controller
         $subject = is_string($raw) ? $raw : null;
         abort_unless($purpose->hasCheckPage(), 404);
         if (! $purpose->admits($viewer, $subject)) {
-            $why = $purpose->refusedBecause($viewer);
+            $why = $purpose->refusedBecause($viewer, $subject);
             if ($why !== null) {
                 return redirect()->to($purpose->classicReturnUrl($subject))->with('error', $why);
             }
@@ -51,7 +51,8 @@ class ReauthController extends Controller
 
         $state = ReauthMethods::of($viewer);
         $usable = ReauthMethods::usable($state, $purpose);
-        $asked = $request->query('method');
+        $external = ReauthMethods::external($state, $purpose, $subject);
+        $asked = $request->query('method') ?? (($external['confirmed'] ?? null) === null ? null : ReauthMethods::besideAccount($usable));
         $method = is_string($asked) && in_array($asked, $usable, true) ? $asked : ($usable[0] ?? null);
 
         // Fortify refuses the code that just confirmed the factor until its time step passes; the recovery codes page says it came from there.
@@ -65,6 +66,7 @@ class ReauthController extends Controller
                 ? __('Before you add an email address, we will confirm it is you.')
                 : $purpose->confirmLead($subject),
             'method' => $method,
+            'external' => $external,
             'pausedNote' => ReauthMethods::pausedNote($state, $purpose),
             'layout' => $purpose->configCategory() !== null ? RouteParityRegistry::layout('member.config') : null,
             'alternatives' => array_map(

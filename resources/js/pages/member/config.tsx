@@ -37,6 +37,7 @@ interface ConfigForm {
     email: { value: string; reached: boolean; changeable: boolean };
     loginId: string | null;
     passwordHelp: boolean;
+    hasPassword?: boolean;
     passkeys: { count: number };
     /** Absent where no provider is set and none was connected. */
     externalAccounts?: { names: string[] };
@@ -525,9 +526,10 @@ export default function MemberConfig() {
                 <GroupItem>
                     <DetailRow
                         title={t('Password')}
+                        value={form.hasPassword === false ? t('Not set up') : undefined}
                         action={
                             <ActionLink href="/member/config/password" variant="outline" size="sm">
-                                {t('Change')}
+                                {form.hasPassword === false ? t('Set a password') : t('Change')}
                             </ActionLink>
                         }
                     />

@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace App\Features\Auth\Actions;
 
 use App\Actions\Fortify\CreateNewMember;
+use App\Auth\External\Identity;
 use App\Features\Auth\Events\MemberRegistered;
+use App\Features\Auth\ExternalAccountTaken;
+use App\Features\Auth\ExternalRegistration;
 use App\Features\Auth\MemberCapacity;
 use App\Features\Auth\MemberCapacityReached;
 use App\Features\Auth\RegistrationLinkUnusable;
@@ -30,17 +33,19 @@ class RegisterWithoutEmail
 
     /**
      * @param  array<string, mixed>  $input
+     * @param  Identity|null  $account  signs the member in, who then has no password
      * @return array{Member, string} the member and their password code, readable only here
      *
+     * @throws ExternalAccountTaken
      * @throws ValidationException
      * @throws MemberCapacityReached
      * @throws RegistrationLinkUnusable
      */
-    public function __invoke(InviteLink $opened, array $input): array
+    public function __invoke(InviteLink $opened, array $input, ?Identity $account = null): array
     {
-        $hash = $this->create->hashPassword($input);
+        $hash = $account === null ? $this->create->hashPassword($input) : null;
 
-        [$member, $code, $asked] = $this->capacity->reserveUninvited(fn (): array => DB::transaction(function () use ($opened, $input, $hash): array {
+        [$member, $code, $asked] = $this->capacity->reserveUninvited(fn (): array => DB::transaction(function () use ($opened, $input, $hash, $account): array {
             $asked = false;
             $link = InviteLink::whereKey($opened->getKey())->where('without_email', true)->open()->lockForUpdate()->first();
             if ($link === null) {
@@ -50,7 +55,8 @@ class RegisterWithoutEmail
                 throw new RegistrationLinkUnusable(refused: true);
             }
 
-            $member = $this->create->createWithLoginId($input, $hash);
+            $member = $this->create->createWithLoginId($input, $hash, $account !== null);
+            ExternalRegistration::connect($member, $account);
             $member->forceFill(['inviter_id' => $link->member_id])->save();
             $link->increment('uses');
 
@@ -85,9 +91,9 @@ class RegisterWithoutEmail
      *
      * @throws ValidationException
      */
-    public function validate(array $input): void
+    public function validate(array $input, bool $withoutPassword = false): void
     {
-        $this->create->validateWithLoginId($input);
+        $this->create->validateWithLoginId($input, $withoutPassword);
 
         // Held for the administrator the operator invited by it.
         $loginId = NewLoginId::normalized($input['login_id'] ?? null);

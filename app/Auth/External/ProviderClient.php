@@ -34,7 +34,7 @@ final class ProviderClient
     {
         $endpoint = $this->metadata($provider)['authorization_endpoint'];
 
-        return $endpoint.(str_contains($endpoint, '?') ? '&' : '?').http_build_query($provider->parameters + [
+        return $endpoint.(str_contains($endpoint, '?') ? '&' : '?').http_build_query(($attempt->purpose === null ? [] : ['max_age' => '0'] + $provider->freshParameters) + $provider->parameters + [
             'response_type' => 'code',
             'client_id' => $provider->clientId,
             'redirect_uri' => $provider->callbackUrl(),

@@ -9,8 +9,11 @@ use App\Auth\External\Identity;
 use App\Auth\External\Provider;
 use App\Auth\External\ProviderClient;
 use App\Auth\External\SignInFailed;
+use App\Auth\Reauth\ReauthLogin;
+use App\Auth\Reauth\ReauthReturn;
 use App\Auth\TwoFactorLoginRequest;
 use App\Auth\VouchedAddress;
+use App\Features\Member\Actions\ConfirmWithExternalAccount;
 use App\Features\Member\Actions\ConnectExternalAccount;
 use App\Features\Member\ExternalAccounts;
 use App\Http\Controllers\Controller;
@@ -30,7 +33,7 @@ class ExternalSignInController extends Controller
     /** On the request while the provider's word alone signs a member in, which opens no admin panel (StampAdminEntry). */
     public const string SIGNING_IN = 'openpne.external_sign_in.under_way';
 
-    public function __construct(private readonly ProviderClient $client) {}
+    public function __construct(private readonly ProviderClient $client, private readonly ExternalRegistration $registration) {}
 
     public function start(Request $request, string $provider): RedirectResponse
     {
@@ -39,11 +42,11 @@ class ExternalSignInController extends Controller
             return $this->toLogin(__('Nothing can be written just now.'));
         }
 
-        $attempt = Attempt::make();
+        $attempt = Attempt::make(ExternalRegistration::leaving($request));
         try {
             $url = $this->client->authorizationUrl($provider, $attempt);
         } catch (SignInFailed $e) {
-            return $this->toLogin($this->failed($provider, $e));
+            return $attempt->registering === null ? $this->toLogin($this->failed($provider, $e)) : redirect()->to($attempt->registering)->with('error', $this->failed($provider, $e));
         }
         $attempt->keep($request->session(), $provider);
 
@@ -51,7 +54,7 @@ class ExternalSignInController extends Controller
     }
 
     /** What the provider sends back is in the address, so nothing here is drawn: every answer leads on. */
-    public function callback(Request $request, string $provider, ConnectExternalAccount $connect): RedirectResponse
+    public function callback(Request $request, string $provider, ConnectExternalAccount $connect, ConfirmWithExternalAccount $confirm): RedirectResponse
     {
         $provider = Provider::find($provider) ?? abort(404);
         $said = static fn (string $name): string => is_string($request->query($name)) ? $request->query($name) : '';
@@ -63,10 +66,14 @@ class ExternalSignInController extends Controller
             return $member instanceof Member ? redirect()->route('home') : $this->toLogin(__('This sign-in is no longer valid. Please sign in again.'));
         }
 
-        $connecting = $attempt->login !== null;
-        $back = fn (string $error): RedirectResponse => $connecting ? $this->toSettings()->with('error', $error) : $this->toLogin($error);
+        $refuse = fn (string $error): RedirectResponse => match (true) {
+            $attempt->purpose !== null && $member instanceof Member => ReauthReturn::redirect($request, $member, $attempt->purpose, $attempt->subject, confirmed: false)->with('error', $error),
+            $attempt->login !== null => $this->toSettings()->with('error', $error),
+            $attempt->registering !== null => redirect()->to($attempt->registering)->with('error', $error),
+            default => $this->toLogin($error),
+        };
         if ($said('error') === 'access_denied') {
-            return $back(__('You came back from :name without signing in there.', ['name' => $provider->name]));
+            return $refuse(__('You came back from :name without signing in there.', ['name' => $provider->name]));
         }
 
         try {
@@ -79,15 +86,29 @@ class ExternalSignInController extends Controller
             }
             $identity = $this->client->identity($provider, $attempt, $said('code'));
         } catch (SignInFailed $e) {
-            return $back($this->failed($provider, $e));
+            return $refuse($this->failed($provider, $e));
         }
 
-        if (! $connecting) {
-            return $member instanceof Member ? redirect()->route('home') : $this->signIn($request, $identity);
+        if ($attempt->login === null) {
+            return match (true) {
+                $member instanceof Member => redirect()->route('home'),
+                $attempt->registering === null => $this->signIn($request, $identity),
+                ExternalAccount::holding($identity) !== null => $refuse(__('A member has this :name account already. Sign in with it on the login page.', ['name' => $provider->name])),
+                default => $this->registration->next($request->session(), $identity, $attempt->registering) ?? $this->toLogin(__('This sign-in is no longer valid. Please sign in again.')),
+            };
         }
 
         if (! $member instanceof Member) {
             return $this->toLogin(__('This sign-in is no longer valid. Please sign in again.'));
+        }
+        if ($attempt->purpose !== null) {
+            try {
+                $refused = $confirm($member, $identity, $attempt, $attempt->purpose, $request->session());
+            } catch (AuthenticationException) {
+                return ReauthLogin::relogin($request);
+            }
+
+            return $refused === null ? ReauthReturn::redirect($request, $member, $attempt->purpose, $attempt->subject, confirmed: true) : $refuse($refused);
         }
         try {
             $refused = $connect($member, $identity, (string) $attempt->login, $request->session());
@@ -110,6 +131,10 @@ class ExternalSignInController extends Controller
             return $this->toLogin(__('You have another :name account connected. Sign in with that one, or sign in here and disconnect it in the settings.', ['name' => $provider->name]));
         }
         if ($member === null) {
+            $registering = $this->registration->next($request->session(), $identity, null);
+            if ($registering !== null) {
+                return $registering;
+            }
             SecurityLog::refusal('external_sign_in.unknown', ['provider' => $provider->key]);
 
             return $this->toLogin($provider->ownsAddresses && $identity->address !== null
@@ -134,11 +159,17 @@ class ExternalSignInController extends Controller
 
         // What a half-finished sign-in by password left.
         $session->forget(['login.id', TwoFactorLoginRequest::GENERATION, PasskeyChallenge::SLOT, PasskeyChallenge::OPTIONS_SLOT]);
-        $request->attributes->set(self::SIGNING_IN, true);
-        Auth::guard('member')->login($member);
-        $request->attributes->remove(self::SIGNING_IN);
+        self::login($request, $member, byAccount: true);
 
         return redirect()->intended(route('home'));
+    }
+
+    /** @param  bool  $byAccount  the provider's word alone, and no password */
+    public static function login(Request $request, Member $member, bool $byAccount): void
+    {
+        $request->attributes->set(self::SIGNING_IN, $byAccount);
+        Auth::guard('member')->login($member);
+        $request->attributes->remove(self::SIGNING_IN);
     }
 
     /**

@@ -12,7 +12,9 @@ final readonly class Provider
 
     private const array PRESETS = [
         // The chooser, as a browser signed in to one Google account would else go on with it unasked.
-        'google' => ['name' => 'Google', 'issuer' => 'https://accounts.google.com', 'parameters' => ['prompt' => 'select_account']],
+        'google' => ['name' => 'Google', 'issuer' => 'https://accounts.google.com', 'parameters' => ['prompt' => 'select_account'],
+            // It leaves out when the person signed in unless asked by name.
+            'freshParameters' => ['claims' => '{"id_token":{"auth_time":{"essential":true}}}']],
         // It gives an address only to a channel allowed to ask for one, and refuses the whole request of any other.
         'line' => ['name' => 'LINE', 'issuer' => 'https://access.line.me', 'scope' => 'openid profile', 'secretInBody' => true],
     ];
@@ -30,6 +32,8 @@ final readonly class Provider
         public bool $secretInBody,
         /** Whether the addresses it gives are its own to give, so that one says who the member is. */
         public bool $ownsAddresses,
+        /** @var array<string, string> sent along beside `max_age` where the person has to sign in anew */
+        public array $freshParameters,
     ) {}
 
     /** @return array<string, self> those that can be used, by key */
@@ -65,6 +69,7 @@ final readonly class Provider
             parameters: $preset['parameters'] ?? [],
             secretInBody: $preset['secretInBody'] ?? false,
             ownsAddresses: filter_var($setting('owns_addresses'), FILTER_VALIDATE_BOOL),
+            freshParameters: $preset['freshParameters'] ?? [],
         );
     }
 

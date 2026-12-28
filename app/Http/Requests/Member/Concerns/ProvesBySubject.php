@@ -25,7 +25,7 @@ trait ProvesBySubject
             return false;
         }
         if (! $this->reauthPurpose()->admits($viewer, $this->reauthSubject())) {
-            $why = $this->reauthPurpose()->refusedBecause($viewer);
+            $why = $this->reauthPurpose()->refusedBecause($viewer, $this->reauthSubject());
             throw $why === null ? new ReauthTargetGone : new HttpResponseException(redirect()->to($this->settingsUrl())->with('error', $why));
         }
 

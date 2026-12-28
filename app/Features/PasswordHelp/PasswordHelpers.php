@@ -256,12 +256,12 @@ final class PasswordHelpers
      * password may have made the code or chosen the helpers, so both end with it. A helper's word is worth less: the code
      * goes on working through the hold it begins, and a password set from inside changes nothing of that.
      */
-    public static function settle(Member $locked, Session|PasswordAuthority $authority): void
+    public static function settle(Member $locked, Session|PasswordAuthority $authority, ?int $keepAccount = null): void
     {
         $id = (int) $locked->getKey();
         PasswordPage::whereKey($id)->delete();
         // The notices of a sign-in that was not the member's say to change the password, which has to be enough.
-        ExternalAccount::where('member_id', $id)->delete();
+        ExternalAccount::where('member_id', $id)->when($keepAccount !== null, static fn (Builder $others): Builder => $others->whereKeyNot($keepAccount))->delete();
         PasswordHelpRequest::where('member_id', $id)->whereNull('used_at')->whereNull('stopped_at')->update(['stopped_at' => now()]);
         self::takeBackGiven($id);
 

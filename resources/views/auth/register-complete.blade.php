@@ -12,6 +12,10 @@
             @if (\App\Features\Profile\AdministratorEdits::allowed())
                 <p>{{ __('Administrators can change your %nickname% and profile items. You are told in your notifications when they do.') }}</p>
             @endif
+            @include('auth._register-with', ['or' => __('Or choose a password:')])
+            @if ($external['account'] !== null)
+                <input type="hidden" name="{{ \App\Features\Auth\ExternalRegistration::FIELD }}" value="1">
+            @endif
             <x-classic.required-notice />
             <table>
                 <tr>
@@ -27,6 +31,7 @@
                         @error('name')<p class="error">{{ $message }}</p>@enderror
                     </td>
                 </tr>
+                @if ($external['account'] === null)
                 <tr>
                     <th><label for="register_password">{{ __('Password') }} <x-classic.required-mark /></label></th>
                     <td>
@@ -40,6 +45,7 @@
                         <input type="password" class="input_text" id="register_password_confirmation" name="password_confirmation" autocomplete="new-password" required>
                     </td>
                 </tr>
+                @endif
 
                 @include('profile._fields')
             </table>

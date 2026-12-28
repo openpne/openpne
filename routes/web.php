@@ -79,6 +79,7 @@ use App\Features\Member\MemberPasskeyController;
 use App\Features\Member\MemberRecoveryCodesController;
 use App\Features\Member\MemberSearchController;
 use App\Features\Member\ReauthController;
+use App\Features\Member\ReauthExternalController;
 use App\Features\Member\ReauthPasskeyController;
 use App\Features\Member\RowActionsHintController;
 use App\Features\Member\SecondFactorUndoController;
@@ -1020,6 +1021,9 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         // The answer for an authenticator app set-up carries its QR code and setup key.
         Route::post('/member/reauth/passkey', 'store')->middleware(['throttle:reauth-passkey', NoStore::class, NoReferrer::class])->block()->name('member.reauth.passkey.store');
     });
+
+    Route::get('/member/reauth/with/{provider}', [ReauthExternalController::class, 'start'])->where('provider', '[a-z][a-z0-9_]*')
+        ->middleware([RequireReauthLogin::class, NoStore::class, 'throttle:external-sign-in'])->block()->name('member.reauth.external');
 
     // Classic's check page, and the password method of the check that issues a grant (docs/internals/security.md, "Grants").
     Route::controller(ReauthController::class)->group(function () {

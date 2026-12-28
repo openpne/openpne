@@ -45,12 +45,13 @@ class CreateNewMember implements CreatesNewUsers
     /**
      * @param  array<string, mixed>  $input
      * @param  string|null  $passwordHash  hashPassword() of the same input
+     * @param  bool  $withoutPassword  for one who signs in with an account elsewhere, which the caller connects in the same transaction
      *
      * @throws ValidationException
      */
-    public function create(array $input, ?string $passwordHash = null): Member
+    public function create(array $input, ?string $passwordHash = null, bool $withoutPassword = false): Member
     {
-        return $this->store($input, $passwordHash, 'email', [...NewEmailAddress::rules(), Rule::unique(Member::class)]);
+        return $this->store($input, $passwordHash, 'email', [...NewEmailAddress::rules(), Rule::unique(Member::class)], $withoutPassword);
     }
 
     /**
@@ -60,9 +61,9 @@ class CreateNewMember implements CreatesNewUsers
      *
      * @throws ValidationException
      */
-    public function createWithLoginId(array $input, ?string $passwordHash = null): Member
+    public function createWithLoginId(array $input, ?string $passwordHash = null, bool $withoutPassword = false): Member
     {
-        return $this->store(self::lowerLoginId($input), $passwordHash, 'login_id', self::loginIdRules());
+        return $this->store(self::lowerLoginId($input), $passwordHash, 'login_id', self::loginIdRules(), $withoutPassword);
     }
 
     /**
@@ -70,9 +71,9 @@ class CreateNewMember implements CreatesNewUsers
      *
      * @throws ValidationException
      */
-    public function validateWithLoginId(array $input): void
+    public function validateWithLoginId(array $input, bool $withoutPassword = false): void
     {
-        $this->validated(self::lowerLoginId($input), $this->registrationProfiles(), 'login_id', self::loginIdRules());
+        $this->validated(self::lowerLoginId($input), $this->registrationProfiles(), 'login_id', self::loginIdRules(), $withoutPassword);
     }
 
     /**
@@ -98,14 +99,13 @@ class CreateNewMember implements CreatesNewUsers
      *
      * @throws ValidationException
      */
-    private function validated(array $input, Collection $profiles, string $signIn, array $signInRules): array
+    private function validated(array $input, Collection $profiles, string $signIn, array $signInRules, bool $withoutPassword): array
     {
 
         $rules = [
             'name' => MemberNameRules::rules(),
             $signIn => $signInRules,
-            'password' => $this->passwordRules(),
-        ];
+        ] + ($withoutPassword ? [] : ['password' => $this->passwordRules()]);
         $attributes = MemberNameRules::nicknameAttribute();
         foreach ($profiles as $profile) {
             // No member to exclude from a unique field's check: it does not exist yet.
@@ -123,16 +123,16 @@ class CreateNewMember implements CreatesNewUsers
      * @param  'email'|'login_id'  $signIn
      * @param  list<mixed>  $signInRules
      */
-    private function store(array $input, ?string $passwordHash, string $signIn, array $signInRules): Member
+    private function store(array $input, ?string $passwordHash, string $signIn, array $signInRules, bool $withoutPassword): Member
     {
         $profiles = $this->registrationProfiles();
-        $validated = $this->validated($input, $profiles, $signIn, $signInRules);
+        $validated = $this->validated($input, $profiles, $signIn, $signInRules, $withoutPassword);
 
-        return DB::transaction(function () use ($validated, $profiles, $passwordHash, $signIn): Member {
+        return DB::transaction(function () use ($validated, $profiles, $passwordHash, $signIn, $withoutPassword): Member {
             $member = (new Member)->forceFill([
                 'name' => $validated['name'],
                 $signIn => $validated[$signIn],
-                'password' => $passwordHash ?? Hash::make($validated['password']),
+                'password' => $withoutPassword ? null : $passwordHash ?? Hash::make($validated['password']),
             ]);
             $member->save();
 

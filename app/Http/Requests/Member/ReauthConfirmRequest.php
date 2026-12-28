@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Member;
 
+use App\Auth\Reauth\ExternalProof;
 use App\Auth\Reauth\ReauthProof;
 use App\Auth\Reauth\ReauthPurpose;
 use App\Models\Member;
@@ -38,7 +39,7 @@ class ReauthConfirmRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'current_password' => ['bail', 'required', 'string', 'current_password:member'],
+            'current_password' => ['bail', Rule::requiredIf(fn (): bool => ! $this->byExternal()), 'string', 'current_password:member'],
             'code' => [
                 Rule::requiredIf(fn (): bool => $this->holdsLiveTotp() && ! $this->filled('recovery_code')),
                 'nullable',
@@ -81,6 +82,12 @@ class ReauthConfirmRequest extends FormRequest
     /** Snapshots read once per request, which the verifier re-checks under the member row lock. */
     public function proof(): ReauthProof
     {
+        if ($this->byExternal()) {
+            ExternalProof::demand($this->session(), $this->viewer(), $this->purpose(), $this->subject());
+
+            return ReauthProof::external($this->purpose(), $this->subject(), $this->holdsSecondFactor(), $this->holdsLiveTotp(), $this->input('code'), $this->input('recovery_code'));
+        }
+
         return ReauthProof::password(
             (string) $this->input('current_password'),
             $this->holdsSecondFactor(),
@@ -105,6 +112,11 @@ class ReauthConfirmRequest extends FormRequest
             'method' => is_string($method) && in_array($method, self::METHODS, true) ? $method : null,
             'subject' => $this->subject(),
         ], fn (?string $value) => $value !== null));
+    }
+
+    private function byExternal(): bool
+    {
+        return blank($this->viewer()->getAuthPassword()) && ! $this->filled('current_password');
     }
 
     private function holdsSecondFactor(): bool

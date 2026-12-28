@@ -1,5 +1,7 @@
 import { Head, useForm, usePage } from '@inertiajs/react';
 import type { FormEvent } from 'react';
+import { FlashMessage } from '@/components/flash-message';
+import { RegisterAccount, RegisterProviders, type RegisterExternal } from '@/components/register-with';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
@@ -17,6 +19,7 @@ interface RegisterCompleteProps extends PageProps {
     email: string;
     /** Whether that is a login ID, for an administrator invited without an address. */
     loginId?: boolean;
+    external: RegisterExternal;
     fields: ProfileFormField[];
     /** The site lets administrators change the nickname and the profile items. */
     administratorsEdit: boolean;
@@ -24,8 +27,8 @@ interface RegisterCompleteProps extends PageProps {
 
 export default function RegisterComplete() {
     const t = useT();
-    const { token, email, loginId = false, fields, administratorsEdit } = usePage<RegisterCompleteProps>().props;
-    const { data, setData, post, processing, errors, reset } = useForm({
+    const { token, email, loginId = false, external, fields, administratorsEdit, flash } = usePage<RegisterCompleteProps>().props;
+    const { data, setData, transform, post, processing, errors, reset } = useForm({
         name: '',
         password: '',
         password_confirmation: '',
@@ -37,6 +40,7 @@ export default function RegisterComplete() {
 
     function submit(e: FormEvent<HTMLFormElement>) {
         e.preventDefault();
+        transform((form) => ({ ...form, with_account: external.account !== null }));
         post(`/register/${token}`, {
             onFinish: () => reset('password', 'password_confirmation'),
         });
@@ -51,7 +55,10 @@ export default function RegisterComplete() {
         <AuthLayout title={title} width="wide">
             <Head title={title} />
 
+            {flash.status && <FlashMessage>{flash.status}</FlashMessage>}
+            {flash.error && <FlashMessage variant="error">{flash.error}</FlashMessage>}
             <form onSubmit={submit} className="space-y-5">
+                <RegisterProviders providers={external.providers} or={t('Or choose a password:')} />
                 {administratorsEdit && (
                     <p className="text-sm text-muted-foreground">{t('Administrators can change your %nickname% and profile items. You are told in your notifications when they do.')}</p>
                 )}
@@ -72,17 +79,25 @@ export default function RegisterComplete() {
                         </Field>
                     </div>
 
-                    <div className="py-5 last:pb-0">
-                        <Field label={t('Password')} htmlFor="password" error={errors.password} required>
-                            <Input id="password" type="password" name="password" autoComplete="new-password" required value={data.password} onChange={(e) => setData('password', e.target.value)} />
-                        </Field>
-                    </div>
+                    {external.account ? (
+                        <div className="py-5 last:pb-0">
+                            <RegisterAccount account={external.account} />
+                        </div>
+                    ) : (
+                        <>
+                            <div className="py-5 last:pb-0">
+                                <Field label={t('Password')} htmlFor="password" error={errors.password} required>
+                                    <Input id="password" type="password" name="password" autoComplete="new-password" required value={data.password} onChange={(e) => setData('password', e.target.value)} />
+                                </Field>
+                            </div>
 
-                    <div className="py-5 last:pb-0">
-                        <Field label={t('Confirm password')} htmlFor="password_confirmation" required>
-                            <Input id="password_confirmation" type="password" name="password_confirmation" autoComplete="new-password" required value={data.password_confirmation} onChange={(e) => setData('password_confirmation', e.target.value)} />
-                        </Field>
-                    </div>
+                            <div className="py-5 last:pb-0">
+                                <Field label={t('Confirm password')} htmlFor="password_confirmation" required>
+                                    <Input id="password_confirmation" type="password" name="password_confirmation" autoComplete="new-password" required value={data.password_confirmation} onChange={(e) => setData('password_confirmation', e.target.value)} />
+                                </Field>
+                            </div>
+                        </>
+                    )}
 
                     {fields.map((field) => (
                         <div key={field.id} className="py-5 last:pb-0">

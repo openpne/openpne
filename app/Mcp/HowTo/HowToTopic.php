@@ -43,7 +43,7 @@ enum HowToTopic: string
     case GroupCreate = 'group-create';
     case OwnPostsDownload = 'own-posts-download';
 
-    private const CONFIRM = 'the site first asks them to confirm it is them, with a passkey or with their password, and with a code of their authenticator app or a recovery code where they have set that up';
+    private const CONFIRM = 'the site first asks them to confirm it is them, with a passkey or with their password (without one, by signing in at the other service again), and with a code of their authenticator app or a recovery code where they have set that up';
 
     /** What a member says when they mean it. */
     public function about(): string
@@ -77,14 +77,14 @@ enum HowToTopic: string
             self::PasswordPrepare => self::passwordPrepare(),
             self::PasswordChange => Guide::steps([
                 ...self::settings('member.config.password.edit', MemberConfigCategory::Password),
-                Step::press('Change your password', self::CONFIRM),
+                Step::press('Change your password', self::CONFIRM.'. Whoever has no password yet finds “'.__('Set a password').'” instead'),
                 Step::fill('New password'),
                 Step::fill('New password (confirm)'),
                 Step::press('Save'),
             ], [
                 'Nobody else can read a password. Never ask for one, and never take one in a message.',
                 ...(LoginFormData::takesLoginId() ? ['Whoever got ready for a forgotten password (password-prepare) has to do it again: the change ends the code on paper and the choice of who helps. It also ends the invite links they made that ask for no address.'] : []),
-                ...(Provider::all() !== [] ? ['It also disconnects their accounts of other services that sign them in here (external-accounts). They connect them again afterwards.'] : []),
+                ...(Provider::all() !== [] ? ['It also disconnects their accounts of other services that sign them in here (external-accounts), except, for a first password, the one they confirmed with. They connect them again afterwards.'] : []),
             ]),
             self::TwoFactor => self::twoFactor(),
             self::ExternalAccounts => Provider::all() === [] ? Guide::cannot('No other service signs anyone in to this site. Whoever runs the server sets one up.')
@@ -94,7 +94,8 @@ enum HowToTopic: string
                     Step::press('Connect :name', 'or the same with the name of another service; '.self::CONFIRM.', and then leads on to the service, where they sign in', ['name' => Provider::all()[array_key_first(Provider::all())]->name ?? ''])->onlyOn(Surface::Classic),
                 ], [
                     'The services here: '.implode(', ', array_column(Provider::all(), 'name')).'. Once connected, the login page signs them in with the account there. Two-factor authentication is still asked for where they have set it up.',
-                    'The same page disconnects it, which also logs their other devices out.',
+                    'The same page disconnects it, which also logs their other devices out. The only way they have to sign in cannot be disconnected: they set a password (password-change) or add a passkey first.',
+                    'Somebody who is not a member yet can register with such an account where the site lets them register, and then has no password.',
                     'For some days after they set a new password with another member\'s help, the site refuses both.',
                 ]),
             self::EmailChange => SiteMail::enabled() ? Guide::steps([

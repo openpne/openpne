@@ -436,6 +436,7 @@ enum MailTemplate: string
                 variables: [
                     'login.at' => ['help' => 'The date and time of the sign-in.', 'sample' => '2026-01-01 12:00 (Asia/Tokyo)'],
                     'login.device' => ['help' => 'The browser and the system it says it runs on.', 'sample' => 'Chrome (Windows)'],
+                    'provider' => ['help' => 'The names of the services whose accounts sign in a member who has no password; empty for one who has.', 'sample' => ''],
                     'password_url' => ['help' => 'The URL of the page for changing the password.', 'sample' => 'https://example.test/password'],
                     'reset_url' => ['help' => 'The URL for resetting a forgotten password.', 'sample' => 'https://example.test/reset'],
                     'config_url' => ['help' => 'The URL of the member’s settings.', 'sample' => 'https://example.test/config'],

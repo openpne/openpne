@@ -65,12 +65,14 @@ class IssueRegistrationToken
     }
 
     /**
-     * The raw token alone, for an address an access proxy vouched for on the request that asks
-     * (docs/internals/security.md, "Signing in through an access proxy").
+     * The raw token alone, for an address an access proxy or an identity provider vouched for on the request that asks
+     * (docs/internals/security.md, "Signing in through an access proxy" and "Without a password").
+     *
+     * @throws RegistrationLinkUnusable where the invite link was stopped meanwhile
      */
-    public function unmailedToken(string $email, RegistrationTokenSource $source): IssueResult|string
+    public function unmailedToken(string $email, RegistrationTokenSource $source, ?Member $inviter = null, ?InviteLink $link = null): IssueResult|string
     {
-        [$result, $raw] = $this->issue(Str::lower(Str::trim($email)), $source, null);
+        [$result, $raw] = $this->issue(Str::lower(Str::trim($email)), $source, $inviter, link: $link);
 
         return $raw ?? $result;
     }

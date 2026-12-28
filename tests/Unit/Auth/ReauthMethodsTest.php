@@ -19,6 +19,9 @@ class ReauthMethodsTest extends TestCase
         foreach ($table as $row) {
             $purpose = isset($row['purpose']) ? ReauthPurpose::from($row['purpose']) : null;
             $this->assertSame($row['methods'], ReauthMethods::usable($row['state'], $purpose), json_encode($row, JSON_THROW_ON_ERROR));
+            if ($row['state']['password']) {
+                $this->assertSame($row['methods'], ReauthMethods::usable(['password' => false, 'external' => ['providers' => [], 'confirmed' => null]] + $row['state'], $purpose), 'an account elsewhere in its place');
+            }
         }
     }
 }

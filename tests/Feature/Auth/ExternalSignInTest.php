@@ -13,9 +13,9 @@ use App\Models\Member;
 use App\Notifications\Member\ExternalAccountConnectedNotification;
 use App\Notifications\Member\MfaLoginCodesPausedNotification;
 use App\Notifications\Member\SecondStepFailedNotification;
-use App\Outbound\SafeHttpFetcher;
 use App\SiteCheck\SettingsCheck;
 use App\SiteCheck\Verdict;
+use App\Support\SnsSettingKey;
 use Database\Seeders\GadgetSeeder;
 use Firebase\JWT\JWT;
 use GuzzleHttp\Psr7\Response;
@@ -30,25 +30,20 @@ use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
-use OpenSSLAsymmetricKey;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
-use Tests\Concerns\FakesOutboundTransport;
+use Tests\Concerns\FakesSignInProvider;
 use Tests\TestCase;
 
 /** docs/internals/security.md, "Signing in through an identity provider". */
 class ExternalSignInTest extends TestCase
 {
-    use FakesOutboundTransport;
+    use FakesSignInProvider;
     use RefreshDatabase;
-
-    private const ISSUER = 'https://login.example.com/realms/staff';
 
     private const PASSWORD = 'sufficiently-long-pw';
 
     private const NOT_CONNECTED = 'This Example account is not connected to a member yet. If you are already a member, sign in here first, then connect it under "External accounts" in the settings.';
-
-    private static ?OpenSSLAsymmetricKey $key = null;
 
     private Member $hanako;
 
@@ -56,60 +51,12 @@ class ExternalSignInTest extends TestCase
     {
         parent::setUp();
 
-        self::$key ??= openssl_pkey_new(['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA]) ?: null;
-        config(['openpne.sign_in_providers' => ['company' => ['name' => 'Example', 'issuer' => self::ISSUER, 'client_id' => 'site', 'client_secret' => 'a-secret-of-at-least-32-characters']]]);
-        // Inside the network the site stands in, as an organization's own often is.
-        $this->resolvesTo('login.example.com', ['10.0.0.7']);
-        $this->app->bind(SafeHttpFetcher::class, fn (): SafeHttpFetcher => $this->fakeFetcher());
+        $this->setUpProvider();
+        $this->setSnsSetting(SnsSettingKey::RegistrationMode, 'invite');
         Member::factory()->create(['id' => 1]);
         $this->hanako = Member::factory()->create(['email' => 'hanako@example.com', 'password' => Hash::make(self::PASSWORD), 'locale' => 'en']);
         $this->app->setLocale('en');
         $this->withHeader('Accept-Language', 'en');
-    }
-
-    /** @param array<string, mixed> $more */
-    private function queueMetadata(array $more = []): void
-    {
-        $this->queueJson($more + [
-            'issuer' => self::ISSUER,
-            'authorization_endpoint' => self::ISSUER.'/auth',
-            'token_endpoint' => self::ISSUER.'/token',
-            'jwks_uri' => self::ISSUER.'/certs',
-        ]);
-    }
-
-    private function queueKeys(): void
-    {
-        $rsa = openssl_pkey_get_details(self::$key)['rsa'];
-        $this->queueJson(['keys' => [['kid' => 'k1', 'kty' => 'RSA', 'alg' => 'RS256', 'use' => 'sig', 'n' => JWT::urlsafeB64Encode($rsa['n']), 'e' => JWT::urlsafeB64Encode($rsa['e'])]]]);
-    }
-
-    /** @return array<string, string> what the person is sent to the provider with */
-    private function leave(TestResponse $response): array
-    {
-        $response->assertRedirect();
-        $this->assertStringStartsWith(self::ISSUER.'/auth?', (string) $response->headers->get('Location'));
-        parse_str((string) parse_url((string) $response->headers->get('Location'), PHP_URL_QUERY), $sent);
-
-        return $sent;
-    }
-
-    /**
-     * @param  array<string, string>  $sent
-     * @param  array<string, mixed>  $claims
-     */
-    private function comeBack(array $sent, array $claims = [], ?string $secret = null): TestResponse
-    {
-        $claims = array_filter($claims + [
-            'iss' => self::ISSUER, 'aud' => 'site', 'sub' => 'sub-of-hanako', 'nonce' => $sent['nonce'], 'exp' => time() + 300, 'email' => 'hanako@example.com', 'email_verified' => true,
-        ], static fn (mixed $claim): bool => $claim !== null);
-        $this->queueJson(['id_token' => $secret === null ? JWT::encode($claims, self::$key, 'RS256', 'k1') : JWT::encode($claims, $secret, 'HS256')]);
-        if ($secret === null && ! Cache::has('signing-keys.keys.'.hash('sha256', self::ISSUER.'/certs'))) {
-            $this->queueKeys();
-        }
-        $this->app['auth']->forgetGuards();
-
-        return $this->get('/login/with/company/callback?'.http_build_query(['code' => 'the-code', 'state' => $sent['state']]));
     }
 
     /** @param array<string, mixed> $claims */
@@ -120,14 +67,6 @@ class ExternalSignInTest extends TestCase
         }
 
         return $this->comeBack($this->leave($this->get('/login/with/company')), $claims, $secret);
-    }
-
-    private function connected(string $subject = 'sub-of-hanako', ?Member $member = null, string $issuer = self::ISSUER): ExternalAccount
-    {
-        return ExternalAccount::create([
-            'member_id' => ($member ?? $this->hanako)->getKey(), 'issuer' => $issuer, 'issuer_hash' => hash('sha256', $issuer),
-            'identity_hash' => hash('sha256', $issuer."\n".$subject), 'label' => 'hanako@example.com', 'created_at' => now(),
-        ]);
     }
 
     public function test_a_connected_account_signs_its_member_in_on_the_page_asked_for(): void
@@ -526,7 +465,7 @@ class ExternalSignInTest extends TestCase
         $this->logInMember($this->hanako);
 
         $this->get('/member/config/external-accounts')->assertInertia(fn (Assert $page) => $page
-            ->where('rows', [['provider' => null, 'name' => 'gone.example.com', 'account' => ['id' => $account->id, 'label' => 'hanako@example.com', 'connectedAt' => $account->created_at->toIso8601String(), 'lastUsedAt' => null]]]));
+            ->where('rows', [['provider' => null, 'name' => 'gone.example.com', 'account' => ['id' => $account->id, 'label' => 'hanako@example.com', 'connectedAt' => $account->created_at->toIso8601String(), 'lastUsedAt' => null, 'onlyWayIn' => false]]]));
         $this->assertTrue(ReauthPurpose::ExternalAccountDisconnect->admits($this->hanako, (string) $account->id));
 
         $account->delete();

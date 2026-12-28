@@ -21,6 +21,7 @@ final readonly class ReauthProof
         public ?string $recoveryCode,
         public ?ReauthPurpose $unspentPurpose = null,
         public ?string $subject = null,
+        public bool $viaExternal = false,
     ) {}
 
     /** A request that was not asked to prove anything (an inert target). */
@@ -41,6 +42,22 @@ final readonly class ReauthProof
     public static function passkey(?bool $totpLive, ?string $code, ReauthPurpose $purpose, ?string $subject = null): self
     {
         return new self(true, true, '', null, $totpLive, $code, null, $purpose, $subject);
+    }
+
+    /** An account elsewhere in the place of the password; the second factor is asked for as beside one. */
+    public static function external(ReauthPurpose $purpose, ?string $subject, bool $secondFactorDemanded, bool $totpLive, ?string $code, ?string $recoveryCode): self
+    {
+        return new self(true, false, '', $secondFactorDemanded, $totpLive, $code, $recoveryCode, $purpose, $subject, true);
+    }
+
+    /** What the security log calls it. */
+    public function via(): string
+    {
+        return match (true) {
+            $this->viaPasskey => 'passkey',
+            $this->viaExternal => 'external',
+            default => 'password',
+        };
     }
 
     public function comparesCode(): bool

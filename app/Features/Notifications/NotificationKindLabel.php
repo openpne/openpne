@@ -167,6 +167,7 @@ final class NotificationKindLabel
 
         return match ($data['reason'] ?? null) {
             'new_login' => __('A new device (:device) logged in to your account. If it was not you, change your password.', ['device' => $device]),
+            'new_login_external' => __('A new device (:device) logged in to your account. If it was not you, secure your :name account, then log that device out in the settings.', ['name' => $name, 'device' => $device]),
             'password_changed' => __('Your password was changed on :device. If it was not you, please ask whoever runs this site.', ['device' => $device]),
             'second_step_failed' => __('Someone entered your password on :device but did not pass the two-factor check. If it was not you, change your password.', ['device' => $device]),
             'second_step_failed_external' => __('Someone signed in with your :name account on :device but did not pass the two-factor check. If it was not you, secure that account and disconnect it in the settings.', ['name' => $name, 'device' => $device]),

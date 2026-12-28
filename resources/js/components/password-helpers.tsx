@@ -2,7 +2,7 @@ import { router, usePage } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useConfirm } from '@/components/confirm-dialog';
-import { ReauthDialog } from '@/components/reauth-dialog';
+import { ReauthDialog, type ReauthReturned } from '@/components/reauth-dialog';
 import { Button } from '@/components/ui/button';
 import { Field, FormActions, FormSection } from '@/components/ui/field';
 import { OtpInput } from '@/components/ui/otp-input';
@@ -33,8 +33,12 @@ interface Check {
     url: string;
 }
 
-function useCheck(reauth: ReauthState) {
-    const [check, setCheck] = useState<Check | null>(null);
+function useCheck(reauth: ReauthState, purposes: ReauthPurpose[]) {
+    // The check the member left to sign in elsewhere for, whose button is not pressed again.
+    const returned = usePage().flash?.reauthReturned as ReauthReturned | undefined;
+    const [check, setCheck] = useState<Check | null>(() =>
+        returned && returned.url !== null && purposes.includes(returned.purpose) ? { purpose: returned.purpose, subject: returned.subject ?? '', lead: returned.lead, url: returned.url } : null,
+    );
     const [open, setOpen] = useState(false);
     // Kept after closing, so that the words do not vanish before the dialog does.
     const dialog = check && (
@@ -53,7 +57,7 @@ function useCheck(reauth: ReauthState) {
 export function OwnHelpers({ helpers, candidates, held, reauth }: { helpers: Helper[]; candidates: Person[]; held: boolean; reauth: ReauthState }) {
     const t = useT();
     const [chosen, setChosen] = useState('');
-    const { ask, dialog } = useCheck(reauth);
+    const { ask, dialog } = useCheck(reauth, ['password-helper-add', 'password-helper-remove']);
     const person = candidates.find((candidate) => String(candidate.id) === chosen);
 
     return (
@@ -134,7 +138,7 @@ export function Helping({ helping, path, reauth }: { helping: Helped[]; path: st
     const confirm = useConfirm();
     const [open, setOpen] = useState<number | null>(null);
     const [digits, setDigits] = useState('');
-    const { ask, dialog } = useCheck(reauth);
+    const { ask, dialog } = useCheck(reauth, ['password-help-give']);
     const { flash } = usePage<PageProps>().props;
 
     // The answer to the number stands at the top of the page, which the check leaves where it was scrolled to.
