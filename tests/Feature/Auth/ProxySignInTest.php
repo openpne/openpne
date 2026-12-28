@@ -476,7 +476,9 @@ class ProxySignInTest extends TestCase
         $key = openssl_pkey_new(['curve_name' => 'secp384r1', 'private_key_type' => OPENSSL_KEYTYPE_EC]);
         assert($key !== false);
         $ec = openssl_pkey_get_details($key)['ec'];
-        $jwk = ['kid' => 'e1', 'kty' => 'EC', 'crv' => 'P-384', 'x' => JWT::urlsafeB64Encode($ec['x']), 'y' => JWT::urlsafeB64Encode($ec['y'])];
+        // A JWK carries the zeros a coordinate begins with, which OpenSSL leaves out: a few keys in a thousand have some.
+        $whole = fn (string $coordinate): string => JWT::urlsafeB64Encode(str_pad($coordinate, 48, "\0", STR_PAD_LEFT));
+        $jwk = ['kid' => 'e1', 'kty' => 'EC', 'crv' => 'P-384', 'x' => $whole($ec['x']), 'y' => $whole($ec['y'])];
         $this->fakeOutbound([new Response(200, [], (string) json_encode(['keys' => [$jwk]]))]);
 
         $claims = ['iss' => self::ISSUER, 'aud' => self::AUDIENCE, 'email' => 'hanako@example.com', 'exp' => time() + 600];
