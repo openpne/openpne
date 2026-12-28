@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Features\GroupTodo\Actions;
 
 use App\Features\GroupTodo\Data\ImportedTodo;
+use App\Features\GroupTodo\Events\PutInCharge;
 use App\Features\GroupTodo\GroupTodoAccess;
 use App\Features\GroupTodo\TodoRules;
 use App\Models\Group;
@@ -73,6 +74,10 @@ class ImportTodos
                     // Who did it is not known here: the names of another app are nobody's on this site.
                     'done_at' => $todo->done ? $now : null,
                 ]);
+            }
+
+            if ($list !== null) {
+                PutInCharge::tell($author, (int) $list->group_id, $made);
             }
 
             return $made;

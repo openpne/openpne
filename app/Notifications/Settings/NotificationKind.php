@@ -46,6 +46,8 @@ enum NotificationKind: string
     case GroupTalkReply = 'group_talk_reply';
     case GroupTalkNewMessage = 'group_talk_new_message';
 
+    case GroupTodoPutInCharge = 'group_todo_put_in_charge';
+
     case FriendLinkConfirm = 'friend_link_confirm';
     case FriendLinkComplete = 'friend_link_complete';
 
@@ -203,6 +205,13 @@ enum NotificationKind: string
                 category: NotificationCategory::GroupTalk,
                 caption: 'New messages in %community% talk',
                 isWired: true,
+            ),
+            // OpenPNE 3 had no to-dos.
+            self::GroupTodoPutInCharge => new NotificationKindDefinition(
+                category: NotificationCategory::GroupTodo,
+                caption: 'When someone puts you in charge of a to-do',
+                isWired: true,
+                channels: [NotificationChannel::Web],
             ),
             self::FriendLinkConfirm => new NotificationKindDefinition(
                 category: NotificationCategory::FriendLink,

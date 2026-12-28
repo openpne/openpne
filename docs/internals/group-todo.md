@@ -31,7 +31,10 @@ One member or nobody. What nobody has offers "I will do it", and the first to pr
 done, in the transaction that takes their seat ([`SeatRemoval`](../../app/Features/Group/SeatRemoval.php)). What puts somebody in charge
 holds the group's row first, so nobody is put in charge of something in a group they are just leaving.
 
-Nobody is notified.
+Whoever is put in charge by another member is notified on the site and by push, with no mail
+([`PutInChargeNotification`](../../app/Notifications/GroupTodo/PutInChargeNotification.php)): one row for all that one save or import gave them.
+A member can turn it off. What was done, deleted or given on before it is sent is not told. Opening the group's to-dos, or one's own page where it is listed, marks it read.
+Nobody else is notified, of anything.
 
 ## Two at once
 

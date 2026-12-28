@@ -26,6 +26,7 @@ use App\Notifications\GroupEvent\EventPostedNotification;
 use App\Notifications\GroupEvent\EventReactedNotification;
 use App\Notifications\GroupTalk\GroupTalkMentionedNotification;
 use App\Notifications\GroupTalk\GroupTalkMessagePostedNotification;
+use App\Notifications\GroupTodo\PutInChargeNotification;
 use App\Notifications\GroupTopic\TopicCommentBroadcastNotification;
 use App\Notifications\GroupTopic\TopicCommentedNotification;
 use App\Notifications\GroupTopic\TopicPostedNotification;
@@ -77,6 +78,7 @@ final class NotificationTarget
             'group_join_requested' => self::at(NotificationTargetType::GroupJoinRequests, $data['group_id'] ?? null),
             'group_talk_mention' => self::at(NotificationTargetType::TalkMessage, $data['message_id'] ?? null),
             'group_talk_new_message' => self::at(NotificationTargetType::TalkRoom, $data['group_id'] ?? null),
+            PutInChargeNotification::KIND => self::at(NotificationTargetType::Todos, $data['group_id'] ?? null),
             'timeline_mentioned', 'timeline_posted', 'timeline_replied' => self::at(NotificationTargetType::TimelinePost, $data['post_id'] ?? null),
             ReactionReceivedNotification::KIND => self::reacted($data),
             OwnerDisclosure::NOTIFICATION => self::aiAccounts(),
@@ -136,6 +138,11 @@ final class NotificationTarget
         return new self(NotificationTargetType::GroupJoinRequests, $groupId);
     }
 
+    public static function todos(int $groupId): self
+    {
+        return new self(NotificationTargetType::Todos, $groupId);
+    }
+
     public static function timelinePost(int $id): self
     {
         return new self(NotificationTargetType::TimelinePost, $id);
@@ -177,6 +184,7 @@ final class NotificationTarget
             NotificationTargetType::GroupJoinRequests => [GroupJoinRequestedNotification::class],
             NotificationTargetType::TalkMessage => [GroupTalkMentionedNotification::class],
             NotificationTargetType::TalkRoom => [GroupTalkMessagePostedNotification::class],
+            NotificationTargetType::Todos => [PutInChargeNotification::class],
             NotificationTargetType::TimelinePost => [TimelineMentionedNotification::class, TimelinePostedNotification::class, TimelineReactedNotification::class, TimelineRepliedNotification::class],
             NotificationTargetType::AiAccounts => [OwnerDisclosure::NOTIFICATION, ProfileEditedByAdministratorNotification::class],
             NotificationTargetType::OwnProfileForm => [ProfileEditedByAdministratorNotification::class],
