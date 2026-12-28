@@ -10,6 +10,7 @@ use App\Features\GroupTodo\Serializers\McpTodoSerializer;
 use App\Features\GroupTodo\TodoRules;
 use App\Mcp\Attributes\AsMember;
 use App\Models\Group;
+use App\Models\Member;
 use App\Models\Todo;
 use App\Models\TodoList;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
@@ -30,10 +31,11 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 #[AsMember]
 class ListTodosTool extends TodoTool
 {
-    public function handle(Request $request, ReadTodos $read): Response|ResponseFactory
+    public function __construct(private readonly ReadTodos $read) {}
+
+    protected function answerTo(Request $request, Member $member): Response|ResponseFactory
     {
         $asked = $request->validate(['group_id' => ['nullable', 'integer', 'min:1'], 'todo_id' => ['nullable', 'integer', 'min:1'], 'done' => ['nullable', 'boolean']]);
-        $member = $this->member($request);
         $done = (bool) ($asked['done'] ?? false);
 
         if (isset($asked['todo_id'])) {
@@ -46,24 +48,29 @@ class ListTodosTool extends TodoTool
             if ($group === null || ! GroupTodoAccess::canUse($group, $member)) {
                 return $this->refused();
             }
-            $lists = $read->lists((int) $group->getKey());
+            $lists = $this->read->lists((int) $group->getKey());
             $todos = $lists->each(static fn (TodoList $list) => $list->setRelation('group', $group))
                 ->flatMap(static fn (TodoList $list) => ($done ? $list->latestDone : $list->todos)->each(static fn (Todo $todo) => $todo->setRelation('list', $list)));
 
             return self::answer($lists, McpTodoSerializer::todos($todos), $lists->isEmpty() ? 'This group has no list yet: add-todos makes one.' : null);
         }
 
-        $mine = $read->mine($member);
+        $mine = $this->read->mine($member);
         $standing = static fn (Collection $todos): Collection => $todos->filter(static fn (Todo $todo): bool => ($todo->done_at !== null) === $done);
         $todos = $done
-            ? $standing($mine['assigned'])->concat($mine['ownDone'])
+            ? $standing($mine['assigned'])->concat($standing($mine['free']))->concat($mine['ownDone'])
             : $standing($mine['assigned'])->concat($mine['own'])->concat($standing($mine['free']));
+        $lists = $this->read->listsOf($member);
 
-        return self::answer($read->listsOf($member), McpTodoSerializer::todos($todos), match (true) {
-            $done => 'Of the groups, only what was done in the last 12 hours is here. Ask with group_id for more.',
-            $todos->isEmpty() => 'Nothing is left for you to do. What others are in charge of is read with group_id, from list-groups.',
-            default => null,
-        });
+        return self::answer($lists, McpTodoSerializer::todos($todos), implode(' ', array_filter([
+            match (true) {
+                $done => 'Of the groups, only what was done in the last 12 hours is here, and nothing that others were in charge of. Ask with group_id for more.',
+                $todos->isEmpty() => 'Nothing is left for you to do. What others are in charge of is read with group_id, from list-groups.',
+                $standing($mine['free'])->count() >= ReadTodos::FREE => 'Of what nobody has taken on, only the '.ReadTodos::FREE.' most urgent are here. Ask with group_id for the rest.',
+                default => null,
+            },
+            $lists->count() >= ReadTodos::LISTS ? 'Only the '.ReadTodos::LISTS.' newest lists are here. Ask with group_id for the others.' : null,
+        ])) ?: null);
     }
 
     /**

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Mcp;
 
+use App\Features\GroupTodo\Queries\ReadTodos;
+use App\Features\GroupTodo\TodoRules;
 use App\Features\GroupTopic\TopicReadAccess;
 use App\Mcp\McpAbilities;
 use App\Mcp\Servers\OpenPneServer;
@@ -13,10 +15,13 @@ use App\Mcp\Tools\EditTodoTool;
 use App\Mcp\Tools\ListTodosTool;
 use App\Mcp\Tools\ReadTalkMessagesTool;
 use App\Models\Group;
+use App\Models\GroupMember;
 use App\Models\Member;
 use App\Models\Todo;
 use App\Models\TodoList;
 use App\Support\Feature;
+use Illuminate\Database\Events\TransactionBeginning;
+use Illuminate\Support\Facades\Event;
 use Laravel\Mcp\Server\Testing\TestResponse;
 use Laravel\Sanctum\Sanctum;
 
@@ -193,5 +198,60 @@ class TodoToolsTest extends McpTestCase
 
         $this->assertSame('Book the hall', $this->answer($this->calling(DeleteTodoTool::class, ['todo_id' => $todo->getKey()]))['deleted']['title']);
         $this->assertNull($todo->fresh());
+    }
+
+    public function test_empty_arguments_are_none_and_texts_are_trimmed(): void
+    {
+        $in = ['group_id' => $this->group->getKey()];
+        $one = $this->answer($this->calling(AddTodosTool::class, $in + ['new_list' => ' ', 'list_id' => '', 'todos' => [['title' => "  Hall \n", 'note' => '', 'assignee_id' => '']]]))['todos'][0];
+        $this->assertSame(['Hall', null, null, 'Festival'], [$one['title'], $one['note'], $one['assigneeId'], $one['listName']]);
+        $this->calling(AddTodosTool::class, $in + ['todos' => [['title' => '　']]])->assertHasErrors();
+
+        $this->calling(EditTodoTool::class, ['todo_id' => $one['todoId'], 'done' => true])->assertHasNoErrors();
+        $this->assertTrue($this->answer($this->calling(EditTodoTool::class, ['todo_id' => $one['todoId'], 'title' => 'The hall', 'done' => '']))['todo']['done']);
+    }
+
+    public function test_what_an_answer_leaves_out_is_said(): void
+    {
+        $this->todo(['title' => 'Sweep', 'done_at' => now(), 'done_by_id' => $this->member->getKey()]);
+        $done = $this->answer($this->calling(ListTodosTool::class, ['done' => true]));
+        $this->assertSame(['Sweep'], array_column($done['todos'], 'title'));
+        $this->assertStringContainsString('others were in charge of', $done['note']);
+
+        Todo::factory()->count(ReadTodos::FREE + 1)->create(['todo_list_id' => $this->list->getKey()]);
+        TodoList::factory()->count(ReadTodos::LISTS)->create(['group_id' => $this->group->getKey()]);
+        $all = $this->answer($this->calling(ListTodosTool::class));
+        $this->assertSame([ReadTodos::FREE, ReadTodos::LISTS], [count($all['todos']), count($all['lists'])]);
+        $this->assertStringContainsString('most urgent', $all['note']);
+        $this->assertStringContainsString('newest lists', $all['note']);
+    }
+
+    public function test_a_call_made_again_at_a_limit_is_told_what_the_first_one_made(): void
+    {
+        TodoList::factory()->count(TodoRules::MOST_LISTS - 2)->create(['group_id' => $this->group->getKey()]);
+        $call = ['group_id' => $this->group->getKey(), 'new_list' => 'Trip', 'todos' => [['title' => 'Tickets']]];
+        $token = $this->token($this->member);
+        $ask = function (array $sent) use ($token): string {
+            $this->freshRequestState();
+
+            return (string) $this->postJson('/mcp', ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/call', 'params' => ['name' => 'add-todos', 'arguments' => $sent]], ['Authorization' => 'Bearer '.$token])->json('result.content.0.text');
+        };
+
+        $this->assertStringContainsString('"added":true', $ask($call));
+        $this->assertStringContainsString('was carried out', $ask($call));
+        $this->assertStringContainsString((string) TodoRules::MOST_LISTS, $ask(['new_list' => 'Another'] + $call));
+        $this->assertSame(1, Todo::query()->where('title', 'Tickets')->count());
+    }
+
+    public function test_who_leaves_while_the_call_waits_changes_nothing(): void
+    {
+        $todo = $this->todo();
+        $calls = [[AddTodosTool::class, ['group_id' => $this->group->getKey(), 'list_id' => $this->list->getKey(), 'todos' => [['title' => 'after']]]], [EditTodoTool::class, ['todo_id' => $todo->getKey(), 'title' => 'after', 'done' => true]], [DeleteTodoTool::class, ['todo_id' => $todo->getKey()]]];
+        foreach ($calls as [$tool, $arguments]) {
+            $leaving = $this->memberOf($this->group);
+            Event::listen(TransactionBeginning::class, fn () => GroupMember::query()->where('member_id', $leaving->getKey())->delete());
+            $this->calling($tool, $arguments, $leaving)->assertHasErrors([self::REFUSED]);
+        }
+        $this->assertSame(['Book the hall'], Todo::query()->whereNull('done_at')->pluck('title')->all());
     }
 }

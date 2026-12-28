@@ -12,6 +12,7 @@ use App\Http\Requests\GroupTodo\TodoRequest;
 use App\Mcp\Attributes\AsMember;
 use App\Mcp\Attributes\Spends;
 use App\Mcp\Attributes\Writes;
+use App\Models\Member;
 use App\Models\Todo;
 use App\Support\MemberBudget;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
@@ -38,10 +39,10 @@ class EditTodoTool extends TodoTool
     /** The tool's argument => the form's field. */
     private const FIELDS = ['title' => 'title', 'note' => 'note', 'due' => 'due', 'assignee_id' => 'assignee', 'list_id' => 'list'];
 
-    public function handle(Request $request, UpdateTodo $update, MarkTodoDone $mark): Response|ResponseFactory
-    {
-        $member = $this->member($request);
+    public function __construct(private readonly UpdateTodo $update, private readonly MarkTodoDone $mark) {}
 
+    protected function answerTo(Request $request, Member $member): Response|ResponseFactory
+    {
         if (($refused = $this->refuseMissingWrite($member)) !== null) {
             return $refused;
         }
@@ -53,8 +54,7 @@ class EditTodoTool extends TodoTool
         }
         $sent = [];
         foreach (array_keys($request->only(array_keys(self::FIELDS))) as $argument) {
-            $value = self::text($request, $argument);
-            $sent[self::FIELDS[$argument]] = $value === '' ? null : $value;
+            $sent[self::FIELDS[$argument]] = $request->get($argument);
         }
         $valid = Validator::make($sent, [
             'title' => ['sometimes', ...TodoRequest::titleRules()],
@@ -71,10 +71,10 @@ class EditTodoTool extends TodoTool
             return Response::error('One of your own is on no list and in nobody else\'s charge. To give it to a group, add it there with add-todos.');
         }
 
-        $now = DB::transaction(static function () use ($member, $todo, $valid, $done, $update, $mark): ?Todo {
-            $now = $valid === [] ? $todo : $update($member, $todo, static fn (Todo $now): TodoData => TodoRequest::changed($now, $valid));
+        $now = DB::transaction(function () use ($member, $todo, $valid, $done): ?Todo {
+            $now = $valid === [] ? $todo : ($this->update)($member, $todo, static fn (Todo $now): TodoData => TodoRequest::changed($now, $valid));
 
-            return $now === null || $done === null ? $now : $mark($member, $now, (bool) $done);
+            return $now === null || $done === null ? $now : ($this->mark)($member, $now, (bool) $done);
         }, attempts: 3);
 
         return $now === null ? $this->refused() : self::answer($now->load(['list.group', 'assignee', 'member', 'doneBy']), $valid);

@@ -35,17 +35,21 @@ class AddMessageToTodos
             if (! TalkWriteLock::hold($message)) {
                 return null;
             }
+            $made = null;
             // Somebody was first, or it is a second press: what is there stands. The hold above keeps two apart.
             if (! Todo::query()->where('group_message_id', $message->getKey())->exists()) {
                 $list = $data->listId === null ? $this->save->usual($author, $message->group) : $message->group->todoLists()->find($data->listId);
                 if ($list === null) {
                     throw ValidationException::withMessages(['list' => __('Someone has deleted this list.')]);
                 }
-                ($this->create)($author, $list->setRelation('group', $message->group), $data, $message);
+                $made = ($this->create)($author, $list->setRelation('group', $message->group), $data, $message);
                 TalkReactionVersion::bump($message);
             }
 
-            return GroupMessage::query()->find($message->getKey());
+            $now = GroupMessage::query()->find($message->getKey());
+
+            // The very one, so that the caller can tell its own (wasRecentlyCreated) from one that was there.
+            return $made === null ? $now : $now?->setRelation('todo', $made->refresh());
         }, attempts: 3);
     }
 }

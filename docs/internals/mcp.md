@@ -806,7 +806,8 @@ or an edit, does no harm then. One that makes something new each time is marked 
 - **The record is written in the transaction that writes the post**, on the model's `created` event, so there is never one
   without the other. A transaction opened around the whole tool would let a read come before the Action's lock, which fixes what MySQL
   shows the rest of it. Of two calls at once, the second waits on the unique index for the first.
-- Only the first thing a call makes is its own. What the site makes because of it, such as the line on the timeline that tells of a diary, is not looked at.
+- A limit the first call filled refuses the second before anything is made. `orWhatItMade()` around the write tells what the first one made instead.
+- Only the first thing a call makes is its own: where `add-todos` made several and the first was deleted since, the same call writes all of them anew. What the site makes because of it, such as the line on the timeline that tells of a diary, is not looked at.
 - What a tool makes has to be in `WrittenOnce::MADE` and written in a transaction. `CallMadeAgainTest` calls every tool that
   writes twice, and once more after stopping it at each of its writes, so a new tool that needs the mark and lacks it fails there.
 - What follows the commit is not covered: a process that ends right after it tells nobody of the post, and the second call does not either. Nor is a tool a site has put in a group

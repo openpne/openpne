@@ -31,9 +31,9 @@ class UpdateTodo
         }
         $groupId = $todo->list === null ? null : (int) $todo->list->group_id;
 
-        return DB::transaction(function () use ($todo, $data, $groupId): ?Todo {
+        return DB::transaction(function () use ($actor, $todo, $data, $groupId): ?Todo {
             if ($groupId !== null) {
-                TodoRules::holdGroup($groupId);
+                TodoRules::holdGroup($groupId, $actor);
             }
             $now = Todo::query()->lockForUpdate()->find($todo->getKey());
             if ($now === null) {

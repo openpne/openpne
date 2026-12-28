@@ -9,6 +9,7 @@ use App\Features\GroupTodo\Serializers\McpTodoSerializer;
 use App\Mcp\Attributes\AsMember;
 use App\Mcp\Attributes\Spends;
 use App\Mcp\Attributes\Writes;
+use App\Models\Member;
 use App\Support\MemberBudget;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
@@ -29,10 +30,10 @@ use Laravel\Mcp\Server\Tools\Annotations\IsDestructive;
 #[AsMember]
 class DeleteTodoTool extends TodoTool
 {
-    public function handle(Request $request, DeleteTodo $delete): Response|ResponseFactory
-    {
-        $member = $this->member($request);
+    public function __construct(private readonly DeleteTodo $delete) {}
 
+    protected function answerTo(Request $request, Member $member): Response|ResponseFactory
+    {
         if (($refused = $this->refuseMissingWrite($member)) !== null) {
             return $refused;
         }
@@ -42,7 +43,7 @@ class DeleteTodoTool extends TodoTool
             return $this->refused();
         }
         $was = McpTodoSerializer::todo($todo);
-        $delete($member, $todo);
+        ($this->delete)($member, $todo);
 
         return Response::structured(['deleted' => $was]);
     }

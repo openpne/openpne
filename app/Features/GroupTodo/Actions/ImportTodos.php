@@ -53,7 +53,7 @@ class ImportTodos
 
         return DB::transaction(function () use ($author, $list, $todos): array {
             self::holdAlone($author, $list?->group);
-            TodoRules::holdList($list);
+            TodoRules::holdList($list, $author);
             TodoRules::assertRoom($author, $list, count(array_filter($todos, static fn (ImportedTodo $todo): bool => ! $todo->done)));
             $people = array_unique(array_filter(array_map(static fn (ImportedTodo $todo): ?int => $todo->assigneeId, $todos)));
             foreach ($list === null || $list->is_plain ? [] : $people as $person) {

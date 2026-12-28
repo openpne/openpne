@@ -16,6 +16,7 @@ use App\Mcp\Attributes\AsMember;
 use App\Mcp\Attributes\Spends;
 use App\Mcp\Attributes\Writes;
 use App\Mcp\Attributes\WritesOnce;
+use App\Mcp\WrittenOnce;
 use App\Models\Group;
 use App\Models\GroupMessage;
 use App\Models\Member;
@@ -47,10 +48,10 @@ class AddTodosTool extends TodoTool
 
     private const OF_ONE = ['title', 'note', 'due', 'assignee_id'];
 
-    public function handle(Request $request, ImportTodos $add, AddMessageToTodos $addMessage): Response|ResponseFactory
-    {
-        $member = $this->member($request);
+    public function __construct(private readonly ImportTodos $add, private readonly AddMessageToTodos $addMessage, private readonly WrittenOnce $once) {}
 
+    protected function answerTo(Request $request, Member $member): Response|ResponseFactory
+    {
         if (($refused = $this->refuseMissingWrite($member)) !== null) {
             return $refused;
         }
@@ -64,6 +65,15 @@ class AddTodosTool extends TodoTool
         ]);
         $todos = self::todos($request);
 
+        return $this->once->orWhatItMade(fn (): Response|ResponseFactory => $this->put($member, $where, $todos));
+    }
+
+    /**
+     * @param  array<string, mixed>  $where
+     * @param  list<ImportedTodo>  $todos
+     */
+    private function put(Member $member, array $where, array $todos): Response|ResponseFactory
+    {
         if (! isset($where['group_id'])) {
             if (! GroupTodoAccess::canKeepOwn($member)) {
                 return Response::error('Send group_id: this is an AI account, which keeps no to-dos of its own.');
@@ -72,7 +82,7 @@ class AddTodosTool extends TodoTool
                 return Response::error('Send group_id, the group whose list it is: list-todos without arguments names the lists of all your groups. Your own to-dos have no list, no talk message and nobody in charge.');
             }
 
-            return self::answer($add($member, null, $todos), $todos);
+            return self::answer(($this->add)($member, null, $todos), $todos);
         }
         $group = Group::find((int) $where['group_id']);
         if ($group === null || ! GroupTodoAccess::canUse($group, $member)) {
@@ -80,15 +90,15 @@ class AddTodosTool extends TodoTool
         }
         if (isset($where['talk_message_id'])) {
             return count($todos) === 1
-                ? $this->fromMessage($member, $group, (int) $where['talk_message_id'], $todos[0], isset($where['list_id']) ? (int) $where['list_id'] : null, $addMessage)
+                ? $this->fromMessage($member, $group, (int) $where['talk_message_id'], $todos[0], isset($where['list_id']) ? (int) $where['list_id'] : null)
                 : Response::error('A talk message makes one to-do: send one with talk_message_id, and the others without it.');
         }
         if (! isset($where['list_id'])) {
-            return self::answer($add->intoNewList($member, $group, $where['new_list'] ?? null, $todos), $todos);
+            return self::answer($this->add->intoNewList($member, $group, $where['new_list'] ?? null, $todos), $todos);
         }
         $list = $group->todoLists()->find((int) $where['list_id']);
 
-        return $list === null ? $this->refused() : self::answer($add($member, $list->setRelation('group', $group), $todos), $todos);
+        return $list === null ? $this->refused() : self::answer(($this->add)($member, $list->setRelation('group', $group), $todos), $todos);
     }
 
     /** @return list<ImportedTodo> */
@@ -109,16 +119,15 @@ class AddTodosTool extends TodoTool
         return array_map(static fn (array $one): ImportedTodo => new ImportedTodo($one['title'], $one['note'] ?? null, $one['due'] ?? null, assigneeId: isset($one['assignee_id']) ? (int) $one['assignee_id'] : null), $sent);
     }
 
-    private function fromMessage(Member $member, Group $group, int $messageId, ImportedTodo $todo, ?int $listId, AddMessageToTodos $add): Response|ResponseFactory
+    private function fromMessage(Member $member, Group $group, int $messageId, ImportedTodo $todo, ?int $listId): Response|ResponseFactory
     {
         $message = GroupPlace::openSections($group, $member)['talk'] ? GroupMessage::query()->whereBelongsTo($group)->find($messageId) : null;
         if ($message === null) {
             return $this->refused();
         }
-        $before = Todo::query()->where('group_message_id', $messageId)->value('id');
-        $made = $add($member, $message->setRelation('group', $group), new TodoData($todo->title, $todo->note, $todo->due, $todo->assigneeId, $listId))?->todo;
+        $made = ($this->addMessage)($member, $message->setRelation('group', $group), new TodoData($todo->title, $todo->note, $todo->due, $todo->assigneeId, $listId))?->todo;
 
-        return $made === null ? $this->refused() : self::answer([$made], [$todo], added: $made->getKey() !== $before);
+        return $made === null ? $this->refused() : self::answer([$made], [$todo], added: $made->wasRecentlyCreated);
     }
 
     /**

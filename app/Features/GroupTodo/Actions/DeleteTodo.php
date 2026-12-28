@@ -18,9 +18,9 @@ class DeleteTodo
         if (! GroupTodoAccess::canUseTodo($todo, $actor)) {
             throw new AuthorizationException;
         }
-        DB::transaction(function () use ($todo): void {
+        DB::transaction(function () use ($actor, $todo): void {
             if ($todo->list !== null) {
-                TodoRules::holdGroup((int) $todo->list->group_id);
+                TodoRules::holdGroup((int) $todo->list->group_id, $actor);
             }
             $todo->delete();
         }, attempts: 3);
