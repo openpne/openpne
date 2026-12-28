@@ -34,4 +34,15 @@ class SaveTodoList
 
         return $list;
     }
+
+    /**
+     * The one used where none was picked. A group that has none yet is not sent away to make one first. The caller holds
+     * the group's row, or two at once would make two.
+     *
+     * @throws ValidationException
+     */
+    public function usual(Member $actor, Group $group): TodoList
+    {
+        return $group->todoLists()->where('is_plain', false)->orderBy('id')->first() ?? $this($actor, $group, null, __('To-dos'), false);
+    }
 }

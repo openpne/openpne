@@ -16,6 +16,7 @@ use App\Models\GroupTopicComment;
 use App\Models\McpWrite;
 use App\Models\Member;
 use App\Models\TimelinePost;
+use App\Models\Todo;
 use Closure;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Database\Eloquent\Model;
@@ -38,7 +39,7 @@ final class WrittenOnce
     /** What the tools marked #[WritesOnce] make. */
     private const MADE = [
         Diary::class, DiaryComment::class, TimelinePost::class, GroupTopic::class, GroupTopicComment::class,
-        GroupEvent::class, GroupEventComment::class, GroupMessage::class, DirectMessage::class, GroupCalendarEntry::class,
+        GroupEvent::class, GroupEventComment::class, GroupMessage::class, DirectMessage::class, GroupCalendarEntry::class, Todo::class,
     ];
 
     /** @var array{member_id: int, call_hash: string}|null the call under way */

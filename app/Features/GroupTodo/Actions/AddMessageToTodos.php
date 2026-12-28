@@ -8,11 +8,9 @@ use App\Features\GroupTalk\TalkReactionVersion;
 use App\Features\GroupTalk\TalkWriteLock;
 use App\Features\GroupTodo\Data\TodoData;
 use App\Features\GroupTodo\GroupTodoAccess;
-use App\Models\Group;
 use App\Models\GroupMessage;
 use App\Models\Member;
 use App\Models\Todo;
-use App\Models\TodoList;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -39,7 +37,7 @@ class AddMessageToTodos
             }
             // Somebody was first, or it is a second press: what is there stands. The hold above keeps two apart.
             if (! Todo::query()->where('group_message_id', $message->getKey())->exists()) {
-                $list = $data->listId === null ? $this->usualList($author, $message->group) : $message->group->todoLists()->find($data->listId);
+                $list = $data->listId === null ? $this->save->usual($author, $message->group) : $message->group->todoLists()->find($data->listId);
                 if ($list === null) {
                     throw ValidationException::withMessages(['list' => __('Someone has deleted this list.')]);
                 }
@@ -49,12 +47,5 @@ class AddMessageToTodos
 
             return GroupMessage::query()->find($message->getKey());
         }, attempts: 3);
-    }
-
-    /** Where none was picked. A group that has none yet is not sent away to make one first. */
-    private function usualList(Member $author, Group $group): TodoList
-    {
-        return $group->todoLists()->where('is_plain', false)->orderBy('id')->first()
-            ?? ($this->save)($author, $group, null, __('To-dos'), false);
     }
 }

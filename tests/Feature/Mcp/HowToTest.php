@@ -68,6 +68,7 @@ class HowToTest extends McpTestCase
         'group.events.delete', 'group.events.comment.delete', 'group.talk.delete', 'message.*', 'polls.*',
         'friend.unlink.submit', 'friend.link', 'friend.accept', 'friend.cancel', 'friend.reject', 'friend.requests', 'notifications.center.friend*',
         // Running a group once it is made.
+        'group.todo.lists.*',
         'group.cover.*', 'group.join', 'group.join.cancel', 'group.quit', 'group.stickers.*', 'group.members.*', 'group.talk.notify',
         'member.avatar.*', 'member.cover.*', 'member.config*', 'compose.editor', 'locale.switch', 'push.subscriptions.*', 'linkCard.visibility',
         'home.look_back.*', 'upload_file.*',

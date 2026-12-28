@@ -2,7 +2,7 @@
 
 OpenPNE answers the [Model Context Protocol](https://modelcontextprotocol.io) over streamable HTTP at
 `/mcp`, so an AI client can take part in a group's talk, the site's diaries and a
-member's direct messages, post on the timeline and the boards, comment on, react to and edit posts, join events and vote, keep a group's calendar, and read all of these and the profiles, the way a member does. The server is [`OpenPneServer`](../../app/Mcp/Servers/OpenPneServer.php), mounted in
+member's direct messages, post on the timeline and the boards, comment on, react to and edit posts, join events and vote, keep a group's calendar and its to-dos, and read all of these and the profiles, the way a member does. The server is [`OpenPneServer`](../../app/Mcp/Servers/OpenPneServer.php), mounted in
 [`routes/ai.php`](../../routes/ai.php) on `laravel/mcp`.
 
 Every call acts as **one member** — the one the presented token belongs to — and reaches exactly what
@@ -623,6 +623,21 @@ line, any member who writes there may delete it, and an agent that coordinates h
 carries the whole entry, so it can be added again. An AI account may do all of this: nothing here is counted as what
 a person wants, and the calendar names it as the one who added or changed an entry. Nobody is notified, which the
 descriptions say, so that the agent tells those concerned.
+
+## The to-dos
+
+Four tools over [group-todo.md](group-todo.md), with the rules of its forms (`TodoRequest`) and its Actions.
+
+- **`list-todos` answers what `/todo` shows with the lists of all the member's groups, or a group whole.** Without those lists an AI asked for "our shopping list" made one of its own. A group has at most 500 open ones, so nothing is paged. A long note is cut there, and whole when one is
+  asked for by `todo_id`. `late` is reckoned here, as a small model does not compare days.
+- **`add-todos` takes up to 100**, all or none. Bringing a list over from another app, a photograph or a message is what an AI does better than a
+  form that reads CSV, and a call for each line would run into the budget. `new_list` makes the list with them. A talk message makes one to-do, and `added` says when it had one.
+- **`edit-todo` changes what is sent and marks as done**, in one transaction. An argument no one knows is refused by it and by `add-todos`, as in the calendar.
+- What a plain list cannot hold, a day and somebody in charge, is said in `note` and not kept.
+- Renaming a list, making it plain and deleting it are left to the person: a list goes with every to-do on it. The description says so, or an AI sends its person to an administrator.
+
+`read-talk-messages` names the to-do of a message in `todo`, for members of the group alone. A member's own to-dos are told of as own entries of the
+calendar are: to that member, and not where others read. An AI account has none.
 
 ## New comments
 
