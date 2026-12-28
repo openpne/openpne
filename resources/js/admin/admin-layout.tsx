@@ -22,6 +22,7 @@ import { useColorMode, type ColorMode } from '@/lib/color-mode';
 import { xsrfHeader } from '@/lib/csrf';
 import { focusMain } from '@/lib/focus-main';
 import { useT } from '@/lib/i18n';
+import { forgetWriting } from '@/lib/kept-writing';
 import { cn } from '@/lib/utils';
 import type { PageProps } from '@/types';
 
@@ -67,7 +68,7 @@ export function AdminLayout({ children }: { children?: ReactNode }) {
                 <p className="min-w-0 flex-1 truncate">{title}</p>
                 <ColorModeSwitch />
                 <LanguageSwitch />
-                <form method="post" action="/admin/logout">
+                <form method="post" action="/admin/logout" onSubmit={forgetWriting}>
                     <input type="hidden" name="_token" value={csrfToken()} />
                     <input type="hidden" name="_page_member" value={pageMember ?? ''} />
                     <Button type="submit" variant="ghost" size="sm" aria-label={t('Log out')}>

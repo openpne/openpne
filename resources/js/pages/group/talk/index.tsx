@@ -147,9 +147,27 @@ export default function GroupTalkIndex() {
     const scrollDayAt = scrollDay.id === null ? null : (messages.find((message) => message.id === scrollDay.id)?.createdAt ?? null);
 
     // `press` tells one press on Reply from the next, on the same message too.
-    const [replyTo, setReplyTo] = useState<{ message: TalkMessage; press: number } | null>(null);
-    const stageReply = (message: TalkMessage) => setReplyTo((current) => ({ message, press: (current?.press ?? 0) + 1 }));
+    // `awaited` is the message that writing brought back was an answer to, while it is fetched.
+    const [answering, setReplyTo] = useState<{ message: TalkMessage; press: number } | { awaited: number } | null>(null);
+    const replyTo = answering !== null && 'message' in answering ? answering : null;
+    const stageReply = (message: TalkMessage) => setReplyTo((current) => ({ message, press: (current !== null && 'press' in current ? current.press : 0) + 1 }));
     // Its author may edit the message while the answer to it is being written. Kept as last seen once it leaves the page.
+    const replyBack = (id: number) => {
+        const message = messages.find((one) => one.id === id);
+        setReplyTo((current) => current ?? (message === undefined ? { awaited: id } : { message, press: 0 }));
+        if (message !== undefined) {
+            return;
+        }
+        // Further up than the page reaches, or deleted meanwhile. Unanswered, it stays awaited, for the next time the page is opened.
+        fetch(endpoints.messages(`?only=${id}`), { headers: { Accept: 'application/json' }, credentials: 'same-origin' })
+            .then(async (response) => {
+                if (response.ok) {
+                    const [found] = ((await response.json()) as TalkPage).messages;
+                    setReplyTo((current) => (current === null || !('awaited' in current) ? current : found === undefined ? null : { message: found, press: 0 }));
+                }
+            })
+            .catch(() => undefined);
+    };
     const replyToNow = replyTo === null ? undefined : messages.find((message) => message.id === replyTo.message.id);
     if (replyTo !== null && replyToNow !== undefined && replyToNow !== replyTo.message) {
         setReplyTo({ ...replyTo, message: replyToNow });
@@ -174,6 +192,8 @@ export default function GroupTalkIndex() {
 
     const send = async (body: string, mentions: MentionPayloadRow[], images: File[], sticker?: string, poll?: PollDraft) => {
         const parent = replyTo;
+        // Sent without it: the next message is no answer to it.
+        setReplyTo((current) => (current !== null && 'awaited' in current ? null : current));
         const id = await streamSend(body, images, (form) => {
             appendMentions(mentions)(form);
             if (sticker !== undefined) {
@@ -190,7 +210,7 @@ export default function GroupTalkIndex() {
         landOn(id);
         // Reached only when the write lands, and cleared only if it is still the reply just sent: a
         // refusal leaves the staged reply standing, and one staged mid-flight survives.
-        setReplyTo((current) => (current?.message.id === parent?.message.id && current?.press === parent?.press ? null : current));
+        setReplyTo((current) => (current !== null && 'message' in current && current.message.id === parent?.message.id && current.press === parent.press ? null : current));
     };
 
     // Stable, since every poll in the list hears of a change to it. Never in answer to the staged message.
@@ -572,7 +592,7 @@ export default function GroupTalkIndex() {
             {canPost ? (
                 // Kept while messages are chosen, with what is written in it.
                 <div className={choosing === null ? 'contents' : 'hidden'}>
-                    <TalkComposer groupId={group.id} replyTo={replyTo?.message ?? null} replyPress={replyTo?.press} onCancelReply={() => setReplyTo(null)} stickers={stickers} takesPoll={enabledFeatures.polls} onSend={send} onStartOver={stream.startOver} />
+                    <TalkComposer groupId={group.id} replyTo={replyTo?.message ?? null} replyPress={replyTo?.press} replyAwaited={answering !== null && 'awaited' in answering ? answering.awaited : null} onCancelReply={() => setReplyTo(null)} onReplyBack={replyBack} stickers={stickers} takesPoll={enabledFeatures.polls} onSend={send} onStartOver={stream.startOver} />
                 </div>
             ) : (
                 // With no composer standing on the screen's foot, this takes back both the padding the

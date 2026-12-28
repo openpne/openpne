@@ -1,5 +1,5 @@
 import { ChartColumn, ChevronRight, Paperclip, SendHorizontal, Sticker as StickerIcon } from 'lucide-react';
-import { type ChangeEvent, type FormEvent, type MouseEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react';
+import { type ChangeEvent, type FormEvent, type MouseEvent, type ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { BLEED_EDGES } from '@/components/card';
 import { AttachmentPreview } from '@/components/compose/attachment-preview';
@@ -16,6 +16,7 @@ import { useComposerHeight } from '@/lib/chat/use-composer-height';
 import { raiseHttpFailure } from '@/lib/http-exception';
 import { useT } from '@/lib/i18n';
 import { focusAfterSend } from '@/lib/keep-focus';
+import { useKeptWriting } from '@/lib/use-kept-writing';
 import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 import { acceptPicks, isPicture, MAX_POST_IMAGES, sizeLabel, withinAttachmentCap } from '@/lib/image-picks';
 import type { PollDraft } from '@/lib/polls/types';
@@ -34,6 +35,8 @@ function imageErrorIn(errors: Record<string, string>): string {
         .map(([, message]) => message)
         .join(' ');
 }
+
+const NOTHING_BESIDE: object = {};
 
 /** How long a second press still belongs to the one that brought the buttons out. */
 const SECOND_PRESS_MS = 400;
@@ -71,6 +74,8 @@ export function ChatComposer({
     onStartOver,
     above,
     initialBody = '',
+    beside = NOTHING_BESIDE,
+    onBeside,
     field,
 }: {
     /** `sticker` is the look the body is sent in, or names a picture (pictureToken); without one it is ordinary words. */
@@ -91,6 +96,9 @@ export function ChatComposer({
     above?: ReactNode;
     /** What the field holds at first. */
     initialBody?: string;
+    /** What the caller holds that belongs to the text, kept in this browser with it, and handed back through `onBeside`. */
+    beside?: object;
+    onBeside?: (beside: object) => void;
     /** With no HTML maxlength: it counts UTF-16 units while the server's cap counts code points, so it would cut astral-heavy text off early. */
     field: (body: string, setBody: (body: string) => void) => ReactNode;
 }) {
@@ -209,7 +217,25 @@ export function ChatComposer({
 
     const nothingToSend = body.trim() === '' && images.length === 0 && poll === null;
     const untouched = body === initialBody && images.length === 0 && poll === null;
-    useUnsavedGuard(sending || !(nothingToSend || untouched));
+    const unsaved = sending || !(nothingToSend || untouched);
+    useUnsavedGuard(unsaved);
+
+    // What is on its way counts until it is answered: the page may end before that.
+    const [onItsWay, setOnItsWay] = useState<{ body: string; beside: object } | null>(null);
+    const [besideAtFirst] = useState(beside);
+    const [conversation] = useState(() => window.location.pathname);
+    useKeptWriting(
+        conversation,
+        { body: initialBody, poll: null as PollDraft | null, beside: besideAtFirst, images: [] as File[] },
+        useMemo(() => (onItsWay === null ? { body, poll, beside, images } : { body: body === '' ? onItsWay.body : `${onItsWay.body}\n${body}`, poll, beside: onItsWay.beside, images }), [body, poll, beside, images, onItsWay]),
+        unsaved,
+        (kept) => {
+            setBody(kept.body);
+            setPoll(kept.poll);
+            onBeside?.(kept.beside);
+        },
+        initialBody === '' ? 'new' : 'begun',
+    );
 
     const putBack = (unsent: string) => {
         const field = form.current?.querySelector('textarea');
@@ -219,6 +245,7 @@ export function ChatComposer({
         // At once: a key pressed before a later render would write the field's old value over the text.
         flushSync(() => {
             setBody(text + since);
+            setOnItsWay(null);
             // Nobody is in the field, and the buttons may be under a finger.
             if (document.activeElement !== field) {
                 setWriting(false);
@@ -281,6 +308,7 @@ export function ChatComposer({
     /** `taken` is what left the field for this send, and comes back if it is refused; null for nothing. Answers whether it was sent. */
     const deliver = async (write: () => Promise<void>, taken: string | null): Promise<boolean> => {
         setSending(true);
+        setOnItsWay(taken === null ? null : { body: taken, beside });
         setError(null);
         setCapNote(null);
         setFieldErrors({});
@@ -314,6 +342,7 @@ export function ChatComposer({
 
             return false;
         } finally {
+            setOnItsWay(null);
             setSending(false);
         }
     };

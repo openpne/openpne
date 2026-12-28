@@ -84,7 +84,7 @@ export function BodyField({
     const confirm = useConfirm();
     // Resolution runs once (useState initializer) and NEVER writes the preference — a mount is not a
     // member choice; only an explicit pick persists.
-    const [mode, setMode] = useState<EditorMode>(() => initialEditorMode(editorPreference, recordFormat));
+    const [mode, setMode] = useState<EditorMode>(() => (format === 'plain' ? 'raw' : initialEditorMode(editorPreference, recordFormat)));
 
     // Set while the place of an editor still loading has the focus, which the editor then takes over.
     const awaited = useRef(false);
