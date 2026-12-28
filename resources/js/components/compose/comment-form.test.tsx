@@ -27,7 +27,7 @@ function renderForm(data: Partial<CommentFormState['form']['data']> = {}, errors
     const setData = vi.fn();
     const of = {
         form: { data: { body: '', images: [], poll: null, ...data }, errors, processing: false, setData },
-        rows: { current: null },
+        rows: { current: null }, writing: { replaced: 0, back: null, discard: () => {} },
         stickers: over.stickers === undefined ? null : { offered, words: 'Thanks', typedTooLong: false, sending: false, error: null, ...over.stickers },
         sending: over.sending ?? false,
         setShrinking: () => {},
@@ -122,7 +122,7 @@ test('while someone writes, a send button behind the keyboard is brought above i
     const { scrollBy } = keyboardUp(800, 400);
     const { rerender } = renderForm({ body: 'a' });
     placeForm();
-    const write = (body: string) => rerender(<CommentForm of={{ form: { data: { body, images: [], poll: null }, errors: {}, processing: false, setData: () => {} } } as unknown as CommentFormState} title="Post a comment" />);
+    const write = (body: string) => rerender(<CommentForm of={{ writing: { back: null }, form: { data: { body, images: [], poll: null }, errors: {}, processing: false, setData: () => {} } } as unknown as CommentFormState} title="Post a comment" />);
 
     write('ab');
     expect(scrollBy).not.toHaveBeenCalled();

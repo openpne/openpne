@@ -5,6 +5,7 @@ import { Heading } from '@/components/ui/heading';
 import { lookUp } from '@/lib/dictionary';
 import { dismissHttpFailure, raiseHttpFailure, useHttpFailure } from '@/lib/http-exception';
 import { returnFocus } from '@/lib/return-focus';
+import { allIsKept, leaveUnasked } from '@/lib/unsaved-guard';
 
 type Action = 'close' | 'reload' | 'sign-in';
 
@@ -14,7 +15,7 @@ interface Copy {
     action: Action;
 }
 
-export function copyFor(status: number, readOnly = false): Copy {
+export function copyFor(status: number, readOnly = false, kept = false): Copy {
     if (readOnly) {
         return { title: 'Nothing can be written just now', body: 'What you wrote is still on this page. Keep it open and send it again in a while.', action: 'close' };
     }
@@ -23,7 +24,7 @@ export function copyFor(status: number, readOnly = false): Copy {
             return { title: 'Could not connect', body: 'Check your connection and try again.', action: 'close' };
         case 401:
         case 419:
-            return { title: 'Your session has expired', body: 'Sign in again to continue. If you have written something here, close this and copy it first, as it will be lost.', action: 'sign-in' };
+            return { title: 'Your session has expired', body: kept ? 'Sign in again to continue. What you have written here is kept.' : 'Sign in again to continue. If you have written something here, close this and copy it first, as it will be lost.', action: 'sign-in' };
         case 403:
             return { title: 'You cannot do that', body: 'This action is not allowed for your account.', action: 'close' };
         case 404:
@@ -46,6 +47,13 @@ export function copyFor(status: number, readOnly = false): Copy {
     }
 }
 
+/** Asks only over writing that would not come back. */
+function leaveWithWhatIsKept(): void {
+    if (allIsKept()) {
+        leaveUnasked();
+    }
+}
+
 /** Asking for this page as the guest one is now has the server keep it as where the login leads. A page guests can read keeps nothing, and the login then leads home. */
 async function signIn(): Promise<void> {
     try {
@@ -56,6 +64,7 @@ async function signIn(): Promise<void> {
 
         return;
     }
+    leaveWithWhatIsKept();
     window.location.assign('/login');
 }
 
@@ -67,7 +76,14 @@ async function signIn(): Promise<void> {
 export function HttpErrorDialog() {
     const failure = useHttpFailure();
     const t = (key: string) => lookUp(key);
-    const copy = copyFor(failure?.status ?? 500, failure?.readOnly);
+    const copy = copyFor(failure?.status ?? 500, failure?.readOnly, allIsKept());
+    const reload = () => {
+        // Another member's page brings nothing of this one's back.
+        if (failure?.status !== 409) {
+            leaveWithWhatIsKept();
+        }
+        window.location.reload();
+    };
     // The failure is already cleared when the dialog hands focus back.
     const returnTo = useRef<HTMLElement | null>(null);
 
@@ -105,7 +121,7 @@ export function HttpErrorDialog() {
                     <Button variant="outline" onClick={dismissHttpFailure}>
                         {t('Close')}
                     </Button>
-                    {copy.action === 'reload' && <Button onClick={() => window.location.reload()}>{t('Reload')}</Button>}
+                    {copy.action === 'reload' && <Button onClick={reload}>{t('Reload')}</Button>}
                     {copy.action === 'sign-in' && <Button onClick={() => void signIn()}>{t('Sign in')}</Button>}
                 </div>
             </DialogContent>

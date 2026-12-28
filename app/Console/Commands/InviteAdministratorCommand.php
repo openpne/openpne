@@ -8,6 +8,7 @@ use App\Features\Auth\Actions\IssueRegistrationToken;
 use App\Features\Auth\Actions\IssueResult;
 use App\Features\Auth\RegistrationTokenSource;
 use App\Models\AdminRoleInvite;
+use App\Models\RegistrationToken;
 use App\Rules\NewEmailAddress;
 use App\Rules\NewLoginId;
 use App\Support\SecurityLog;
@@ -15,6 +16,7 @@ use App\Support\SiteMail;
 use Carbon\CarbonInterface;
 use Illuminate\Console\Command;
 use Illuminate\Contracts\Debug\ExceptionHandler;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Symfony\Component\Console\Formatter\OutputFormatter;
@@ -30,6 +32,7 @@ class InviteAdministratorCommand extends Command
 {
     protected $signature = 'openpne:admin:invite
         {email : The address of the member to be, or a login ID for one without an address}
+        {--cancel : End the invite of this address or login ID instead, with its link}
         {--json : Print email, url and expires_at as one line of JSON instead of the bare URL}';
 
     protected $description = 'Print a registration link whose registration makes the new member an administrator';
@@ -57,6 +60,10 @@ class InviteAdministratorCommand extends Command
         $shown = OutputFormatter::escape($email);
 
         $loginIds = SiteMail::optionalForMembers();
+        if ($this->option('cancel')) {
+            return $this->cancel($email, $shown);
+        }
+
         $signIn = $loginIds && NewLoginId::accepts($email) ? 'login_id' : 'email';
         if ($signIn === 'email' && Validator::make(['email' => $email], ['email' => NewEmailAddress::rules()])->fails()) {
             $stderr->error($loginIds
@@ -97,6 +104,29 @@ class InviteAdministratorCommand extends Command
         if (! $this->option('json')) {
             $stderr->writeln("Whoever registers as [{$shown}] until {$expires} becomes an administrator, through this link or a newer one for the same. The link works once and is built from APP_URL.");
         }
+
+        return self::SUCCESS;
+    }
+
+    /** The registration link goes too, whichever source it has: it was made for an administrator to be. */
+    private function cancel(string $email, string $shown): int
+    {
+        $cancelled = DB::transaction(static function () use ($email): bool {
+            // A registration locks the link first and reads the invite after.
+            RegistrationToken::where('email', $email)->lockForUpdate()->get();
+            $held = AdminRoleInvite::whereKey($email)->delete() > 0;
+
+            return $held && RegistrationToken::where('email', $email)->delete() >= 0;
+        }, attempts: 3);
+        if (! $cancelled) {
+            $this->getOutput()->getErrorStyle()->error("There is no administrator invite for [{$shown}]. openpne:admin:list shows those there are.");
+
+            return self::FAILURE;
+        }
+
+        app(RecordAdminOperation::class)(AdminOperationType::InvitationsRevoked, null, details: ['administrator' => true]);
+        SecurityLog::event('registration.link_revoked', ['email' => $email, 'via' => 'cli', 'role' => 'admin']);
+        $this->info("The administrator invite for [{$shown}] is over, and its link opens nothing.");
 
         return self::SUCCESS;
     }

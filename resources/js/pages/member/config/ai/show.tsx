@@ -10,6 +10,7 @@ import { Pagination, type PaginationMeta } from '@/components/pagination';
 import { SearchSubmitButton } from '@/components/search-submit-button';
 import { ReauthDialog, type ReauthGrant } from '@/components/reauth-dialog';
 import { ActionLink } from '@/components/ui/action-link';
+import { WritingBack } from '@/components/compose/writing-back';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Field, FormActions } from '@/components/ui/field';
@@ -23,6 +24,7 @@ import { raiseHttpFailure } from '@/lib/http-exception';
 import { useCroppedPick } from '@/components/cropped-pick';
 import { SingleImageInput } from '@/components/single-image-input';
 import { useT } from '@/lib/i18n';
+import { useKeptWriting } from '@/lib/use-kept-writing';
 import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 import { AVATAR_CROP } from '@/lib/image-crop';
 import { wipeOnPageCache } from '@/lib/page-cache-wipe';
@@ -149,8 +151,10 @@ function NewToken({ value }: { value: string }) {
 /** Three writes, so three posts: a file upload is its own submit. */
 function IdentityPanel({ account, selfIntroduction }: { account: MemberRef; selfIntroduction: SelfIntroduction | null }) {
     const t = useT();
-    const identity = useForm({ name: account.name, self_introduction: selfIntroduction?.value ?? '' });
+    const begun = { name: account.name, self_introduction: selfIntroduction?.value ?? '' };
+    const identity = useForm(begun);
     useUnsavedGuard(identity.isDirty);
+    const writing = useKeptWriting(`/member/config/ai/${account.id}`, begun, identity.data, identity.isDirty, identity.setData);
     const image = useForm<{ image: File | null }>({ image: null });
     const picked = useCroppedPick(image.data.image, (file) => image.setData('image', file), AVATAR_CROP, { send: true });
     const removeImage = useForm({});
@@ -217,6 +221,7 @@ function IdentityPanel({ account, selfIntroduction }: { account: MemberRef; self
                 }}
                 className="space-y-4 border-t border-border pt-5"
             >
+                <WritingBack of={writing} />
                 <Field label={t('Name')} htmlFor="ai_identity_name" error={identity.errors.name}>
                     <Input
                         id="ai_identity_name"

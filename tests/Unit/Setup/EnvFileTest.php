@@ -85,4 +85,36 @@ final class EnvFileTest extends TestCase
         $this->assertSame($before, file_get_contents($env));
         $this->assertSame(['.env'], array_values(array_diff(scandir($this->directory), ['.', '..'])));
     }
+
+    public function test_a_linked_file_is_written_where_it_lies_and_stays_a_link(): void
+    {
+        mkdir($this->directory.'/shared');
+        file_put_contents($this->directory.'/shared/.env', "APP_KEY=old\n");
+        symlink('shared/.env', $this->directory.'/.env');
+
+        $this->assertNull(EnvFile::set($this->directory.'/.env', 'APP_KEY', 'new'));
+
+        $this->assertTrue(is_link($this->directory.'/.env'));
+        $this->assertSame("APP_KEY=new\n", file_get_contents($this->directory.'/shared/.env'));
+        unlink($this->directory.'/shared/.env');
+        rmdir($this->directory.'/shared');
+    }
+
+    public function test_the_file_keeps_the_group_the_web_server_reads_it_through(): void
+    {
+        $env = $this->directory.'/.env';
+        file_put_contents($env, "APP_KEY=old\n");
+        chmod($env, 0o640);
+        $other = array_values(array_diff(function_exists('posix_getgroups') ? posix_getgroups() : [], [filegroup($env)]))[0] ?? (posix_geteuid() === 0 ? 1 : null);
+        if ($other === null) {
+            $this->markTestSkipped('This account is in one group alone.');
+        }
+        chgrp($env, $other);
+        clearstatcache();
+
+        $this->assertNull(EnvFile::set($env, 'APP_KEY', 'new'));
+
+        clearstatcache();
+        $this->assertSame([$other, 0o640], [filegroup($env), fileperms($env) & 0o777]);
+    }
 }

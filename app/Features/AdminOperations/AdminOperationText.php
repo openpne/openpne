@@ -61,7 +61,9 @@ final class AdminOperationText
             AdminOperationType::InvitationLinkPrinted => ($details['administrator'] ?? false)
                 ? __('Issued a registration link for a new administrator')
                 : __('Issued a registration link'),
-            AdminOperationType::InvitationsRevoked => __('Revoked registration links (links: :count)', ['count' => $count]),
+            AdminOperationType::InvitationsRevoked => ($details['administrator'] ?? false)
+                ? __('Cancelled the invite of a new administrator')
+                : __('Revoked registration links (links: :count)', ['count' => $count]),
             AdminOperationType::InviteLinkStopped => __('Stopped an invite link made by :member', ['member' => $member]),
             AdminOperationType::ContentDeleted => match (true) {
                 $member !== null => __('Deleted :subject by :member', ['subject' => $subject, 'member' => $member]),

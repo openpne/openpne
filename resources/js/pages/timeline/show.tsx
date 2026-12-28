@@ -27,6 +27,7 @@ import { useT } from '@/lib/i18n';
 import { focusAfterSend } from '@/lib/keep-focus';
 import { useOwnComment } from '@/lib/use-own-comment';
 import { useBriefly } from '@/lib/use-landed-row';
+import { useKeptWriting } from '@/lib/use-kept-writing';
 import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 import { rowReactions } from '@/lib/reactions/row';
 import { useReactions } from '@/lib/reactions/use-reactions';
@@ -82,7 +83,8 @@ export default function TimelineShow() {
     // already in the header above and on the post card below.
     const headTitle = t(":name's %activity%", { name: post.author.name });
     const counterId = useId();
-    const form = useForm({ body: '', mentions: [] as DraftMention[], poll: null as PollDraft | null });
+    const begun = { body: '', mentions: [] as DraftMention[], poll: null as PollDraft | null };
+    const form = useForm(begun);
     useUnsavedGuard(form.isDirty);
 
     const sent = () => {
@@ -90,6 +92,7 @@ export default function TimelineShow() {
         toOwnReply();
     };
     const replyUrl = `/timeline/${post.id}/reply`;
+    useKeptWriting(replyUrl, begun, form.data, form.isDirty, form.setData, 'new');
     const stickers = useCommentStickers(offeredStickers, {
         url: replyUrl,
         body: form.data.body,

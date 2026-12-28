@@ -1,11 +1,13 @@
 import { Head, useForm, usePage } from '@inertiajs/react';
 import { Fragment } from 'react';
+import { WritingBack } from '@/components/compose/writing-back';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { Heading } from '@/components/ui/heading';
 import { Input } from '@/components/ui/input';
 import { Panel } from '@/components/ui/surface';
 import { useT } from '@/lib/i18n';
+import { useKeptWriting } from '@/lib/use-kept-writing';
 import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 import type { PageProps } from '@/types';
 import { ProfileFieldInput, profileFieldError } from './profile-field-input';
@@ -67,7 +69,7 @@ export default function MemberEditProfile() {
     const t = useT();
     const { form, administratorsEdit } = usePage<EditProps>().props;
 
-    const { data, setData, post, errors, processing, isDirty } = useForm({
+    const begun = {
         name: form.name,
         profile: Object.fromEntries(form.fields.map((f) => [f.id, f.value])),
         visibility: Object.fromEntries(
@@ -76,8 +78,10 @@ export default function MemberEditProfile() {
         // Absent (undefined → not submitted) when the site has no birthday item; otherwise the value
         // shown is the value affirmed.
         age_visibility: form.age?.value,
-    });
+    };
+    const { data, setData, post, errors, processing, isDirty } = useForm(begun);
     useUnsavedGuard(isDirty);
+    const writing = useKeptWriting('/member/edit/profile', begun, data, isDirty, setData);
 
     const setProfile = (id: number, value: string | string[]) =>
         setData('profile', { ...data.profile, [id]: value });
@@ -97,6 +101,7 @@ export default function MemberEditProfile() {
                     }}
                     className="space-y-5"
                 >
+                    <WritingBack of={writing} />
                     {administratorsEdit && (
                         <p className="text-sm text-muted-foreground">{t('Administrators can change your %nickname% and profile items. You are told in your notifications when they do.')}</p>
                     )}

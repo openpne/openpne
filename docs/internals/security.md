@@ -661,6 +661,25 @@ under `APP_KEY` (`QueuedLinkNotificationTest`). A job still waiting when `APP_KE
 old one not in `APP_PREVIOUS_KEYS`, fails, and the link has to be requested again. The mailer keeps
 what it is given: under `MAIL_MAILER=log` the link is in the application log.
 
+## Replacing the site's keys
+
+`openpne:replace-keys` is for the day `.env`, a backup or the server got into other hands. `key:generate` alone does not do: it
+leaves every second factor unreadable, so those members cannot sign in, and every token and invite link working.
+
+- **What is replaced**: `APP_KEY`, the OAuth pair in `storage/`, the VAPID pair, `OPENPNE_LIVE_SECRET` and the captcha key, each where the
+  site has one. Passwords of other services are named, as only their issuers can change them.
+- **What ends** (`EndEveryWayIn`): every session, token, connection, push subscription, invitation, administrator invite, reset link and address change, and requests to
+  a password helper. The answer to "which of these got out?" is seldom known that day, so there is no choice to make.
+- **What stays**: passwords, second factors and the reset codes members wrote down. If the database got out as well, whoever has it and the old key
+  can read the authenticator secrets, so the command says how many members should set theirs up again.
+- **Order.** The old key goes to `APP_PREVIOUS_KEYS` in the same write as the new one, the encrypted rows (`EncryptedRows`) are written again, and only then the old one
+  leaves `.env`. A run killed anywhere leaves a site that reads all it holds, in maintenance mode, and the next run finishes it.
+- **A column that begins to be encrypted joins `EncryptedRows::COLUMNS`** (`ReplaceKeysCommandTest` for the casts).
+- **One at a time**, under the lock of `openpne:setup`, held while the question waits: of two runs, each would write rows under a key the other throws away.
+- **It refuses before anything changes** where another account owns `.env` or the OAuth pair (a file written anew would be closed to the site), where a variable of the
+  process gives one of the names (it would win over the file), or where a line of `.env` does not read back. What only the web server's environment gives, it cannot see.
+- **A queue outside the database** (Redis, SQS) is not written again; the command says when work waits there.
+
 ## Password policy
 
 The policy is `Password::defaults()` in `AppServiceProvider`, and every path that accepts a password

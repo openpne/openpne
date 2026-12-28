@@ -95,13 +95,13 @@ class MemberListTest extends TestCase
         $this->assertCount(7, $this->ids('page=9'));
     }
 
-    public function test_the_primary_member_and_administrators_are_offered_neither_withdrawal_nor_rejection(): void
+    public function test_the_primary_member_is_not_offered_withdrawal_nor_an_administrator_either_that_or_rejection(): void
     {
         $member = Member::factory()->create();
         $other = $this->createAdmin();
         $offered = array_column($this->rows(''), 'operations', 'id');
 
-        $this->assertSame(['grant-administrator'], $offered[1]);
+        $this->assertSame(['grant-administrator', 'reject-login'], $offered[1]);
         $this->assertSame([], $offered[$this->admin->id]);
         $this->assertSame(['revoke-administrator'], $offered[$other->id]);
         $this->assertSame(['grant-administrator', 'reject-login', 'withdraw'], $offered[$member->id]);
