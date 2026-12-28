@@ -166,6 +166,21 @@ class HomeBirthdaysTest extends TestCase
         $this->assertSame(1, $birthdays->more);
     }
 
+    /** Rows brought from OpenPNE 3; the profile page reads the first. */
+    public function test_the_first_of_several_rows_decides_whether_and_when_a_member_is_named(): void
+    {
+        $viewer = Member::factory()->create();
+        $hidden = $this->born('1990-08-28', Visibility::Private);
+        $this->addRow($hidden, '1990-08-28', Visibility::Members);
+        $moved = $this->born('1990-08-29', Visibility::Members);
+        $this->addRow($moved, '1990-08-28', Visibility::Members);
+        $shown = $this->born('1990-08-28', Visibility::Members);
+        $this->addRow($shown, '1990-08-28', Visibility::Private);
+
+        $this->assertSame([$shown->getKey()], $this->named($viewer));
+        $this->assertSame([$moved->getKey()], $this->named($viewer, '2026-08-29'));
+    }
+
     /** @return list<int> */
     private function named(Member $viewer, string $day = '2026-08-28'): array
     {
@@ -186,14 +201,19 @@ class HomeBirthdaysTest extends TestCase
     private function born(string $date, ?Visibility $visibility): Member
     {
         $member = Member::factory()->create();
+        $this->addRow($member, $date, $visibility);
+
+        return $member;
+    }
+
+    private function addRow(Member $member, string $date, ?Visibility $visibility): void
+    {
         MemberProfile::factory()->create([
             'member_id' => $member->getKey(),
             'profile_id' => $this->field()->getKey(),
             'value_datetime' => $date,
             'visibility' => $visibility,
         ]);
-
-        return $member;
     }
 
     private function makeFriends(Member $a, Member $b): void

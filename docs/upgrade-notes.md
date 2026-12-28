@@ -198,6 +198,13 @@ the rest. Class names leave out the leading `App\`.
   `createdAt` (`TimelinePostSerializer::summary()`, the type `TimelinePostSummary`). A site whose row draws more, such as the
   pictures, goes back to `TimelinePostSerializer::entry()` in `HomeSerializer::dashboard()`, which no longer takes the viewer,
   and loads the relations in `HomeFeed::summaries()`, which was `take()`.
+- **A talk and a message conversation on Modern scroll in a box of their own**, not with the window
+  ([modern-frame.md](internals/modern-frame.md)). A script of the site's own that reads or sets `window.scrollY` there, and CSS that
+  counts on it, has to be changed. `resources/js/lib/chat/use-foot-kept.ts` is `use-foot-held.ts`, and the messages are drawn by
+  `stretch.tsx` beside each page.
+- **A page that writes to the database when it is opened** answers 503 while nothing can be written, as on a full disk, where the
+  pages of OpenPNE go on being read. Put a write the page can do without into `App\Support\ReadOnlySite::skip()`
+  ([runtime.md](internals/runtime.md#while-nothing-can-be-written)).
 - **`SiteIcon::faviconUrl()`** and **`GadgetLayout::isSelectable()`**, which nothing used, are gone.
 - **Comments and timeline replies may be stickers** ([stickers.md](internals/stickers.md)).
   - `Create…Comment`, `SubmitEventComment` and `CreateReply` take a `StickerLook`, a `Models\Sticker` or `null` as
@@ -210,12 +217,17 @@ the rest. Class names leave out the leading `App\`.
   `post-timeline-post`, `post-topic`, `post-event`, `edit-event`, `set-event-participation`, `vote-in-poll`, `search`,
   `list-calendar-entries`, `read-calendar-entry`, `add-calendar-entry`, `edit-calendar-entry`, `skip-calendar-day`, `delete-calendar-entry`,
   `list-notifications`, `mark-notifications-read`, `list-stickers`, `send-sticker`, `list-timeline-posts`, `read-timeline-post`,
-  `read-timeline-post-images`, `read-topic-images`, `read-event-images` and `read-direct-message-images` are now tools of OpenPNE: rename one of the site's that has such a name.
+  `read-timeline-post-images`, `read-topic-images`, `read-event-images`, `read-direct-message-images`, `list-groups`, `read-group`,
+  `list-members`, `list-member-diaries`, `read-front-page`, `list-polls`, `post-poll`, `set-event-non-member`, `read-how-to`, `list-settings`, `list-proposals`,
+  `propose-post-deletion`, `propose-stopping-login` and `propose-setting-change` are now tools of OpenPNE: rename one of the site's that has such a name.
   `refuseImages()` moved from `Mcp\Tools\DiaryTool` up to `McpTool`, so a class of the site's that extends `McpTool` and has a `private` method of that name stops with a fatal error:
   delete the copy. A tool of the site's own needs no `#[AsMember]`, which would hide it from every token made before; add its name to
   `BEFORE_MEMBER` in `ToolDeclarationTest`. One that reads direct messages and does not extend `DirectMessageTool` has to return
   `true` from `readsMessages()`, or it reads them for a person who chose, on connecting, that they are not to be read.
 
+- **A tool of the site's own that makes something new each time**, such as a post, writes it twice when a client calls again because the
+  answer was lost. `#[WritesOnce]` keeps it from that; what it makes has to be in `App\Mcp\WrittenOnce::MADE` and written in a
+  transaction ([mcp.md](internals/mcp.md#written-once)).
 - **Posts through the MCP tools and on the screens are counted together**, per member, at the figures of the screens
   (`OPENPNE_THROTTLE_POSTING`, `_DIRECT_MESSAGE`, `_REACTION`, `_SEARCH`). A bot of the site's that posts more often than that
   needs a higher figure. A tool of the site's own that posts says so with `#[Spends(MemberBudget::Posting)]`.
@@ -230,6 +242,10 @@ the rest. Class names leave out the leading `App\`.
 - **A site can have a look made by the administrator's own AI** (`Support\SiteLook`, *Settings → Site look settings*; [site-look.md](internals/site-look.md)).
   `resources/views/app.blade.php` prints it in `<style id="site-look">` right after the build's stylesheet: a site that changed this view keeps that
   line. A fill behind text is `bg-tint/…` instead of `bg-selected/…`, which a look keeps readable. Without a saved look nothing changes. With one, its colors win over those of a stylesheet of the site's own under the same selectors.
+- **An administrator arranges the menu and the bottom tabs of Modern** (`Support\ModernMenu`, *Settings → Site look settings*;
+  [look-editor.md](internals/look-editor.md)). A section a site added to `resources/js/lib/member-chrome.ts` needs an `id`; it
+  stands at the end of the menu until `ModernMenu::SECTIONS` names it too. `BOTTOM_NAV_HREFS` is `BOTTOM_NAV_IDS`, and
+  `visibleNavSections()` and `bottomNavSections()` take the site's menu as a third argument.
 - **Several files left the top directory**: `Dockerfile` is in `docker/` and builds from there (its `COPY` paths no longer start with
   `docker/`, and `.dockerignore` is gone), `eslint.config.js` and `vitest.config.ts` in `tests/js/`, `playwright.config.ts` in
   `tests/e2e/`, `components.json` in `resources/js/`, `tools/git-hooks/pre-commit` in `bin/` (run `composer install-hooks` again),
@@ -240,6 +256,27 @@ the rest. Class names leave out the leading `App\`.
     `.env`, the database and the logs into the image. Bring the old one back: `git show v4.0.0-alpha.5:.dockerignore > .dockerignore`.
   - **The `shadcn` command** looks for `components.json` beside `package.json`. Put it there while you use it:
     `git show v4.0.0-alpha.5:components.json > components.json`.
+- **A timeline post cannot be made open to the web any more**, as no timeline page ever opened without a login. `SnsSettingKey::TimelineAllowWebPublic`
+  (*Allow members to make activity posts public to the web*) and `TimelineVisibility::allowsWebPublic()` are gone, and `TimelineAccess::canView()` refuses a
+  guest. A post stored that way is read by all members, and `TimelinePost::audience()` says so where a site's own view printed `$post->visibility`.
+- **AI accounts leave a members-only group with their owner** (`Features\Group\SeatRemoval`). A `group/quit.blade.php` or `group/member-action.blade.php` of the site's own
+  can say so with `$leavingAiAccounts` and `$detail`, as the shipped ones do. A site's own code that ends a membership calls `SeatRemoval::of()` under the group row's lock.
+- **More members have no email address**: a person can register with a login ID (`members.login_id`) and leave `members.email` null. Code that
+  mails or names a member by the address has to allow for it; `Member::isReachedByMail()` says whether a mail reaches them. With
+  `OPENPNE_MAIL_ENABLED=false` it is false for everyone, and `Support\SiteMail::enabled()` says so for the site.
+- **`openpne:member:disable-mfa` takes a member**: its argument is `member` (an id, a login ID or an address) and no longer `email`, which
+  matters to code that calls it with `Artisan::call()`. The command line is typed as before.
+- **Classic views**: `member/partials/reauth-method` takes `$loginName` in place of `$email`; `member/invite` is made of
+  `member/partials/invite-links` and `member/partials/invite-link-form`; `partials/login-form` can be given `$loginId`, which makes its
+  field take a login ID as well as an address.
+
+- **A page names the member it was drawn for in each request that changes something**, and one that names another member than the
+  one signed in is answered 409 ([security.md](internals/security.md#a-page-drawn-for-another-member)). `@csrf` and `xsrfHeader()`
+  add the name, so a form or script of the site's own that uses them needs nothing, and one that does not is served as before.
+- **Calls that changed**: `DirectMessage\Actions\DeleteConversation` takes the newest message the screen held as a
+  `ConversationCursor`, and the address that deletes a conversation needs `messageId`; `Outbound\PushClientFactory::make()` takes
+  one more optional argument; `Outbound\SafeHttpFetcher` is told as `restsSlowHosts` whether to pass over a host that keeps being slow.
+- **`throttle:posting`** also counts the saving of a profile, an avatar, a cover and a group.
 
 ## 4.0.0-alpha.5
 

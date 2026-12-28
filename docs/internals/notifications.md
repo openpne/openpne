@@ -206,6 +206,18 @@ One row has no notification class: `ai_owner_shown`, which a migration writes to
 an AI account ([member-profile.md](member-profile.md#the-owner-of-an-ai-account)). It is no catalog
 kind and belongs to no feature unit, so nothing turns it off, and it is never mailed or pushed.
 
+`profile_edited_by_administrator` is no catalog kind either and is `['database']` alone: a member cannot turn off being told that
+an administrator changed their profile ([member-profile.md](member-profile.md#edits-by-an-administrator)).
+
+A mail about the security of an account (a login from a new browser, a changed password, an added or
+removed second factor) becomes a feed row of the kind `account_security` for a member no mail reaches, and besides the mail for one with a login ID
+([`TellsOnSiteWithoutMail`](../../app/Notifications/Concerns/TellsOnSiteWithoutMail.php)). It carries no
+link that takes the change back, since whoever is signed in reads it. A new password reset code, what happens around a [helper](security.md#a-helper) and a first email address are told
+by such a row whether or not mail reaches the member. An AI that marks every notification as read leaves these rows unread.
+
+On a site that sends no mail, what the administrator's address would have been told (a withdrawal, a request for more member
+seats) is a row of the kind `administrator_notice` for each administrator.
+
 A notification belonging to a feature unit an administrator switched off is dropped by its
 `shouldSend()`, not here — `via()` runs too early for a queued notification to see the change. That
 gate is orthogonal to everything above: template and opt-out channel dropping is unchanged, and the
@@ -299,7 +311,7 @@ kind and a mail template of its own.
 
 A talk message broadcasts to its room where the site asked for it. The audience
 ([`GroupTalkBroadcastRecipients`](../../app/Features/GroupTalk/Queries/GroupTalkBroadcastRecipients.php))
-is the group's members minus the author / banned / blocked / already mentioned, and minus anyone who
+is the group's members minus the author / banned / blocked / named or replied to by the message, and minus anyone who
 quieted the room. Because the kind's default can be false, the queued
 [`BroadcastGroupMessagePosted`](../../app/Jobs/BroadcastGroupMessagePosted.php) reads each chunk's
 rows in both polarities (`explicit ?? default`) rather than an opted-out set; with both defaults off
@@ -333,11 +345,12 @@ see the content gets only the stored reactor's name.
 [`ReactionNotificationChannel`](../../app/Features/Reactions/Notifications/ReactionNotificationChannel.php)
 writes it in one transaction whose first statement locks the recipient's `members` row, so deliveries
 to one recipient run one at a time and a late one for an older reaction does nothing. The current row
-is read with a locking read: mark-read paths take no member lock, and under REPEATABLE READ a plain
-read would miss a mark-read committed after the snapshot. Every condition (units, opt-in, login
-rejection, the reaction still held, not the author's own, block, access, a quieted talk room) is checked before
-queueing and decided again inside that transaction, so a reaction withdrawn before it runs sends
-nothing. Read-all can deadlock with the replacement's insert; whichever side InnoDB rolls back
+is read without a lock: whether it was read decides nothing, and a locking read that finds no row holds
+the gap that other recipients' rows go into, so deliveries to several members at once would deadlock.
+Every condition (units, opt-in, login rejection, the reaction still held, not the author's own, block,
+access, a quieted talk room) is checked before queueing and decided again inside that transaction, so a
+reaction withdrawn before it runs sends nothing. Of a talk message its author is told only while a
+member of the group, even where the room is open to others to read. Read-all can deadlock with the replacement's insert; whichever side InnoDB rolls back
 retries. The channel is not `database`, so a reaction is never pushed ([Web push](#web-push)) and
 has no mail.
 
@@ -374,7 +387,7 @@ kinds that gap is harmless: the recipient already holds the thing being announce
 where the mail carries content the recipient's access to can lapse — a ban, a new block, a revoked
 friendship on a Friends thread, a member who has left the group, a message the recipient has purged —
 so every timeline notification, every topic, event and board-comment notice, the event date-or-place
-notice, the event participation notice, the notice of a place from a waiting list, both group talk notifications (the mention and the per-message
+notice, the event participation notice, the notice of a place from a waiting list, both group talk notifications (the mention or reply, and the per-message
 broadcast, which additionally re-checks whether the room was quieted and whether the message has since been read), the direct
 message, the new-diary broadcast and the diary comment (the author may since have narrowed the diary)
 re-run their eligibility in `shouldSend()`, the one hook `NotificationSender` consults
@@ -385,12 +398,13 @@ immediately before each channel send
 [`DiaryNotificationEligibility`](../../app/Features/Diary/DiaryNotificationEligibility.php),
 and [`DirectMessageReceivedNotification`](../../app/Notifications/DirectMessage/DirectMessageReceivedNotification.php)'s
 own, which re-reads the recipient's opt-out for that channel too). `via()` cannot serve this: it runs
-at enqueue time, and `SendQueuedNotifications` replays the channels decided back then.
+at enqueue time, and `SendQueuedNotifications` replays the channels decided back then. The push is a
+second job and asks again for itself ([below](#web-push)).
 
 Two of those re-checks are **`database`-only**, and are the delivery-time half of the rule that a read
 target spends its rows: a direct message whose receipt is already read, and a talk mention the
 recipient's cursor has passed, write no feed row — the row would otherwise arrive already spent. Mail
-still goes in both cases, so the branch is on the channel rather than folded into the shared gate.
+still goes in both cases (a talk reply is the exception: once read it is dropped whole), so the branch is on the channel rather than folded into the shared gate.
 
 The three request notices (friend request, join request, admin-transfer request) also send only while
 their request is still pending when the queued job runs — and a join notice only to a member the
@@ -411,12 +425,19 @@ event filtered to `channel === 'database'`
 written is the eligibility, which means every catalog opt-in, fan-out rule and feature gate above has
 already decided, and a notification added later is pushed without being told about push — unless it
 writes its row in a way of its own: reaction rows are never pushed, and event participation rows and
-[broadcasts](#broadcast-fan-out) call the listener's `push()` themselves.
+[broadcasts](#broadcast-fan-out) call the listener's `push()` themselves. A row written in a transaction is pushed once that
+commits.
 [`NotificationChannel`](../../app/Notifications/Settings/NotificationChannel.php) stays closed at
 web + mail, and the **web** opt-in gates both the row and the push. The nudge sends on
 `WebPushChannel`, so it cannot re-enter the filter. The listener's guards are ordered
 config → subscription probe → member toggle, since most members have no device; a broadcast asks the first two for a
 whole chunk at once.
+
+The nudge is a job of its own and may wait behind others, so its `shouldSend()` asks again what may have
+changed since the row: the keys, the member's pause, a ban, and a block between the member and whoever the
+row is about. Three kinds pass over the block, because their rows are written across one as well: the
+changed date or place, the request to take over a group and the appointment as a sub-administrator. What
+the member can no longer open leaves the body out instead.
 
 The payload ([`WebPushNudge`](../../app/Notifications/Push/WebPushNudge.php)) carries as its title
 the same sentence the feed row renders (`NotificationKindLabel`), as its body a preview of what the
@@ -464,7 +485,7 @@ a shared browser cannot keep delivering the previous member's pushes whichever s
 member signs in on, once a re-POST succeeds. They re-POST only on an ownership transition: a
 per-browser marker skips a binding already confirmed for the same member and sign-in, since a POST on every load
 would trip the store route's `throttle:30,1`. A re-POST that fails sheds a subscription the marker
-shows is another member's on any non-2xx or a dropped request; our own or an ownership-unknown one is shed only on a
+shows is another member's on any non-2xx but 409 (another member signed in since the page was drawn; theirs rebinds it) or a dropped request; our own or an ownership-unknown one is shed only on a
 definitive refusal, so a 408/425/429/5xx or a dropped request keeps it until the next navigation
 retries (not a timer), which extends the window the payload paragraph accepts.
 
@@ -484,6 +505,6 @@ browser refuses the new subscription, the device is left unsubscribed, so the se
 turn it on rather than claiming it receives. A page redrawn from the tab's history carries an earlier
 key, so only the newest key the tab has met counts.
 
-That endpoint is a URL the site later POSTs to, on a client that neither validates the destination nor
+That endpoint is a URL the site later POSTs to, on a client that neither resolves the destination nor
 pins the connection — see [outbound-http.md](outbound-http.md#the-push-endpoint-seam) for what holds
 its shape.

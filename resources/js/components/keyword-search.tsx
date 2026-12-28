@@ -1,4 +1,4 @@
-import { router } from '@inertiajs/react';
+import { router, usePage } from '@inertiajs/react';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { LoadOlder } from '@/components/load-older';
 import { SearchSubmitButton } from '@/components/search-submit-button';
@@ -59,17 +59,27 @@ export function KeywordResults({
     entries,
     generation,
     headUrl,
+    nothing,
+    foundIn,
+    elsewhere,
     children,
 }: {
     keyword: string;
     entries: SearchEntries<unknown>;
     generation: string;
     headUrl: string | null;
+    /** What to say when nothing matched, where more than the keyword is worth naming. */
+    nothing?: string;
+    /** Said right under it: where the same search does find something. */
+    foundIn?: ReactNode;
+    /** Where else to look, under either way of having found nothing. */
+    elsewhere?: string;
     /** The rows, drawn only when there are any. */
     children: ReactNode;
 }) {
     const t = useT();
     const date = useDateFormat();
+    const { scrollProps } = usePage();
     const { searchedTo } = entries;
     const found = entries.data.length > 0;
 
@@ -81,13 +91,14 @@ export function KeywordResults({
                 generation={generation}
                 end={t('No older results.')}
                 label={searchedTo === null ? undefined : t('Search older entries')}
+                seek={{ found: entries.data.length, cursor: scrollProps?.entries?.nextPage }}
             >
                 {found
                     ? children
                     : searchedTo === null && (
                           <Panel>
-                              <p className="text-sm text-muted-foreground">
-                                  {headUrl ? t('No older results.') : t('Nothing matched ":keyword".', { keyword })}
+                              <p className="text-sm wrap-anywhere text-muted-foreground">
+                                  {headUrl ? t('No older results.') : (nothing ?? t('Nothing matched ":keyword".', { keyword }))}
                               </p>
                           </Panel>
                       )}
@@ -98,6 +109,8 @@ export function KeywordResults({
                             ? t('Searched back to :date.', { date: date.civilDate(searchedTo) })
                             : t('Nothing found back to :date.', { date: date.civilDate(searchedTo) }))}
                 </p>
+                {!found && !headUrl && foundIn}
+                {!found && !headUrl && elsewhere !== undefined && <p className="pt-4 text-center text-sm text-balance text-muted-foreground">{elsewhere}</p>}
             </LoadOlder>
         </>
     );

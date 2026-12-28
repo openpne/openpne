@@ -5,10 +5,10 @@ namespace App\Features\Group\Actions;
 use App\Features\Group\Exceptions\GroupActionException;
 use App\Features\Group\Exceptions\GroupActionFailure;
 use App\Features\Group\GroupRole;
+use App\Features\Group\SeatRemoval;
 use App\Models\Group;
 use App\Models\GroupMember;
 use App\Models\Member;
-use App\Support\ViewerRelations;
 use Illuminate\Support\Facades\DB;
 
 /** See docs/internals/group-boards.md, "The group row is the lock". */
@@ -34,15 +34,7 @@ class QuitGroup
                 throw new GroupActionException(GroupActionFailure::AdminCannotQuit);
             }
 
-            $membership->delete();
-
-            if ((int) $locked->pending_admin_member_id === (int) $member->getKey()) {
-                $locked->pending_admin_member_id = null;
-                $locked->pending_admin_note = null;
-                $locked->save();
-            }
-        });
-
-        ViewerRelations::flush();
+            SeatRemoval::of($locked, $member);
+        }, attempts: 3);
     }
 }

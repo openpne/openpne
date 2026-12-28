@@ -1,7 +1,9 @@
-import { Head, Link, usePage } from '@inertiajs/react';
-import { ChartColumn, Mail, UserPlus, Users } from 'lucide-react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
+import { ChartColumn, Mail, UserPlus, Users, X } from 'lucide-react';
 import { type ReactNode, useId } from 'react';
 import { List, ListRow, Panel, stretchedLink } from '@/components/ui/surface';
+import { Tip } from '@/components/ui/tooltip';
+import { ViewAllLink } from '@/components/view-all-link';
 import { inZone } from '@/components/timestamp';
 import { useT } from '@/lib/i18n';
 import { isHomeComponent } from '@/lib/member-chrome';
@@ -98,16 +100,26 @@ function AnnouncementsPanel({ announcements }: { announcements: Announcements })
                             </ListRow>
                         )}
                         {polls.map((poll) => (
-                            <ListRow key={poll.id} rowLink chevron>
+                            <ListRow key={poll.id} rowLink>
                                 <ChartColumn className="size-5 shrink-0 text-muted-foreground" aria-hidden />
                                 <span className="min-w-0 flex-1 wrap-anywhere text-sm text-foreground">
-                                    <Link href={poll.url} className={stretchedLink}>
+                                    <Link id={`${titleId}-poll-${poll.id}`} href={poll.url} className={stretchedLink}>
                                         {poll.question}
                                     </Link>
                                     <span className="block text-xs text-muted-foreground">
                                         {t('Poll in :community, until :time', { community: poll.groupName, time: `${date.dayHeading(poll.closesAt)} ${date.clockTime(poll.closesAt)}${inZone(date.zoneName(poll.closesAt))}` })}
                                     </span>
                                 </span>
+                                <Tip label={t('Leave this poll unanswered')}>
+                                    <button
+                                        type="button"
+                                        aria-describedby={`${titleId}-poll-${poll.id}`}
+                                        onClick={() => router.post(`/polls/${poll.id}/pass`, {}, { preserveScroll: true })}
+                                        className="relative z-10 -my-2 -mr-3 flex size-11 shrink-0 items-center justify-center rounded text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                    >
+                                        <X className="size-4" aria-hidden />
+                                    </button>
+                                </Tip>
                             </ListRow>
                         ))}
                         {morePolls > 0 && (
@@ -150,9 +162,7 @@ function DigestSection({ title, viewAllHref, children }: { title: string; viewAl
             flush
             title={title}
             right={
-                <Link href={viewAllHref} className="touch-room-3 shrink-0 text-xs text-link hover:underline">
-                    {t('View all')}
-                </Link>
+                <ViewAllLink href={viewAllHref} label={t('View all')} />
             }
         >
             <List>{children}</List>

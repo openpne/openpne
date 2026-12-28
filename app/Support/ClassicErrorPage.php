@@ -12,7 +12,8 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 /**
- * OpenPNE 3 `default/error`: 403/404/419 render inside the Classic shell. The 500 and 503 views keep
+ * OpenPNE 3 `default/error`: 403/404/419 render inside the Classic shell, and so does the 409 of a
+ * page drawn for another member, which OpenPNE 3 did not have. The 500 and 503 views keep
  * the plain page (errors/plain.blade.php) that reads no settings, because the shell reads the
  * database, which is what tends to be broken.
  */
@@ -40,7 +41,7 @@ final class ClassicErrorPage
             && in_array('web', $route->gatherMiddleware(), true);
 
         if (! $isWebRoute
-            || ! in_array($status, self::STATUSES, true)
+            || ! (in_array($status, self::STATUSES, true) || $e instanceof PageOfAnotherMember)
             || $request->expectsJson()
             || AdminRealm::matches($request)
             || SurfaceResolver::forError($request) !== SurfaceResolver::CLASSIC) {
@@ -52,6 +53,7 @@ final class ClassicErrorPage
         return response()->view('errors.classic', [
             'status' => $status,
             'gone' => $e instanceof ReauthTargetGone,
+            'refusal' => $e instanceof PageOfAnotherMember ? $e->getMessage() : null,
         ], $status, $e->getHeaders());
     }
 

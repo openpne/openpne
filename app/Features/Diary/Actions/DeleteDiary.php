@@ -2,6 +2,7 @@
 
 namespace App\Features\Diary\Actions;
 
+use App\Features\Diary\DiaryAccess;
 use App\Features\Diary\DiaryThreadLock;
 use App\Features\Diary\Exceptions\DiaryActionException;
 use App\Features\Diary\Exceptions\DiaryActionFailure;
@@ -19,7 +20,7 @@ class DeleteDiary
 {
     public function __invoke(Member $actor, Diary $diary): void
     {
-        if (! $actor->is($diary->member)) {
+        if (! DiaryAccess::canDelete($actor, $diary)) {
             throw new DiaryActionException(DiaryActionFailure::NotAuthor);
         }
 

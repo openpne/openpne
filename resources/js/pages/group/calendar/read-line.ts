@@ -21,7 +21,7 @@ const inWeek = (today: string, day: number, ahead: number): string => addDays(to
 const nextOne = (today: string, day: number): string => addDays(today, (day - weekday(today) + 7) % 7);
 
 /** Full-width digits and marks as plain ones, unit for unit, so that a place in it is the same place in the line. */
-const plain = (line: string): string =>
+export const plain = (line: string): string =>
     Array.from({ length: line.length }, (_, at) => {
         const unit = line.charAt(at);
         const folded = unit.normalize('NFKC');
@@ -50,8 +50,8 @@ function firstFrom(today: string, of: (year: number, month: number) => string | 
 const nthWeekday = (year: number, month: number, nth: number, on: number): string | null =>
     Array.from({ length: 31 }, (_, at) => realDay(year, month, at + 1)).find((day) => day !== null && weekday(day) === on && nthOf(day) === nth) ?? null;
 
-/** 1/20, 1月20日(水), 2027年1月20日 */
-const DATE = '(?:(\\d{4})\\s*[年/]\\s*)?(?<!\\d)(\\d{1,2})\\s*(?:月|/)\\s*(\\d{1,2})(?!\\d|\\s*[月万千百])\\s*日?';
+/** 1/20, 1月20日(水), 2027年1月20日; the 日 of 1/20 日直 is of the title */
+const DATE = '(?:(\\d{4})\\s*[年/]\\s*)?(?<!\\d)(\\d{1,2})\\s*(?:月|/)\\s*(\\d{1,2})(?!\\d|[月万千百]|\\s+[万千百]|(?<=月\\s*\\d{1,2})\\s+月)(?:(?<=月\\s*\\d{1,2})\\s*日|日|\\s+日(?=\\s|$))?';
 const NAMED = '(?:\\s*の?\\s*[(]?[日月火水木金土](?:曜日?|(?=[)]))[)]?)?';
 /** 19:00, 19時, 夜7時半 */
 const HALF = '(午前|午後|早朝|朝|深夜|夜中|夜|夕方|夕|お昼|昼)?の?\\s*';

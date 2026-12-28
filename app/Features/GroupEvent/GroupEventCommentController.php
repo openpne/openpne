@@ -34,7 +34,11 @@ class GroupEventCommentController extends Controller
         $toggleRoster = ! $request->filled('comment');
 
         try {
-            $joined = $submit($this->viewer(), $found, $body, $images, $toggleRoster, $request->pollDraft(), $sticker);
+            $joined = $submit($this->viewer(), $found, $body, $images, $toggleRoster, $request->pollDraft(), $sticker, match (true) {
+                $request->has('participate') => true,
+                $request->has('cancel') => false,
+                default => null,
+            });
         } catch (GroupEventActionException $e) {
             // Without a roster message it is the membership gate (defensive; the request already enforces it).
             return $this->redirectToEvent($request, $found)->with('error', $e->reason->rosterMessage() ?? abort(404));

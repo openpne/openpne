@@ -142,6 +142,36 @@ class SetupCommandTest extends TestCase
 
     // Before .env
 
+    public function test_a_site_that_sends_no_mail_is_set_up_so(): void
+    {
+        $this->sqliteState['extension'] = true;
+        $this->tools('mysqldump');
+
+        $this->answerSite($this->runSetup())
+            ->expectsChoice('Database', 'sqlite', ['sqlite' => 'SQLite (a file in openpne-data/)', 'mysql' => 'MySQL or MariaDB (a database server)'])
+            ->expectsChoice('Mail', 'never', ['later' => 'Later (nothing is sent until then)', 'smtp' => 'An SMTP server', 'never' => 'Never (the site sends no mail)'])
+            ->expectsOutputToContain('no mail at all')
+            ->expectsChoice('Background work', 'deferred', $this->queueChoices())
+            ->assertSuccessful();
+
+        $this->assertSame('false', EnvFile::read((string) file_get_contents($this->layout->envFile))['OPENPNE_MAIL_ENABLED']);
+    }
+
+    public function test_a_server_that_sends_no_mail_is_not_asked_about_it(): void
+    {
+        $this->sqliteState['extension'] = true;
+        $this->tools('mysqldump');
+        config(['openpne.mail_enabled' => false]);
+
+        $this->answerSite($this->runSetup())
+            ->expectsChoice('Database', 'sqlite', ['sqlite' => 'SQLite (a file in openpne-data/)', 'mysql' => 'MySQL or MariaDB (a database server)'])
+            ->expectsOutputToContain('mail is not asked about')
+            ->expectsChoice('Background work', 'deferred', $this->queueChoices())
+            ->assertSuccessful();
+
+        $this->assertSame('false', EnvFile::read((string) file_get_contents($this->layout->envFile))['OPENPNE_MAIL_ENABLED']);
+    }
+
     public function test_without_a_terminal_it_says_how_to_get_one_and_writes_nothing(): void
     {
         $this->hostState['interactive'] = false;
@@ -164,7 +194,7 @@ class SetupCommandTest extends TestCase
 
         $this->answerSite($this->runSetup())
             ->expectsChoice('Database', 'sqlite', ['sqlite' => 'SQLite (a file in openpne-data/)', 'mysql' => 'MySQL or MariaDB (a database server)'])
-            ->expectsChoice('Mail', 'later', ['later' => 'Later (nothing is sent until then)', 'smtp' => 'An SMTP server'])
+            ->expectsChoice('Mail', 'later', ['later' => 'Later (nothing is sent until then)', 'smtp' => 'An SMTP server', 'never' => 'Never (the site sends no mail)'])
             ->expectsOutputToContain('none is kept in the log either')
             ->expectsChoice('Background work', 'deferred', $this->queueChoices())
             ->assertSuccessful();
@@ -215,7 +245,7 @@ class SetupCommandTest extends TestCase
             ->expectsQuestion('Time zone', 'Tokyo')
             ->expectsQuestion('Time zone', 'UTC')
             ->expectsOutputToContain('The database is SQLite')
-            ->expectsChoice('Mail', 'smtp', ['later' => 'Later (nothing is sent until then)', 'smtp' => 'An SMTP server'])
+            ->expectsChoice('Mail', 'smtp', ['later' => 'Later (nothing is sent until then)', 'smtp' => 'An SMTP server', 'never' => 'Never (the site sends no mail)'])
             ->expectsQuestion('SMTP server', 'smtp.example.com')
             ->expectsQuestion('Port', '587')
             ->expectsQuestion('User name', 'sns')
@@ -272,7 +302,7 @@ class SetupCommandTest extends TestCase
             ->expectsQuestion('Database name', (string) $settings['database'])
             ->expectsQuestion('User name', (string) $settings['username'])
             ->expectsQuestion('Password', (string) $settings['password'])
-            ->expectsChoice('Mail', 'later', ['later' => 'Later (nothing is sent until then)', 'smtp' => 'An SMTP server'])
+            ->expectsChoice('Mail', 'later', ['later' => 'Later (nothing is sent until then)', 'smtp' => 'An SMTP server', 'never' => 'Never (the site sends no mail)'])
             ->expectsChoice('Background work', 'deferred', $this->queueChoices())
             ->assertSuccessful();
 
@@ -437,7 +467,7 @@ class SetupCommandTest extends TestCase
             ->expectsOutputToContain("The server is {$said}. Choose SQLite.")
             ->doesntExpectOutputToContain('The database server refused')
             ->expectsChoice('Database', 'sqlite', $databases)
-            ->expectsChoice('Mail', 'later', ['later' => 'Later (nothing is sent until then)', 'smtp' => 'An SMTP server'])
+            ->expectsChoice('Mail', 'later', ['later' => 'Later (nothing is sent until then)', 'smtp' => 'An SMTP server', 'never' => 'Never (the site sends no mail)'])
             ->expectsChoice('Background work', 'deferred', $this->queueChoices())
             ->assertSuccessful();
 
@@ -516,7 +546,7 @@ class SetupCommandTest extends TestCase
         $this->answerSite($this->runSetup())
             ->doesntExpectOutputToContain('SQLite cannot be used here')
             ->expectsOutputToContain('The database is SQLite.')
-            ->expectsChoice('Mail', 'later', ['later' => 'Later (nothing is sent until then)', 'smtp' => 'An SMTP server'])
+            ->expectsChoice('Mail', 'later', ['later' => 'Later (nothing is sent until then)', 'smtp' => 'An SMTP server', 'never' => 'Never (the site sends no mail)'])
             ->expectsChoice('Background work', 'deferred', $this->queueChoices())
             ->assertSuccessful();
 
@@ -529,7 +559,7 @@ class SetupCommandTest extends TestCase
         $this->hostState['spawn'] = false;
 
         $this->answerSite($this->runSetup())
-            ->expectsChoice('Mail', 'later', ['later' => 'Later (nothing is sent until then)', 'smtp' => 'An SMTP server'])
+            ->expectsChoice('Mail', 'later', ['later' => 'Later (nothing is sent until then)', 'smtp' => 'An SMTP server', 'never' => 'Never (the site sends no mail)'])
             ->expectsChoice('Background work', 'deferred', $this->queueChoices())
             ->expectsOutputToContain('Run the same command again to continue')
             ->assertFailed();
@@ -544,7 +574,7 @@ class SetupCommandTest extends TestCase
         $this->hostState['pushKeys'] = false;
 
         $this->answerSite($this->runSetup())
-            ->expectsChoice('Mail', 'later', ['later' => 'Later (nothing is sent until then)', 'smtp' => 'An SMTP server'])
+            ->expectsChoice('Mail', 'later', ['later' => 'Later (nothing is sent until then)', 'smtp' => 'An SMTP server', 'never' => 'Never (the site sends no mail)'])
             ->expectsChoice('Background work', 'deferred', $this->queueChoices())
             ->expectsOutputToContain('The keys for push notifications could not be made on this host')
             ->assertSuccessful();
@@ -584,7 +614,7 @@ class SetupCommandTest extends TestCase
         $this->hostState['code'] = 1;
 
         $this->answerSite($this->runSetup())
-            ->expectsChoice('Mail', 'later', ['later' => 'Later (nothing is sent until then)', 'smtp' => 'An SMTP server'])
+            ->expectsChoice('Mail', 'later', ['later' => 'Later (nothing is sent until then)', 'smtp' => 'An SMTP server', 'never' => 'Never (the site sends no mail)'])
             ->expectsChoice('Background work', 'deferred', $this->queueChoices())
             ->assertFailed();
 
@@ -1057,7 +1087,7 @@ class SetupCommandTest extends TestCase
         for ($i = 0; $i < 3; $i++) {
             $command->expectsQuestion('The first administrator\'s email address', "admin{$i}@example.com");
         }
-        $command->expectsOutputToContain('php artisan openpne:admin:invite <email> prints one')
+        $command->expectsOutputToContain('php artisan openpne:admin:invite <email or login ID> prints one')
             ->doesntExpectOutputToContain('Done.')
             ->assertFailed();
 
@@ -1404,10 +1434,11 @@ class SetupCommandTest extends TestCase
     {
         $this->root = $root;
         $base = $root.'/'.$site;
-        foreach (['public', 'bootstrap/cache', 'storage/app/private', 'storage/app/public', 'storage/framework/cache/data',
+        foreach (['public/build', 'bootstrap/cache', 'storage/app/private', 'storage/app/public', 'storage/framework/cache/data',
             'storage/framework/sessions', 'storage/framework/views', 'storage/logs', 'tools'] as $directory) {
             mkdir($base.'/'.$directory, 0o755, true);
         }
+        file_put_contents($base.'/public/build/manifest.json', '{}');
         file_put_contents($base.'/.htaccess', SiteLayout::DENY);
         $this->layout = new SiteLayout($base, $base.'/public', $base.'/storage', $base.'/bootstrap/cache', $base.'/.env');
         $this->app->instance(SiteLayout::class, $this->layout);
@@ -1562,8 +1593,11 @@ class SetupCommandTest extends TestCase
             if (str_ends_with($path, '.txt') && ($web['unreachable'])()) {
                 return (Http::failedConnection())($request);
             }
-            if ($path === '/up') {
+            if (in_array($path, ['/up', '/login'], true)) {
                 return Http::response('{}', 200);
+            }
+            if ($request->method() === 'POST') {
+                return Http::response('', 200);
             }
             $file = $layout->public.$path;
             if (! str_ends_with($path, '.php')) {

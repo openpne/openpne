@@ -2,6 +2,7 @@
 
 namespace App\Actions\Fortify\Responses;
 
+use App\Support\SiteMail;
 use Illuminate\Http\JsonResponse;
 use Laravel\Fortify\Contracts\FailedPasswordResetLinkRequestResponse;
 use Laravel\Fortify\Contracts\SuccessfulPasswordResetLinkRequestResponse;
@@ -16,6 +17,11 @@ class NeutralPasswordResetLinkResponse implements FailedPasswordResetLinkRequest
 {
     public function toResponse($request): Response
     {
+        // Sent from a page opened before the site stopped mailing.
+        if (! SiteMail::enabled()) {
+            return redirect()->route('password_help');
+        }
+
         $message = __('passwords.neutral');
 
         return $request->wantsJson()

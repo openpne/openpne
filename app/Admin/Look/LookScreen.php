@@ -6,12 +6,15 @@ namespace App\Admin\Look;
 
 use App\Admin\AdminApp;
 use App\Admin\Items\Gadgets;
+use App\Admin\Items\Navigations;
 use App\Admin\Screen;
 use App\Admin\Settings\Screens\ThemeSettings;
 use App\Features\Home\HomeBlocks;
 use App\Services\SnsSettingService;
 use App\Support\BrandColor;
 use App\Support\FaviconFallback;
+use App\Support\Feature;
+use App\Support\ModernMenu;
 use App\Support\SiteLook;
 use App\Support\SnsSettingKey;
 use App\Support\SurfaceResolver;
@@ -53,7 +56,7 @@ final class LookScreen extends Screen
     {
         return match (true) {
             ! SurfaceResolver::modernAvailable() => __('The header logo is set on the Theme page.'),
-            SurfaceResolver::classicAvailable() => __('For the Modern screens. The site icon is shown on Classic too.'),
+            SurfaceResolver::classicAvailable() => __('For the Modern screens. The site icon is shown on Classic too, whose colors and logo are set as its theme.'),
             default => null,
         };
     }
@@ -80,6 +83,10 @@ final class LookScreen extends Screen
             'elsewhere' => SurfaceResolver::coexists()
                 ? ['note' => __('For the Modern screens. Classic has its own, set as gadgets.'), 'link' => AdminApp::link(Gadgets::class)]
                 : null,
+            'classicMenu' => SurfaceResolver::coexists()
+                ? ['note' => __('For the Modern screens. Classic has menus of its own.'), 'link' => AdminApp::link(Navigations::class)]
+                : null,
+            'menuRules' => ['always' => ModernMenu::ALWAYS, 'icons' => ModernMenu::ICONS, 'maxBar' => ModernMenu::MAX_BAR, 'maxLinks' => ModernMenu::MAX_LINKS, 'maxLabel' => ModernMenu::MAX_LABEL, 'shipped' => ModernMenu::completed([]), 'features' => Feature::enabledMap()],
             'lookBrief' => SiteLook::brief(),
             'saved' => [
                 'color' => (string) $settings->get(SnsSettingKey::BrandColor),
@@ -88,6 +95,7 @@ final class LookScreen extends Screen
                 'home' => $settings->get(SnsSettingKey::ModernHome)->value,
                 'notice' => (string) $settings->get(SnsSettingKey::HomeNotice),
                 'blocks' => HomeBlocks::parse((string) $settings->get(SnsSettingKey::HomeBlocks)),
+                'menu' => ModernMenu::parse((string) $settings->get(SnsSettingKey::ModernMenu)),
                 'look' => (string) $settings->get(SnsSettingKey::SiteLook),
                 'loginMessage' => (string) $settings->get(SnsSettingKey::LoginMessage),
             ],

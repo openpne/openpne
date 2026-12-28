@@ -8,16 +8,18 @@ use RecursiveIteratorIterator;
 use Tests\TestCase;
 
 /**
- * A literal time-column order in app/ is followed, before the call that executes or caps it, by a
- * unique-key tiebreak (docs/internals/ordering.md, "Guards"). Queries that order by a variable, and
- * orders assembled across statements, are outside its sight and rely on their SQL pins.
+ * A literal order in app/ by a time, or by the place someone gave a row, is followed, before the call
+ * that executes or caps it, by a unique-key tiebreak (docs/internals/ordering.md, "Guards"). Queries that
+ * order by a variable, orders assembled across statements, and rows sorted after they were read are outside
+ * its sight and rely on their SQL pins.
  */
 class TimeOrderTiebreakTest extends TestCase
 {
-    private const TIME_COLUMNS = 'created_at|updated_at|sort_at|bumped_at|last_comment_time|published_at|open_date|latest_message_at|latest_at|last_said|window_start|ym';
+    /** Two rows may have the same value in each: OpenPNE 3 gave many items one place, or none. */
+    private const COLUMNS = 'created_at|updated_at|sort_at|bumped_at|last_comment_time|published_at|open_date|latest_message_at|latest_at|last_said|window_start|ym|sort_order|number|position';
 
     /** A primary key, bare or table-qualified, is the one tiebreak unique on any table; `min(id)` is its aggregate over a group. */
-    private const PRIMARY_KEY = '/->(?:orderBy|orderByDesc)\(\'(?:[a-z_]+\.)?id\'|->orderByRaw\(\'min\(id\)\'\)/';
+    private const PRIMARY_KEY = '/->(?:orderBy|orderByDesc)\([\'"](?:[a-z_]+\.)?id[\'"]|->orderByRaw\(\'min\(id\)\'\)/';
 
     /**
      * Tails that are unique only in one query, by file: a pivot's other key column, the union's
@@ -36,6 +38,7 @@ class TimeOrderTiebreakTest extends TestCase
         'app/Features/Group/Queries/ListPendingMembers.php' => '/->orderByPivot\(\'member_id\'/',
         'app/Features/DirectMessage/Queries/ListDirectMessages.php' => '/->orderByDesc\(\'role\'\)->orderByDesc\(\'row_id\'\)/',
         'app/Features/DirectMessage/Queries/ShowDirectMessage.php' => '/->orderBy\(\'role\',[^)]*\)\s*->orderBy\(\'row_id\'/',
+        'app/Features/PasswordHelp/PasswordHelpers.php' => ['/->orderBy\(\'helper_id\'\)/', '/->orderBy\(\'member_id\'\)/'],
         'app/Features/DirectMessage/Queries/ConversationList.php' => '/->orderByDesc\(\'heads\.counterpart_id\'\)/',
     ];
 
@@ -45,13 +48,15 @@ class TimeOrderTiebreakTest extends TestCase
         'app/Features/Diary/Queries/MemberDiaryMonthlyCounts.php' => ['ym', 'ym is the group key'],
         'app/Console/Commands/PublishHomeIssueCommand.php' => ['window_start', 'windows do not overlap (windowIsClear), so one issue per window_start'],
         'app/Console/Commands/RebuildHomeIssuesCommand.php' => ['window_start', 'windows do not overlap (windowIsClear), so one issue per window_start'],
+        'app/Models/Poll.php' => ['number', 'unique within a poll'],
+        'app/Admin/Items/ItemsScreen.php' => ['sort_order', 'the next statement adds the id'],
     ];
 
     public function test_every_literal_time_order_ends_on_a_unique_key(): void
     {
         $root = base_path();
-        $time = '(?:[a-z_]+\.)?(?:'.self::TIME_COLUMNS.')';
-        $pattern = '/->(?:orderBy|orderByDesc|orderByPivot|reorder)\(\''.$time.'\'|->orderByRaw\(\'[^\']*\b'.$time.'\b[^\']*\'|->(?:latest|oldest)\((?:\)|\''.$time.'\'\))/';
+        $time = '(?:[a-z_]+\.)?(?:'.self::COLUMNS.')';
+        $pattern = '/(?:->|::)(?:orderBy|orderByDesc|orderByPivot|reorder)\([\'"]'.$time.'[\'"]|(?:->|::)orderByRaw\((?:\'[^\']*\b'.$time.'\b[^\']*\'|"[^"]*\b'.$time.'\b[^"]*")|(?:->|::)(?:latest|oldest)\((?:\)|[\'"]'.$time.'[\'"]\))/';
         $matches = 0;
         $untied = [];
         $unused = [...array_keys(self::COMPOSITE_TAILS), ...array_keys(self::UNIQUE_ON_ITS_OWN)];

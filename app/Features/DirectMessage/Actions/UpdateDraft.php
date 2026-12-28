@@ -38,6 +38,8 @@ class UpdateDraft
             $fresh = DirectMessage::whereKey($draft->getKey())->lockForUpdate()->first();
             abort_unless($fresh !== null && (int) $fresh->sender_id === (int) $sender->getKey()
                 && $fresh->is_draft && $fresh->sender_deleted_at === null && $fresh->sender_purged_at === null, 404);
+            // A save writes only what differs from the model, and the one loaded before the lock can be older than another save.
+            $draft->setRawAttributes($fresh->getAttributes(), sync: true);
 
             $draft->subject = $subject;
             $draft->body = $body;

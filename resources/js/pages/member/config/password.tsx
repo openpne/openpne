@@ -9,11 +9,13 @@ import { useT } from '@/lib/i18n';
 import type { ReauthState } from '@/lib/reauth-methods';
 
 interface Props {
-    email: string;
+    loginName: string;
+    endsPrepared: boolean;
+    byMail: boolean;
     reauth: ReauthState;
 }
 
-export default function ConfigPassword({ email, reauth }: Props) {
+export default function ConfigPassword({ loginName, endsPrepared, byMail, reauth }: Props) {
     const t = useT();
     const form = useForm({ password: '', password_confirmation: '', reauth_grant: '' });
     const [grant, setGrant] = useState<ReauthGrant | null>(null);
@@ -49,6 +51,13 @@ export default function ConfigPassword({ email, reauth }: Props) {
 
     return (
         <SettingsSubpage title={t('Change password')}>
+            {endsPrepared && (
+                <p className="text-sm text-muted-foreground">
+                    {byMail
+                        ? t('When you change your password, the password reset code you have stops working. If you forget the new password, your email address lets you set another.')
+                        : t('When you change your password, any password reset code you have stops working, and anyone who helps with your password no longer does. You can prepare them again in the settings.')}
+                </p>
+            )}
             {!formShown ? (
                 <FormActions>
                     <Button onClick={() => setDialog({ open: true, notice: null })}>{t('Change your password')}</Button>
@@ -62,7 +71,7 @@ export default function ConfigPassword({ email, reauth }: Props) {
                 >
                     <div className="space-y-4">
                         {/* Not sent: it tells a password manager which saved account the new password updates. */}
-                        <input type="email" id="password_change_username" autoComplete="username" value={email} readOnly hidden />
+                        <input type="text" id="password_change_username" autoComplete="username" value={loginName} readOnly hidden />
                         <Field label={t('New password')} htmlFor="password" error={form.errors.password}>
                             <Input
                                 id="password"

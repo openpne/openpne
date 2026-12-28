@@ -1,4 +1,4 @@
-import { createInertiaApp, type ResolvedComponent, router } from '@inertiajs/react';
+import { createInertiaApp, http, type ResolvedComponent, router } from '@inertiajs/react';
 import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
 import { createRoot } from 'react-dom/client';
 import { FileHandOver } from '@/components/file-hand-over';
@@ -22,17 +22,21 @@ import { installKeepFocus } from '@/lib/keep-focus';
 import { installLinkPreview } from '@/lib/link-preview';
 import { installNotificationOpen } from '@/lib/notification-open';
 import { trackPageLanding } from '@/lib/page-landing';
+import { installPageMember } from '@/lib/page-member';
 import { aFetchAheadFailed, pageModules, pagePath } from '@/lib/page-modules';
 import { preloadPlaces } from '@/lib/preload-places';
+import { installPlaceReturn } from '@/lib/page-box';
 import { installPutKeyboardAway } from '@/lib/put-keyboard-away';
 import { installSubmitKey } from '@/lib/submit-key';
 import { installReferrerPolicy } from '@/lib/referrer-policy';
 import { installRefreshOnReturn } from '@/lib/refresh-on-return';
+import { installRetryImages } from '@/lib/retry-images';
 import { installRevalidateOnRestore } from '@/lib/revalidate-on-restore';
 import { withUnreadPrefix } from '@/lib/unread-title';
 import { installTapPutsAway } from '@/lib/tap-puts-away';
 import { holdsUnsavedWriting, installUnsavedGuard } from '@/lib/unsaved-guard';
 import { installViewportPan } from '@/lib/viewport-pan';
+import { installVisitMark } from '@/lib/visit-mark';
 import type { PageProps } from '@/types';
 
 // Keep this entry free of React component definitions: a component makes it a Vite Fast Refresh
@@ -81,19 +85,25 @@ void createInertiaApp({
     // this layout's props); returning a component instead replaces the layout entirely.
     layout: (name: string) => (name.startsWith('auth/') ? undefined : MemberLayout),
     setup({ el, App, props }) {
+        // Read by now. Left in, it would outlast a logout, which does not load a new document.
+        document.querySelector('script[data-page]')?.remove();
         appName = (props.initialPage.props as PageProps).name || appName;
         // Before the app mounts, so the first `navigate` (the initial load) is counted as the
         // session's floor rather than as a step the detail bar could offer to go back from.
         installBackNav(router);
+        installPageMember(router, http, props.initialPage);
         installHttpExceptionHandling();
         installFileHandOver();
         installDragSelect();
         installKeepFocus();
         installPutKeyboardAway();
+        installPlaceReturn(router);
         installSubmitKey();
         installTapPutsAway();
         installFocusFirstError(router);
+        installRetryImages();
         installViewportPan();
+        installVisitMark(router);
         // Before the app mounts likewise: a page that revalidates on a restore has to find the
         // record already there when it arrives.
         installHistoryRestore();
@@ -123,7 +133,6 @@ void createInertiaApp({
             </TooltipProvider>,
         );
     },
-    progress: {
-        color: '#4f46e5',
-    },
+    // installVisitMark draws it.
+    progress: false,
 });

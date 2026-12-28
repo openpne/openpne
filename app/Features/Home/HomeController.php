@@ -15,8 +15,11 @@ use App\Features\Home\Queries\FirstSteps;
 use App\Features\Home\Queries\JoinedGroupActivity;
 use App\Features\Home\Queries\RecentPosts;
 use App\Features\Home\Queries\ShowHomeIssue;
+use App\Features\Home\Queries\YearReview;
 use App\Features\Home\Serializers\HomeIssueSerializer;
 use App\Features\Home\Serializers\HomeSerializer;
+use App\Features\PasswordHelp\PasswordHelp;
+use App\Features\PasswordHelp\PasswordHelpers;
 use App\Features\Polls\Queries\ListPolls;
 use App\Features\Profile\Queries\BirthdaysOn;
 use App\Features\Timeline\Queries\HomeFeed;
@@ -89,6 +92,8 @@ class HomeController extends Controller
             'unread' => $unread->for($viewer),
             // Counted apart from the Modern badge's conversations: this caution links into the
             // mailbox, where the number it announces is the rows waiting there.
+            'passwordUnprepared' => PasswordHelp::unprepared($viewer),
+            'passwordHelpNotice' => PasswordHelpers::notice($viewer),
             'unreadMessages' => Feature::DirectMessage->enabled() ? $unreadMessages($viewer) : 0,
         ]);
     }
@@ -129,6 +134,7 @@ class HomeController extends Controller
         return Inertia::render('home/issue', [
             ...$page,
             'birthdays' => HomeSerializer::birthdays($birthdays($viewer, $now), $now),
+            'yearReview' => app(YearReview::class)->invitation($viewer, $now),
             'notice' => $notice,
             'blocks' => HomeBlocks::of(ModernHome::Issue),
         ]);

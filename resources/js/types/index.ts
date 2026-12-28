@@ -1,7 +1,9 @@
 export interface AuthUser {
     id: number;
     name: string;
-    email: string;
+    /** Null for a member who signs in with a login ID. */
+    email: string | null;
+    loginId?: string | null;
     imageUrl: string | null;
     avatarColor: string | null;
     /** Always false — an AI account has no credentials — but the shape is a member reference. */
@@ -61,7 +63,7 @@ export type ModernHomeId = 'issue' | 'whats_new';
 export type ModernGroupListId = 'talk' | 'group';
 
 /** The feature units an administrator can switch off — the cases of App\Support\Feature. */
-export type FeatureKey = 'diary' | 'directMessage' | 'timeline' | 'group' | 'groupTopic' | 'groupEvent' | 'groupTalk' | 'groupCalendar' | 'friend' | 'mcp' | 'reactions' | 'block' | 'uploadFile' | 'stickers' | 'polls';
+export type FeatureKey = 'diary' | 'directMessage' | 'timeline' | 'group' | 'groupTopic' | 'groupEvent' | 'groupTalk' | 'groupCalendar' | 'groupTodo' | 'friend' | 'mcp' | 'reactions' | 'block' | 'uploadFile' | 'stickers' | 'polls';
 
 /** The server's upload contract for the Modern pickers; `shrink` is null while the site has switched the browser-side shrink off. */
 export interface ImageUploadPolicy {
@@ -83,17 +85,59 @@ export interface AttachmentFile {
     type: string;
 }
 
+export interface PasswordHelpNoticeProps {
+    kind: 'asked' | 'held';
+    id: number;
+    helper: string | null;
+    device: string | null;
+    at: string;
+    /** From when the password can be set, or until when the account stays as it is. */
+    until: string;
+    usable: boolean;
+    /** After a helper's reset: until when these identity checks are refused. */
+    heldUntil?: string;
+    refuses?: string[];
+    codeMadeAt?: string | null;
+}
+
+/** An entry of the Modern menu: a section by its id, or, with a `url`, a link of the site's own (App\Support\ModernMenu). */
+export interface MenuEntry {
+    id: string;
+    shown: boolean;
+    label?: string;
+    url?: string;
+    icon?: string;
+}
+
+export interface SiteMenu {
+    entries: MenuEntry[];
+    /** The tabs of a phone's bottom bar, by id; `home` is one of them alone. */
+    bar: string[];
+}
+
 export interface PageProps {
     name: string;
+    /** Who the page was drawn for; null for a guest (lib/page-member.ts). */
+    pageMember: number | null;
     auth: {
         user: AuthUser | null;
     };
+    /** The site takes no write for now (App\Support\ReadOnlySite). */
+    readOnly?: boolean;
+    /** On the first page alone: a forgotten password would leave this member to whoever runs the server. */
+    passwordUnprepared?: boolean;
+    /** On every page: someone is setting this member's password with a helper's word, or has. */
+    passwordHelpNotice?: PasswordHelpNoticeProps | null;
     snsLogo: SnsLogo;
     /** Dependencies already resolved server-side. Hiding here is presentation only — a switched-off
      *  unit's rows never reach the payload. */
     enabledFeatures: Record<FeatureKey, boolean>;
     /** The server's `App\Support\ModernHome`: which of the two home pages `/` serves. */
     modernHome: ModernHomeId;
+    /** Null for a guest. */
+    menu?: SiteMenu | null;
+    /** Set by the look editor's preview alone, where nothing can be pressed. */
+    menuOpen?: boolean;
     /** The server's `App\Support\ModernGroupList`: what a row of the joined list opens. */
     groupList: ModernGroupListId;
     /** The member's autoplay switch; false for a guest. The OS reduced-motion preference is read on the client and wins. */

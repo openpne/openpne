@@ -124,12 +124,15 @@
 
         var result = box.querySelector('.ncfriendresultmessage');
         var token = document.querySelector('meta[name="csrf-token"]');
+        // Who the page was drawn for: refused when someone else has signed in since.
+        var member = document.querySelector('meta[name="page-member"]');
 
         fetch(url, {
             method: 'POST',
             credentials: 'same-origin',
             headers: {
                 'X-CSRF-TOKEN': token ? token.getAttribute('content') : '',
+                'X-Page-Member': member ? member.getAttribute('content') : '',
                 'X-Requested-With': 'XMLHttpRequest',
                 Accept: 'application/json',
             },

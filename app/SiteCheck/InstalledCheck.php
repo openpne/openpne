@@ -8,8 +8,11 @@ use App\Auth\PassportKeys;
 use App\Console\ScheduleOffset;
 use App\Database\DatabaseServer;
 use App\Database\DatabaseServerProbe;
+use App\Features\PasswordHelp\PasswordHelp;
 use App\Models\Member;
 use App\Support\Feature;
+use App\Support\ReadOnlySite;
+use App\Support\SiteMail;
 use Database\Seeders\InstallSeeder;
 use Illuminate\Database\Migrations\Migrator;
 use Illuminate\Support\Facades\DB;
@@ -35,6 +38,10 @@ final class InstalledCheck
     /** @return list<Finding> */
     public function run(): array
     {
+        if (self::envUnreadable($this->layout)) {
+            return [self::unreadableEnv($this->layout)];
+        }
+
         return array_values(array_filter([
             $this->envFile(),
             $this->settings->environment(),
@@ -43,17 +50,52 @@ final class InstalledCheck
                 ? Finding::ok('app.key', 'app_key')
                 : Finding::fail('app.key', 'app_key_missing', ['php' => $this->php->word()]),
             $this->settings->appUrl(),
+            $this->settings->sessionDomain(),
+            $this->settings->log(),
+            $this->settings->redis(),
             ...$this->database(),
             $this->maintenance(),
+            ReadOnlySite::declared() ? Finding::warn('site.read_only', 'site_read_only', ['php' => $this->php->word()]) : null,
             file_exists($this->layout->base.'/.htaccess')
                 ? Finding::ok('tree.htaccess', 'tree_htaccess')
                 : Finding::fail('tree.htaccess', 'tree_htaccess_missing', ['path' => $this->layout->base]),
             ...$this->dataDirectory(),
+            ...(new FilesCheck($this->layout))->run(),
             $this->settings->queue(),
+            $this->settings->failedJobs($this->php->word()),
             $this->scheduleOffset(),
-            $this->settings->mail(),
+            ...$this->mail(),
             $this->bootCaches(),
         ]));
+    }
+
+    /** Whether every setting this process has is a default, which none of the other lines may then judge. */
+    public static function envUnreadable(SiteLayout $layout): bool
+    {
+        return ! is_readable($layout->envFile) && ! app()->configurationIsCached();
+    }
+
+    public static function unreadableEnv(SiteLayout $layout): Finding
+    {
+        return Finding::fail('env.readable', 'env_unreadable', ['path' => $layout->envFile]);
+    }
+
+    /** @return list<Finding> */
+    private function mail(): array
+    {
+        $mail = $this->settings->mail();
+        if ($mail->verdict !== Verdict::Ok || ! SiteMail::enabled()) {
+            return [$mail];
+        }
+        $refused = [];
+        foreach (MailTest::mailers() as $mailer) {
+            $reason = app(MailTest::class)->refusal($mailer);
+            if ($reason !== null) {
+                $refused[] = Finding::fail('mail', 'mail_refused', ['reason' => $reason, 'php' => $this->php->word()]);
+            }
+        }
+
+        return $refused === [] ? [$mail] : $refused;
     }
 
     /** A copy to develop on has no use for them. */
@@ -137,12 +179,14 @@ final class InstalledCheck
         }
 
         $server = $live = null;
+        DatabaseHealth::waitBriefly($name);
         try {
             $live = DB::connection($name)->getDriverName();
             $server = $this->servers->behind($name);
             DB::connection()->getPdo();
+            DatabaseHealth::waitBrieflyOn(DB::connection());
         } catch (Throwable $e) {
-            return [Finding::fail('db.connect', 'db_connect_failed', ['reason' => self::reason($e)]), ...self::server($server, $driver, $live), ...$findings];
+            return [DatabaseHealth::refusal($e), ...self::server($server, $driver, $live), ...$findings];
         }
         $findings = [Finding::ok('db.connect', 'db_connect', ['connection' => $name]), ...self::server($server, $driver, $live), ...$findings];
 
@@ -162,9 +206,15 @@ final class InstalledCheck
             if ($ahead !== []) {
                 $findings[] = Finding::fail('db.ahead', 'db_migrations_ahead', ['count' => count($ahead), 'last' => $ahead[array_key_last($ahead)]]);
             }
+            $health = new DatabaseHealth;
             if ($pending === 0 && $ahead === []) {
                 $findings[] = Finding::ok('db.migrations', 'db_migrations');
+                $findings[] = $health->tables();
             }
+            $whole = $health->whole();
+            $findings[] = $whole;
+            $findings[] = $whole?->message === 'db_locked' ? null : $health->writes();
+            $findings[] = $health->packet();
 
             $seeded = false;
             foreach (InstallSeeder::GUARD_TABLES as $table) {
@@ -175,19 +225,34 @@ final class InstalledCheck
                 : Finding::fail('db.initial', 'db_initial_missing', ['php' => $this->php->word()]);
             // The tables these read are whole only then.
             if ($seeded && $pending === 0) {
-                $findings = [...$findings, $this->settings->siteName(), $this->settings->administratorAddress(), $this->administrator(), ...$this->signInKeys()];
+                $findings = [...$findings, $this->settings->siteName(), $this->settings->administratorAddress(), $this->administrator(), $health->key(), ...$this->signInKeys(), $this->unprepared()];
             }
         } catch (Throwable $e) {
-            $findings[] = Finding::unknown('db.migrations', 'db_unreadable', ['reason' => self::reason($e)]);
+            $findings[] = DatabaseHealth::locked($e) ?? Finding::unknown('db.migrations', 'db_unreadable', ['reason' => self::reason($e)]);
         }
 
-        return $findings;
+        return array_values(array_filter($findings));
+    }
+
+    /** Never a warning, as nobody but those members can prepare. */
+    private function unprepared(): ?Finding
+    {
+        $count = PasswordHelp::unpreparedMembers();
+        if (SiteMail::enabled() && $count === 0) {
+            return null;
+        }
+
+        return $count === 0
+            ? Finding::ok('site.unprepared', 'site_prepared')
+            : Finding::ok('site.unprepared', 'site_unprepared', ['count' => $count, 'php' => $this->php->word()]);
     }
 
     /** @return list<Finding> */
     private function signInKeys(): array
     {
-        if (! Feature::Mcp->enabled()) {
+        // A directory this account cannot look into has a line of its own.
+        $directory = dirname(Passport::keyPath('oauth-private.key'));
+        if (! Feature::Mcp->enabled() || (is_dir($directory) && ! is_executable($directory))) {
             return [];
         }
 

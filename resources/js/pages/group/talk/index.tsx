@@ -1,21 +1,20 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { ArrowUp } from 'lucide-react';
-import { Fragment, memo, useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChatArrivals } from '@/components/chat-arrivals';
 import { ChatJumpToLatest } from '@/components/chat-jump-to-latest';
-import { ChatSeparators } from '@/components/chat-separators';
+import { ChatList } from '@/components/chat-list';
 import { ChatScrollDay } from '@/components/chat-scroll-day';
 import { EditBodyDialog } from '@/components/compose/edit-body-dialog';
 import { useConfirm } from '@/components/confirm-dialog';
-import { TalkNotifyMenu, type TalkNotifyLevel } from '@/components/talk-notify-menu';
 import { Button } from '@/components/ui/button';
 import { Panel } from '@/components/ui/surface';
 import { chipsWithPending, isPending, noPending, withoutPending, withPending, type PendingReactions, type ReactionOp } from '@/lib/reactions/overlay';
-import { foldsInto } from '@/lib/chat/message-grouping';
-import { separatorsAbove } from '@/lib/chat/separators';
+import { raiseHttpFailure } from '@/lib/http-exception';
 import { digestPlacement, dividerBeforeId, readThroughBoundary } from '@/lib/chat/unread';
 import { atFoot, useChatPosition } from '@/lib/chat/use-chat-position';
 import { useChatStream } from '@/lib/chat/use-chat-stream';
+import { useStretches } from '@/lib/chat/use-stretches';
 import { useScrollDay } from '@/lib/chat/use-scroll-day';
 import { useMarkRead } from '@/lib/chat/use-mark-read';
 import type { LiveTicket } from '@/lib/live';
@@ -35,31 +34,35 @@ import type { PageProps } from '@/types';
 import { MembersOnlyNotice } from '@/pages/group/members-only-notice';
 import { EntryDialog } from '@/pages/group/calendar/entry-dialog';
 import { draftFrom } from '@/pages/group/calendar/from-message';
-import { useWhen } from '@/pages/group/calendar/when';
+import { askedIn } from '@/pages/group/todo/from-message';
+import { TodoFromMessage } from '@/pages/group/todo/from-message-dialog';
 import { TalkComposer } from './composer';
-import { TalkMessageRow } from './message-row';
+import { ChooseBar } from './keep/choose-bar';
+import { asOfNow, hand, HttpFailed, keepable, keepFor, letGo } from './keep/kept';
+import { OpenDayButton } from './open-day';
 import { TalkMessageSheet } from './message-sheet';
+import { type RowHandlers, TalkStretch } from './stretch';
 import { ReactorsDialog } from '@/components/reactions/reactors-dialog';
 import { FirstUseHint } from '@/components/row/first-use-hint';
 import { SelectTextSheet } from '@/components/row/select-text-sheet';
 import { useRowSheet } from '@/components/row/use-row-sheet';
 import { useRowActionsHint } from '@/lib/use-row-actions-hint';
 import { TalkUnreadDigestCard } from './unread-digest';
-import type { ChatReactionChip } from '@/lib/chat/types';
 import type { TalkMessage, TalkPage, TalkUnreadDigest, TalkUnreadSnapshot } from './types';
 import type { ReactionOption } from '@/lib/reactions/types';
 
 interface TalkProps extends PageProps {
     group: CommunitySummary;
     page: TalkPage;
-    /** The message a `?m=` link opened on; `page` is the slice it sits in. */
-    anchor: { messageId: number } | null;
+    /** The message a `?m=` link, or the `day` of a `?day=` one, opened on; `page` is the slice it sits in. */
+    anchor: { messageId: number; day: string | null } | null;
     canPost: boolean;
     canAddToCalendar: boolean;
+    canAddToTodos: boolean;
+    canPostTopic: boolean;
+    membersOnly: boolean;
     isMember: boolean;
     joinPending: boolean;
-    notifyLevel: TalkNotifyLevel | null;
-    newMessagesNotified: boolean;
     talkUnreadSnapshot: TalkUnreadSnapshot | null;
     /** Absent — not null — unless the backlog is large enough to be worth a catch-up card. */
     unreadDigest?: TalkUnreadDigest;
@@ -86,81 +89,14 @@ const appendMentions =
         });
     };
 
-const NO_CHIPS: ChatReactionChip[] = [];
-
-interface RowHandlers {
-    edit: (message: TalkMessage) => void;
-    remove: (id: number) => void;
-    openActions: (id: number, row: HTMLElement) => void;
-    reply: (message: TalkMessage) => void;
-    addToCalendar: (message: TalkMessage) => void;
-    jumpToReply: (parent: { id: number; cursor: string }) => void;
-    toggleReaction: (id: number, emoji: string, mine: boolean) => void;
-    showReactors: (id: number, emoji?: string) => void;
-}
-
-/** Skipped by a page render only while every prop keeps its identity, so none may be built inline. */
-const TalkRow = memo(function TalkRow({
-    message,
-    chips,
-    vocabulary,
-    canPost,
-    canAddToCalendar,
-    today,
-    groupId,
-    highlighted,
-    grouped,
-    separatorAbove,
-    handlers,
-}: {
-    message: TalkMessage;
-    chips: ChatReactionChip[];
-    vocabulary: ReactionOption[];
-    canPost: boolean;
-    canAddToCalendar: boolean;
-    today: string;
-    groupId: number;
-    highlighted: boolean;
-    grouped: boolean;
-    separatorAbove: boolean;
-    handlers: RowHandlers;
-}) {
-    const date = useDateFormat();
-    const when = useWhen();
-    const addable = canAddToCalendar && message.calendarEntry === null && message.body.trim() !== '';
-    const read = addable ? draftFrom(message.body, date.siteDay(message.createdAt) ?? today, today) : null;
-
-    return (
-        <TalkMessageRow
-            message={message}
-            groupId={groupId}
-            calendar={read === null ? null : { when: read.offered ? when.whole(read.draft) : null, onAdd: () => handlers.addToCalendar(message) }}
-            onEdit={() => handlers.edit(message)}
-            onDelete={handlers.remove}
-            onOpenActions={(row) => handlers.openActions(message.id, row)}
-            onReply={() => handlers.reply(message)}
-            onJumpToReply={handlers.jumpToReply}
-            canReply={canPost}
-            highlighted={highlighted}
-            grouped={grouped}
-            separatorAbove={separatorAbove}
-            reactions={{
-                chips,
-                vocabulary,
-                canReact: canPost,
-                onToggle: (emoji, mine) => handlers.toggleReaction(message.id, emoji, mine),
-                onShowReactors: (emoji) => handlers.showReactors(message.id, emoji),
-                reactorsUrl: `/groups/${groupId}/talk/messages/${message.id}/reactions`,
-            }}
-        />
-    );
-});
+/** One object, for the stretches without a tap on the wire. */
+const NONE_PENDING = noPending();
 
 export default function GroupTalkIndex() {
     const t = useT();
     const date = useDateFormat();
     const confirm = useConfirm();
-    const { group, page, anchor, canPost, canAddToCalendar, isMember, joinPending, notifyLevel, newMessagesNotified, talkUnreadSnapshot, unreadDigest, reactionsVersion, live, reactionVocabulary, stickers, enabledFeatures } =
+    const { group, page, anchor, canPost, canAddToCalendar, canAddToTodos, canPostTopic, membersOnly, isMember, joinPending, talkUnreadSnapshot, unreadDigest, reactionsVersion, live, reactionVocabulary, stickers, enabledFeatures } =
         usePage<TalkProps>().props;
     // Memoized because the stream's poll and reads hang off their identity: a fresh object each render
     // would tear the interval down and start it again.
@@ -168,6 +104,7 @@ export default function GroupTalkIndex() {
         () => ({
             messages: (query: string) => `/groups/${group.id}/talk/messages${query}`,
             send: `/groups/${group.id}/talk`,
+            sendsOnce: true,
             delete: (id: number) => `/groups/${group.id}/talk/messages/${id}/delete`,
         }),
         [group.id],
@@ -182,6 +119,7 @@ export default function GroupTalkIndex() {
     );
     const stream = useChatStream(endpoints, page, reactionEndpoints, live);
     const messages = stream.messages;
+    const stretches = useStretches(messages);
     const streamSend = stream.send;
     const generation = stream.generation;
     const position = useChatPosition(stream, 'data-talk-message-id', anchor?.messageId ?? null);
@@ -194,7 +132,7 @@ export default function GroupTalkIndex() {
     // The line and the banner below come off the render-time snapshot, which only the reload after a
     // history restore rewrites (docs/internals/group-talk.md, "The divider is a snapshot, and the
     // banner is what it cannot draw").
-    const dividerId = dividerBeforeId(messages, readThroughBoundary(talkUnreadSnapshot), stream.hasOlder);
+    const dividerId = useMemo(() => dividerBeforeId(messages, readThroughBoundary(talkUnreadSnapshot), stream.hasOlder), [messages, talkUnreadSnapshot, stream.hasOlder]);
     const backlog = dividerId === null && talkUnreadSnapshot !== null && talkUnreadSnapshot.count > 0 ? talkUnreadSnapshot : null;
 
     // The catch-up is one offer from both placements, and spending it is what withdraws it
@@ -205,8 +143,8 @@ export default function GroupTalkIndex() {
 
     // Where the reading area begins, handed to the hook so the offset stays in the class that sets it.
     const scrollDayLine = useRef<HTMLDivElement>(null);
-    const scrollDay = useScrollDay('[data-talk-message-id]', scrollDayLine, backlog !== null, () => atFoot() && atLatest);
-    const scrollDayAt = scrollDay.index === null ? null : (messages[scrollDay.index]?.createdAt ?? null);
+    const scrollDay = useScrollDay('data-talk-message-id', scrollDayLine, backlog !== null, () => atFoot() && atLatest);
+    const scrollDayAt = scrollDay.id === null ? null : (messages.find((message) => message.id === scrollDay.id)?.createdAt ?? null);
 
     // `press` tells one press on Reply from the next, on the same message too.
     const [replyTo, setReplyTo] = useState<{ message: TalkMessage; press: number } | null>(null);
@@ -216,6 +154,17 @@ export default function GroupTalkIndex() {
     if (replyTo !== null && replyToNow !== undefined && replyToNow !== replyTo.message) {
         setReplyTo({ ...replyTo, message: replyToNow });
     }
+
+    // The day last asked for and where it opened, for a day on which nothing was said.
+    const [openedDay, setOpenedDay] = useState(() => (anchor?.day == null ? null : { day: anchor.day, id: anchor.messageId }));
+    const openDay = async (day: string) => {
+        const id = await position.jumpToDay(day);
+        if (id !== null) {
+            setOpenedDay({ day, id });
+        }
+
+        return id !== null;
+    };
 
     const jumpToReply = (parent: { id: number; cursor: string }) => {
         if (!position.jumpToRow(parent.id)) {
@@ -295,10 +244,85 @@ export default function GroupTalkIndex() {
     const closeReactors = useCallback(() => setReactorsFor(null), []);
 
     const [arranging, setArranging] = useState<TalkMessage | null>(null);
+    const [asking, setAsking] = useState<TalkMessage | null>(null);
+    const canDiary = canPost && enabledFeatures.diary;
+    const canKeep = canPostTopic || canDiary;
+    const keepLabel = !canDiary ? t('Keep in a %topic%') : !canPostTopic ? t('Keep in a %diary%') : t('Keep in a %topic% or %diary%');
+    // A diary takes only one's own.
+    const keepLabelOf = (message: TalkMessage) => (canPostTopic || (canDiary && message.isOwn) ? keepLabel : null);
+    // The messages being chosen to be kept; null while none are. Held whole, as the page may move on to another stretch of the talk. A
+    // link from the form of a topic opens the talk with none yet.
+    const [choosing, setChoosing] = useState<ReadonlyMap<number, TalkMessage> | null>(() => (canKeep && new URLSearchParams(window.location.search).has('keep') ? new Map() : null));
+    const chosen = choosing === null ? [] : [...choosing.values()];
+    const here = messages.filter((message) => choosing?.has(message.id));
+    // Only within the stretch on the screen: what lies between two of them is not known here.
+    const span = here.length < 2 ? here : messages.slice(messages.indexOf(here[0]!), messages.indexOf(here.at(-1)!) + 1).filter((message) => keepable(message) && keepLabelOf(message) !== null);
+    const toggleChosen = (message: TalkMessage) =>
+        setChoosing((current) => {
+            const next = new Map(current);
+            if (!next.delete(message.id)) {
+                next.set(message.id, message);
+            }
+
+            return next;
+        });
+    const stopChoosing = () => {
+        setChoosing(null);
+        const url = new URL(window.location.href);
+        if (url.searchParams.has('keep')) {
+            url.searchParams.delete('keep');
+            router.replace({ url: `${url.pathname}${url.search}${url.hash}`, preserveScroll: true, preserveState: true });
+        }
+    };
+    const [making, setMaking] = useState(false);
+    const [allGone, setAllGone] = useState(false);
+    const isShown = useRef(true);
+    useEffect(() => {
+        isShown.current = true;
+
+        return () => {
+            isShown.current = false;
+        };
+    }, []);
+    const keep = async (to: 'topic' | 'diary') => {
+        setMaking(true);
+        setAllGone(false);
+        try {
+            const wanted = chosen.filter((message) => to === 'topic' || message.isOwn).length;
+            const now = (await asOfNow(group.id, chosen.map((message) => message.id))).filter(keepable);
+            const taken = now.filter((message) => to === 'topic' || message.isOwn).length;
+            // Left meanwhile for another page, which is not to be taken away.
+            if (!isShown.current) {
+                return;
+            }
+            if (taken === 0) {
+                setChoosing(new Map(now.map((message) => [message.id, message])));
+                setAllGone(true);
+
+                return;
+            }
+            hand(keepFor(to, now, { id: group.id, membersOnly }, wanted - taken));
+            let arrived = false;
+            router.visit(to === 'topic' ? `/groups/${group.id}/topics/new` : '/diary/new', {
+                onSuccess: (page) => {
+                    arrived = page.component === (to === 'topic' ? 'group/topic/edit' : 'diary/new');
+                },
+                // The form never opened: what was said must not wait in memory for the next one.
+                onFinish: () => arrived || letGo(),
+            });
+        } catch (error) {
+            if (isShown.current) {
+                raiseHttpFailure(error instanceof HttpFailed ? error.status : 0);
+            }
+        } finally {
+            setMaking(false);
+        }
+    };
     const today = date.siteDay(new Date().toISOString())!;
     const sheet = useRowSheet();
     const hint = useRowActionsHint();
     const sheetMessage = sheet.press === null ? undefined : messages.find((message) => message.id === sheet.press!.id);
+    const sheetKeepLabel = sheetMessage === undefined ? null : keepLabelOf(sheetMessage);
 
     const toggleReaction = (messageId: number, emoji: string, mine: boolean) => {
         hint.dismiss();
@@ -324,7 +348,10 @@ export default function GroupTalkIndex() {
         },
         reply: stageReply,
         addToCalendar: setArranging,
+        addToTodos: setAsking,
+        keep: toggleChosen,
         jumpToReply,
+        markAllRead: () => void markAllRead(),
         toggleReaction,
         showReactors: (id, emoji) => setReactorsFor({ id, emoji }),
     };
@@ -337,28 +364,21 @@ export default function GroupTalkIndex() {
             openActions: (id, row) => latest.current.openActions(id, row),
             reply: (message) => latest.current.reply(message),
             addToCalendar: (message) => latest.current.addToCalendar(message),
+            addToTodos: (message) => latest.current.addToTodos(message),
+            keep: (message) => latest.current.keep(message),
             jumpToReply: (parent) => latest.current.jumpToReply(parent),
+            markAllRead: () => latest.current.markAllRead(),
             toggleReaction: (id, emoji, mine) => latest.current.toggleReaction(id, emoji, mine),
             showReactors: (id, emoji) => latest.current.showReactors(id, emoji),
         }),
         [],
     );
-    const days = messages.map((message) => date.siteDay(message.createdAt));
 
     return (
         <>
             <Head title={`${t('Talk')} - ${group.name}`} />
 
-            {isMember && (
-                <TalkNotifyMenu
-                    groupId={group.id}
-                    level={notifyLevel}
-                    newMessagesNotified={newMessagesNotified}
-                    onSaved={() => router.reload({ only: ['notifyLevel', 'newMessagesNotified'] })}
-                />
-            )}
-
-            <ChatArrivals messages={messages} live={atLatest && stream.caughtUp} generation={generation} />
+            <ChatArrivals messages={messages} live={atLatest && stream.caughtUp} generation={generation} sent={stream.sent} />
 
             {/* Withheld while the banner has this slot, and at the foot of the live window
                 (docs/internals/group-talk.md, "Date headings, and what stands above a row"). */}
@@ -390,6 +410,7 @@ export default function GroupTalkIndex() {
                 two cannot end on different lines (components/card.tsx). */}
             <PostHere value={canPost ? postHere : null}>
                 <Panel flush variant="bleed" className="mb-0 lg:mb-4">
+                    {(stream.hasOlder || openedDay !== null || !atLatest) && <OpenDayButton onOpen={openDay} />}
                     {stream.hasOlder && (
                         <Button variant="row" size="row" edge="bottom" loading={stream.loadingOlder} onClick={position.loadOlder}>
                             {t('Load older messages')}
@@ -411,49 +432,36 @@ export default function GroupTalkIndex() {
                     ) : (
                         // Not the shared List: nothing rules between these rows
                         // (docs/internals/group-talk.md, "Date headings, and what stands above a row").
-                        <ul className="pb-3">
-                            {messages.map((message, index) => {
-                                const previous = messages[index - 1];
-                                const opensDay = previous === undefined || days[index] !== days[index - 1];
-                                const above = separatorsAbove({ opensDay, isUnreadBoundary: message.id === dividerId });
-                                // Whatever stands above the row holds its run open (message-grouping):
-                                // the row says again who is speaking.
-                                const restartsHere = above.length > 0;
+                        <ChatList>
+                            {stretches.map((stretch) => {
+                                const holds = (id: number | null | undefined) => id != null && stretch.messages.some((message) => message.id === id);
+                                const opened = openedDay !== null && holds(openedDay.id) ? openedDay : null;
 
                                 return (
-                                <Fragment key={message.id}>
-                                    <ChatSeparators above={above} at={message.createdAt}>
-                                        {digestAt === 'divider' && unreadDigest !== undefined && (
-                                            // No jump here: the reader is already standing on the
-                                            // boundary.
-                                            <TalkUnreadDigestCard
-                                                digest={unreadDigest}
-                                                onMarkAllRead={markAllRead}
-                                                marking={catchingUp}
-                                                // Tinted, because here the card lies on the panel's
-                                                // own surface: at bg-card it would be a box drawn on
-                                                // its own colour, with only a hairline to find it by.
-                                                className="mt-2 bg-muted/40"
-                                            />
-                                        )}
-                                    </ChatSeparators>
-                                    <TalkRow
-                                        message={message}
-                                        chips={chipsWithPending(message.reactions ?? NO_CHIPS, pendingReactions, message.id)}
+                                    <TalkStretch
+                                        key={stretch.key}
+                                        stretch={stretch}
+                                        last={stretch === stretches.at(-1)}
+                                        dividerId={holds(dividerId) ? dividerId : null}
+                                        digest={digestAt === 'divider' && unreadDigest !== undefined && holds(dividerId) ? { digest: unreadDigest, marking: catchingUp } : null}
+                                        opened={opened}
+                                        endsTalk={opened !== null && atLatest && stretch === stretches.at(-1)}
+                                        pendingReactions={[...pendingReactions.values()].some((tap) => holds(tap.targetId)) ? pendingReactions : NONE_PENDING}
                                         vocabulary={reactionVocabulary}
                                         canPost={canPost}
                                         canAddToCalendar={canAddToCalendar}
+                                        canAddToTodos={canAddToTodos}
+                                        ownKeepLabel={canKeep ? keepLabel : null}
+                                        keepLabel={canPostTopic ? keepLabel : null}
+                                        choosing={choosing}
                                         today={today}
                                         groupId={group.id}
-                                        highlighted={message.id === highlightId}
-                                        grouped={foldsInto(previous, message, restartsHere)}
-                                        separatorAbove={restartsHere}
+                                        highlightId={holds(highlightId) ? highlightId : null}
                                         handlers={rowHandlers}
                                     />
-                                </Fragment>
                                 );
                             })}
-                        </ul>
+                        </ChatList>
                     )}
 
                     {!atLatest && (
@@ -464,7 +472,7 @@ export default function GroupTalkIndex() {
                 </Panel>
             </PostHere>
 
-            {!atBottom && <ChatJumpToLatest arrivals={arrivals} onJump={position.jumpToLatest} className="bottom-offset-17" />}
+            {!atBottom && <ChatJumpToLatest arrivals={arrivals} onJump={position.jumpToLatest} className="bottom-composer-2" />}
 
             {reactorsFor !== null && (
                 <ReactorsDialog url={`/groups/${group.id}/talk/messages/${reactorsFor.id}/reactions`} emoji={reactorsFor.emoji} returnFocusTo={reactorsFor.opener} onClose={closeReactors} />
@@ -481,6 +489,8 @@ export default function GroupTalkIndex() {
                     onShowReactors={(opener) => setReactorsFor({ id: sheetMessage.id, opener })}
                     onReply={() => stageReply(sheetMessage)}
                     onAddToCalendar={canAddToCalendar && sheetMessage.calendarEntry === null && sheetMessage.body.trim() !== '' ? () => setArranging(sheetMessage) : undefined}
+                    onAddToTodos={canAddToTodos && sheetMessage.todo === null && sheetMessage.body.trim() !== '' ? () => setAsking(sheetMessage) : undefined}
+                    keep={sheetKeepLabel === null || !keepable(sheetMessage) ? undefined : { label: sheetKeepLabel, onKeep: () => toggleChosen(sheetMessage) }}
                     onEdit={(opener) => startEdit(sheetMessage, opener)}
                     onDelete={(opener) => void remove(sheetMessage.id, opener)}
                     returnFocusTo={sheet.press?.row ?? null}
@@ -518,6 +528,7 @@ export default function GroupTalkIndex() {
                             ? null
                             : {
                                   kind: 'message',
+                                  groupId: group.id,
                                   draft: draftFrom(arranging.body, date.siteDay(arranging.createdAt) ?? today, today).draft,
                                   quote: arranging.body,
                                   onSave: async (sent) => {
@@ -532,8 +543,37 @@ export default function GroupTalkIndex() {
                 />
             )}
 
+            {canAddToTodos && (
+                <TodoFromMessage
+                    message={asking === null ? null : { id: asking.id, body: asking.body, ...askedIn(asking.body, date.siteDay(asking.createdAt) ?? today, today) }}
+                    groupId={group.id}
+                    onSave={async (id, sent) => {
+                        const answer = await postJson<{ message: TalkMessage; version: number }>(`/groups/${group.id}/talk/messages/${id}/todo`, sent);
+                        stream.edited(answer.message, answer.version);
+                    }}
+                    onClose={() => setAsking(null)}
+                />
+            )}
+
+            {choosing !== null && (
+                <ChooseBar
+                    count={chosen.length}
+                    between={span.length - here.length}
+                    ownCount={chosen.filter((message) => message.isOwn).length}
+                    canTopic={canPostTopic}
+                    canDiary={canDiary}
+                    onBetween={() => setChoosing(new Map([...chosen, ...span].map((message) => [message.id, message])))}
+                    making={making}
+                    allGone={allGone}
+                    onKeep={(to) => void keep(to)}
+                    onCancel={stopChoosing}
+                />
+            )}
             {canPost ? (
-                <TalkComposer groupId={group.id} groupName={group.name} replyTo={replyTo?.message ?? null} replyPress={replyTo?.press} onCancelReply={() => setReplyTo(null)} stickers={stickers} takesPoll={enabledFeatures.polls} onSend={send} />
+                // Kept while messages are chosen, with what is written in it.
+                <div className={choosing === null ? 'contents' : 'hidden'}>
+                    <TalkComposer groupId={group.id} replyTo={replyTo?.message ?? null} replyPress={replyTo?.press} onCancelReply={() => setReplyTo(null)} stickers={stickers} takesPoll={enabledFeatures.polls} onSend={send} onStartOver={stream.startOver} />
+                </div>
             ) : (
                 // With no composer standing on the screen's foot, this takes back both the padding the
                 // frame gives it and the home-indicator strip.

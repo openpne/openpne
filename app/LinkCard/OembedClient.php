@@ -24,16 +24,23 @@ final class OembedClient
     public function __construct(private readonly SafeHttpFetcher $fetcher) {}
 
     /**
-     * Never throws: an unreachable, hostile or non-oEmbed endpoint leaves the card with whatever the
-     * page provided, since failing an optional enrichment would turn a working card into no card.
+     * An unreachable, hostile or non-oEmbed endpoint leaves the card with whatever the page provided,
+     * since failing an optional enrichment would turn a working card into no card.
+     *
      *
      * @param  float|null  $deadline  The job's remaining budget, so this cannot spend a fresh one.
+     *
+     * @throws OutboundException only for a host that has used up its time, which can be asked later
      */
     public function fetch(string $url, ?float $deadline = null): LinkMetadata
     {
         try {
             $response = $this->fetcher->get($url, self::MAX_BYTES, $deadline);
-        } catch (OutboundException) {
+        } catch (OutboundException $e) {
+            if ($e->isResting()) {
+                throw $e;
+            }
+
             return new LinkMetadata;
         }
 

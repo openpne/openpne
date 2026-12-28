@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Console\Commands\Concerns;
 
 use App\SiteCheck\Finding;
+use App\SiteCheck\InstalledCheck;
 use App\SiteCheck\SiteLayout;
 use App\SiteCheck\WebCheck;
 
@@ -17,6 +18,9 @@ trait RunsWebCheck
      */
     private function runWebCheck(SiteLayout $layout, ?string $parentUrl = null): array
     {
+        if (InstalledCheck::envUnreadable($layout)) {
+            return [Finding::unknown('web', 'web_env_unreadable')];
+        }
         $web = $this->laravel->make(WebCheck::class, ['layout' => $layout]);
         // Laravel traps wherever pcntl is loaded, and fails where disable_functions holds what its trap calls.
         if (function_exists('pcntl_signal') && function_exists('pcntl_signal_get_handler') && function_exists('pcntl_async_signals')) {

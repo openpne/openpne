@@ -16,6 +16,7 @@ use App\Support\SearchInput;
 use App\Support\SearchInputRejected;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Gate;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
@@ -27,7 +28,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('list-members')]
 #[Title('Find members')]
-#[Description('Find a member by name, or list your friends, a member\'s friends or the members of a group. This is where the member_id the other tools take comes from when a person names somebody: "Write to Tanaka" begins here. name matches any part of the name a member shows, and goes together with friends, friends_of or group_id. Several members can have one name: when more than one fits, ask which is meant before you write to anybody. When none fits, try a shorter part or another spelling, since members choose how their names are written.')]
+#[Description('Find a member by name, or list your friends, a member\'s friends or the members of a group. When a person names somebody, their member_id comes from here: "Write to Tanaka" begins here. When more than one fits, ask which is meant before you write to anybody. When none fits, try a shorter part or another spelling.')]
 #[IsReadOnly]
 #[Spends(MemberBudget::Search)]
 #[AsMember]
@@ -92,7 +93,19 @@ class ListMembersTool extends MemberTool
             'total' => $page->total(),
             'page' => $page->currentPage(),
             'hasMore' => $page->hasMorePages() && $page->currentPage() < self::MAX_PAGE,
+            'note' => self::fitsSeveral((string) self::text($request, 'name'), $page, $viewer)
+                ? 'More than one member has this in their name. Before you write to one of them, ask the person you act for whom they mean.'
+                : null,
         ]);
+    }
+
+    /** @param  LengthAwarePaginator<int, Member>  $page */
+    private static function fitsSeveral(string $name, LengthAwarePaginator $page, Member $viewer): bool
+    {
+        $found = $page->getCollection();
+
+        return $name !== '' && $page->total() - ($found->contains($viewer) ? 1 : 0) > 1
+            && $found->where('name', $name)->count() !== 1;
     }
 
     private static function role(GroupRole $role): string
@@ -147,6 +160,7 @@ class ListMembersTool extends MemberTool
             'total' => $schema->integer()->required()->description('How many there are on all the pages.'),
             'page' => $schema->integer()->required(),
             'hasMore' => $schema->boolean()->required(),
+            'note' => $schema->string()->nullable()->required()->description('Where a name fits more than one: what to do.'),
         ];
     }
 }

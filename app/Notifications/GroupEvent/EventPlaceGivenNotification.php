@@ -34,9 +34,6 @@ class EventPlaceGivenNotification extends Notification implements FeatureNotific
 
     public const KIND = 'group_event_place_given';
 
-    /** A recipient who withdrew before delivery takes the notification with them: the queued job cannot restore the serialized Member. */
-    public bool $deleteWhenMissingModels = true;
-
     public function __construct(public readonly int $eventId) {}
 
     public static function feature(): Feature

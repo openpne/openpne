@@ -389,6 +389,25 @@ as the same user, and do not delete or replace `storage/framework/image-locks/` 
 When a lock file cannot be made or opened (one another user made), or `flock` fails other than by
 being taken, the call draws without the lock and the failure is reported.
 
+## A picture that did not come
+
+Every picture is a request to PHP, and a page of a list asks for dozens at once. Many shared hosts
+let a site have a few PHP processes and refuse what comes beyond them at once, with a 503 or 508
+of their own, so some pictures of such a page fail while the page itself is fine. The browser does not
+ask again. [`installRetryImages()`](../../resources/js/lib/retry-images.ts) does, on Modern, Classic
+and the admin panel: a second later, one picture after another, and once more five seconds after a
+second failure. A picture that is really gone costs those two requests. Pictures of other sites are left
+alone. A component that shows something else in place of a failed picture asks `isLoadedAgain()` first.
+
+## What a power cut leaves
+
+A derived file is written beside its place and renamed into it, without an `fsync`, as it can be drawn again. A file
+system such as ext4 can then keep the rename and lose the bytes, and the file is there and empty. An empty file is
+therefore a miss everywhere the cache is read, the fast path included, and the next view draws it anew. Taken for a hit,
+the pictures posted in the last seconds before the cut stayed blank for good, though their stored bytes were safe.
+The generated icon is drawn by an administrator's browser and not here, so an empty one is asked for again
+(`GeneratedIconRaster::lost()`).
+
 ## Cache keys and browser caching
 
 A variant's cache key ([`ImageTransform::cacheKey`](../../app/Files/ImageTransform.php)) carries the
@@ -450,7 +469,7 @@ never signed for a value the request brought, which without the `__Host-` prefix
 same site could have planted. It is host-only whatever `session.domain` says, `HttpOnly`,
 `SameSite=Lax`, exempt from cookie encryption so the check can read it, and expires when the session
 cookie of the same response does ([sessions.md](sessions.md), "Lifetimes"). A member login replaces
-it whether or not the fast path is on; a member logout, and the sign-out the guard or `auth.session`
+it whether or not the fast path is on, and each page a member asks for renews it; a member logout, and the sign-out the guard or `auth.session`
 forces on a revoked device, expire it.
 
 **The published file.** [`ImageFastPath::sync()`](../../app/Files/ImageFastPath.php) writes
@@ -482,7 +501,7 @@ What follows from deciding at render time rather than at fetch time:
   when the File is deleted ([file-storage.md](file-storage.md), "Deleting a file"), and for as long
   as the published `v` or `APP_KEY` differs from the one they were signed under.
 - A device whose session row was removed (the device list, an administrator) keeps its image cookie,
-  so the same holds for it until that cookie expires or a member signs in there. So does a browser
+  so the same holds for it until it next asks for a page, that cookie expires or a member signs in there. So does a browser
   that receives a response signed before a logout after the logout's own.
 - Switching the fast path off takes effect at the next request the application answers, or when the
   command is run. While workers of two releases share a storage directory each rewrites the file, and

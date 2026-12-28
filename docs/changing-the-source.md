@@ -64,7 +64,8 @@ How a part of OpenPNE works is in [`internals/`](internals): read the page for t
     looks nowhere else. Its title, and where it stands, go in
     [`member-chrome.ts`](../resources/js/lib/member-chrome.ts), in `HUB_CHROME` and, for a page inside no other, in `NO_CONTEXT_COMPONENTS`.
   - The Modern menu is the list `UNIT_SECTIONS` in the same file. The sidebar of a wide screen and the menu of a phone are both drawn
-    from it. A link to another site is an `<li>` in [`nav-items.tsx`](../resources/js/components/nav-items.tsx), which draws both.
+    from it. Give the section an `id` of its own; it stands at the end until `App\Support\ModernMenu::SECTIONS` names it. A link, to a
+    page of yours or to another site, needs no source: an administrator adds it in *Settings → Site look settings*, under *Menu*.
   - The Classic menu is not in the source: add the page under Navigation in the admin panel.
 - **A screen in the admin panel**: [admin-navigation.md](internals/admin-navigation.md#a-screen-of-the-sites-own).
 - **A look of your own for Modern**, beyond the colors, corners and text size that a setting takes: a stylesheet of your own (`resources/css/site.css`) that one line in `resources/css/app.css` imports. Colors are the
@@ -83,6 +84,36 @@ How a part of OpenPNE works is in [`internals/`](internals): read the page for t
   columns that holds a time a line in `App\Database\InstantColumns`. A migration that also fills the table stops `openpne:copy-database`, which
   copies into an empty database, unless the table is added to `SEEDED` there: put first rows in from the admin panel or with a command.
   Each step looks first whether it is done, so that an update cut off midway can be run again ([runtime.md](internals/runtime.md#migrations-and-maintenance-mode)).
+
+### Before you show what members wrote
+
+A page, a count, a ranking or a file of your own shows a member only what OpenPNE itself would show them. Do not write that rule
+again: ask the class that holds it, under `app/Features/`. The reader is the member signed in, never the one whose page it is.
+
+| What you show | One thing in hand | A list, a count or a total |
+| --- | --- | --- |
+| A diary | `Diary/DiaryAccess` | `Diary/DiaryVisibilityScope`: `apply` for one member's, `applyReadable` for everyone's |
+| A timeline post | `Timeline/TimelineAccess`: `canViewThread` for a reply | `Timeline/TimelineVisibilityScope`, for one member's, with `whereNull('in_reply_to_id')`: a reply is a row of the same table, and it is as open as the post it answers |
+| Talk | `GroupTalk/GroupTalkAccess` | the same, asked of each group |
+| A topic, an event | `GroupTopic/GroupTopicAccess`, `GroupEvent/GroupEventAccess` | the same, asked of each group |
+| The group's calendar | `GroupCalendar/GroupCalendarAccess` | the same, asked of each group |
+| A to-do | `GroupTodo/GroupTodoAccess` | the same, asked of each group. A member's own is theirs alone |
+| A direct message | `DirectMessage/DirectMessageAccess` | leave them out |
+| A profile | `Profile/Queries/ShowProfile` | `Member/Queries/VisibleSelfIntroductions` for the introductions |
+| A birthday, an age | `Profile/Queries/VisibleBirthday`, `Profile/Queries/VisibleAge` | the same, asked of each member |
+| A member's friends | `Friend/Queries/ListFriends` | |
+
+- A comment, a reply, a picture, a file or a poll is as open as what it hangs on: ask about that. Show a picture or a file by the
+  address OpenPNE gives it, which asks again: a few of them are closed to more members than their post is.
+- These classes do not ask whether the administrator switched the feature off. Give the route the middleware `EnsureFeatureEnabled`, as in `routes/web.php`,
+  or ask `App\Support\Feature`.
+- Narrow first, then count, sort or take the top ten. A number that includes a diary the reader may not open tells of it.
+- Do not keep one member's answer in a cache that another member reads.
+- The birth year tells the age, so it needs both answers.
+- A block is part of these answers. In a list of members that you make yourself, add `Block/BlockLookup`.
+
+Why the rules are these is in [feature-modules.md](internals/feature-modules.md#authorization-and-visibility). Try the page as a member who
+is no friend, as one who is blocked and as one outside the group.
 
 ## Try it
 
@@ -118,7 +149,8 @@ said in the reply: which line of which file, and that `php artisan optimize` is 
 
 Keep `SITE-CHANGES.md` in the app root, with one entry for each change, and commit it with the
 change. No release ships a file of that name. Whoever does the next update, you or an agent, reads it
-to know what has to survive and to choose when the release changed the same lines.
+to know what has to survive and to choose when the release changed the same lines. Write down what cannot be seen by looking at
+the page once, above all: limits, orders, what is refused, who is left out.
 
 ```markdown
 # Changes to this site's source
@@ -127,6 +159,7 @@ to know what has to survive and to choose when the release changed the same line
 
 - **What**: `/our-links` lists the links the office keeps. The side menu has a link to it.
 - **Why**: members kept asking the office for them.
+- **Rules**: in the order the office set, not by date. At most 50. Only `https` addresses are taken. Guests are sent to the login page.
 - **Files**: `app/Site/LinksController.php`, `resources/views/site/links.blade.php`,
   a line in `routes/web.php`, an `<li>` with an `<a>` in `resources/js/components/nav-items.tsx`,
   the table `site_links`.

@@ -16,6 +16,27 @@ class WriteThrottleRoutesTest extends TestCase
     /** The limiters AppServiceProvider::configureRateLimiting() builds with writeLimiter(). */
     private const LIMITERS = ['posting', 'preview', 'mention-search', 'direct-message-send', 'friend-request', 'group-join', 'reaction', 'reaction-read', 'search'];
 
+    /** A member's writes that carry no limit. A new route goes above, unless it is of one of these kinds. */
+    private const UNLIMITED = [
+        // Each takes away one thing, or answers one request, and a second press finds nothing left to do.
+        'block.remove.submit', 'diary.comment.delete', 'diary.delete', 'friend.reject', 'friend.unlink.submit',
+        'group.calendar.delete', 'group.calendar.own.delete', 'group.cover.destroy', 'group.delete', 'group.events.comment.delete',
+        'group.events.delete', 'group.members.drop', 'group.members.transfer.accept', 'group.members.transfer.reject', 'group.quit',
+        'group.stickers.delete', 'group.talk.delete', 'group.todo.delete', 'group.todo.lists.delete', 'group.topics.comment.delete', 'group.topics.delete', 'member.avatar.destroy',
+        'member.config.ai.groups.quit', 'member.config.devices.destroy', 'member.config.devices.destroy_others', 'member.cover.destroy',
+        'member.invite_link.destroy', 'message.bulk', 'message.chat.delete', 'message.chat.withdrawn.delete', 'message.receive.trash',
+        'message.send.trash', 'message.trash.purge', 'message.trash.restore', 'notifications.center.friendReject', 'polls.delete',
+        'push.subscriptions.destroy', 'timeline.delete', 'upload_file.destroy',
+        // Set over what was there, one value of the member's or of a group they run.
+        'block.add', 'group.members.appoint', 'group.members.demote', 'group.stickers.update',
+        'group.talk.notify', 'home.look_back.omit', 'home.look_back.restore', 'locale.switch', 'member.avatar.color',
+        'member.config.admin_bar.hide', 'member.config.admin_bar.show', 'member.config.age', 'member.config.autoplay', 'member.config.diary',
+        'member.config.first_steps', 'member.config.look_back', 'member.config.notifications', 'member.config.notifications.push',
+        'member.config.profile_visibility', 'member.config.row_actions_hint', 'member.config.surface',
+        // Sent by the screens on their own as a member reads.
+        'compose.editor', 'group.talk.read', 'message.chat.read', 'message.chat.withdrawn.read', 'notifications.open', 'notifications.readAll',
+    ];
+
     /** @return array<string, array{string, string}> */
     public static function throttledRoutes(): array
     {
@@ -36,6 +57,12 @@ class WriteThrottleRoutesTest extends TestCase
             'group.events.waiting.delete' => ['group.events.waiting.delete', 'throttle:posting'],
             'group.events.non_members.store' => ['group.events.non_members.store', 'throttle:posting'],
             'group.events.non_members.delete' => ['group.events.non_members.delete', 'throttle:posting'],
+            'group.calendar.change_day' => ['group.calendar.change_day', 'throttle:posting'],
+            'group.calendar.own.change_day' => ['group.calendar.own.change_day', 'throttle:posting'],
+            'group.calendar.own.skip' => ['group.calendar.own.skip', 'throttle:posting'],
+            'group.calendar.own.store' => ['group.calendar.own.store', 'throttle:posting'],
+            'group.calendar.own.update' => ['group.calendar.own.update', 'throttle:posting'],
+            'group.calendar.skip' => ['group.calendar.skip', 'throttle:posting'],
             'group.calendar.store' => ['group.calendar.store', 'throttle:posting'],
             'group.calendar.store_from_message' => ['group.calendar.store_from_message', 'throttle:posting'],
             'group.calendar.update' => ['group.calendar.update', 'throttle:posting'],
@@ -44,6 +71,17 @@ class WriteThrottleRoutesTest extends TestCase
             'timeline.reply.store' => ['timeline.reply.store', 'throttle:posting'],
             'timeline.update' => ['timeline.update', 'throttle:posting'],
             'group.talk.update' => ['group.talk.update', 'throttle:posting'],
+            'group.todo.done' => ['group.todo.done', 'throttle:reaction'],
+            'group.todo.import' => ['group.todo.import', 'throttle:posting'],
+            'group.todo.lists.store' => ['group.todo.lists.store', 'throttle:posting'],
+            'group.todo.lists.update' => ['group.todo.lists.update', 'throttle:posting'],
+            'group.todo.own.import' => ['group.todo.own.import', 'throttle:posting'],
+            'group.todo.own.store' => ['group.todo.own.store', 'throttle:posting'],
+            'group.todo.people' => ['group.todo.people', 'throttle:mention-search'],
+            'group.todo.store' => ['group.todo.store', 'throttle:posting'],
+            'group.todo.store_from_message' => ['group.todo.store_from_message', 'throttle:posting'],
+            'group.todo.take' => ['group.todo.take', 'throttle:reaction'],
+            'group.todo.update' => ['group.todo.update', 'throttle:posting'],
             'group.talk.store' => ['group.talk.store', 'throttle:posting'],
             'compose.preview' => ['compose.preview', 'throttle:preview'],
             'timeline.mention_candidates' => ['timeline.mention_candidates', 'throttle:mention-search'],
@@ -68,6 +106,7 @@ class WriteThrottleRoutesTest extends TestCase
             'group.talk.reactions.delete' => ['group.talk.reactions.delete', 'throttle:reaction'],
             'linkCard.visibility' => ['linkCard.visibility', 'throttle:reaction'],
             'polls.vote' => ['polls.vote', 'throttle:reaction'],
+            'polls.pass' => ['polls.pass', 'throttle:reaction'],
             'polls.close' => ['polls.close', 'throttle:reaction'],
             'polls.reopen' => ['polls.reopen', 'throttle:reaction'],
             'timeline.reactions.store' => ['timeline.reactions.store', 'throttle:reaction'],
@@ -98,6 +137,11 @@ class WriteThrottleRoutesTest extends TestCase
             'diary.list_member.archive' => ['diary.list_member.archive', 'throttle:search'],
             'member.search' => ['member.search', 'throttle:search'],
             'search.show' => ['search.show', 'throttle:search'],
+            'member.avatar.update' => ['member.avatar.update', 'throttle:posting'],
+            'member.cover.update' => ['member.cover.update', 'throttle:posting'],
+            'member.profile.update' => ['member.profile.update', 'throttle:posting'],
+            'group.save' => ['group.save', 'throttle:posting'],
+            'group.cover.update' => ['group.cover.update', 'throttle:posting'],
             'group.stickers.store' => ['group.stickers.store', 'throttle:posting'],
             'group.search' => ['group.search', 'throttle:search'],
             'group.board_search.in_group' => ['group.board_search.in_group', 'throttle:search'],
@@ -149,5 +193,25 @@ class WriteThrottleRoutesTest extends TestCase
         sort($listed);
 
         $this->assertSame($listed, $carrying, 'A route carries a limiter and is not in throttledRoutes() above, or the other way round.');
+    }
+
+    public function test_every_write_of_a_member_carries_a_limit_or_is_listed_as_going_without(): void
+    {
+        $without = [];
+        foreach (Route::getRoutes() as $route) {
+            $middleware = array_filter($route->gatherMiddleware(), 'is_string');
+            $limited = array_filter($middleware, static fn (string $name): bool => str_contains(strtolower($name), 'throttle'));
+            // The admin panel's belong to a handful of trusted people, and a route of every method only leads elsewhere.
+            $writes = array_intersect($route->methods(), ['POST', 'PUT', 'PATCH', 'DELETE']);
+            if ($writes === [] || in_array('OPTIONS', $route->methods(), true) || str_starts_with($route->uri(), 'admin') || $limited !== []) {
+                continue;
+            }
+            $without[] = $route->getName() ?? $route->uri();
+        }
+        sort($without);
+        $listed = self::UNLIMITED;
+        sort($listed);
+
+        $this->assertSame($listed, $without, 'A route that writes carries no limiter and is not in UNLIMITED above, or the other way round.');
     }
 }

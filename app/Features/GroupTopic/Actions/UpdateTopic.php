@@ -2,6 +2,8 @@
 
 namespace App\Features\GroupTopic\Actions;
 
+use App\Features\GroupTalk\TalkReactionVersion;
+use App\Features\GroupTalk\TalkWriteLock;
 use App\Features\GroupTopic\Data\GroupTopicFormData;
 use App\Features\GroupTopic\Exceptions\GroupTopicActionException;
 use App\Features\GroupTopic\Exceptions\GroupTopicActionFailure;
@@ -14,6 +16,7 @@ use App\Jobs\SyncLinkCard;
 use App\Models\GroupTopic;
 use App\Models\Member;
 use App\Support\BodyFormat;
+use Closure;
 
 class UpdateTopic
 {
@@ -22,21 +25,33 @@ class UpdateTopic
     /**
      * Image bytes are rollback-safe: new uploads are compensated if the transaction fails, and
      * removed images' bytes are purged only after commit.
+     *
+     * @param  GroupTopicFormData|Closure(GroupTopic): GroupTopicFormData  $data  the whole form, or, for a change of a part
+     *                                                                            of it, what makes the whole from the topic as it is under the lock
      */
-    public function __invoke(Member $actor, GroupTopic $topic, GroupTopicFormData $data, ImageEdit $images, ?PollDraft $poll = null): GroupTopic
+    public function __invoke(Member $actor, GroupTopic $topic, GroupTopicFormData|Closure $data, ImageEdit $images, ?PollDraft $poll = null): GroupTopic
     {
         if (! GroupTopicAccess::canEditTopic($topic, $actor)) {
             throw new GroupTopicActionException(GroupTopicActionFailure::CannotEdit);
         }
 
-        $removedFiles = $this->images->compensating(function (callable $store) use ($topic, $data, $images, $poll): array {
+        $said = $topic->talkTo()->first();
+
+        $removedFiles = $this->images->compensating(function (callable $store) use ($topic, $data, $images, $poll, $said): array {
+            // Before the topic's own lock, as the deletion of a message goes on to the topics made of it.
+            $shown = $said !== null && TalkWriteLock::hold($said);
             // Serialize concurrent edits of this topic: the free-slot read below and the inserts must
             // not interleave with another edit, or both could claim the same slot (number is not
             // unique) or push past the image cap.
-            GroupTopic::whereKey($topic->getKey())->lockForUpdate()->firstOrFail();
+            // From the locked row: a save writes only what differs from the model, and the one loaded before the lock can be older than another save.
+            $topic->setRawAttributes(GroupTopic::whereKey($topic->getKey())->lockForUpdate()->firstOrFail()->getAttributes(), sync: true);
+            if ($data instanceof Closure) {
+                $data = $data($topic);
+            }
+            $renamed = $topic->name !== $data->name;
 
             // edited_at marks a name or body change; an edit never lifts the thread on the board.
-            $contentChanged = $topic->name !== $data->name || $topic->body !== $data->body;
+            $contentChanged = $renamed || $topic->body !== $data->body;
             $topic->name = $data->name;
             $topic->body = $data->body;
             // An op3 body keeps its format regardless of input: op3 is a migration-only format with no
@@ -52,6 +67,9 @@ class UpdateTopic
             $topic->clearLinkCardIfBodyChanged();
             $topic->save();
             CreatePoll::in($topic, $poll);
+            if ($shown && $renamed) {
+                TalkReactionVersion::bump($said);
+            }
 
             // This topic's images only — an id from another topic is ignored — and their Files are
             // purged after commit.

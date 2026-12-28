@@ -48,6 +48,20 @@ class ConnectGuideTest extends OAuthTestCase
             ->assertDontSee('member_config_connections', false);
     }
 
+    public function test_the_page_of_an_ai_account_leads_there_while_nothing_is_connected(): void
+    {
+        $owner = Member::factory()->create();
+        $page = '/member/config/ai/'.Member::factory()->aiAccount($owner)->create()->getKey();
+        $this->actingAs($owner, 'member');
+
+        $this->get($page)->assertInertia(fn ($page) => $page->where('tokens.offersConnecting', true)->where('tokens.connections', 0));
+        config(['openpne.surface_mode' => 'classic_only']);
+        $this->get($page)->assertSee('member_ai_account_connection', false)->assertSee('No AI is connected yet');
+
+        $this->setSnsSetting(Feature::Mcp->settingKey(), false);
+        $this->get($page)->assertDontSee('member_ai_account_connection', false);
+    }
+
     public function test_a_site_whose_mcp_server_is_off_offers_nothing(): void
     {
         $this->setSnsSetting(Feature::Mcp->settingKey(), false);

@@ -9,6 +9,7 @@ use App\Features\Diary\DiaryVisibilityScope;
 use App\Features\Diary\Queries\SearchDiaries;
 use App\Features\DirectMessage\Queries\SearchDirectMessages;
 use App\Features\Group\BoardReadScope;
+use App\Features\GroupCalendar\Queries\SearchCalendarEntries;
 use App\Features\Search\Data\SearchPage;
 use App\Features\Search\SearchKind;
 use App\Features\Timeline\TimelineFeedScope;
@@ -30,7 +31,7 @@ class SearchEntries
 {
     public const PER_PAGE = 20;
 
-    public function __construct(private readonly SearchDirectMessages $messages) {}
+    public function __construct(private readonly SearchDirectMessages $messages, private readonly SearchCalendarEntries $calendar) {}
 
     /**
      * @param  non-empty-list<string>  $terms  as SearchDiaries::terms() splits them; all must match
@@ -43,6 +44,10 @@ class SearchEntries
             return ($this->messages)($viewer, $terms, $before, $window, $perPage);
         }
 
+        if ($kind === SearchKind::Calendar) {
+            return ($this->calendar)($viewer, $terms, $before, $window, $perPage);
+        }
+
         [$rows, $index] = $this->axis($kind, $viewer);
 
         $page = SearchWindow::read($rows, $index, self::timeColumn($kind), $before, $window, $perPage, function (Builder $query) use ($kind, $viewer, $terms): void {
@@ -51,6 +56,17 @@ class SearchEntries
         });
 
         return SearchWindow::hydrate($page, $this->rows($kind));
+    }
+
+    /**
+     * What one request of the screen or of the MCP tool answers with ({@see ReadOn}).
+     *
+     * @param  non-empty-list<string>  $terms
+     * @return SearchPage<Model>
+     */
+    public function readOn(Member $viewer, SearchKind $kind, array $terms, ?StreamCursor $before, int $held = 0): SearchPage
+    {
+        return ReadOn::from($before, max(self::PER_PAGE, $held), fn (?StreamCursor $from, int $rows): SearchPage => $this($viewer, $kind, $terms, $from, perPage: $rows), held: $held);
     }
 
     private static function timeColumn(SearchKind $kind): string
@@ -81,7 +97,7 @@ class SearchEntries
             // alone and reads each talk whole. A joined talk is always readable (GroupTalkAccess).
             SearchKind::Talk => [
                 GroupMessage::query()->whereIn('group_id', DB::table('group_members')->where('member_id', $viewer->getKey())->pluck('group_id')),
-                'group_messages_group_id_created_at_id_member_id_index',
+                GroupMessage::TIME_AXIS_INDEX,
             ],
         };
     }

@@ -5,7 +5,6 @@ import { Heading } from '@/components/ui/heading';
 import { lookUp } from '@/lib/dictionary';
 import { dismissHttpFailure, raiseHttpFailure, useHttpFailure } from '@/lib/http-exception';
 import { returnFocus } from '@/lib/return-focus';
-import { useCloseWatcher } from '@/lib/use-close-watcher';
 
 type Action = 'close' | 'reload' | 'sign-in';
 
@@ -15,7 +14,10 @@ interface Copy {
     action: Action;
 }
 
-export function copyFor(status: number): Copy {
+export function copyFor(status: number, readOnly = false): Copy {
+    if (readOnly) {
+        return { title: 'Nothing can be written just now', body: 'What you wrote is still on this page. Keep it open and send it again in a while.', action: 'close' };
+    }
     switch (status) {
         case 0:
             return { title: 'Could not connect', body: 'Check your connection and try again.', action: 'close' };
@@ -26,6 +28,13 @@ export function copyFor(status: number): Copy {
             return { title: 'You cannot do that', body: 'This action is not allowed for your account.', action: 'close' };
         case 404:
             return { title: 'Not Found', body: 'The page or item is no longer there.', action: 'close' };
+        // Of a visit, only the answer to a page drawn for another member (App\Http\Middleware\RefusePageOfAnotherMember).
+        case 409:
+            return {
+                title: 'You are signed in to another account',
+                body: 'This page was opened for another account than the one signed in now. Reload it to continue. If you have written something here, close this and copy it first, as it will be lost.',
+                action: 'reload',
+            };
         case 413:
             return { title: 'Too large to send', body: 'Shorten the text or reduce the attachments, then send it again.', action: 'close' };
         case 429:
@@ -58,11 +67,9 @@ async function signIn(): Promise<void> {
 export function HttpErrorDialog() {
     const failure = useHttpFailure();
     const t = (key: string) => lookUp(key);
-    const copy = copyFor(failure?.status ?? 500);
+    const copy = copyFor(failure?.status ?? 500, failure?.readOnly);
     // The failure is already cleared when the dialog hands focus back.
     const returnTo = useRef<HTMLElement | null>(null);
-    // It may stand over an open photo, which closes on the same Back.
-    useCloseWatcher(failure !== null, dismissHttpFailure);
 
     return (
         <Dialog

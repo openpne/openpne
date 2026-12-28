@@ -6,8 +6,11 @@ namespace Tests\Feature\GroupCalendar;
 
 use App\Features\GroupCalendar\Actions\UpdateCalendarEntry;
 use App\Features\GroupCalendar\Data\CalendarEntryData;
+use App\Features\GroupCalendar\EntryColor;
 use App\Features\GroupCalendar\Queries\CalendarItems;
 use App\Features\GroupCalendar\Repeat;
+use App\Features\GroupEvent\EventWaitingList;
+use App\Features\GroupEvent\OwnEventParts;
 use App\Features\GroupTalk\Actions\CreateGroupMessage;
 use App\Features\GroupTalk\Actions\DeleteGroupMessage;
 use App\Features\GroupTopic\TopicPostAuthority;
@@ -16,11 +19,13 @@ use App\Features\Member\Actions\WithdrawMember;
 use App\Models\Group;
 use App\Models\GroupCalendarEntry;
 use App\Models\GroupEvent;
+use App\Models\GroupEventWait;
 use App\Models\GroupMember;
 use App\Models\GroupMessage;
 use App\Models\Member;
 use App\Support\SnsSettingKey;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia;
@@ -138,7 +143,7 @@ class GroupCalendarTest extends TestCase
         $event = GroupEvent::factory()->create(['group_id' => $this->group->getKey(), 'name' => 'Hike', 'open_date' => '2027-01-10', 'open_time' => '09:00', 'area' => 'Station']);
 
         $this->actingAs($this->member)->get($this->url())->assertInertia(fn (AssertableInertia $page) => $page
-            ->where('events', [['id' => $event->getKey(), 'groupId' => $this->group->getKey(), 'title' => 'Hike', 'start' => '2027-01-10', 'time' => '09:00', 'place' => 'Station']]));
+            ->where('events', [['id' => $event->getKey(), 'groupId' => $this->group->getKey(), 'title' => 'Hike', 'start' => '2027-01-10', 'time' => '09:00', 'place' => 'Station', 'part' => null]]));
 
         $this->setSnsSetting(SnsSettingKey::FeatureGroupEventEnabled, false);
         $this->get($this->url())->assertInertia(fn (AssertableInertia $page) => $page->where('events', []));
@@ -252,6 +257,8 @@ class GroupCalendarTest extends TestCase
             'an end with no start time' => [['time' => '', 'endTime' => '18:00'], 'endTime'],
             'an end time before the start' => [['endTime' => '17:30'], 'endTime'],
             'a list for a name' => [['title' => ['x']], 'title'],
+            'a color that is none' => [['color' => 'black'], 'color'],
+            'a list for a color' => [['color' => ['red']], 'color'],
             'a long note' => [['note' => str_repeat('あ', 2001)], 'note'],
         ];
     }
@@ -424,6 +431,28 @@ class GroupCalendarTest extends TestCase
         $this->assertSame([null, null], [$bins->refresh()->repeats, $bins->repeats_until]);
     }
 
+    public function test_an_entry_keeps_the_color_picked_for_it_until_a_form_takes_it_away(): void
+    {
+        $this->add(['title' => 'Plain'])->assertSessionHasNoErrors();
+        $this->assertNull(GroupCalendarEntry::sole()->color);
+        $entry = $this->entry(['title' => 'Practice', 'start_date' => '2027-01-05', 'repeats' => 'week', 'color' => 'green']);
+        $sent = ['title' => 'Practice', 'start' => '2027-01-05', 'end' => '2027-01-05', 'repeats' => 'week'];
+
+        // A form open since before there were colors sends none.
+        $this->actingAs($this->member)->post($this->url($entry, 'edit'), $sent)->assertSessionHasNoErrors();
+        $this->assertSame(EntryColor::Green, $entry->refresh()->color);
+        $this->get($this->url())->assertInertia(fn (AssertableInertia $page) => $page->where('entries', fn ($entries): bool => collect($entries)->pluck('color', 'title')->sortKeys()->all() === ['Plain' => null, 'Practice' => 'green']));
+
+        $day = ['day' => '2027-01-12', 'start' => '2027-01-12', 'end' => '2027-01-12'] + $sent;
+        $this->post($this->url($entry, 'change-day'), ['color' => 'green'] + $day)->assertSessionHasNoErrors();
+        $this->assertNull($entry->refresh()->skipped_days);
+        $this->post($this->url($entry, 'change-day'), ['color' => 'pink'] + $day)->assertSessionHasNoErrors();
+        $this->assertSame([EntryColor::Pink, EntryColor::Green], [GroupCalendarEntry::query()->latest('id')->first()->color, $entry->refresh()->color]);
+
+        $this->post($this->url($entry, 'edit'), ['color' => ''] + $sent)->assertSessionHasNoErrors();
+        $this->assertNull($entry->refresh()->color);
+    }
+
     public function test_an_entry_goes_with_the_last_of_its_days_and_its_message_leads_to_the_first_left(): void
     {
         $message = $this->message();
@@ -439,13 +468,105 @@ class GroupCalendarTest extends TestCase
         $this->assertNull($inTalk());
     }
 
-    public function test_moving_an_entry_drops_a_day_skipped_since_it_was_read(): void
+    public function test_one_day_is_changed_and_the_others_stay(): void
+    {
+        $author = $this->join($this->group);
+        $entry = $this->entry(['title' => 'Practice', 'member_id' => $author->getKey(), 'start_date' => '2027-01-05', 'start_time' => '19:00', 'place' => 'Hall', 'repeats' => 'week']);
+        $sent = ['day' => '2027-01-12', 'title' => 'Practice', 'start' => '2027-01-12', 'end' => '2027-01-12', 'time' => '19:00', 'place' => 'Hall', 'repeats' => 'week'];
+
+        // Nothing was changed: it goes on repeating.
+        $this->actingAs($this->member)->post($this->url($entry, 'change-day'), $sent)->assertSessionHasNoErrors();
+        $this->assertNull($entry->fresh()->skipped_days);
+        $this->assertDatabaseCount('group_calendar_entries', 1);
+
+        $changed = ['start' => '2027-01-14', 'end' => '2027-01-14', 'time' => '20:00'] + $sent;
+        $this->post($this->url($entry, 'change-day'), $changed)->assertSessionHasNoErrors()->assertRedirect($this->url());
+
+        $own = GroupCalendarEntry::query()->whereKeyNot($entry->getKey())->sole();
+        $this->assertSame(['2027-01-14', '20:00', 'Hall', null, $author->getKey(), $this->member->getKey()], [$own->start_date->format('Y-m-d'), $own->start_time, $own->place, $own->repeats, $own->member_id, $own->editor_id]);
+        $this->assertSame([['2027-01-12'], '19:00', Repeat::Week], [$entry->fresh()->skipped_days, $entry->fresh()->start_time, $entry->fresh()->repeats]);
+
+        // A second press, or a day it never stood on, puts nothing there twice.
+        $this->post($this->url($entry, 'change-day'), $changed)->assertSessionHasErrors('title');
+        $this->post($this->url($entry, 'change-day'), ['day' => '2027-01-13'] + $changed)->assertSessionHasErrors('title');
+        $this->post($this->url($own, 'change-day'), ['day' => '2027-01-14'] + $changed)->assertSessionHasErrors('title');
+        $this->post($this->url($entry, 'change-day'), ['day' => '2027-01-19', 'end' => '2027-01-01'] + $changed)->assertSessionHasErrors('end');
+        $this->assertDatabaseCount('group_calendar_entries', 2);
+        $this->actingAs(Member::factory()->create())->post($this->url($entry, 'change-day'), ['day' => '2027-01-19'] + $changed)->assertNotFound();
+        $entry->delete();
+        $this->actingAs($this->member)->post($this->url($entry, 'change-day'), ['day' => '2027-01-19'] + $changed)->assertSessionHasErrors('title');
+    }
+
+    public function test_a_day_of_several_keeps_its_length_and_the_last_one_changed_takes_the_place_of_the_entry(): void
+    {
+        $message = GroupMessage::factory()->create(['group_id' => $this->group->getKey()]);
+        $entry = $this->entry(['title' => 'Camp', 'start_date' => '2027-01-05', 'end_date' => '2027-01-06', 'repeats' => 'week', 'repeats_until' => '2027-01-05', 'group_message_id' => $message->getKey()]);
+        $this->assertSame('2027-01-06', $entry->asOnceOn($entry->start_date)->end_date->format('Y-m-d'));
+
+        $this->actingAs($this->member)->post($this->url($entry, 'change-day'), ['day' => '2027-01-05', 'title' => 'Camp', 'start' => '2027-01-08', 'end' => '2027-01-09'])->assertSessionHasNoErrors();
+
+        $own = GroupCalendarEntry::sole();
+        $this->assertNotSame($entry->getKey(), $own->getKey());
+        $this->assertSame([$message->getKey(), '2027-01-09'], [(int) $own->group_message_id, $own->end_date->format('Y-m-d')]);
+    }
+
+    public function test_the_calendar_and_the_lists_say_which_events_the_viewer_is_in(): void
+    {
+        $event = fn (string $day, ?int $capacity = null): GroupEvent => GroupEvent::factory()->create(['group_id' => $this->group->getKey(), 'open_date' => $day, 'capacity' => $capacity]);
+        [$in, $full, $other, $over] = [$event('2027-01-10'), $event('2027-01-11', 1), $event('2027-01-12'), $event('2026-12-22', 1)];
+        $in->participants()->attach($this->member);
+        foreach ([$full, $over] as $one) {
+            $one->participants()->attach($this->join($this->group));
+            GroupEventWait::query()->forceCreate(['group_event_id' => $one->getKey(), 'member_id' => $this->member->getKey()]);
+        }
+        $other->participants()->attach($this->join($this->group));
+        $expected = [$in->getKey() => 'in', $full->getKey() => 'waiting', $other->getKey() => null, $over->getKey() => null];
+
+        $parts = fn (string $url, string $prop): array => collect($this->actingAs($this->member)->get($url)->assertOk()->viewData('page')['props'][$prop]['data'] ?? data_get($this->get($url)->viewData('page')['props'], $prop))->pluck('part', 'id')->all();
+        $home = "/groups/{$this->group->getKey()}";
+        $this->assertEquals($expected, $parts('/calendar?month=2026-12', 'events') + $parts($this->url().'?month=2027-01', 'events'));
+        $this->assertEquals($expected, $parts("{$home}/events", 'events'));
+        $this->assertEquals($expected, $parts('/events', 'events'));
+        $this->assertEquals($expected, $parts($home, 'recentEvents'));
+        $this->assertSame('in', $parts($home, 'upcoming.events')[$in->getKey()]);
+
+        // A list of waits costs as many queries as one, and says what the page of each event says.
+        $events = GroupEvent::factory()->count(6)->create(['group_id' => $this->group->getKey(), 'open_date' => '2027-01-20', 'capacity' => 1]);
+        $slotted = $events->last();
+        $slotted->update(['capacity' => null]);
+        $slots = [$slotted->slots()->create(['name' => 'Desk', 'capacity' => 1, 'position' => 1]), $slotted->slots()->create(['name' => 'Kitchen', 'capacity' => null, 'position' => 2])];
+        foreach ($events as $one) {
+            GroupEventWait::query()->forceCreate(['group_event_id' => $one->getKey(), 'member_id' => $this->member->getKey(), 'group_event_slot_id' => $one->is($slotted) ? $slots[0]->getKey() : null]);
+        }
+        $says = fn (): array => $events->mapWithKeys(fn (GroupEvent $one): array => [$one->getKey() => EventWaitingList::positionOf($one->fresh(), $this->member) === null ? null : 'waiting'])->filter()->all();
+        DB::enableQueryLog();
+        $this->assertEquals($says(), OwnEventParts::of($this->member, $events));
+        DB::flushQueryLog();
+        $this->assertCount(6, OwnEventParts::of($this->member, $events));
+        $this->assertCount(2, DB::getQueryLog());
+        // A place without a limit has nobody waiting, and who has left the group waits for none.
+        GroupEventWait::query()->where('group_event_id', $slotted->getKey())->update(['group_event_slot_id' => $slots[1]->getKey()]);
+        $this->assertEquals($says(), OwnEventParts::of($this->member, $events));
+        $this->assertCount(5, OwnEventParts::of($this->member, $events));
+        GroupMember::query()->where('member_id', $this->member->getKey())->delete();
+        $this->assertSame([[], []], [$says(), OwnEventParts::of($this->member, $events)]);
+    }
+
+    public function test_a_day_taken_out_stays_out_where_the_changed_entry_still_comes_to_it(): void
     {
         $entry = $this->entry(['start_date' => '2027-01-06', 'end_date' => '2027-01-06', 'repeats' => 'week']);
-        GroupCalendarEntry::query()->whereKey($entry->getKey())->update(['skipped_days' => '["2027-01-20"]']);
-        app(UpdateCalendarEntry::class)($this->member, $entry, new CalendarEntryData(title: 'x', startDate: '2027-01-13', endDate: '2027-01-13', repeats: Repeat::Week));
+        $move = function (string $day, Repeat $repeats) use ($entry): ?array {
+            // Taken out by somebody else since the entry was read.
+            GroupCalendarEntry::query()->whereKey($entry->getKey())->update(['start_date' => '2027-01-06', 'repeats' => 'week', 'skipped_days' => '["2027-01-20","2027-01-27"]']);
+            app(UpdateCalendarEntry::class)($this->member, $entry, new CalendarEntryData(title: 'x', startDate: $day, endDate: $day, repeats: $repeats));
 
-        $this->assertNull($entry->refresh()->skipped_days);
+            return $entry->refresh()->skipped_days;
+        };
+
+        $this->assertSame(['2027-01-20', '2027-01-27'], $move('2027-01-13', Repeat::Week));
+        $this->assertSame(['2027-01-20'], $move('2027-01-06', Repeat::TwoWeeks));
+        $this->assertSame(['2027-01-27'], $move('2027-01-20', Repeat::Week), 'The first day is where it was put.');
+        $this->assertNull($move('2027-01-07', Repeat::Week));
     }
 
     public function test_repeats_that_have_ended_take_no_place_of_those_that_go_on(): void
@@ -460,6 +581,22 @@ class GroupCalendarTest extends TestCase
         $this->entry(['title' => 'Camp', 'start_date' => '2026-12-04', 'end_date' => '2026-12-06', 'repeats' => 'two_weeks', 'repeats_until' => '2026-12-19']);
 
         $this->assertSame(['Camp' => ['2026-12-18'], 'Bins' => ['2026-12-29']], $this->shown());
+    }
+
+    public function test_a_day_is_found_however_many_before_it_are_left_out(): void
+    {
+        foreach (['week' => '2026-01-07', 'two_weeks' => '2026-01-07', 'month_day' => '2026-01-31', 'month_weekday' => '2026-01-29', 'year' => '2024-02-29'] as $repeats => $first) {
+            $entry = $this->entry(['repeats' => $repeats, 'start_date' => $first, 'end_date' => $first]);
+            $days = array_slice($entry->daysWithin(Carbon::parse($first), Carbon::parse($first)->addYears(31)), 0, 30);
+            foreach ([1, 7, 29] as $skipped) {
+                $entry->skipped_days = array_slice($days, 0, $skipped);
+                $this->assertSame([$days[$skipped], $days[$skipped]], [$entry->firstDay(), $entry->nearestDay(Carbon::parse($first))], "$repeats, $skipped left out");
+            }
+            // Over, with its last days left out.
+            $entry->repeats_until = Carbon::parse($days[29]);
+            $entry->skipped_days = array_slice($days, 10);
+            $this->assertSame($days[9], $entry->nearestDay(Carbon::parse($days[29])->addDay()), $repeats);
+        }
     }
 
     public function test_only_who_may_write_skips_a_day(): void
@@ -480,6 +617,23 @@ class GroupCalendarTest extends TestCase
         $this->actingAs($this->member)->get("/groups/{$this->group->getKey()}")->assertInertia(fn (AssertableInertia $page) => $page
             ->where('upcoming.entries', fn ($entries) => $entries->mapWithKeys(fn ($entry) => [$entry['title'] => $entry['days']])->sortKeys()->all()
                 === ['bins' => ['2026-12-29', '2027-01-05'], 'camp' => ['2026-12-25'], 'once' => ['2026-12-30']]));
+    }
+
+    public function test_the_group_page_is_handed_what_happens_once_whatever_repeats_before_it(): void
+    {
+        foreach (['2026-12-28', '2026-12-29', '2026-12-30'] as $day) {
+            $this->entry(['title' => $day, 'start_date' => $day, 'end_date' => $day, 'repeats' => 'week']);
+        }
+        foreach (['2027-01-04', '2027-01-05', '2027-01-07'] as $day) {
+            $this->entry(['title' => "once {$day}", 'start_date' => $day, 'end_date' => $day]);
+        }
+        $this->entry(['title' => 'birthday', 'start_date' => '2020-01-06', 'end_date' => '2020-01-06', 'repeats' => 'year']);
+
+        $this->actingAs($this->member)->get("/groups/{$this->group->getKey()}")->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('upcoming.entries', fn ($entries) => $entries->mapWithKeys(fn ($entry) => [$entry['title'] => $entry['days']])->sortKeys()->all() === [
+                '2026-12-28' => ['2026-12-28'], '2026-12-29' => ['2026-12-29'], '2026-12-30' => ['2026-12-30'],
+                'birthday' => ['2027-01-06'], 'once 2027-01-04' => ['2027-01-04'], 'once 2027-01-05' => ['2027-01-05'],
+            ]));
     }
 
     private function addFromMessage(GroupMessage $message, string $title = 'Dentist'): TestResponse

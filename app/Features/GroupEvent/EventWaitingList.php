@@ -11,8 +11,11 @@ use App\Models\GroupEventSlot;
 use App\Models\GroupEventWait;
 use App\Models\Member;
 use App\Support\Feature;
+use App\Support\ReadOnlySite;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Database\Query\JoinClause;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -95,14 +98,29 @@ final class EventWaitingList
     }
 
     /**
+     * By the rules of positionOf(), for a whole list in one query.
+     *
      * @param  Collection<int, GroupEvent>  $events
-     * @return list<int> the events of these that $member waits for
+     * @return list<int> the events of these that $member waits for; none that is over, as no place opens there any more
      */
     public static function waitedForBy(Member $member, Collection $events): array
     {
-        $ids = GroupEventWait::query()->where('member_id', $member->getKey())->whereIntegerInRaw('group_event_id', $events->modelKeys())->pluck('group_event_id')->all();
+        $ids = $events->reject(static fn (GroupEvent $event): bool => $event->isClosed())->modelKeys();
+        if ($ids === [] || $member->is_login_rejected || $member->withdrawal_started_at !== null) {
+            return [];
+        }
 
-        return $events->only($ids)->filter(static fn (GroupEvent $event): bool => self::positionOf($event, $member) !== null)->modelKeys();
+        return DB::table('group_event_waits as waits')
+            ->join('group_events as events', 'events.id', '=', 'waits.group_event_id')
+            ->join('group_members as members', static fn (JoinClause $join) => $join->on('members.group_id', '=', 'events.group_id')->on('members.member_id', '=', 'waits.member_id'))
+            ->leftJoin('group_event_members as taken', static fn (JoinClause $join) => $join->on('taken.group_event_id', '=', 'waits.group_event_id')->on('taken.member_id', '=', 'waits.member_id'))
+            ->leftJoin('group_event_slots as slots', 'slots.id', '=', 'waits.group_event_slot_id')
+            ->where('waits.member_id', $member->getKey())
+            ->whereIntegerInRaw('waits.group_event_id', $ids)
+            ->whereNull('taken.member_id')
+            ->where(static fn (QueryBuilder $capacity) => $capacity->whereNotNull('slots.capacity')
+                ->orWhere(static fn (QueryBuilder $whole) => $whole->whereNull('slots.id')->whereNotNull('events.capacity')))
+            ->pluck('waits.group_event_id')->map(intval(...))->all();
     }
 
     /**
@@ -120,13 +138,41 @@ final class EventWaitingList
         }
 
         // Again after a member withdrew under it: their row is off the list then.
-        $given = rescue(fn (): array => retry(3, fn (): array => DB::transaction(fn (): array => $this->give($eventId), attempts: 3)), []);
+        $given = rescue(fn (): array => ReadOnlySite::skip(fn (): array => retry(3, fn (): array => DB::transaction(fn (): array => $this->give($eventId), attempts: 3)), []), []);
         foreach ($given as $change) {
             // On the sync queue a mail server that is down throws from here: the others are told all the same.
             rescue(fn () => event($change));
         }
 
         return array_map(static fn (EventParticipationChanged $change): int => (int) $change->member->getKey(), $given);
+    }
+
+    /**
+     * fill() where a place is free and somebody waits, for the page that would show both. A process that ended between a
+     * change and its fill() leaves that, and so does somebody in turn who left the group and is back.
+     */
+    public function fillLeftFree(GroupEvent $event): bool
+    {
+        if ($event->isClosed() || $event->isExpired()
+            // An edit under way gives the places itself, and leaves out those who got one when it tells what it changed.
+            || $event->updated_at?->gt(now()->subMinute())
+            || GroupEventWait::query()->where('group_event_id', $event->getKey())->doesntExist()) {
+            return false;
+        }
+
+        $leftFree = $event->slots->isEmpty()
+            ? ($event->capacity === null || $event->participantCount() < $event->capacity) && self::of($event)->exists()
+            : self::freeSlotWaitedFor($event);
+
+        return $leftFree && $this->fill((int) $event->getKey()) !== [];
+    }
+
+    private static function freeSlotWaitedFor(GroupEvent $event): bool
+    {
+        $waiting = self::countsBySlot($event);
+
+        return $waiting !== [] && array_any(EventSlots::overview($event), static fn (array $slot): bool => isset($waiting[$slot['id']])
+            && ($slot['capacity'] === null || $slot['participantCount'] < $slot['capacity']));
     }
 
     /** @return list<EventParticipationChanged> */

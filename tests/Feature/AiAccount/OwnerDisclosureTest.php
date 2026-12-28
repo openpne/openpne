@@ -96,10 +96,10 @@ class OwnerDisclosureTest extends TestCase
             ->assertStructuredContent(fn ($json) => $json->where('member.owner', null)->etc());
     }
 
-    public function test_a_block_either_way_leaves_the_name(): void
+    public function test_the_owners_block_closes_the_page_and_a_block_on_the_owner_leaves_the_name(): void
     {
         (new BlockMember)($this->owner, $this->viewer);
-        $this->assertModernOwner($this->owner, $this->viewer);
+        $this->actingAs($this->viewer)->get("/member/{$this->aiAccount->getKey()}")->assertNotFound();
         $this->get("/member/{$this->owner->getKey()}")->assertNotFound();
 
         $other = Member::factory()->create();

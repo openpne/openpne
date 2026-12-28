@@ -17,7 +17,9 @@ it again. The move is declined per *destination* rather than per link, because t
 conversation are many and the ones that go wrong are the ones nobody remembered to mark
 (`ConversationScrollRegistryTest`). It declines with `preserveScroll` rather than undoing the move on
 the next frame, which would show a frame at the top of the history first: under `preserveScroll`
-Inertia restores `[scroll-region]` elements rather than the document, and this app has none.
+Inertia restores `[scroll-region]` elements rather than the document. A conversation's own box is one
+([modern-frame.md](modern-frame.md)), so that going back finds its place, and it lets itself be placed then
+only: Inertia would otherwise set it to where the conversation before it stood.
 
 ## The Classic screen
 
@@ -78,6 +80,55 @@ composer's own message is held to the live window instead.
 The generation moves only when a read is applied, so it cannot order the reads that *ask* for a move.
 A second count does: the last intent wins, and a send retires an outstanding jump, because writing puts
 the reader at the live end, which a page fetched for an abandoned jump must not undo.
+
+### A long way back
+
+Every message loaded stays in the document, so that a search in the page, a screen reader and a selection reach it.
+What a thousand of them cost is kept down in two ways:
+
+- The list is cut into stretches of about 20 ([`stretches.ts`](../../resources/js/lib/chat/stretches.ts)), and only
+  the ones in which something changed are rendered again. So a stretch takes from the page what is its own, and
+  nothing built anew in each render.
+- A stretch further than one screen from what is seen rests
+  ([`chat-list.tsx`](../../resources/js/components/chat-list.tsx)): the browser does not draw it
+  (`content-visibility`), and its rows go without their action bar, which is most of their elements. It is given
+  the height it had when it was last drawn, so a stretch is drawn once before it rests, once more when its content
+  changes, and all of them when the width does. The last one never rests, since Shift+Tab from the composer
+  goes to the buttons of its rows.
+
+Asking for the place of anything inside a stretch at rest makes the browser lay that stretch out. Code that runs as the
+page scrolls or as the reader writes asks after the stretches (`data-chat-part`) first, then after the rows of one.
+
+### Sent once
+
+An answer can be lost after the message was written, and the page then cannot tell. The composer keeps
+the text, and the reader presses send again. So the page sends a `send_key` it made, and keeps the key for
+as long as the same thing is tried again: the same text, reply and pictures, with the field not written in
+since, or the same sticker with its panel still open. Without that second half, words the member says
+again later would be taken for the lost ones and never written. `group_message_sends` holds it, unique
+for each member and written in the message's own transaction. The same key again answers with the message
+already written, or 204 when it was deleted meanwhile or its group is closed to the author by now. Of two at
+once, the second waits on the unique index for the first. The rows are pruned after a week.
+
+The Classic form sends no key. The MCP tools have a guard of their own ([mcp.md](mcp.md#written-once)).
+
+## Keeping what was said
+
+Messages chosen in the talk become the first draft of a topic or a diary
+([`talk/keep`](../../resources/js/pages/group/talk/keep)). When the draft is made the
+page asks for them once more by their ids (`only`), as an open talk is not told of a deletion and what its author has
+taken back must not be published from a stale screen. The draft goes to the ordinary form in memory, and out of it
+again where the form does not open. The pictures are read with the member's own session and sent like any other attachment. What is posted is the member's own post: a later
+edit or deletion of a message does not reach it.
+
+**What others said goes to a topic of the same group and nowhere else.** Topics and talk share the group's one
+reading setting, so a topic is read by the talk's own readers, also after the setting changes. A diary has readers of its
+own, so it takes only its author's messages and pictures.
+
+A topic keeps the first and the last message it was made from (`talk_from_id`, `talk_to_id`): it links to the talk, and the
+last message names the topic. The links are written in the topic's own transaction, group before messages ("One lock order"),
+and a renamed or deleted topic bumps that message for the open screens. A message of another group is passed over. A diary leaves no trace in the talk, since its title
+may be private.
 
 ## Unread
 
@@ -160,7 +211,8 @@ catch-up withdraws it without re-reading the snapshot.
 
 ### Two different numbers
 
-A room's row and the group page's talk card count unread **messages**;
+A room's row and the group page's talk card count unread **messages**, up to 100
+(`UnreadTalkCounts::FOR_A_PILL`: the pill says 99+); the talk itself and `list-talk-rooms` count them all;
 the nav badge ([`CountGroupsWithUnreadTalk`](../../app/Features/GroupTalk/Queries/CountGroupsWithUnreadTalk.php))
 counts **groups** with anything unread, quieted ones excluded, because a message count is dominated by
 the busiest group and says nothing about where to go next.
@@ -176,9 +228,10 @@ answered without reading a message. The counted set is the rendered set, per
 ### One room's notifications
 
 `group_members.talk_notify_level` is the member's choice for one room
-([`TalkNotifyLevel`](../../app/Features/GroupTalk/TalkNotifyLevel.php)); null is no choice.
+([`TalkNotifyLevel`](../../app/Features/GroupTalk/TalkNotifyLevel.php)); null is no choice. It is made in the bar over the talk, beside the search, since a
+talk opens at its foot and a control above the messages would be out of sight.
 
-| | A message | A mention | A reaction | Nav badge |
+| | A message | A mention or a reply | A reaction | Nav badge |
 |---|---|---|---|---|
 | null | as the settings say | as the settings say | as the settings say | counted |
 | `all` | in the feed and pushed, mail as the settings say | the same | as the settings say | counted |
@@ -232,6 +285,14 @@ The control that opens this one stands in the bar that names the group (`find` i
 because a talk opens at its foot and the top of its page may be far away. It is Modern's alone: OpenPNE 3's
 community timeline had no search, and a Classic reader who opens the URL is sent to the talk.
 
+## Opening at a day
+
+`?day=2027-06-12` opens the Modern talk as a `?m=` link does, on the first message of that day on the site's clock, or on the next
+one after it, or on the newest where nothing was said since; the page then says that the day itself was silent. A talk already open asks
+for it by the same name at `messages` and is told the message in `opensOn`, so that what is being written stays. The control stands above the oldest
+message loaded, where whoever goes back page by page meets it, and on the search. An AI client has `day` of `read-talk-messages`.
+Classic, which shows the newest first and had no such thing in OpenPNE 3, passes it over.
+
 ## Mentions
 
 Talk has `@mentions` and no hashtags: a chat has no tag culture. The range storage, the resolver and
@@ -260,7 +321,12 @@ comes from the foot of the live window.
 
 ### What talk notifies
 
-`group_talk_mention` is sent by every site.
+`group_talk_mention` is sent by every site, for a message addressed to one member: it names them, or it
+replies to theirs (`reason: reply` in the row). A reply has a setting of its own, `group_talk_reply`, whose
+mail is off by default, since people reply far more often than they mention, and a mail template of its own. A
+message that does both is one mention. Whoever answers often has the other in front of them, so a reply waits
+`BroadcastGroupMessagePosted::GRACE_SECONDS` and is dropped on every channel once it is read; a mention
+is sent at once, and mails even so.
 `group_talk_new_message` — one per message to the room — only where asked for:
 `group_talk_notify_default` ([`GroupTalkNotifyDefault`](../../app/Features/GroupTalk/GroupTalkNotifyDefault.php))
 is its web default, `all` on a new site and mentions only where no row is stored, and its mail default
@@ -269,14 +335,15 @@ member of the room, about 3 s for 1,000 members without a push, which a site wit
 the request's process after the response. The administrator can put the setting back.
 The broadcast audience is
 [`GroupTalkBroadcastRecipients`](../../app/Features/GroupTalk/Queries/GroupTalkBroadcastRecipients.php);
-the members the message mentioned are left out because they get the mention instead.
+the members the message names or replies to are left out because they get the notification above instead,
+which therefore also goes out on the channels their choice for every message gives it.
 
 [`GroupTalkNotificationEligibility`](../../app/Features/GroupTalk/GroupTalkNotificationEligibility.php)
 is asked when the sender enqueues and again in `shouldSend()`, because a talk mail carries the body and
 a queued job can outlive the facts it was enqueued under
 ([notifications.md](notifications.md#delivery-time-re-checks)). Three asymmetries are deliberate:
 
-- **`mentions` gates the broadcast, `none` a mention too.** Being named is addressed to one person, so
+- **`mentions` gates the broadcast, `none` a mention and a reply too.** Both are addressed to one person, so
   the quiet that lets it through is a choice of its own
   ([One room's notifications](#one-rooms-notifications)).
 - **A block gates both**, though history does not filter by block: history is the record, a
@@ -308,8 +375,7 @@ takes the mention away and the range renders as the plain text it already is.
 ## Replies
 
 A reply is a reference, not a thread: it is an ordinary message for ordering, unread, the room list and
-the poll, and it adds no notification — the room's badge says something happened, and anyone who must
-reach a person @mentions them. MCP's `unreadMentions` counts replies to the caller as well, because an
+the poll. It notifies the member it replies to ([What talk notifies](#what-talk-notifies)). MCP's `unreadMentions` counts replies to the caller as well, because an
 agent has no screen to look at ([mcp.md](mcp.md#tools)).
 
 Nothing about the parent is stored on the reply; the header is read off the parent row each time, so it
@@ -409,7 +475,7 @@ card arriving late moves ([link-cards.md](link-cards.md#the-conversation-page-is
 ([`TalkReactionVersion`](../../app/Features/GroupTalk/TalkReactionVersion.php)), not a timestamp; the
 `UPDATE` on the group row makes it unique and monotonic within the group. The names say reactions, which
 came first; they stay because a tab opened before an update goes on asking with them. The `reactions` unit does not govern
-the version, since an edit, a card and [an entry in the calendar](group-calendar.md#from-a-talk-message) need it with
+the version, since an edit, a card, [an entry in the calendar](group-calendar.md#from-a-talk-message) and [a to-do](group-todo.md#from-a-talk-message) need it with
 reactions off.
 
 `GET .../talk/messages` takes an optional `reactionsAfter`. A request without the parameter is
@@ -446,7 +512,7 @@ bar's top at every width, accepted over giving the first row a different geometr
 - **Post = membership**; `topic_post_authority` is deliberately not consulted, so an admins-only board
   does not silence the group's chat.
 - **Edit = the author**, while they may post ([above](#editing-a-message)).
-- **Delete = the author, or a manager** of the group ([group-boards.md](group-boards.md#roles)).
+- **Delete = the author, the owner of the AI account that wrote it, or a manager** of the group ([group-boards.md](group-boards.md#roles)).
 
 A refusal is 404, so whether a group has a conversation is not observable.
 

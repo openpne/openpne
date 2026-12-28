@@ -313,7 +313,7 @@ test('every heading that shows a pill also says the count', () => {
         // by any other section's.
         const opens = [...code.slice(0, at).matchAll(SECTION)];
 
-        return !/sr-only[\s\S]*?(?::count|unreadMessagesPhrase\()/.test(code.slice(opens.at(-1)?.index ?? 0, at));
+        return !/sr-only[\s\S]*?(?::count|unread\w+Phrase\()/.test(code.slice(opens.at(-1)?.index ?? 0, at));
     });
     expect(bare.map(({ file }) => path.relative(root, file))).toEqual([]);
 });

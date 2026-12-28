@@ -11,6 +11,7 @@ use App\Models\GroupTopic;
 use App\Models\GroupTopicComment;
 use App\Models\Member;
 use App\Support\BodyRenderer;
+use App\Support\Feature;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\JsonSchema\Types\ObjectType;
@@ -87,6 +88,7 @@ class McpGroupTopicSerializer
             'title' => $topic->name,
             'body' => BodyRenderer::plainText($topic->body, $topic->format),
             'poll' => McpPollSerializer::of($topic, $viewer),
+            'talkMessageId' => Feature::GroupTalk->enabled() && $topic->talk_from_id !== null ? (int) $topic->talk_from_id : null,
             'commentCount' => (int) $topic->comments_count,
             'imageCount' => (int) $topic->pictures_count,
             'fileCount' => (int) $topic->non_pictures_count,
@@ -148,6 +150,7 @@ class McpGroupTopicSerializer
             'title' => $schema->string()->required(),
             'body' => $schema->string()->required(),
             'poll' => McpPollSerializer::schema($schema)->nullable()->required(),
+            'talkMessageId' => $schema->integer()->nullable()->required()->description('The first message of the group\'s talk it was made from; null where it was not.'),
             'commentCount' => $schema->integer()->required(),
             'imageCount' => $schema->integer()->required(),
             'fileCount' => $schema->integer()->required(),

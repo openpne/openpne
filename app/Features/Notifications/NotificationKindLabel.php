@@ -7,10 +7,12 @@ namespace App\Features\Notifications;
 use App\Features\AiAccount\OwnerDisclosure;
 use App\Features\GroupEvent\EventArrangementChange;
 use App\Features\GroupEvent\Notifications\EventParticipationNews;
+use App\Features\Profile\AdministratorEdits;
 use App\Notifications\CommentReason;
 use App\Notifications\GroupEvent\EventArrangementsChangedNotification;
 use App\Notifications\GroupEvent\EventPlaceGivenNotification;
 use App\Support\LocalizedDate;
+use Illuminate\Support\Str;
 
 /**
  * Resolved server-side so both surfaces print one sentence from one source; an unknown kind still gets a
@@ -59,7 +61,9 @@ final class NotificationKindLabel
             'group_topic_posted' => __(':name posted a new %topic%.', ['name' => $name]),
             'group_event_posted' => __(':name posted a new event.', ['name' => $name]),
             EventPlaceGivenNotification::KIND => __('A place opened in an event you waited for, and you are taking part now.'),
-            'group_talk_mention' => __(':name mentioned you in a %community% talk message.', ['name' => $name]),
+            'group_talk_mention' => $cause === CommentReason::Reply
+                ? __(':name replied to your message in %community% talk.', ['name' => $name])
+                : __(':name mentioned you in a %community% talk message.', ['name' => $name]),
             'group_talk_new_message' => __(':name posted in %community% talk.', ['name' => $name]),
             'timeline_mentioned' => __(':name mentioned you in a %activity% post.', ['name' => $name]),
             'timeline_posted' => __(':name posted to the %activity%.', ['name' => $name]),
@@ -92,7 +96,9 @@ final class NotificationKindLabel
             'group_topic_posted' => __(':name posted a new %topic% in :group.', $names),
             'group_event_posted' => __(':name posted a new event in :group.', $names),
             EventPlaceGivenNotification::KIND => __('A place opened in an event you waited for in :group, and you are taking part now.', $names),
-            'group_talk_mention' => __(':name mentioned you in the talk of :group.', $names),
+            'group_talk_mention' => $cause === CommentReason::Reply
+                ? __(':name replied to your message in the talk of :group.', $names)
+                : __(':name mentioned you in the talk of :group.', $names),
             'group_talk_new_message' => __(':name posted in the talk of :group.', $names),
             default => null,
         };
@@ -146,9 +152,64 @@ final class NotificationKindLabel
             : __(':name and :count others canceled their participation in :object.', $names);
     }
 
+    /** @param array<string, mixed> $data */
+    public static function accountSecurity(array $data): string
+    {
+        $device = is_string($data['device'] ?? null) ? $data['device'] : __('Unknown device');
+        $name = is_string($data['name'] ?? null) ? $data['name'] : '-';
+
+        return match ($data['reason'] ?? null) {
+            'new_login' => __('A new device (:device) logged in to your account. If it was not you, change your password.', ['device' => $device]),
+            'password_changed' => __('Your password was changed on :device. If it was not you, please ask whoever runs this site.', ['device' => $device]),
+            'second_step_failed' => __('Someone entered your password on :device but did not pass the two-factor check. If it was not you, change your password.', ['device' => $device]),
+            'app_added' => __('An authenticator app was added to your account. If it was not you, please ask whoever runs this site.'),
+            'app_removed' => __('A two-factor authentication method was removed from your account.'),
+            'passkey_added' => __('A passkey was added to your account. If it was not you, please ask whoever runs this site.'),
+            'passkey_removed' => __('A passkey was removed from your account.'),
+            'code_made' => __('A password reset code was made on :device. Any made before no longer works. If it was not you, change your password. This code then stops working too.', ['device' => $device]),
+            'helper_asked' => __('You asked :name to help if you forget your password. If it was not you, remove them in the settings and change your password.', ['name' => $name]),
+            'helper_agreed' => __(':name agreed to help if you forget your password.', ['name' => $name]),
+            'helper_left' => __(':name no longer helps with your password.', ['name' => $name]),
+            'helper_declined' => __(':name declined to help with your password.', ['name' => $name]),
+            'help_approved_at_once' => __(':name confirmed that you asked for a new password (:device), and it could be set at once. If you did not, set another with your password reset code, or ask whoever runs this site.', ['name' => $name, 'device' => $device]),
+            'help_wanted' => __(':name asks you to help if they forget their password. Open the settings to answer.', ['name' => $name]),
+            'help_ended' => __('You were taken off the people who help if :name forgets their password.', ['name' => $name]),
+            'help_approved' => __(':name confirmed that you asked for a new password (:device). If you did not, stop it now in the settings.', ['name' => $name, 'device' => $device]),
+            'joined_by_link' => __(':name registered with the invite link you made for one person, and is now your %friend%. If you did not make one, end the %friend% link and change your password.', ['name' => $name]),
+            'address_asked' => __('A confirmation link was sent to add an email address to your account. If it was not you, change your password.'),
+            'address_added' => __('An email address was added to your account. If it was not you, change your password, and then the address in the settings.'),
+            'codes_paused' => __('Authenticator app codes are paused after too many wrong ones. If it was not you, change your password.'),
+            default => __('New notification'),
+        };
+    }
+
+    /** @param array<string, mixed> $data */
+    public static function administratorNotice(array $data): string
+    {
+        return match ($data['reason'] ?? null) {
+            'member_withdrew' => __(':name (ID :id) withdrew from the site.', ['name' => (string) ($data['name'] ?? ''), 'id' => (string) ($data['member_id'] ?? '')]),
+            'seats_requested' => __('Someone could not register because no seat is left, and asks for more. Whoever runs the server can raise the number.'),
+            default => __('New notification'),
+        };
+    }
+
     public static function aiOwnerShown(string $shownFrom): string
     {
         return __('From :date, your name is shown as the owner on your AI accounts\' profiles.', ['date' => LocalizedDate::date(OwnerDisclosure::day($shownFrom))]);
+    }
+
+    /**
+     * Names no administrator: it is the site's act.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public static function profileEdited(array $data, ?string $account): string
+    {
+        $items = Str::limit(AdministratorEdits::names($data), 100, '…');
+
+        return ($data['ai_account_id'] ?? null) === null
+            ? __('An administrator changed your profile: :items', ['items' => $items])
+            : __('An administrator changed the profile of your AI account :name: :items', ['name' => $account ?? __('%Withdrawn_member%'), 'items' => $items]);
     }
 
     /** A hidden reactor (a block between the two) leaves a sentence without a name. */

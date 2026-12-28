@@ -20,6 +20,8 @@ use App\Models\File;
 use App\Models\Member;
 use App\Services\SnsSettingService;
 use App\Support\FaviconFallback;
+use App\Support\ModernMenu;
+use App\Support\SiteLook;
 use App\Support\SnsSettingKey;
 use App\Support\SurfaceMode;
 use Closure;
@@ -53,6 +55,9 @@ class LookScreenTest extends TestCase
         $look = '{"openpneLook":1,"corners":"round"}';
         $this->postJson('/admin/look/render', ['look' => $look])->assertJsonPath('look.problems', [])
             ->assertJsonPath('look.css', fn (string $css): bool => str_contains($css, '--look-card:1.5rem'));
+        // Refused before the save too, or the screen would say that it can be used.
+        $this->postJson('/admin/look/render', ['look' => str_repeat('a', SiteLook::MAX_BYTES).$look])
+            ->assertJsonPath('look.problems', [__('It is too long. Paste only the JSON object.')]);
         $this->save(['look' => $look])->assertSessionHasNoErrors();
 
         $this->get('/member/config')->assertSee('--look-card:1.5rem', false);
@@ -107,6 +112,68 @@ class LookScreenTest extends TestCase
         $this->assertDatabaseMissing('sns_settings', ['key' => 'brand_color']);
         $this->assertDatabaseMissing('sns_settings', ['key' => 'modern_home']);
         $this->assertSame(['home_blocks', 'login_message'], AdminOperation::query()->sole()->details['items']);
+    }
+
+    public function test_the_menu_reaches_the_member_pages_without_links_that_lead_nowhere(): void
+    {
+        config(['openpne.surface_mode' => 'modern_only']);
+        $link = static fn (string $id, string $url): array => ['id' => "link-{$id}", 'shown' => true, 'label' => "To {$id}", 'url' => $url, 'icon' => 'map'];
+        $menu = ['entries' => [$link('diary', '/diary/list'), $link('shop', 'https://shop.example/'), ['id' => 'messages', 'shown' => false]], 'bar' => ['link-shop', 'notifications']];
+        $this->save(['menu' => json_encode($menu)])->assertSessionHasNoErrors();
+
+        $drawn = fn (): array => $this->get('/member/config')->viewData('page')['props']['menu'];
+        $this->assertSame(['link-diary', 'link-shop'], array_values(array_filter(array_column($drawn()['entries'], 'id'), static fn (string $id): bool => str_starts_with($id, 'link-'))));
+        $this->assertSame(['link-shop', 'notifications'], $drawn()['bar']);
+
+        $this->setSnsSetting(SnsSettingKey::FeatureDiaryEnabled, false);
+        $this->assertNotContains('link-diary', array_column($drawn()['entries'], 'id'));
+
+        $this->save(['menu' => json_encode(['entries' => [], 'bar' => ModernMenu::BAR])])->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('sns_settings', ['key' => 'modern_menu', 'value' => '']);
+    }
+
+    /** As an administrator pastes it from the browser's own bar. */
+    public function test_a_link_to_this_site_by_its_full_address_is_kept_as_a_path_and_goes_with_its_feature(): void
+    {
+        config(['openpne.surface_mode' => 'modern_only', 'app.url' => 'http://localhost']);
+        $link = ['id' => 'link-a', 'shown' => true, 'label' => 'A', 'url' => 'http://localhost/diary/list?page=2#top', 'icon' => 'map'];
+        $this->save(['menu' => json_encode(['entries' => [$link]])])->assertSessionHasNoErrors();
+        $this->assertSame('/diary/list?page=2#top', array_column($this->saved()['menu']['entries'], 'url', 'id')['link-a']);
+
+        $this->setSnsSetting(SnsSettingKey::FeatureDiaryEnabled, false);
+        $this->assertNotContains('link-a', array_column($this->get('/member/config')->viewData('page')['props']['menu']['entries'], 'id'));
+        $this->postJson('/admin/look/render', ['links' => ['http://localhost/diary/list', '/nowhere', 'https://example.com/']])
+            ->assertJsonPath('hiddenLinks', ['http://localhost/diary/list' => 'FeatureOff', '/nowhere' => 'BrokenLink']);
+    }
+
+    #[DataProvider('refusedMenus')]
+    public function test_a_menu_with_a_link_that_cannot_be_used_is_refused_whole(string $menu): void
+    {
+        $this->save(['menu' => $menu])->assertSessionHasErrors('menu');
+        $this->assertDatabaseMissing('sns_settings', ['key' => 'modern_menu']);
+    }
+
+    /** @return array<string, array{string}> */
+    public static function refusedMenus(): array
+    {
+        $with = static fn (array ...$links): array => [(string) json_encode(['entries' => array_map(static fn (array $link, int $n): array => [...['id' => "link-{$n}", 'shown' => true, 'label' => 'A', 'url' => '/', 'icon' => 'link'], ...$link], $links, array_keys($links))])];
+
+        return [
+            'not JSON' => ['x'],
+            'not a menu' => ['3'],
+            'no name' => $with(['label' => ' ']),
+            'a script' => $with(['url' => 'javascript:alert(1)']),
+            'another host by a slash' => $with(['url' => '//evil.example']),
+            'no such page' => $with(['url' => '/nowhere/at/all']),
+            'the sign-out, which is no page' => $with(['url' => '/logout']),
+            'half an address' => $with(['url' => 'https://']),
+            'a port that is none' => $with(['url' => 'https://a:99999/']),
+            'no such page, by the full address' => $with(['url' => 'http://localhost/nowhere/at/all']),
+            'the sign-out, by the full address' => $with(['url' => 'http://localhost/logout']),
+            'an id that is a list' => $with(['id' => ['x']]),
+            'an address that is a list' => $with(['url' => ['/']]),
+            'one too many' => $with(...array_fill(0, ModernMenu::MAX_LINKS + 1, [])),
+        ];
     }
 
     public function test_a_text_is_emptied_a_color_taken_back_and_the_shipped_order_stored_as_nothing(): void

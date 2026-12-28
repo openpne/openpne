@@ -135,7 +135,8 @@ final class Op3Text
      */
     private static function attributes(string $attrs): array
     {
-        preg_match_all('/([^\s]*?)=(?:&quot;|")(.*?)(?:&quot;|")/', $attrs, $matches, PREG_SET_ORDER);
+        // The last branch passes over a run of characters that holds no attribute, which would otherwise be tried again from each of them.
+        preg_match_all('/([^\s]*?)=(?:&quot;|")(.*?)(?:&quot;|")|\S++(*SKIP)(*FAIL)/', $attrs, $matches, PREG_SET_ORDER);
 
         $result = [];
         foreach ($matches as $match) {

@@ -68,7 +68,11 @@ test('a choice that could not be saved goes back to the one in force', async ({ 
     const held = new Promise<void>((resolve) => (answer = resolve));
     // Answered as Inertia answers a refused field, so that no failed request is reported.
     await page.route('**/member/config/diary', async (route) => {
-        const current = await page.evaluate(() => JSON.parse(document.querySelector('script[data-page]')?.textContent ?? 'null'));
+        const current = await page.evaluate(async () => {
+            const html = await (await fetch(location.href)).text();
+
+            return JSON.parse(new DOMParser().parseFromString(html, 'text/html').querySelector('script[data-page]')?.textContent ?? 'null');
+        });
         await held;
         await route.fulfill({
             headers: { 'x-inertia': 'true', 'content-type': 'application/json' },

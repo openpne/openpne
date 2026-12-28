@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Mcp\Tools;
 
+use App\Features\GroupCalendar\Actions\ChangeCalendarDay;
 use App\Features\GroupCalendar\Actions\UpdateCalendarEntry;
 use App\Features\GroupCalendar\Data\CalendarEntryData;
 use App\Features\GroupCalendar\Serializers\McpGroupCalendarSerializer;
@@ -12,9 +13,12 @@ use App\Mcp\Attributes\Spends;
 use App\Mcp\Attributes\Writes;
 use App\Mcp\Tools\Concerns\TakesCalendarEntry;
 use App\Models\GroupCalendarEntry;
+use App\Rules\FourDigitYear;
 use App\Support\MemberBudget;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Validator;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
 use Laravel\Mcp\ResponseFactory;
@@ -25,7 +29,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 
 #[Name('edit-calendar-entry')]
 #[Title('Change a calendar entry')]
-#[Description('Change an entry of a group\'s calendar, whoever added it: the calendar is the group\'s. Send only what changes; the rest stays. Nobody is notified. Of an entry that repeats, all its days change, the past ones too, and a new date or rhythm brings back the days taken out. To move a single one of them, take that day out with skip-calendar-day and add an entry for the new day; to go on otherwise from some day, give this one a repeats_until and add another.')]
+#[Description('Change an entry of a group\'s calendar, whoever added it, or one of your own. Send only what changes. Nobody is notified. Of an entry that repeats, all its days change, the past ones too: for a single one, send only_day; to go on otherwise from some day, give this one a repeats_until and add another. To cancel one day, use skip-calendar-day.')]
 #[IsIdempotent]
 #[Writes]
 #[Spends(MemberBudget::Posting)]
@@ -34,7 +38,7 @@ class EditCalendarEntryTool extends GroupCalendarTool
 {
     use TakesCalendarEntry;
 
-    public function handle(Request $request, UpdateCalendarEntry $update): Response|ResponseFactory
+    public function handle(Request $request, UpdateCalendarEntry $update, ChangeCalendarDay $changeDay): Response|ResponseFactory
     {
         $member = $this->member($request);
 
@@ -47,13 +51,20 @@ class EditCalendarEntryTool extends GroupCalendarTool
             return $this->refused();
         }
 
-        $sent = self::sentFields($request, ['entry_id']);
+        $sent = self::sentFields($request, ['entry_id', 'only_day']);
         if ($sent === []) {
-            return Response::error('Nothing to change was sent.');
+            return Response::error('Nothing to change was sent.'.(in_array(self::text($request, 'only_day'), [null, ''], true) ? '' : ' To leave that day out, use skip-calendar-day.'));
+        }
+
+        $onlyDay = self::text($request, 'only_day');
+        $onlyDay = $onlyDay === '' ? null : Validator::make(['only_day' => $onlyDay], ['only_day' => ['bail', 'nullable', 'date_format:Y-m-d', new FourDigitYear]])->validate()['only_day'];
+        if ($onlyDay !== null && array_intersect_key($sent, ['repeats' => true, 'until' => true]) !== []) {
+            return Response::error('A single day does not repeat: send only_day without repeats and repeats_until.');
         }
 
         // From the entry under the lock: another change may have moved what this one is measured against.
-        $changed = $update($member, $entry, fn (GroupCalendarEntry $now): CalendarEntryData => self::changedEntry($now, $sent));
+        $data = fn (GroupCalendarEntry $now): CalendarEntryData => self::changedEntry($now, $sent);
+        $changed = $onlyDay === null ? $update($member, $entry, $data) : $changeDay($member, $entry, Carbon::parse($onlyDay), $data);
 
         return $changed === null ? $this->refused() : Response::structured(['entry' => McpGroupCalendarSerializer::entry($changed)]);
     }
@@ -63,6 +74,7 @@ class EditCalendarEntryTool extends GroupCalendarTool
     {
         return [
             'entry_id' => $schema->integer()->min(1)->required()->description('The entry, as list-calendar-entries reports it in entryId.'),
+            'only_day' => $schema->string()->description('Of an entry that repeats, the one day to change, as YYYY-MM-DD: one of its days in list-calendar-entries. It becomes an entry of its own with a new entryId.'),
             ...self::entryArguments($schema, creating: false),
         ];
     }

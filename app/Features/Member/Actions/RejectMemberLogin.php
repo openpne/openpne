@@ -7,7 +7,9 @@ use App\Features\AdminOperations\Actions\RecordAdminOperation;
 use App\Features\AdminOperations\AdminOperationType;
 use App\Features\AiAccount\AiAccountTokens;
 use App\Features\AiAccount\MemberTokens;
+use App\Features\PasswordHelp\PasswordHelpers;
 use App\Models\Member;
+use App\Models\PasswordHelpRequest;
 use App\Support\SecurityLog;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
@@ -54,6 +56,8 @@ class RejectMemberLogin
             // Only the AI account's tokens: it has no session to end, and banning the account itself
             // would need a symmetric un-ban.
             AiAccountTokens::revokeOwnedBy($member);
+            PasswordHelpRequest::where('member_id', $locked->getKey())->whereNull('used_at')->whereNull('stopped_at')->update(['stopped_at' => now()]);
+            PasswordHelpers::takeBackGiven((int) $locked->getKey());
 
             return true;
         });

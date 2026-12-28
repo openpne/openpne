@@ -2,7 +2,9 @@
 
 namespace App\Features\Auth;
 
+use App\Models\Member;
 use App\Services\SnsSettingService;
+use App\Support\SiteMail;
 use App\Support\SnsSettingKey;
 use Illuminate\Support\Facades\DB;
 
@@ -24,8 +26,7 @@ enum RegistrationMode: string
      */
     public static function current(): self
     {
-        return self::tryFrom((string) app(SnsSettingService::class)->get(SnsSettingKey::RegistrationMode))
-            ?? self::Invite;
+        return self::inEffect((string) app(SnsSettingService::class)->get(SnsSettingKey::RegistrationMode));
     }
 
     /** The stored mode past every cache, its row share-locked to the end of the caller's transaction so a mode change commits wholly before or after it. */
@@ -33,7 +34,15 @@ enum RegistrationMode: string
     {
         $stored = DB::table('sns_settings')->where('key', SnsSettingKey::RegistrationMode->value)->sharedLock()->value('value');
 
-        return self::tryFrom((string) SnsSettingKey::RegistrationMode->decode($stored === null ? null : (string) $stored)) ?? self::Invite;
+        return self::inEffect((string) SnsSettingKey::RegistrationMode->decode($stored === null ? null : (string) $stored));
+    }
+
+    /** Open registration rests on a mailed link, so a site that sends no mail takes people by invitation instead. */
+    private static function inEffect(string $stored): self
+    {
+        $mode = self::tryFrom($stored) ?? self::Invite;
+
+        return $mode === self::Open && ! SiteMail::enabled() ? self::Invite : $mode;
     }
 
     /** Admin-facing label (translation key) for the current mode; matches the settings page options. */
@@ -57,6 +66,15 @@ enum RegistrationMode: string
     public function allowsMemberInvite(): bool
     {
         return $this === self::Open || $this === self::Invite;
+    }
+
+    /**
+     * Whether a link this member makes, or made, lets anyone in. An administrator invites from the panel by mail;
+     * where none is sent, a link of their own stands in for it.
+     */
+    public function allowsInviteLinkOf(Member $maker): bool
+    {
+        return $this->allowsMemberInvite() || ($this === self::AdminOnly && ! SiteMail::enabled() && $maker->isAdministrator());
     }
 
     /** Whether an admin may invite: always, short of a global suspend. */

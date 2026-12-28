@@ -15,7 +15,7 @@ class TextCollationTest extends TestCase
     use RefreshDatabase;
 
     private const IDENTIFIERS = [
-        'members.email', 'registration_tokens.email', 'password_reset_tokens.email',
+        'members.email', 'members.login_id', 'registration_tokens.email', 'password_reset_tokens.email',
         'email_change_requests.new_email', 'admin_role_invites.email',
     ];
 
@@ -32,7 +32,9 @@ class TextCollationTest extends TestCase
         'email_change_requests(token)' => 'machine',
         'failed_jobs(uuid)' => 'machine',
         'files(name)' => 'machine',
+        'group_message_sends(member_id,send_key)' => 'machine',
         'groups(name)' => 'name',
+        'mcp_writes(member_id,call_hash)' => 'machine',
         'home_issue_items(home_issue_id,section,rank)' => 'constant',
         'home_issue_items(home_issue_id,section,source_type,source_id)' => 'constant',
         'invite_links(token)' => 'machine',
@@ -44,6 +46,7 @@ class TextCollationTest extends TestCase
         'member_notification_settings(member_id,kind,channel)' => 'constant',
         'member_preferences(member_id,key)' => 'constant',
         'members(email)' => 'identifier',
+        'members(login_id)' => 'identifier',
         'navigation_translations(id,lang)' => 'constant',
         'notifications(id)' => 'machine',
         'notifications(notifiable_type,notifiable_id,aggregate_key)' => 'machine',
@@ -56,7 +59,10 @@ class TextCollationTest extends TestCase
         'oauth_device_codes(id)' => 'machine',
         'oauth_refresh_tokens(id)' => 'machine',
         'openpne4_upgrade_state(step_key)' => 'constant',
+        'look_back_omissions(source_type,source_id)' => 'constant',
         'passkeys(credential_id)' => 'machine',
+        'password_help_requests(token_hash)' => 'machine',
+        'password_pages(token_hash)' => 'machine',
         'password_reset_tokens(email)' => 'identifier',
         'ai_proposals(waiting_target)' => 'machine',
         'personal_access_tokens(token)' => 'machine',
@@ -101,7 +107,7 @@ class TextCollationTest extends TestCase
 
         $identifiers = array_keys(array_filter(self::UNIQUE_TEXT, fn (string $kind) => $kind === 'identifier'));
         $this->assertSame(
-            ['admin_role_invites(email)', 'members(email)', 'password_reset_tokens(email)', 'registration_tokens(email)'],
+            ['admin_role_invites(email)', 'members(email)', 'members(login_id)', 'password_reset_tokens(email)', 'registration_tokens(email)'],
             $identifiers,
         );
     }

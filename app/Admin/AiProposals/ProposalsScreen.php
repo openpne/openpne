@@ -71,6 +71,10 @@ final class ProposalsScreen extends Screen
         return [
             ...$this->head(),
             'accounts' => self::proposers()->with('owner')->orderBy('id')->get()->map(self::account(...))->all(),
+            'examples' => array_values(array_map(static fn (ProposalLeave $about): string => match ($about) {
+                ProposalLeave::Posts => __('Look through the recent posts. If any is an advertisement or a nuisance, propose deleting it.'),
+                ProposalLeave::Settings => __('Look over the settings of the site, and propose the changes you think are better.'),
+            }, array_filter(ProposalLeave::cases(), static fn (ProposalLeave $about): bool => Member::query()->whereNotNull($about->value)->exists()))),
             'proposals' => $waiting->map(static fn (AiProposal $proposal): array => self::card($proposal, $actor))->all(),
             'more' => max(0, self::badge() - $waiting->count()),
             'recent' => AiProposal::query()->whereNot('state', ProposalState::Waiting)->with(['decider', 'member'])

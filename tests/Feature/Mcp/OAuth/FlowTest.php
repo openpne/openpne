@@ -5,14 +5,19 @@ declare(strict_types=1);
 namespace Tests\Feature\Mcp\OAuth;
 
 use App\Auth\Reauth\ReauthPurpose;
+use App\Features\AiAccount\Calls\CallCredential;
+use App\Features\AiAccount\Calls\CallSender;
+use App\Features\AiAccount\Calls\DestinationKind;
 use App\Features\Member\Actions\RejectMemberLogin;
 use App\Http\Requests\OAuth\ConsentRequest;
 use App\Mcp\McpAbilities;
+use App\Models\AiCallDestination;
 use App\Models\Member;
 use App\Models\OAuthConsentRequest;
 use App\Support\SnsSettingKey;
 use Defuse\Crypto\Crypto;
 use Illuminate\Contracts\Encryption\Encrypter;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Laravel\Passport\Passport;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -244,6 +249,28 @@ class FlowTest extends OAuthTestCase
         $this->get('/member/config?category=ai')->assertSee('Site settings only');
     }
 
+    public function test_connecting_again_for_the_settings_alone_ends_what_the_app_subscribed_to(): void
+    {
+        $viewer = Member::factory()->create();
+        [$ai, $other] = Member::factory()->aiAccount($viewer)->count(2)->create()->all();
+        $client = $this->connect($viewer, ['actor' => 'ai:'.$ai->getKey()])['client_id'];
+        foreach ([[$ai, $client], [$ai, 'another-app'], [$other, $client]] as $i => [$member, $app]) {
+            AiCallDestination::create(['member_id' => $member->getKey(), 'kind' => DestinationKind::Subscription, 'url' => "https://bot.example.net/{$i}", 'secret' => CallSender::newSecret()])
+                ->forceFill(['credential' => CallCredential::ofClient($app), 'expires_at' => now()->addDays(7)])->save();
+        }
+        $again = function (array $choice) use ($viewer, $ai, $client): void {
+            $this->freshRequestState();
+            Auth::shouldUse('member');
+            $this->logInMember($viewer);
+            $this->consent($viewer, $this->authorizeUrl($client, $this->pkce()[1]), ['actor' => 'ai:'.$ai->getKey(), ...$choice]);
+        };
+
+        $again([]);
+        $this->assertDatabaseCount('ai_call_destinations', 3);
+        $again(['settings_only' => '1']);
+        $this->assertSame(['https://bot.example.net/1', 'https://bot.example.net/2'], AiCallDestination::query()->orderBy('id')->get()->pluck('url')->all());
+    }
+
     public function test_a_person_is_not_connected_for_the_settings_alone(): void
     {
         $viewer = $this->createAdmin();
@@ -399,6 +426,17 @@ class FlowTest extends OAuthTestCase
         $this->logInMember($viewer)->get($this->authorizeUrl($tokens['client_id'], $challenge))
             ->assertOk()
             ->assertInertia(fn ($page) => $page->component('auth/oauth-authorize'));
+    }
+
+    #[TestWith(['&code_challenge_method=plain'])]
+    #[TestWith([''])]
+    public function test_a_challenge_by_another_method_than_s256_is_refused(string $method): void
+    {
+        $client = $this->registerClient();
+        $url = str_replace('&code_challenge_method=S256', $method, $this->authorizeUrl($client['client_id'], $this->pkce()[1]));
+
+        $this->logInMember(Member::factory()->create())->get($url)
+            ->assertStatus(400)->assertJsonPath('error', 'invalid_request');
     }
 
     public function test_a_refresh_rotates_the_pair_and_the_old_one_is_spent(): void

@@ -86,16 +86,24 @@ final class LinkCardImage
 
     /**
      * Null whenever the image cannot be had; a card without a picture is still a useful card, so
-     * only a processor outage (ImageProcessorUnavailableException) is let through.
+     * only a processor outage (ImageProcessorUnavailableException) and a host that has used up its time are
+     * let through, as the picture can be had later.
+     *
      *
      * @param  float|null  $deadline  The job's remaining budget.
      * @return array{file: File, width: int, height: int}|null
+     *
+     * @throws OutboundException when it is resting
      */
     public function import(string $url, int $linkCardId, ?float $deadline = null): ?array
     {
         try {
             $response = $this->fetcher->get($url, $this->maxBytes(), $deadline);
-        } catch (OutboundException) {
+        } catch (OutboundException $e) {
+            if ($e->isResting()) {
+                throw $e;
+            }
+
             return null;
         }
 

@@ -23,7 +23,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('list-topic-comments')]
 #[Title('List new topic comments')]
-#[Description('Comments on the group board topics you may read, across every such board and old topics included, oldest first; group_id narrows it to one board. Hand lastTopicCommentId back as after_topic_comment_id to get the comments added since, and call again at once while hasMore is true; without it you get the latest ones, as a place to start, except those of the last '.SettledFeed::SETTLE_SECONDS.' seconds, which the next call sends. '.SettledFeed::WAIT.' A walk never goes back below its position, so a comment there that becomes readable to you only later (a board you join afterwards) is not sent. Start again without a position when you change group_id.')]
+#[Description('The latest comments on the board topics you may read, oldest first; group_id narrows it to one board. To follow what is written from now on, hand lastTopicCommentId back as after_topic_comment_id with the same group_id, again at once while hasMore is true. '.SettledFeed::WAIT)]
 #[IsReadOnly]
 class ListTopicCommentsTool extends GroupTopicTool
 {
@@ -69,7 +69,7 @@ class ListTopicCommentsTool extends GroupTopicTool
             'group_id' => $schema->integer()->min(1)
                 ->description('One board to follow, as list-topics reports it in groupId; omit for every board you may read.'),
             'after_topic_comment_id' => $schema->integer()->min(0)
-                ->description('The lastTopicCommentId of your previous call with the same group_id; omit on the first. A comment id from read-topic is not a position here.'),
+                ->description('The lastTopicCommentId of your previous call, not a comment id from read-topic; omit on the first.'),
         ];
     }
 

@@ -3,7 +3,7 @@
 [日本語](ai-help-without-members-data.ja.md)
 
 An AI can help install, set up, update and change an OpenPNE site without reading what members write or who they are. This
-page says how, and what each way still shows it.
+page says how, and what each way still shows it. The report and the connection to the settings came after 4.0.0-alpha.5: an earlier release has neither.
 
 What an AI reads goes to the company that runs it. An AI that can run commands on the server can read the site's database, whatever
 it was told, so telling it not to look is not enough. **Keep it off the server that holds members' data**, and hand it one of these instead:
@@ -34,27 +34,28 @@ and type them yourself.
 
 **Before you invite anyone**, take its access away:
 
-1. Remove its SSH key from `~/.ssh/authorized_keys`, and stop the program if it runs on the server.
+1. Remove its SSH key from `~/.ssh/authorized_keys`, and stop the program if it runs on the server. This takes a key of its own: do not lend it yours.
 2. Change every password it saw: the server's, the database's, the mail server's, and your own on the site. The new ones go in `.env` too, and
    the database's also in `openpne-data/mysql-backup.cnf` where there is one, or the backup fails.
-
 3. End what connects it to the site: *Settings → Connected apps*, and the access tokens on the page of an AI account.
    `php artisan openpne:mcp:token --revoke --id=<member id>` deletes the tokens made on the server.
-4. Make the site's own keys again, as the user the site runs as, since the old ones can forge what the site signs:
+4. Make the site's own keys again, as the user the site runs as, since the old ones can forge what the site signs. Run them in the site's directory, where `artisan` is:
 
    ```bash
    php artisan key:generate --force
    php artisan passport:keys --force
-   php artisan optimize        # only where the site uses it
+   php artisan optimize        # only if you have run it before
    ```
 
    Do this while the site is empty. Later it makes what the site has encrypted unreadable, such as two-factor
    authentication, so set up your own again if you already had. Where `.env` has `OPENPNE_LIVE_SECRET` or the `OPENPNE_VAPID_` keys, make those again
    as [Live updates](installing.md#live-updates-optional) and [Push notifications](installing.md#8-push-notifications-optional) say.
+5. Restart what keeps running with the old settings, where you set it up: `sudo systemctl restart openpne-worker`, and
+   `openpne-live` the same way.
 
 ## An error, or a server setting
 
-On the server, as the user the site runs as:
+On the server, as the user the site runs as, in the site's directory:
 
 ```bash
 php artisan openpne:report
@@ -73,18 +74,22 @@ Where the AI answers with a command, ask what it prints before you paste that ba
 ## The settings of the admin panel
 
 An AI can read the settings and propose changes, and you approve each one in the admin panel. It is never shown a post, a message
-or a member, and it changes nothing by itself.
+or a member, and it changes nothing by itself. This takes an AI that can connect to an MCP server, and, where it runs on a service of its maker's, a site
+open to the internet over HTTPS.
 
 1. In your own settings on the site, open **AI accounts** and make one for this. A new site does not offer them: first switch on **Allow members to
    create AI accounts** in the admin panel (*Settings → AI account settings*). You may switch it off again once yours is made.
-2. Connect the AI: **Connect your AI** in your settings shows the address to give it. On the screen that asks for your consent,
+2. Connect the AI: **Connect your AI** in your settings shows the address to give it. Where that is missing, *Settings → Feature settings* has **MCP server** switched off, or the site lacks the keys
+   [Let AI apps sign in](installing.md#let-ai-apps-sign-in) speaks of. On the screen that asks for your consent,
    choose the AI account, not yourself, and tick **Site settings only**.
 3. In the admin panel, find the AI account in the **Member list** and choose **Let it propose changes of the settings** from its menu.
-4. Tell the AI what you want the site to be like. What it proposes waits under **Proposals by AI**, each with the value now and
-   the one proposed.
+4. Tell the AI what you want the site to be like. What it proposes waits in the admin panel under **Proposals by AI**, each with the value now and
+   the one proposed: **Approve** changes the setting, **Decline** leaves it. One nobody answers lapses after 7 days.
+5. When you are done, choose **Stop it proposing changes of the settings** from the same menu of the member list, and **Disconnect** the AI under *Settings →
+   Connected apps*.
 
 For an AI that takes an access token instead of signing in, the page of the AI account makes one with the same choice, and so does
-`php artisan openpne:mcp:token --settings-only` on the server.
+`php artisan openpne:mcp:token --settings-only --id=<member id of the AI account>` on the server.
 
 What it still sees is what administrators wrote into the settings, such as the site's name, the terms and notices. The limit is the
 connection's, not the account's: another connection of the same AI account, made without the choice, reads posts as a member does. Keep this

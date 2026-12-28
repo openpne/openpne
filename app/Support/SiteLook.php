@@ -25,11 +25,11 @@ final class SiteLook
         'link' => ['light' => '#0064d2', 'dark' => '#61a6ff'],
     ];
 
-    /** Radii in rem: field, card, tile, then Tailwind's sm, md, lg, xl and 2xl. */
+    /** Radii in rem: field, card, then Tailwind's sm, md, lg, xl and 2xl. */
     public const CORNERS = [
-        'square' => [0.125, 0.125, 0.25, 0.0625, 0.125, 0.125, 0.1875, 0.25],
+        'square' => [0.125, 0.125, 0.0625, 0.125, 0.125, 0.1875, 0.25],
         'standard' => null,
-        'round' => [0.875, 1.5, 2, 0.5, 0.75, 1, 1.25, 1.75],
+        'round' => [0.875, 1.5, 0.5, 0.75, 1, 1.25, 1.75],
     ];
 
     public const TEXT_SIZES = ['standard' => null, 'large' => '112.5%'];
@@ -66,6 +66,9 @@ final class SiteLook
      */
     public static function read(string $source): array
     {
+        if (strlen($source) > self::MAX_BYTES) {
+            return self::refused([__('It is too long. Paste only the JSON object.')]);
+        }
         $start = strpos($source, '{');
         $end = strrpos($source, '}');
         $look = $start === false || $end === false ? null : json_decode(substr($source, $start, max(0, $end - $start + 1)), true, 8);
@@ -106,7 +109,7 @@ final class SiteLook
         $radii = self::CORNERS[$look['corners'] ?? 'standard'];
         $size = self::TEXT_SIZES[$look['textSize'] ?? 'standard'];
         $shape = $size === null ? '' : "font-size:{$size};";
-        foreach ($radii === null ? [] : array_combine(['look-field', 'look-card', 'look-tile', 'radius-sm', 'radius-md', 'radius-lg', 'radius-xl', 'radius-2xl'], $radii) as $name => $rem) {
+        foreach ($radii === null ? [] : array_combine(['look-field', 'look-card', 'radius-sm', 'radius-md', 'radius-lg', 'radius-xl', 'radius-2xl'], $radii) as $name => $rem) {
             $shape .= "--{$name}:{$rem}rem;";
         }
 

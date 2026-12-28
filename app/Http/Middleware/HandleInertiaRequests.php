@@ -7,6 +7,8 @@ use App\Admin\Look\LookScreen;
 use App\Auth\MemberSessions;
 use App\Features\GroupTalk\Queries\NavTalkRooms;
 use App\Features\Home\UnreadCounts;
+use App\Features\PasswordHelp\PasswordHelp;
+use App\Features\PasswordHelp\PasswordHelpers;
 use App\Files\GeneratedIcon;
 use App\Files\ImageUploadPolicy;
 use App\Models\Member;
@@ -19,11 +21,14 @@ use App\Support\BrandColor;
 use App\Support\ClassicOnlyHandoff;
 use App\Support\Feature;
 use App\Support\LayoutHooks;
+use App\Support\ModernMenu;
+use App\Support\ReadOnlySite;
 use App\Support\SnsSettingKey;
 use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
+use Inertia\Inertia;
 use Inertia\Middleware;
 use Inertia\Support\Header;
 use Inertia\Support\RequestAttribute;
@@ -38,12 +43,26 @@ class HandleInertiaRequests extends Middleware
 
     public function handle(Request $request, Closure $next): Response
     {
+        // The browser keeps each page's props in its history; the login screen drops the key they are encrypted with.
+        // Over plain HTTP the browser has no encryption, and Inertia would fail at every visit. A browser sends
+        // Sec-Fetch-* only where it has, which tells it behind a proxy the site does not name too.
+        Inertia::encryptHistory($request->isSecure() || $request->hasHeader('Sec-Fetch-Site'));
+
         $response = ClassicOnlyHandoff::for($request) ?? parent::handle($request, $next);
 
         // Again after the parent, which sets it before it swaps in the empty answer of a changed asset version or of a
         // redirect with a fragment. Without it a browser going back shows that stored answer as the page.
         if (! in_array(Header::INERTIA, $response->getVary(), true)) {
             $response->setVary(Header::INERTIA, false);
+        }
+
+        // Not compressed (docs/internals/runtime.md), so Japanese and addresses go as they are and not as twice their length in escapes.
+        if ($response instanceof JsonResponse && $response->headers->has(Header::INERTIA)) {
+            // Not setEncodingOptions(), which empties the answer when it cannot read its own data again, as with a key that begins with a NUL.
+            $plain = json_encode(json_decode((string) $response->getContent()), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            if (is_string($plain) && $plain !== 'null') {
+                $response->setJson($plain);
+            }
         }
 
         return $response;
@@ -94,12 +113,14 @@ class HandleInertiaRequests extends Middleware
             return [
                 ...parent::share($request),
                 'name' => fn () => sns_name(),
+                'pageMember' => $request->user('member')?->id,
                 'panelName' => fn () => sns_name().' '.__('Admin panel'),
                 'navigation' => fn () => AdminApp::navigation(),
                 'flash' => [
                     'status' => fn () => $request->session()->get('status'),
                     'error' => fn () => $request->session()->get('error'),
                 ],
+                'readOnly' => fn () => ReadOnlySite::declared(),
                 'locale' => $locale,
                 'timezone' => config('app.timezone'),
                 'imageUpload' => fn () => ImageUploadPolicy::shared(),
@@ -113,11 +134,14 @@ class HandleInertiaRequests extends Middleware
         return [
             ...parent::share($request),
             'name' => fn () => sns_name(),
+            // Who the page is drawn for, which the client names in what it writes (RefusePageOfAnotherMember).
+            'pageMember' => $user?->id,
             'auth' => fn () => [
                 'user' => $user ? [
                     'id' => $user->id,
                     'name' => $user->name,
                     'email' => $user->email,
+                    'loginId' => $user->login_id,
                     'imageUrl' => $user->avatar?->file?->thumbnailUrl(120, 120, square: true),
                     'avatarColor' => $user->avatar_color?->hex(),
                     // Always false in practice — an AI account cannot sign in — but the shape is a
@@ -128,12 +152,18 @@ class HandleInertiaRequests extends Middleware
                     'canAccessAdmin' => $user->canAccessAdmin(),
                 ] : null,
             ],
+            'readOnly' => fn () => ReadOnlySite::declared(),
+            'passwordHelpNotice' => fn () => $user === null ? null : PasswordHelpers::notice($user),
+            // On the first page alone, as it stays until they do something.
+            'passwordUnprepared' => fn () => $user !== null && $request->routeIs('home') && PasswordHelp::unprepared($user),
             // A guest gets a constant all-false map in the same shape, so this prop discloses no toggle
             // state and the client type stays non-nullable.
             'enabledFeatures' => fn () => $user
                 ? Feature::enabledMap()
                 : array_fill_keys(array_column(Feature::cases(), 'value'), false),
             'modernHome' => fn () => app(SnsSettingService::class)->get(SnsSettingKey::ModernHome)->value,
+            // Null for a guest, who has no menu.
+            'menu' => fn () => $user ? ModernMenu::forPages() : null,
             'groupList' => fn () => app(SnsSettingService::class)->get(SnsSettingKey::ModernGroupList)->value,
             // False for a guest, who cannot reach the switch that stops it (docs/internals/images.md,
             // "Which placements animate"); a closure, so a partial reload that leaves it out reads no row.

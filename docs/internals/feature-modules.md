@@ -279,6 +279,30 @@ one-off setting screen of the admin panel.
 
 Authorization is part of the feature contract, not a view concern.
 
+**Decide first whose content it is.** What members write is one of three kinds, and the kind says who
+may read it:
+
+| Kind | What | Who may read it | Rule |
+| --- | --- | --- | --- |
+| A member's | diary, timeline post, profile value | the member, and whoever is within its `Visibility` and not blocked by them | `DiaryAccess`, `TimelineAccess`, `ShowProfile` |
+| A group's | talk, topic, event, calendar entry | the group's members, or every member where the group lets everyone read | `GroupTalkAccess`, `GroupTopicAccess`, `GroupEventAccess`, `GroupCalendarAccess` |
+| A group's, for its members alone | to-do | the group's members, also where the group lets everyone read | `GroupTodoAccess` |
+| A message | direct message | its sender and its recipients; a draft, its sender alone | `DirectMessageAccess` |
+
+What hangs on one of them (a comment, a reply, a picture, a file, a link card, a poll) has no rule of
+its own: it asks the rule of what it hangs on. A new feature picks a kind and calls that kind's rule.
+One that seems to need a rule of its own is a reason to look at the design again. The exceptions there are:
+
+- An avatar is shown to guests, and to every member its owner does not block.
+- A group's top image is shown to every signed-in member, as the group's page is.
+- A file from the upload box follows its owner's blocks, not the post its address is pasted into
+  ([attachments.md](attachments.md#upload-box)).
+- A picture on a timeline reply is also refused to a member the replier blocks.
+- An age has a visibility of its own ([member-profile.md](member-profile.md)).
+- Someone who may no longer read a page can still open the Classic page that deletes their own
+  comment there, and sees that comment alone.
+- An administrator reads posts in the admin panel ([administrators.md](administrators.md)).
+
 - **Policies** answer "can this actor perform this operation on this object?" An
   adapter gates a mutation through a Policy or capability check before calling the
   Action; an Action reachable from several surfaces may also assert critical
@@ -301,8 +325,7 @@ Authorization is part of the feature contract, not a view concern.
   by chunk in `GroupNewPostFanout`.
 - **A guest is a viewer too.** Where a feature has a guest-reachable screen, `?Member`
   runs the whole way through the Query and its row-level twin, and the guest threshold is
-  `Visibility::Open` **and** the feature's web-public switch — `DiaryVisibility`
-  / `TimelineVisibility` `allowsWebPublic()`. The switch belongs in the scope and the
+  `Visibility::Open` **and** the feature's web-public switch, `DiaryVisibility::allowsWebPublic()`. The switch belongs in the scope and the
   row check, not in the controller: images and other bytes are fetched by URL through
   [`FilePolicy`](../../app/Policies/FilePolicy.php), which no page mediates, so a
   controller-only gate would leave a published URL readable after the switch went off.
@@ -335,16 +358,23 @@ sub-admin appointment and admin transfer request are sent regardless.
 
 **A block on a member covers every AI account they own**, the ones made after it included; the
 owner is looked up on each read, so no extra row is stored, and lifting the block uncovers
-every account that has no row of its own. It does not run the other way: a block on an AI account
-stops at that account, and an AI account does not inherit the blocks its owner made. The block list shows the rows the member made
-(`BlockLookup::blockListNames`), so an AI account can still be blocked on its own.
+every account that has no row of its own. **A block a member made counts as made by every AI account
+they own** in the same way (`BlockLookup::idsBlockingAs`): the member they blocked does not open the
+account's page or posts, write it a direct message or be answered by it, and blocking severs the
+accounts' friendships with that member as it severs the owner's. An owner who blocks an account of their
+own blocks that one alone: it does not block itself, nor do its siblings block it. Neither runs upwards: a block on an
+AI account stops at that account, and a block an AI account made is not its owner's. The block list
+shows the rows the member made (`BlockLookup::blockListNames`), so an AI account can still be blocked
+on its own.
 
 A relation lookup exposed as a feature primitive is **named by direction and
 use**, because a block is one-directional. [`BlockLookup`](../../app/Features/Block/BlockLookup.php)
 distinguishes the unary boolean by direction:
 `ownerBlocksViewer($owner, $viewer)` (one-directional visibility) vs
 `hasAnyBlockBetween($a, $b)` (bidirectional interaction gate). A direction-ambiguous
-name like `isBlocked` is avoided.
+name like `isBlocked` is avoided. The second refuses a direct message and a friend request whichever of the two
+made the block. A comment, a reply, a reaction and a vote ask only whether the reader may read the post, so someone
+may still comment on a diary of a member they block.
 
 ## Side effects
 

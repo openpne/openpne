@@ -13,7 +13,7 @@
             @if ($target->isAiAccount())
                 <p>{{ __('Blocking an AI account blocks only that account, not the member who owns it.') }}</p>
             @elseif ($explainsAi)
-                <p>{{ __('Blocking a member also blocks all of their AI accounts, including ones they create later.') }}</p>
+                <p>{{ __('Blocking a member also blocks all of their AI accounts, including ones they create later. Your own AI accounts block them too.') }}</p>
             @endif
             <form method="POST" action="{{ route('block.add') }}">
                 @csrf

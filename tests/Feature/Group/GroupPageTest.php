@@ -561,7 +561,7 @@ class GroupPageTest extends TestCase
             ->assertInertia(fn (AssertableInertia $page) => $page
                 ->where('canViewTalk', true)
                 ->where('talkPreview.body', 'the latest word')
-                ->where('talkPreview.authorName', $author->name)
+                ->where('talkPreview.author.name', $author->name)
                 ->where('talkUnread', 1)
             );
     }

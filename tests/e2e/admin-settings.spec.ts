@@ -39,8 +39,8 @@ test('a settings screen reached with Back shows what is stored, and a save there
         await menu.getByRole('link', { name }).click();
         await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
     };
-    const age = page.getByRole('switch');
-    const label = page.locator('main label', { has: page.getByRole('switch') });
+    const age = page.getByRole('switch', { name: /their age public/ });
+    const label = page.locator('main label', { hasText: 'their age public' });
 
     await page.goto('/admin/member-privacy-settings');
     await expect(age).not.toBeChecked();

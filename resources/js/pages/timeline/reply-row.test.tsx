@@ -29,7 +29,7 @@ const reply: TimelinePostEntry = {
     id: 7,
     body: 'The good one is the second link',
     author: { id: 3, name: 'Rin', imageUrl: null, avatarColor: null, isAi: false },
-    visibility: 'open',
+    visibility: 'members',
     hasImages: false,
     replyCount: 0,
     images: [],
@@ -39,7 +39,7 @@ const reply: TimelinePostEntry = {
     sticker: null, stickerPicture: null, linkCard: null, linkCardControl: null, videos: [], poll: null, linkedPoll: null,
     createdAt: '2026-08-21T10:00:00+09:00',
     reactions: [],
-    editedAt: null, canEdit: false, canDelete: false,
+    editedAt: null, canEdit: false, canDelete: false, deletesAsAdministrator: false,
 };
 
 const reactions = { chips: [], vocabulary: offering('\u{1F44D}'), onToggle: vi.fn(), onShowReactors: vi.fn() };

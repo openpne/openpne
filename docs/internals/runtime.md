@@ -70,6 +70,32 @@ and a new release that cannot wait for step 3 shows in its own, run without the 
 test. A site that skips releases runs the unmarked migrations of all of them first, so a marked one can come after a
 later one without a mark: `MigrationOrderTest` holds that both orders end in the same schema.
 
+## While nothing can be written
+
+A page view needs no write: what it writes is only beside the page. So the site goes on being read when its database takes
+no write, whether declared or found out ([`ReadOnlySite`](../../app/Support/ReadOnlySite.php)).
+
+- **Declared**: `php artisan openpne:read-only on` leaves a file in `storage/framework`, and `off` removes it. Every
+  request but a page view answers 503 with the header `X-OpenPNE-Read-Only`, before anything reads the database; the
+  pages show a notice. New connections are made read-only in the database itself (`query_only`, or
+  `SET SESSION TRANSACTION READ ONLY`), so a write that was forgotten is refused and cannot slip into a copy already
+  taken. The scheduler, the queue worker and housekeeping wait. Commands still write.
+  Where a site has added persistent MySQL connections, reload PHP after `off`: they stay read-only.
+- **Found out**: a full disk, a file or a server made read-only. The write's own error is what tells
+  (`ReadOnlySite::caused()` has the codes), and it is logged as critical. A lock that was waited for in vain is not one
+  of them.
+
+1. **A write that a page can do without goes through `ReadOnlySite::skip()`**: the session row, a cache entry, a read
+   mark, the start of a link card. A new one on a `GET` does too, or that page answers 503.
+2. **`skip()` skips on a page view only.** The limits on guesses are counted in the cache, and one that cannot be
+   counted must refuse. So nobody can sign in meanwhile. A limit on
+   opening pages, as on search, is not counted while the database refuses.
+3. **SQLite in WAL cannot even be read where the `-shm` file cannot be made.** With no `-wal` or `-journal` file
+   left, or an empty one, [`SQLiteConnector`](../../app/Database/SQLiteConnector.php) opens the database as a file that does not change.
+4. Pages on a full disk need their views compiled before (`php artisan optimize`).
+
+[updating.md](../updating.md#keeping-the-site-open-for-reading) uses the declared state for an update.
+
 ## OAuth signing keys
 
 An AI client that signs in rather than pasting a token ([mcp.md](mcp.md), "Signing in from a
@@ -147,6 +173,8 @@ console in that state is not held, so run none but `migrate` there.
    connection's `time_zone` on every read and write and refuses a value outside 1970 to 2038-01-19
    UTC; a `DATETIME` keeps the value as written. A schema test on the MySQL lane
    (`DateTimeColumnTypeTest`) fails on any `TIMESTAMP` column.
+   A Unix time goes into a 64-bit column for the same reason: the session store swallows a refused insert, so a
+   narrower `sessions.last_activity` would leave everybody unable to sign in, without an error (`TimesPast2038Test`).
 
 ### The move to UTC
 
@@ -304,6 +332,8 @@ slower, until `optimize` is run again.
 
 - What to compare with is in `openpne-stamp` beside the settings, in `bootstrap/cache` unless moved, written by `optimize`, `config:cache`, `route:cache` and
   `event:cache`. Caches without one are left alone, as they are where there is no `.env` to read.
+- One that does not end as PHP, cut short by a full disk or a copy that broke off, goes with the other two whatever the stamp says, ten seconds
+  after it was written, and so does a list of packages or providers: each would stop every page and every command.
 - **Several sites that share one checkout** need files of their own: give every site its own `APP_CONFIG_CACHE`,
   `APP_ROUTES_CACHE` and `APP_EVENTS_CACHE` in the environment of the process, for the web server and for `artisan` alike. In
   `.env` they come too late to be watched. The stamp is written beside the settings and covers the three, so a change to one
@@ -332,7 +362,7 @@ slower, until `optimize` is run again.
 A deployment should run Laravel's scheduler — `php artisan schedule:run` from cron (or a systemd
 timer). Without it the weekly prune of unreferenced link cards and the image each holds
 ([`routes/console.php`](../../routes/console.php)) never runs, and those rows accumulate. The daily
-prune of expired pending tokens, the sweep of spent OAuth codes, tokens and never-used clients, and
+prune of expired pending tokens and password reset links, the sweep of spent OAuth codes, tokens and never-used clients, and
 the removal of [old notifications](notifications.md#how-long-a-row-is-kept) are registered there too
 but do not depend on it: the first signed-in request of each site day runs the same work after its
 response (`TickHousekeeping`, one cache lock per day), and the first of each hour removes old
@@ -453,12 +483,17 @@ mails still take as long as they take: they arrive one after the other.
   (`php_admin_value`), or stops a long process itself, the rest is taken up after a later request
   ([`TickHousekeeping`](../../app/Http/Middleware/TickHousekeeping.php)), within five minutes. The delivery it was at
   goes out again, so that one may arrive twice. A link card left behind goes with the next one.
+- **Under Apache's mod_fcgid the member waits for the process.** That server keeps a short answer back until PHP is done, whether
+  or not it declares its length, and PHP can end it early only under PHP-FPM or LiteSpeed. By default it gives a process 40 seconds, and
+  many hosts fewer: with 30 mails of a second each, a post was made and answered with an error. So a request there goes on sending
+  for 15 seconds, and for 3 with what others left. After that it sends at most one more, one to a single member, as a password reset asked for meanwhile.
+  The rest goes with the next requests.
 - The queues have names of their own, `deferred-1-single`, `deferred-2-push`, `deferred-3-mail` and
   `deferred-link-card`: what an earlier `database` setting left in `default` is not sent months later. A site that moves
   to a worker with deliveries still waiting has it take them with
   `queue:work --queue=default,deferred-ai-call,deferred-1-single,deferred-2-push,deferred-3-mail,deferred-link-card`.
 
-A delayed job runs at once on `deferred` as on `sync`, so only a worker waits a delay. `sync` itself
+A delayed job runs at once on `deferred`, a notification's too, as on `sync`, so only a worker waits a delay. `sync` itself
 — every job inside the request, a failing job failing the request — is kept for tests. A host with
 cron but no worker keeps the delays by running `php artisan queue:work --stop-when-empty` from cron
 instead.
@@ -476,6 +511,25 @@ is a later release's, as after going back without restoring its copy, or an upda
 own changes behind. A release therefore keeps every
 migration an earlier one shipped (`release-compat.sh migrations` holds it to that); squashing them
 means changing the check too.
+
+The lines came out of breaking a site in 57 ways, one at a time, and asking of each whether the check noticed. What it does beyond
+reading settings:
+
+- It **writes**: a file in `storage/framework` and beside an SQLite database, as free space tells neither of inodes nor of a quota, and a
+  row in `cache` that is rolled back, which finds a database user without rights, a read-only file and a lock another program keeps, waiting five seconds for it
+  ([`DatabaseHealth`](../../app/SiteCheck/DatabaseHealth.php)).
+- It **signs in to the SMTP server** and names the sender, without a mail. A mailer that is not SMTP is not asked.
+- It **fetches the login page** where `/up` answers, as `/up` needs neither `public/build` nor a template, and posts a body larger than one
+  picture to the probe file, as a web server's own limit shows nowhere else.
+- It reads an SQLite file through (`integrity_check`), up to 1 GB in WAL mode and 100 MB without it, as the site's writes wait meanwhile, and looks for every table of
+  [`InstantColumns`](../../app/Database/InstantColumns.php) once no migration is pending.
+- It says that the scheduler has stopped only where it once ran: `schedule:run` touches `storage/framework/schedule-ran`
+  ([`SchedulerMark`](../../app/Support/SchedulerMark.php)), and a host without cron has no such file.
+- Where this account cannot read `.env`, it says that alone: every setting is then a default, and advice drawn from them, such as making a
+  new `APP_KEY`, would do harm.
+
+What it cannot tell: a queue worker that still runs on old settings (its failed jobs show instead), pictures' smaller copies that are empty,
+and inserted CSS that hides a page.
 
 The admin dashboard lists what is not yet done of the settings an operator can put right
 ([`FirstSteps`](../../app/Admin/Dashboard/FirstSteps.php)), in the check's own lines:

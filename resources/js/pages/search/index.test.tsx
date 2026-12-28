@@ -35,6 +35,7 @@ const arrive = (props: Record<string, unknown>, hasMore = false) => {
         entries: { data: [], searchedTo: null },
         streamGeneration: 'g',
         headUrl: null,
+        foundIn: [],
         locale: 'en',
         timezone: 'Asia/Tokyo',
         ...props,
@@ -52,7 +53,7 @@ test('before a keyword there is only the form', () => {
 test('nothing in the whole kind is said as such, with nothing to press', () => {
     arrive({});
 
-    expect(screen.getByText('Nothing matched "tea".')).toBeTruthy();
+    expect(screen.getByText('Nothing in %Communities% matched "tea".')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Search older entries' })).toBeNull();
 });
 
@@ -60,8 +61,18 @@ test('nothing so far says how far back it looked and offers to go on', () => {
     arrive({ entries: { data: [], searchedTo: '2025-12-17' } }, true);
 
     expect(screen.getByRole('status').textContent).toContain('December 17, 2025');
-    expect(screen.queryByText('Nothing matched "tea".')).toBeNull();
+    expect(screen.queryByText(/matched "tea"/)).toBeNull();
+    expect(screen.getByText('The tabs above search other kinds of posts.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Search older entries' })).toBeTruthy();
+});
+
+test.each([
+    ['diary', 'Comments are not searched.'],
+    ['timeline', 'Replies are not searched.'],
+])('nothing in the %s says what was not looked at and where else to look', (kind, unread) => {
+    arrive({ kind });
+
+    expect(screen.getByText(`${unread} The tabs above search other kinds of posts.`)).toBeTruthy();
 });
 
 test('a full page offers more rows', () => {
@@ -105,4 +116,23 @@ test('a message result opens the conversation it is in, and one of the reader’
     expect(screen.getByRole('link', { name: 'my tea' }).getAttribute('href')).toBe('/messages/9?m=1');
     expect(screen.getByRole('link', { name: 'their tea' }).getAttribute('href')).toBe('/messages/withdrawn?m=2');
     expect(screen.getAllByText('Sent by you')).toHaveLength(1);
+});
+
+test('nothing in one kind names the others that have something, with the keyword', () => {
+    arrive({ kind: 'diary', keyword: 'Wi-Fi & tea', foundIn: ['talk', 'member'] });
+
+    const href = (name: string) => screen.getByRole('link', { name }).getAttribute('href');
+    expect(screen.getByText('Found elsewhere')).toBeTruthy();
+    expect(href('Talk')).toBe('/search/talk?keyword=Wi-Fi%20%26%20tea');
+    expect(href('Members')).toBe('/member/search?name=Wi-Fi%20%26%20tea');
+});
+
+test('a calendar entry says its day and its rhythm, and opens the calendar on that day', () => {
+    const entry = { id: 3, title: 'Tea', day: '2027-06-23', time: '10:00', start: '2026-01-07', repeats: 'week', place: 'Hall', excerpt: null, group: { id: 7, name: 'Cyclists', imageUrl: null } };
+    arrive({ kind: 'calendar', entries: { data: [entry], searchedTo: null } });
+
+    expect(screen.getByRole('link', { name: 'Tea' }).getAttribute('href')).toBe('/groups/7/calendar?day=2027-06-23');
+    expect(screen.getByText(/June 23, 2027/).textContent).toContain('10:00');
+    expect(screen.getByText(/Every week on Wednesday/).textContent).toContain('June 23, 2027');
+    expect(screen.getByText('Hall')).toBeTruthy();
 });

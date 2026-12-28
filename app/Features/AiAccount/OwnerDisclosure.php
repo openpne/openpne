@@ -23,7 +23,8 @@ final class OwnerDisclosure
     /**
      * Null for a person's profile, until the announced day, and where the migration that announces it
      * has yet to run. A guest is told only an owner whose
-     * own page a guest may open; a block between the viewer and the owner changes nothing.
+     * own page a guest may open. A block is not asked about: the page of the AI account is closed to
+     * whoever its owner blocks before this is reached.
      */
     public static function ownerFor(?Member $viewer, Member $subject): ?Member
     {

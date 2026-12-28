@@ -25,6 +25,7 @@ use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Session;
+use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Laravel\Fortify\Actions\EnableTwoFactorAuthentication;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -196,6 +197,47 @@ class SessionGenerationDriverTest extends TestCase
         $this->assertSame($driver === 'cookie' ? 'guest' : (string) $member->getKey(), $this->me($copy));
     }
 
+    /** The request had read the session before the logout, and saves what it read after it. */
+    #[DataProvider('drivers')]
+    public function test_a_request_under_way_does_not_bring_a_logged_out_session_back(string $driver): void
+    {
+        $this->useDriver($driver);
+        $member = Member::factory()->create();
+        $jar = $this->signIn($member);
+        $underWay = $jar;
+        $handler = Session::driver()->getHandler();
+        $id = $jar[config('session.cookie')];
+        $read = $driver === 'cookie' ? '' : (string) $handler->read($id);
+
+        $this->send($jar, 'POST', '/logout')->assertRedirect();
+        if ($driver !== 'cookie') {
+            $this->assertNotSame('', $read);
+            $handler->write($id, $read);
+        }
+
+        $this->assertSame('guest', $this->me($underWay));
+        $this->signIn($member);
+    }
+
+    /** An identity check moves the session to a new id, which the database driver inserts a row for. */
+    #[DataProvider('drivers')]
+    public function test_a_check_under_way_does_not_bring_a_logged_out_session_back_under_a_new_id(string $driver): void
+    {
+        if ($driver === 'cookie') {
+            $this->markTestSkipped('The cookie driver keeps the session under no id.');
+        }
+        $this->useDriver($driver);
+        $jar = $this->signIn(Member::factory()->create());
+        $read = (string) Session::driver()->getHandler()->read($jar[config('session.cookie')]);
+        $moved = [...$jar, config('session.cookie') => Str::random(40)];
+
+        $this->send($jar, 'POST', '/logout')->assertRedirect();
+        $this->freshRequestState();
+        Session::driver()->getHandler()->write($moved[config('session.cookie')], $read);
+
+        $this->assertSame('guest', $this->me($moved));
+    }
+
     public function test_the_ban_flag_alone_ends_the_session(): void
     {
         $this->useDriver('file');
@@ -363,5 +405,50 @@ class SessionGenerationDriverTest extends TestCase
         });
 
         $this->signIn($member);
+    }
+
+    /** The database driver deletes the session, so nobody is signed in there for the guard to sign out. */
+    #[DataProvider('drivers')]
+    public function test_a_device_ended_from_elsewhere_is_told_once_to_clear_its_cache(string $driver): void
+    {
+        $this->useDriver($driver);
+        $member = Member::factory()->create();
+        $jar = $this->signIn($member);
+        $this->send($jar, 'GET', '/_probe/me')->assertHeaderMissing('Clear-Site-Data');
+
+        $this->revokeAll($member);
+        $this->send($jar, 'GET', '/member/config')->assertRedirect('/login')->assertHeader('Clear-Site-Data', '"cache"');
+        $this->send($jar, 'GET', '/login')->assertOk()->assertHeaderMissing('Clear-Site-Data');
+    }
+
+    public function test_a_file_that_a_shared_cache_may_keep_never_tells_a_browser_to_clear_its_own(): void
+    {
+        $this->useDriver('database');
+        $jar = ['openpne-img' => 'made-up', '__Host-openpne-img' => 'made-up'];
+
+        $this->send($jar, 'GET', '/favicon.svg')->assertOk()->assertHeaderContains('Cache-Control', 'public')->assertHeaderMissing('Clear-Site-Data');
+        $this->send($jar, 'GET', '/login')->assertHeader('Clear-Site-Data', '"cache"');
+    }
+
+    public function test_each_page_of_a_member_renews_what_tells_a_lost_login(): void
+    {
+        config(['openpne.images.fast_path' => false]);
+        $this->useDriver('database');
+        $jar = $this->signIn(Member::factory()->create());
+        $this->travelTo(now()->addDays(20)->startOfSecond());
+
+        $page = $this->send($jar, 'GET', '/member/config')->assertOk();
+
+        $renewed = collect($page->headers->getCookies())->first(fn ($cookie) => $cookie->getName() === ImageFastPath::cookieName());
+        $this->assertSame(now()->addMinutes((int) config('session.member_lifetime'))->getTimestamp(), $renewed?->getExpiresTime());
+    }
+
+    public function test_a_cookie_that_another_host_of_the_site_can_plant_tells_nothing(): void
+    {
+        config(['session.secure' => true]);
+        $this->useDriver('database');
+        $jar = [ImageFastPath::COOKIE => 'planted'];
+
+        $this->send($jar, 'GET', '/login')->assertOk()->assertHeaderMissing('Clear-Site-Data');
     }
 }

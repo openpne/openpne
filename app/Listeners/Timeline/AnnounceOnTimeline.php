@@ -12,7 +12,6 @@ use App\Features\Timeline\Announcement;
 use App\Features\Timeline\Data\TimelinePostFormData;
 use App\Features\Timeline\TimelineAutoPost;
 use App\Features\Timeline\TimelinePostOrigin;
-use App\Features\Timeline\TimelineVisibility;
 use App\Models\Group;
 use App\Models\Member;
 use App\Support\Feature;
@@ -64,11 +63,7 @@ class AnnounceOnTimeline
         }
 
         $diary = $event->diary;
-        // OpenPNE 3 kept an open diary's line inside the SNS unless activities could be open too;
-        // a line stored Open would surface on the web once that switch is turned on later.
-        $visibility = $diary->visibility === Visibility::Open && ! TimelineVisibility::allowsWebPublic()
-            ? Visibility::Members
-            : $diary->visibility;
+        $visibility = $diary->visibility === Visibility::Open ? Visibility::Members : $diary->visibility;
 
         // Never the body's opening: this line is stored, and would keep those words after the diary is narrowed or
         // deleted. The link card under it shows them, to whoever may read the diary.

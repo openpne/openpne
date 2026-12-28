@@ -1,7 +1,12 @@
 # Live updates
 
-An open talk or message conversation asks for what is new every 8 seconds. Where the operator can keep a process running, that
-process, the **hub**, tells the page when to ask, and the interval grows to a minute. The hub is optional by contract: a
+An open talk or message conversation asks for what is new every 8 seconds. A poll still on its way is not cut off by the next: on a
+line whose answers take longer than the interval, none would then ever arrive. It is left alone for about two intervals, so that polls do not pile up on such a line, and
+then the next goes beside it, as an answer can also be lost. At most four are on their way, and an answer lets go of those asked before it.
+Answers may come out of order, so changes to messages older than what the page holds are dropped.
+
+Where the operator can keep a process running, that process, the **hub**, tells the page when to ask, and the interval grows to a
+minute. The hub is optional by contract: a
 shared host cannot run one, so everything here is only an earlier start to a poll that would have run anyway, and a failure
 anywhere costs time and nothing else.
 
@@ -28,7 +33,7 @@ a heartbeat for a hub that hangs. A page that cannot connect tries again later e
 Badges and the list of rooms are not told: that would hold a connection for every open page of the site rather than for the
 open conversations.
 
-Being told does not cut off a poll that is still running: on a slow line, in a lively room, none would ever finish. The poll runs once more
+Being told does not cut off a poll that is still running either: on a slow line, in a lively room, none would ever finish. The poll runs once more
 after it instead. One that failed or filled its page is followed after the ordinary 8 seconds, not a minute.
 
 ## Telling

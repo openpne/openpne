@@ -64,6 +64,7 @@ class UpdateProfileRequest extends FormRequest
             ->with(['options', 'translations'])
             ->where('is_disp_config', true)
             ->orderBy('sort_order')
+            ->orderBy('id')
             ->get();
     }
 

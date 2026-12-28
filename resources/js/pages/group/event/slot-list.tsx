@@ -1,5 +1,5 @@
 import { Button } from '@/components/ui/button';
-import { takingPartPhrase } from '@/lib/count-phrase';
+import { headcountPhrase } from '@/lib/count-phrase';
 import { useT } from '@/lib/i18n';
 import type { EventSlot } from '@/pages/community/types';
 
@@ -14,6 +14,7 @@ export interface SlotChoice {
 interface SlotListProps extends SlotChoice {
     isParticipant: boolean;
     waitingPosition: number | null;
+    acceptsWaiting: boolean;
     /** Whether the reader may change anything now: a member, and the roster is open. */
     canChoose: boolean;
     sending: boolean;
@@ -24,7 +25,7 @@ interface SlotListProps extends SlotChoice {
 }
 
 /** The jobs or times of an event, each with how many are in and the reader's own way in. */
-export function SlotList({ slots, slotId, waitingSlotId, isParticipant, waitingPosition, canChoose, sending, disabled, onJoin, onWait, onStopWaiting }: SlotListProps) {
+export function SlotList({ slots, slotId, waitingSlotId, isParticipant, waitingPosition, acceptsWaiting, canChoose, sending, disabled, onJoin, onWait, onStopWaiting }: SlotListProps) {
     const t = useT();
 
     return (
@@ -33,6 +34,8 @@ export function SlotList({ slots, slotId, waitingSlotId, isParticipant, waitingP
                 const isMine = isParticipant && slot.id === slotId;
                 const isFull = slot.capacity !== null && slot.participantCount >= slot.capacity;
                 const waitsHere = !isParticipant && waitingPosition !== null && slot.id === waitingSlotId;
+                // Full, with nothing for the reader to press.
+                const shut = isFull && (isParticipant || (!acceptsWaiting && !waitsHere));
                 const label = !isFull ? (isParticipant ? t('Change to this slot') : t('Participate')) : waitsHere ? t('Leave the waiting list') : t('Join the waiting list');
                 const press = () => (!isFull ? onJoin(slot.id) : waitsHere ? onStopWaiting() : onWait(slot.id));
 
@@ -43,18 +46,18 @@ export function SlotList({ slots, slotId, waitingSlotId, isParticipant, waitingP
                                 {slot.name}
                             </p>
                             <p className="text-muted-foreground">
-                                {slot.capacity === null ? takingPartPhrase(t, slot.participantCount) : `${slot.participantCount} / ${slot.capacity}`}
+                                {headcountPhrase(t, slot.participantCount, slot.capacity)}
                                 {slot.waitingCount > 0 && ` ・ ${t('Waiting list')} ${slot.waitingCount}`}
                             </p>
                             {isMine && <p>{t('You are taking part in this slot.')}</p>}
                             {waitsHere && isFull && canChoose && <p>{t('You are number :position on the waiting list. When a place opens on your turn, you take part at once and are told so.', { position: waitingPosition })}</p>}
                         </div>
-                        {canChoose && !isMine && !(isFull && isParticipant) && (
+                        {canChoose && !isMine && !shut && (
                             <Button variant={!isFull && !isParticipant ? 'default' : 'secondary'} loading={sending} disabled={disabled} aria-describedby={`slot-${slot.id}`} onClick={press}>
                                 {label}
                             </Button>
                         )}
-                        {!isMine && isFull && (isParticipant || !canChoose) && <span className="text-muted-foreground">{t('Full')}</span>}
+                        {!isMine && isFull && (shut || !canChoose) && <span className="text-muted-foreground">{t('Full')}</span>}
                     </li>
                 );
             })}

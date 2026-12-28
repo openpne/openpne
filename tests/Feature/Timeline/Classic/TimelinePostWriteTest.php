@@ -52,9 +52,8 @@ class TimelinePostWriteTest extends TestCase
         $this->assertDatabaseCount('timeline_posts', 0);
     }
 
-    public function test_store_rejects_web_public_open_by_default(): void
+    public function test_store_rejects_open_to_the_web(): void
     {
-        // OpenPNE 3 op_activity_is_open defaults off, so Open is not a selectable audience.
         $member = Member::factory()->create();
 
         $this->actingAs($member)->post('/timeline/create', [

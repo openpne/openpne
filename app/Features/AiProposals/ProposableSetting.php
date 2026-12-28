@@ -45,7 +45,7 @@ final readonly class ProposableSetting
     private function __construct(public SnsSettingKey $key, public string $screen, private SettingField $field) {}
 
     /**
-     * Every key decides here. Null is for what holds or guards a way in (the mail address of the administrators, the CAPTCHA), what
+     * Every key decides here. Null is for what holds or guards a way in (the mail address of the administrators, the CAPTCHA), what administrators may change of members', what
      * AI may do on the site, a limit the host sets, HTML and CSS, and what is chosen by looking at it.
      *
      * @return class-string<Screen>|null
@@ -56,7 +56,7 @@ final readonly class ProposableSetting
             SnsSettingKey::SnsName, SnsSettingKey::SnsTitle => SnsBaseSettings::class,
             SnsSettingKey::RegistrationMode => RegistrationSettings::class,
             SnsSettingKey::AllowWebPublicAge, SnsSettingKey::ProfileVisibilityPolicy => MemberPrivacySettings::class,
-            SnsSettingKey::TimelineAllowWebPublic, SnsSettingKey::TimelinePostingEnabled, SnsSettingKey::TimelineNewPostMailDefault,
+            SnsSettingKey::TimelinePostingEnabled, SnsSettingKey::TimelineNewPostMailDefault,
             SnsSettingKey::DiaryAutoTimelinePost, SnsSettingKey::GroupAutoTimelinePost => TimelineSettings::class,
             SnsSettingKey::DiaryAllowWebPublic, SnsSettingKey::DiarySearchEnabled, SnsSettingKey::DiarySearchPeriodEnabled,
             SnsSettingKey::DiarySearchPeriodDays, SnsSettingKey::DiaryNewPostMailDefault => DiarySettings::class,
@@ -67,12 +67,12 @@ final readonly class ProposableSetting
             SnsSettingKey::LinkCardEnabled, SnsSettingKey::YoutubeEmbedEnabled => LinkCardSettings::class,
             SnsSettingKey::FeatureDiaryEnabled, SnsSettingKey::FeatureDirectMessageEnabled, SnsSettingKey::FeatureTimelineEnabled,
             SnsSettingKey::FeatureGroupEnabled, SnsSettingKey::FeatureGroupTopicEnabled, SnsSettingKey::FeatureGroupEventEnabled,
-            SnsSettingKey::FeatureGroupTalkEnabled, SnsSettingKey::FeatureGroupCalendarEnabled, SnsSettingKey::FeatureFriendEnabled, SnsSettingKey::FeatureReactionsEnabled,
+            SnsSettingKey::FeatureGroupTalkEnabled, SnsSettingKey::FeatureGroupCalendarEnabled, SnsSettingKey::FeatureGroupTodoEnabled, SnsSettingKey::FeatureFriendEnabled, SnsSettingKey::FeatureReactionsEnabled,
             SnsSettingKey::FeatureBlockEnabled, SnsSettingKey::FeatureStickersEnabled, SnsSettingKey::FeaturePollsEnabled,
             SnsSettingKey::FeatureUploadFileEnabled => FeatureSettings::class,
             SnsSettingKey::UserAgreement, SnsSettingKey::PrivacyPolicy => SitePolicySettings::class,
             SnsSettingKey::LoginMessage, SnsSettingKey::HomeNotice => LookScreen::class,
-            SnsSettingKey::AdminMailAddress, SnsSettingKey::CaptchaEnabled,
+            SnsSettingKey::AdminMailAddress, SnsSettingKey::CaptchaEnabled, SnsSettingKey::RegisterWithoutEmail, SnsSettingKey::AdministratorsEditMembers,
             SnsSettingKey::FeatureMcpEnabled, SnsSettingKey::AiAccountsEnabled, SnsSettingKey::AiAccountLimit,
             SnsSettingKey::MemberCapacity, SnsSettingKey::AiAccountCapacity,
             SnsSettingKey::CustomCss, SnsSettingKey::PcHtmlHead, SnsSettingKey::PcHtmlTop2, SnsSettingKey::PcHtmlTop,
@@ -80,7 +80,7 @@ final readonly class ProposableSetting
             SnsSettingKey::InsertTop2Markdown, SnsSettingKey::InsertTopMarkdown, SnsSettingKey::InsertBottom2Markdown,
             SnsSettingKey::InsertBottomMarkdown, SnsSettingKey::FooterBeforeMarkdown, SnsSettingKey::FooterAfterMarkdown,
             SnsSettingKey::ModernHtmlHead, SnsSettingKey::ModernHtmlBodyEnd,
-            SnsSettingKey::SurfaceMode, SnsSettingKey::ClassicTheme, SnsSettingKey::ModernHome, SnsSettingKey::HomeBlocks, SnsSettingKey::SiteLook,
+            SnsSettingKey::SurfaceMode, SnsSettingKey::ClassicTheme, SnsSettingKey::ModernHome, SnsSettingKey::HomeBlocks, SnsSettingKey::ModernMenu, SnsSettingKey::SiteLook,
             SnsSettingKey::GadgetHomeLayout, SnsSettingKey::GadgetProfileLayout, SnsSettingKey::GadgetLoginLayout,
             SnsSettingKey::BrandColor, SnsSettingKey::BrandLogoFile, SnsSettingKey::BrandLogoDarkFile, SnsSettingKey::BrandLogoWideFile,
             SnsSettingKey::BrandLogoWideDarkFile, SnsSettingKey::ClassicLogoFile, SnsSettingKey::BrandFaviconFile,

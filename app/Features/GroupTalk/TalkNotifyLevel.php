@@ -27,7 +27,7 @@ enum TalkNotifyLevel: string
     {
         return match ($this) {
             self::All => 'Every message',
-            self::Mentions => 'Only mentions',
+            self::Mentions => 'Only mentions and replies',
             self::None => 'None',
         };
     }
@@ -36,8 +36,8 @@ enum TalkNotifyLevel: string
     {
         return match ($this) {
             self::All => 'Every message here is notified, whatever your notification settings say.',
-            self::Mentions => 'You are notified only when mentioned, and this %community% is not counted in the badge.',
-            self::None => 'Nothing is notified, not even a mention, and this %community% is not counted in the badge.',
+            self::Mentions => 'You are notified only when mentioned or replied to, and this %community% is not counted in the badge.',
+            self::None => 'Nothing is notified, not even a mention or a reply, and this %community% is not counted in the badge.',
         };
     }
 

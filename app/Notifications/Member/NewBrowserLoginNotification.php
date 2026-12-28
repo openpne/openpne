@@ -11,6 +11,7 @@ use App\Models\KnownBrowser;
 use App\Models\Member;
 use App\Notifications\Concerns\HoldsAddress;
 use App\Notifications\Concerns\RendersMailTemplate;
+use App\Notifications\Concerns\TellsOnSiteWithoutMail;
 use App\Notifications\HeldAddress;
 use App\Support\LocalizedDate;
 use Illuminate\Bus\Queueable;
@@ -26,6 +27,7 @@ class NewBrowserLoginNotification extends Notification implements HeldAddress, S
     use HoldsAddress;
     use Queueable;
     use RendersMailTemplate;
+    use TellsOnSiteWithoutMail;
 
     /** So that whoever holds the password cannot fill the member's mailbox by signing in without the cookie. */
     public const A_DAY = 10;
@@ -51,10 +53,9 @@ class NewBrowserLoginNotification extends Notification implements HeldAddress, S
         $this->locale($locale);
     }
 
-    /** @return list<string> */
-    public function via(object $notifiable): array
+    protected function securityEvent(): string
     {
-        return ['mail'];
+        return 'new_login';
     }
 
     public function toMail(object $notifiable): MailMessage

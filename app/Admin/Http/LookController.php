@@ -22,6 +22,8 @@ use App\Services\SnsSettingService;
 use App\Support\FaviconFallback;
 use App\Support\MarkdownText;
 use App\Support\ModernHome;
+use App\Support\ModernMenu;
+use App\Support\NavigationHidden;
 use App\Support\ShellInsertions;
 use App\Support\SiteLook;
 use App\Support\SnsSettingKey;
@@ -81,6 +83,11 @@ final class LookController extends Controller
         return response()->json([
             'notice' => self::printed(SnsSettingKey::HomeNotice, $request->string('notice')->value()),
             'loginMessage' => self::printed(SnsSettingKey::LoginMessage, $request->string('loginMessage')->value()),
+            // By address: the links of the menu that members would not get.
+            'hiddenLinks' => (object) array_filter(array_map(
+                static fn (?NavigationHidden $why): ?string => $why?->name,
+                array_combine($links = array_values(array_filter($request->array('links'), is_string(...))), array_map(ModernMenu::hidden(...), $links)),
+            )),
             'look' => ($look = $request->string('look')->value()) === '' ? ['css' => '', 'siteColor' => null, 'problems' => []] : SiteLook::read($look),
         ]);
     }
@@ -107,7 +114,7 @@ final class LookController extends Controller
         }
         $before = SettingsSnapshot::ofSettings([
             SnsSettingKey::BrandColor, ...array_values($pictures), SnsSettingKey::BrandFaviconFallback,
-            SnsSettingKey::ModernHome, SnsSettingKey::HomeNotice, SnsSettingKey::HomeBlocks, SnsSettingKey::LoginMessage, SnsSettingKey::SiteLook,
+            SnsSettingKey::ModernHome, SnsSettingKey::HomeNotice, SnsSettingKey::HomeBlocks, SnsSettingKey::ModernMenu, SnsSettingKey::LoginMessage, SnsSettingKey::SiteLook,
         ]);
 
         $files = [];
@@ -125,6 +132,9 @@ final class LookController extends Controller
                         if (isset($values[$name])) {
                             $settings->put($key, $key->coerce($values[$name]));
                         }
+                    }
+                    if (isset($values['menu'])) {
+                        $settings->put(SnsSettingKey::ModernMenu, ModernMenu::encode(ModernMenu::completed(json_decode($values['menu'], true))));
                     }
                     if (isset($values['blocks'])) {
                         // Locked, since both homes are one row and the other one is written back as it is read here.
@@ -173,12 +183,40 @@ final class LookController extends Controller
                     $fail(__('The look made by an AI has problems. Paste a corrected one, or take it away.'));
                 }
             }],
+            'menu' => ['bail', 'sometimes', 'string', 'max:65535', 'json', self::menuRule(...)],
             'blocks' => ['sometimes', 'array:'.implode(',', array_keys(HomeBlocks::SHIPPED))],
             'blocks.*' => ['array'],
             'blocks.*.*' => ['array:id,shown'],
             'blocks.*.*.id' => ['required', 'string'],
             'blocks.*.*.shown' => ['required', 'boolean'],
         ];
+    }
+
+    /** A link that would be dropped is refused, so that none goes without a word. */
+    private static function menuRule(string $attribute, mixed $value, Closure $fail): void
+    {
+        $entries = json_decode((string) $value, true)['entries'] ?? null;
+        if (! is_array($entries)) {
+            $fail(__('The menu could not be read. Load the page again.'));
+
+            return;
+        }
+        $links = array_filter($entries, static fn (mixed $entry): bool => ! is_array($entry) || ! in_array($entry['id'] ?? null, ModernMenu::SECTIONS, true));
+        if (count($links) > ModernMenu::MAX_LINKS) {
+            $fail(__('Up to :max links can be added.', ['max' => ModernMenu::MAX_LINKS]));
+        }
+        foreach ($links as $link) {
+            $link = is_array($link) ? $link : [];
+            $url = $link['url'] ?? null;
+            $problem = ModernMenu::linkProblem($link)
+                ?? (ModernMenu::hidden($url) === NavigationHidden::BrokenLink ? __('This site has no page at :url.', ['url' => $url]) : null);
+            if ($problem !== null) {
+                $name = $link['label'] ?? null;
+                $fail((is_string($name) && $name !== '' ? $name.': ' : '').$problem);
+
+                return;
+            }
+        }
     }
 
     /** @return array{body: string, bodyHtml: string}|null */

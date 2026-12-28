@@ -20,6 +20,10 @@ class LoginForm extends Component
 
     public string $challengeUrl;
 
+    public bool $mail;
+
+    public bool $loginId;
+
     /** @param array<string, mixed> $config */
     public function __construct(
         public ?Member $subject = null,
@@ -30,6 +34,8 @@ class LoginForm extends Component
         $this->registrationOpen = $data['registrationOpen'];
         $this->captchaRequired = $data['captchaRequired'];
         $this->challengeUrl = $data['challengeUrl'];
+        $this->mail = $data['mail'];
+        $this->loginId = $data['loginId'];
     }
 
     public function render(): View

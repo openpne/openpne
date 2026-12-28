@@ -44,6 +44,14 @@ final class CivilDate implements CastsAttributes
         return $this->get($model, $key, $firstValue, [])?->toDateString() === $this->get($model, $key, $secondValue, [])?->toDateString();
     }
 
+    /** The day a request names as `Y-m-d`, or null for anything else: one the calendar does not have, or of a year nothing here is dated in. */
+    public static function named(mixed $value): ?string
+    {
+        return is_string($value) && preg_match('/\A((?:19|20|21)\d{2})-(\d{2})-(\d{2})\z/', $value, $part) === 1 && checkdate((int) $part[2], (int) $part[3], (int) $part[1])
+            ? $value
+            : null;
+    }
+
     /** What a DATETIME column holds for the day a date reads as in its own zone. */
     public static function format(DateTimeInterface $day): string
     {

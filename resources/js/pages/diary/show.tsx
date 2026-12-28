@@ -18,6 +18,7 @@ import { Heading } from '@/components/ui/heading';
 import { List, Panel } from '@/components/ui/surface';
 import { commentsPhrase } from '@/lib/count-phrase';
 import { useT } from '@/lib/i18n';
+import { spent } from '@/lib/spent-page';
 import { useCommentForm } from '@/lib/use-comment-form';
 import { useLandedRow } from '@/lib/use-landed-row';
 import { rowReactions } from '@/lib/reactions/row';
@@ -63,7 +64,7 @@ export default function DiaryShow() {
 
     const deleteDiary = async () => {
         if (await confirm({ title: t('Delete this %diary%?'), description: diary.label, confirmLabel: t('Delete'), danger: true })) {
-            router.post(`/diary/delete/${diary.id}`);
+            router.post(`/diary/delete/${diary.id}`, {}, spent());
         }
     };
 
@@ -81,7 +82,7 @@ export default function DiaryShow() {
 
             <Panel bodyClassName="space-y-4">
                 {/* A guest's way to the author is the author's entries, open to them whenever this one is (docs/internals/modern-frame.md, "Signed-out visitors"). */}
-                <PostByline author={diary.author} href={auth.user ? undefined : `/diary/listMember/${diary.author.id}`} at={diary.createdAt} menu={<RowMenu link={`/diary/${diary.id}`} items={isOwner ? [{ label: t('Edit'), icon: Pencil, href: `/diary/edit/${diary.id}` }, { label: t('Delete'), icon: Trash2, destructive: true, onSelect: () => void deleteDiary() }] : []} />} />
+                <PostByline author={diary.author} href={auth.user ? undefined : `/diary/listMember/${diary.author.id}`} at={diary.createdAt} menu={<RowMenu link={`/diary/${diary.id}`} items={[...(isOwner ? [{ label: t('Edit'), icon: Pencil, href: `/diary/edit/${diary.id}` }] : []), ...(diary.canDelete ? [{ label: t('Delete'), icon: Trash2, destructive: true, onSelect: () => void deleteDiary() }] : [])]} />} />
 
                 <BodyWithCards of={diary} />
 

@@ -23,9 +23,17 @@ it):
 composer test-frontend
 ```
 
+Most rules of the project that a change breaks without its author knowing are held by a few quick tests.
+They take about half a minute, so run them before handing over any change:
+
+```bash
+docker compose exec app vendor/bin/phpunit tests/Unit tests/Feature/Architecture tests/Feature/I18nCoverageTest.php tests/Feature/Mcp/AiReachTest.php
+```
+
 A pull request runs the PHP tests on MySQL alone. SQLite, MariaDB, PHP 8.6, imgproxy and the update from an earlier
 release run once a day on `main`, before a release, and on a pull request that changes what only they test (`full_re` in
-`.github/workflows/ci.yml`); to run them on a branch, start the CI workflow on it by hand. The command above runs the tests on SQLite.
+`.github/workflows/ci.yml`); to run them on a branch, start the CI workflow on it by hand. `php artisan test --parallel`
+runs the tests on SQLite.
 
 `ReleasedNamesTest` fails when something the last release had is gone: a page's address, an AI tool or one of its
 arguments, an id or class of Classic, a command or option, a setting read from `.env`. Members' links, sites' CSS and
@@ -72,7 +80,10 @@ stands in the check with its reason. A rule only a reader can keep is the last r
 | A migration cut off midway can be run again | `SQLiteSchemaBuilder` runs a Blueprint whole or not at all; `InterruptedMigrationTest` |
 | An AI account's name is marked | the `isAi` prop of `Avatar` on Modern; `ClassicAiMarkTest` |
 | What people wrote is trimmed with `Str::trim()` | `MembersTextTrimTest` |
-| Rows in order of a time have a second key | `TimeOrderTiebreakTest` |
+| Rows in order of a time, or of a place someone gave them, have a second key | `TimeOrderTiebreakTest` |
+| A notice of something deleted meanwhile is dropped, not left as a failed job | `GatedByFeature`; `FeatureNotificationCoverageTest` |
+| A new way to write is given a limit, or is said to need none | `WriteThrottleRoutesTest` |
+| A posted picture on Classic has a text | `ClassicPictureAltTest` |
 | A unique row is written in one statement, not with `updateOrInsert()` | `UpdateOrInsertTest` |
 | No redirect to an unchecked `Referer` | `RefererRedirectTest` |
 | A time is stored as `DATETIME`, never `TIMESTAMP` | `DateTimeColumnTypeTest` |

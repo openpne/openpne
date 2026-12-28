@@ -11,12 +11,16 @@ use Illuminate\Support\Facades\DB;
 /** One statement for all the given rooms, so a room never has more unread mentions than unread messages. */
 class UnreadTalkCounts
 {
+    /** Enough for a pill, which says 99+ from here on: a member long away has every message since to count, on every page. */
+    public const FOR_A_PILL = 100;
+
     /**
      * @param  array<int, array{at: string, id: int}>  $boundaries  the viewer's read cursors as stored, keyed by group id
+     * @param  int|null  $upTo  a count stops here, so that is "this many or more"; null counts them all
      * @return array<int, array{count: int, mentions: int|null}> keyed by group id; `mentions` is how many of the
      *                                                           unread address the viewer, by a mention or a reply, or null when not asked
      */
-    public function __invoke(int $viewerId, array $boundaries, bool $withMentions = false): array
+    public function __invoke(int $viewerId, array $boundaries, bool $withMentions = false, ?int $upTo = null): array
     {
         if ($boundaries === []) {
             return [];
@@ -25,14 +29,14 @@ class UnreadTalkCounts
         $query = DB::query();
         foreach ($boundaries as $groupId => ['at' => $at, 'id' => $id]) {
             $unread = fn (): EloquentBuilder => UnreadTalkScope::since(
-                GroupMessage::query()->selectRaw('count(*)')->where('group_messages.group_id', $groupId),
+                GroupMessage::query()->forceIndex(GroupMessage::TIME_AXIS_INDEX)->where('group_messages.group_id', $groupId),
                 $at,
                 $id,
                 $viewerId,
             );
-            $query->selectSub($unread(), "unread_{$groupId}");
+            $query->selectSub($this->count($unread(), $upTo), "unread_{$groupId}");
             if ($withMentions) {
-                $query->selectSub($this->addressing($unread(), $viewerId), "mentions_{$groupId}");
+                $query->selectSub($this->count($this->addressing($unread(), $viewerId), $upTo), "mentions_{$groupId}");
             }
         }
         $row = (array) $query->first();
@@ -46,6 +50,14 @@ class UnreadTalkCounts
         }
 
         return $counts;
+    }
+
+    /** @param  EloquentBuilder<GroupMessage>  $messages */
+    private function count(EloquentBuilder $messages, ?int $upTo): Builder
+    {
+        return $upTo === null
+            ? $messages->toBase()->selectRaw('count(*)')
+            : DB::query()->fromSub($messages->toBase()->selectRaw('1')->limit($upTo), 'counted')->selectRaw('count(*)');
     }
 
     /**

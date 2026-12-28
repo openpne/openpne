@@ -13,6 +13,7 @@ use App\Http\Requests\GroupEvent\StoreEventRequest;
 use App\Mcp\Attributes\AsMember;
 use App\Mcp\Attributes\Spends;
 use App\Mcp\Attributes\Writes;
+use App\Mcp\Attributes\WritesOnce;
 use App\Mcp\Tools\Concerns\TakesArrangements;
 use App\Models\Group;
 use App\Support\BodyFormat;
@@ -31,6 +32,7 @@ use Laravel\Mcp\Server\Attributes\Title;
 #[Title('Announce an event')]
 #[Description('Announce an event in a group you belong to, as you. The group\'s members are notified. Some groups let only their administrator announce one. Announcing it does not make you a participant.')]
 #[Writes]
+#[WritesOnce]
 #[Spends(MemberBudget::Posting)]
 #[AsMember]
 class PostEventTool extends GroupEventTool
@@ -69,6 +71,7 @@ class PostEventTool extends GroupEventTool
                 format: isset($form['format']) ? BodyFormat::from($form['format']) : null,
                 open_time: $form['open_time'] ?? null,
                 slots: SlotData::listOf($form['slots'] ?? []),
+                accepts_waiting: isset($form['accepts_waiting']) ? (bool) $form['accepts_waiting'] : null,
             ));
         } catch (GroupEventActionException|QueryException $e) {
             // The group may go between the check and the write, which its foreign key then refuses.

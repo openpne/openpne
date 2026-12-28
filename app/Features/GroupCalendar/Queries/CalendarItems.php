@@ -6,13 +6,15 @@ namespace App\Features\GroupCalendar\Queries;
 
 use App\Casts\CivilDate;
 use App\Features\GroupCalendar\CalendarWindow;
+use App\Features\GroupCalendar\Repeat;
 use App\Models\GroupCalendarEntry;
 use App\Models\GroupEvent;
+use App\Models\Member;
 use App\Support\Feature;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 
-/** What stands on the days of a window in groups whose calendar the caller has let the viewer into. */
+/** What stands on the days of a window in groups whose calendar the caller has let the viewer into, and of one member's own. */
 class CalendarItems
 {
     /** Of each kind: past that a table of days says nothing any more, and the page would grow without end. */
@@ -20,12 +22,19 @@ class CalendarItems
 
     /**
      * @param  list<int>  $groupIds
+     * @param  Member|null  $own  whose own entries to add
      * @return array{entries: Collection<int, GroupCalendarEntry>, days: array<int, list<string>>, events: Collection<int, GroupEvent>, cut: bool}
      */
-    public function __invoke(array $groupIds, CalendarWindow $window): array
+    public function __invoke(array $groupIds, CalendarWindow $window, ?Member $own = null): array
     {
         $once = $this->once($groupIds, $window)->limit(self::MOST + 1)->get();
         $repeating = $this->repeating($groupIds, $window)->limit(self::MOST + 1)->get();
+        if ($own !== null) {
+            // Asked for apart: with "or" between the two no index would serve both.
+            $once = $once->concat($this->once($own, $window)->limit(self::MOST + 1)->get());
+            $repeating = $repeating->concat($this->repeating($own, $window)->limit(self::MOST + 1)->get());
+            [$once, $repeating] = [$once->sortBy('start_date')->values(), $repeating->sortBy('start_date')->values()];
+        }
         $events = $this->events($groupIds, $window, self::MOST + 1);
         $days = [];
         $entries = $once->take(self::MOST)->concat($repeating->take(self::MOST))->filter(function (GroupCalendarEntry $entry) use ($window, &$days): bool {
@@ -42,8 +51,8 @@ class CalendarItems
     }
 
     /**
-     * The next few: one that is under way takes a single place, as long ones would keep tomorrow off the list for
-     * as long as they run.
+     * What the list of the next few is made of, of each kind the soonest: one that is under way takes a single place, as
+     * long ones would keep tomorrow off the list for as long as they run, and those of once, or once a year, are there whatever comes back before them.
      *
      * @return array{entries: Collection<int, GroupCalendarEntry>, days: array<int, list<string>>, events: Collection<int, GroupEvent>, cut: bool}
      */
@@ -56,13 +65,16 @@ class CalendarItems
             ->keyBy(fn (GroupCalendarEntry $entry): int => (int) $entry->getKey());
 
         $times = $entries->toBase()->flatMap(fn (GroupCalendarEntry $entry) => array_map(
-            fn (string $day): array => ['id' => (int) $entry->getKey(), 'day' => $day, 'time' => $entry->start_time ?? '', 'more' => $entry->daysMore()],
+            fn (string $day): array => ['id' => (int) $entry->getKey(), 'day' => $day, 'time' => $entry->start_time ?? '', 'more' => $entry->daysMore(), 'rare' => $entry->repeats === null || $entry->repeats === Repeat::Year],
             $entry->daysWithin($window->from->copy()->subDays($entry->daysMore()), $window->to),
         ));
         [$underWay, $coming] = $times->partition(fn (array $time): bool => $time['day'] < $window->from->format('Y-m-d'));
         $ends = fn (array $time): string => date('Y-m-d', (int) strtotime("{$time['day']} +{$time['more']} days"));
+        $coming = $coming->sortBy([['day', 'asc'], ['time', 'asc'], ['id', 'asc']]);
         $days = $underWay->sortBy($ends)->take(1)
-            ->concat($coming->sortBy([['day', 'asc'], ['time', 'asc'], ['id', 'asc']])->take($count))
+            ->concat($coming->take($count))
+            ->concat($coming->where('rare', true)->take($count))
+            ->unique(fn (array $time): string => "{$time['id']} {$time['day']}")
             ->groupBy('id')->map(fn ($times): array => $times->pluck('day')->all())->all();
 
         return [
@@ -74,12 +86,12 @@ class CalendarItems
     }
 
     /**
-     * @param  list<int>  $groupIds
+     * @param  list<int>|Member  $of  groups, or the member whose own to read
      * @return Builder<GroupCalendarEntry>
      */
-    private function once(array $groupIds, CalendarWindow $window): Builder
+    private function once(array|Member $of, CalendarWindow $window): Builder
     {
-        return $this->entries($groupIds, $window)
+        return $this->entries($of, $window)
             ->whereNull('repeats')
             // The lower bound says nothing the next line does not; it is what the index can begin at.
             ->where('start_date', '>=', CivilDate::format($window->from->copy()->subDays(GroupCalendarEntry::MAX_DAYS)))
@@ -89,12 +101,12 @@ class CalendarItems
     /**
      * Those that may have a time in the window; which days, {@see GroupCalendarEntry::daysWithin()} says.
      *
-     * @param  list<int>  $groupIds
+     * @param  list<int>|Member  $of  groups, or the member whose own to read
      * @return Builder<GroupCalendarEntry>
      */
-    private function repeating(array $groupIds, CalendarWindow $window): Builder
+    private function repeating(array|Member $of, CalendarWindow $window): Builder
     {
-        return $this->entries($groupIds, $window)
+        return $this->entries($of, $window)
             ->whereNotNull('repeats')
             ->where(fn (Builder $until) => $until->whereNull('repeats_until')
                 ->orWhere('repeats_until', '>=', CivilDate::format($window->from))
@@ -104,13 +116,17 @@ class CalendarItems
     }
 
     /**
-     * @param  list<int>  $groupIds
+     * @param  list<int>|Member  $of  groups, or the member whose own to read
      * @return Builder<GroupCalendarEntry>
      */
-    private function entries(array $groupIds, CalendarWindow $window): Builder
+    private function entries(array|Member $of, CalendarWindow $window): Builder
     {
         return GroupCalendarEntry::query()
-            ->whereIntegerInRaw('group_id', $groupIds)
+            ->when(
+                $of instanceof Member,
+                fn (Builder $q) => $q->where('owner_id', $of->getKey()),
+                fn (Builder $q) => $q->whereIntegerInRaw('group_id', $of),
+            )
             ->where('start_date', '<=', CivilDate::format($window->to))
             ->with(['member.avatar.file', 'editor.avatar.file'])
             ->orderBy('start_date')->orderBy('start_time')->orderBy('id');

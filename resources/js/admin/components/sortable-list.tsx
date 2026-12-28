@@ -55,13 +55,16 @@ export function SortableList<Item extends { id: number | string }>({ items, name
         if (!own) {
             return;
         }
-        const startedAt = event.clientY + window.scrollY;
+        // The list may stand in a panel that scrolls by itself, as in the look editor.
+        const panel = scrollerOf(list.current);
+        const scrolled = () => window.scrollY + (panel?.scrollTop ?? 0);
+        const startedAt = event.clientY + scrolled();
         let y = event.clientY;
         carried.current = false;
         let now: Drag = { from, to: from, by: 0, height: own.height };
         // The rows stay where they are in the document until the drop, or a touch on one of them would end.
         const follow = () => {
-            const by = y + window.scrollY - startedAt;
+            const by = y + scrolled() - startedAt;
             carried.current ||= Math.abs(by) > 4;
             const middle = own.top + own.height / 2 + by;
             const above = rows.filter((row, index) => index !== from && row.top + row.height / 2 < middle).length;
@@ -69,9 +72,10 @@ export function SortableList<Item extends { id: number | string }>({ items, name
             setDrag(now);
         };
         const scroller = window.setInterval(() => {
-            const speed = y < EDGE + 56 ? -12 : y > window.innerHeight - EDGE ? 12 : 0;
+            const edges = panel?.getBoundingClientRect() ?? { top: 56, bottom: window.innerHeight };
+            const speed = y < edges.top + EDGE ? -12 : y > edges.bottom - EDGE ? 12 : 0;
             if (speed !== 0) {
-                window.scrollBy(0, speed);
+                (panel ?? window).scrollBy(0, speed);
                 follow();
             }
         }, 16);
@@ -192,6 +196,17 @@ export function SortableList<Item extends { id: number | string }>({ items, name
             </p>
         </>
     );
+}
+
+/** The nearest ancestor with more in it than it shows, or null where the window scrolls. */
+function scrollerOf(element: Element | null): Element | null {
+    for (let each = element?.parentElement ?? null; each; each = each.parentElement) {
+        if (each.scrollHeight > each.clientHeight && /auto|scroll/.test(getComputedStyle(each).overflowY)) {
+            return each === document.scrollingElement || each === document.body ? null : each;
+        }
+    }
+
+    return null;
 }
 
 /** The rows between the two places make room. */

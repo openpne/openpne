@@ -36,9 +36,9 @@ const message: ConversationMessage = {
 
 function renderRow(over: Partial<ConversationMessage> = {}, grouped = false) {
     return renderWithProviders(
-        <ul>
+        <div role="list">
             <ConversationMessageRow message={{ ...message, ...over }} grouped={grouped} />
-        </ul>,
+        </div>,
     );
 }
 

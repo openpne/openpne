@@ -9,6 +9,7 @@ use App\Features\AiAccount\OwnerDisclosure;
 use App\Features\AiProposals\ProposalLeave;
 use App\Features\Member\Serializers\MemberRefSerializer;
 use App\Mcp\McpAbilities;
+use App\Mcp\OAuth\ConnectGuide;
 use App\Mcp\OAuth\Connections;
 use App\Models\Member;
 use App\Models\Profile;
@@ -44,7 +45,7 @@ class AiAccountSerializer
     }
 
     /**
-     * @return array{tokens: list<array{id: int, readOnly: bool, settingsOnly: bool, older: bool, createdAt: string, lastUsedAt: string|null}>, mcpEnabled: bool, connections: int, offersSettingsOnly: bool}
+     * @return array{tokens: list<array{id: int, readOnly: bool, settingsOnly: bool, older: bool, createdAt: string, lastUsedAt: string|null}>, mcpEnabled: bool, connections: int, offersConnecting: bool, offersSettingsOnly: bool}
      */
     public static function tokens(Member $aiAccount): array
     {
@@ -56,6 +57,7 @@ class AiAccountSerializer
             // being thrown.
             'mcpEnabled' => Feature::Mcp->enabled(),
             'connections' => Connections::countFor($aiAccount),
+            'offersConnecting' => ConnectGuide::offered(),
             'offersSettingsOnly' => $aiAccount->mayPropose(ProposalLeave::Settings) || $aiAccount->owner?->isAdministrator() === true,
         ];
     }

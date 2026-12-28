@@ -66,7 +66,11 @@ abstract class TestCase extends BaseTestCase
         // Taken here and not in setUp, where ParallelTesting has written this process's names into the
         // configuration of some tests and not of others.
         CachedState::$cachedConfig ??= $app->make('config')->all();
-        CachedState::$cachedRoutes ??= $this->compiledRoutes($app);
+        if (CachedState::$cachedRoutes === null) {
+            CachedState::$cachedRoutes = $this->compiledRoutes($app);
+            // The first test of a process runs on the kept routes as well, not on the ones they were made from.
+            $app->make('router')->setCompiledRoutes(CachedState::$cachedRoutes);
+        }
 
         return $app;
     }
@@ -79,7 +83,10 @@ abstract class TestCase extends BaseTestCase
         // has to fail here too.
         $routes = new RouteCollection;
         foreach ($app->make('router')->getRoutes()->getRoutes() as $route) {
-            $routes->add(clone $route);
+            $copy = clone $route;
+            // As `route:cache` does. A closure is then found again by the line it begins on, and where two begin there the wrong one may be kept.
+            $copy->prepareForSerialization();
+            $routes->add($copy);
         }
         $compiled = $routes->compile();
         foreach ($compiled['attributes'] as $name => $attributes) {
@@ -208,7 +215,7 @@ abstract class TestCase extends BaseTestCase
             return array_values(array_filter(
                 DB::getQueryLog(),
                 fn (array $query): bool => preg_match('/["`]cache(_locks)?["`]/', $query['query']) !== 1
-                    && preg_match('/^delete from ["`](registration_tokens|email_change_requests|second_factor_undos)["`] where ["`]created_at["`] < \?$/', $query['query']) !== 1
+                    && preg_match('/^delete from ["`](registration_tokens|password_help_requests|email_change_requests|second_factor_undos|group_message_sends|mcp_writes|password_reset_tokens)["`] where ["`]created_at["`] < \?$/', $query['query']) !== 1
                     && preg_match('/^delete from ["`]ai_proposals["`]/', $query['query']) !== 1
                     && preg_match('/^delete from ["`]ai_call(s|_destinations)["`]/', $query['query']) !== 1
                     && preg_match('/^delete from ["`]admin_role_invites["`] where ["`]expires_at["`] < \?$/', $query['query']) !== 1

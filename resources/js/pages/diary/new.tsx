@@ -1,4 +1,4 @@
-import { Head, useForm } from '@inertiajs/react';
+import { Head, useForm, usePage } from '@inertiajs/react';
 import { BodyField } from '@/components/compose/body-field';
 import { COMPOSE_FORM_ID, ComposeSheetAction } from '@/components/compose/compose-sheet-action';
 import { initialComposeFormat, type ComposeEditorPreference } from '@/components/compose/editor-mode';
@@ -13,9 +13,14 @@ import { Select } from '@/components/ui/select';
 import { Panel } from '@/components/ui/surface';
 import { enterGoesOn } from '@/lib/enter-goes-on';
 import { useT } from '@/lib/i18n';
+import { spent } from '@/lib/spent-page';
+import { quotedBody } from '@/lib/quote';
 import { hasCoarsePointer } from '@/lib/use-coarse-pointer';
 import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 import type { PollDraft } from '@/lib/polls/types';
+import { KeptAttachments, useKeptFiles } from '@/pages/group/talk/keep/kept-attachments';
+import { KeptNote } from '@/pages/group/talk/keep/kept-note';
+import { useKept } from '@/pages/group/talk/keep/use-kept';
 import type { VisibilityOption } from './types';
 
 export default function DiaryNew({
@@ -28,16 +33,19 @@ export default function DiaryNew({
     composeEditor: ComposeEditorPreference;
 }) {
     const t = useT();
+    const quoted = quotedBody(usePage().url);
     const format = initialComposeFormat(composeEditor, undefined);
+    const { kept, body: keptBody } = useKept('diary', format);
+    const keptFiles = useKeptFiles(kept);
     const { data, setData, post, errors, processing } = useForm({
         title: '',
-        body: '',
+        body: keptBody || quoted,
         visibility: defaultVisibility,
         images: [] as File[],
         poll: null as PollDraft | null,
         ...(format === undefined ? {} : { format }),
     });
-    useUnsavedGuard(data.title !== '' || data.body !== '' || data.images.length > 0 || data.poll !== null);
+    useUnsavedGuard(data.title !== '' || data.body !== quoted || data.images.length > 0 || data.poll !== null);
 
     return (
         <>
@@ -58,10 +66,11 @@ export default function DiaryNew({
                         // No forceFormData — a fileless save posts JSON, keeping LF byte-stable
                         // (multipart normalizes LF to CRLF); Inertia auto-switches when a File is
                         // attached.
-                        post('/diary/create');
+                        post('/diary/create', spent());
                     }}
                     className="space-y-4"
                 >
+                    {kept !== null && <KeptNote kept={kept} />}
                     <Field label={t('Title (optional)')} htmlFor="diary_title" error={errors.title}>
                         <Input id="diary_title" type="text" autoFocus={!hasCoarsePointer()} value={data.title} onChange={(e) => setData('title', e.target.value)} />
                     </Field>
@@ -90,7 +99,9 @@ export default function DiaryNew({
                         </Select>
                     </Field>
 
-                    <ImagesField id="diary_images" label={t('Attachments')} files={data.images} onChange={(files) => setData('images', files)} errors={errors} />
+                    {keptFiles.items.length > 0 && <KeptAttachments kept={keptFiles} files={data.images} onChange={(files) => setData('images', files)} />}
+
+                    <ImagesField shownElsewhere={keptFiles.has} id="diary_images" label={t('Attachments')} files={data.images} onChange={(files) => setData('images', files)} errors={errors} />
 
                     <PollField draft={data.poll} onChange={(poll) => setData('poll', poll)} errors={errors} />
 

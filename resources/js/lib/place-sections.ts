@@ -10,7 +10,7 @@ const t = (key: string): ChromeLabel => ({ key });
 type Icon = ComponentType<{ className?: string; strokeWidth?: number; 'aria-hidden'?: boolean }>;
 
 /** A place's top stands in no section: it names the place in its own hero, not in the header. */
-export type GroupSection = 'talk' | 'calendar' | 'topic' | 'event' | 'photo' | 'members';
+export type GroupSection = 'talk' | 'calendar' | 'todo' | 'topic' | 'event' | 'photo' | 'members';
 
 /** A conversation with a member stands in none of their sections, so its scope carries null. */
 export type MemberSection = 'diary' | 'timeline' | 'groups' | 'friends';
@@ -19,6 +19,7 @@ export type MemberSection = 'diary' | 'timeline' | 'groups' | 'friends';
 export interface GroupOpenSections {
     talk: boolean;
     calendar: boolean;
+    todo: boolean;
     topic: boolean;
     event: boolean;
 }
@@ -40,6 +41,7 @@ const GROUP_SECTIONS: PlaceSectionEntry<GroupSection>[] = [
     { ...TOP, href: (id) => `/groups/${id}` },
     { key: 'talk', icon: CONTENT_KINDS.talk.icon, label: t('Talk'), href: (id) => `/groups/${id}/talk`, index: 'group/talk/index' },
     { key: 'calendar', icon: CONTENT_KINDS.calendar.icon, label: t('Calendar'), href: (id) => `/groups/${id}/calendar`, index: 'group/calendar/index' },
+    { key: 'todo', icon: CONTENT_KINDS.todo.icon, label: t('To-dos'), href: (id) => `/groups/${id}/todo`, index: 'group/todo/index' },
     { key: 'topic', icon: CONTENT_KINDS.topic.icon, label: t('%Topics%'), href: (id) => `/groups/${id}/topics`, index: 'group/topic/index' },
     { key: 'event', icon: CONTENT_KINDS.event.icon, label: t('Events'), href: (id) => `/groups/${id}/events`, index: 'group/event/index' },
     { key: 'photo', icon: CONTENT_KINDS.photo.icon, label: t('Photos'), href: (id) => `/groups/${id}/photos`, index: 'group/photos' },

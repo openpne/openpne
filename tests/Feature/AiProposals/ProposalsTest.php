@@ -14,6 +14,7 @@ use App\Features\AiProposals\ProposalCategory;
 use App\Features\AiProposals\ProposalLeave;
 use App\Features\AiProposals\ProposalRefused;
 use App\Features\AiProposals\ProposalState;
+use App\Features\AiProposals\ProposedPost;
 use App\Features\AiProposals\Standing;
 use App\Features\Diary\Actions\DeleteDiary;
 use App\Features\GroupTopic\TopicReadAccess;
@@ -270,6 +271,13 @@ class ProposalsTest extends TestCase
         $this->assertSame(1, Diary::query()->count());
     }
 
+    public function test_a_timeline_post_stored_as_open_is_shown_as_one_for_all_members(): void
+    {
+        $post = TimelinePost::factory()->create(['visibility' => Visibility::Open]);
+
+        $this->assertSame(Visibility::Members, ProposedPost::standing(PostKind::TimelinePost, $post->getKey())?->visibility());
+    }
+
     public function test_an_operation_that_fails_leaves_the_proposal_waiting(): void
     {
         $post = TimelinePost::factory()->create(['visibility' => Visibility::Members]);
@@ -373,6 +381,7 @@ class ProposalsTest extends TestCase
         $closed = GroupMessage::factory()->create(['group_id' => Group::factory()->create(['topic_read_access' => TopicReadAccess::MembersOnly])->id]);
 
         $this->assertStringContainsString('not one you may read', $this->refusal(fn () => $this->propose($hidden)));
+        $this->assertStringContainsString('not one you may read', $this->refusal(fn () => $this->propose(DiaryComment::factory()->create(['diary_id' => $hidden->id]), PostKind::DiaryComment)));
         $this->assertStringContainsString('not one you may read', $this->refusal(fn () => $this->propose($closed, PostKind::TalkMessage)));
         GroupMember::factory()->create(['group_id' => $closed->group_id, 'member_id' => $this->ai->id]);
         $this->assertSame(ProposalState::Waiting, $this->propose($closed, PostKind::TalkMessage)->state);

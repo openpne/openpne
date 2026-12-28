@@ -10,6 +10,7 @@ use App\Features\Group\Serializers\GroupSerializer;
 use App\Features\GroupTalk\Queries\SearchGroupMessages;
 use App\Features\GroupTalk\Serializers\GroupMessageSerializer;
 use App\Features\Search\Data\SearchPage;
+use App\Features\Search\Queries\ReadOn;
 use App\Http\Controllers\Controller;
 use App\Models\Group;
 use App\Models\GroupMessage;
@@ -41,7 +42,12 @@ class GroupTalkSearchController extends Controller
         $keyword = is_string($keyword) ? $keyword : '';
         $terms = SearchDiaries::terms($keyword);
         $before = StreamCursor::tryParse($request->query(StreamRequest::PARAM));
-        $page = $terms === [] ? new SearchPage(new Collection, null, null) : $query($group, $terms, $before);
+        $page = $terms === [] ? new SearchPage(new Collection, null, null) : ReadOn::from(
+            $before,
+            StreamRequest::rows($request, SearchGroupMessages::PER_PAGE),
+            fn (?StreamCursor $from, int $rows): SearchPage => $query($group, $terms, $from, perPage: $rows),
+            held: StreamRequest::held($request),
+        );
 
         return Inertia::render('group/talk/search', [
             'group' => GroupSerializer::summary($group),

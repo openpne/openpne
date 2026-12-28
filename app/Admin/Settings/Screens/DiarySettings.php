@@ -8,6 +8,7 @@ use App\Admin\Settings\SettingField;
 use App\Admin\Settings\SettingSection;
 use App\Admin\Settings\SettingsScreen;
 use App\Support\SettingGroup;
+use App\Support\SiteMail;
 use App\Support\SnsSettingKey;
 
 final class DiarySettings extends SettingsScreen
@@ -36,8 +37,8 @@ final class DiarySettings extends SettingsScreen
                 SettingField::toggle(SnsSettingKey::DiarySearchPeriodEnabled),
                 SettingField::number(SnsSettingKey::DiarySearchPeriodDays, 0, SnsSettingKey::DIARY_SEARCH_PERIOD_MAX_DAYS)
                     ->help(__('Counted back from today; 0 searches today only. Applies while the limit above is on.')),
-                SettingField::toggle(SnsSettingKey::DiaryNewPostMailDefault)
-                    ->help(__('A member who chose for themselves keeps their choice. The notification on the site is sent either way.')),
+                ...SiteMail::enabled() ? [SettingField::toggle(SnsSettingKey::DiaryNewPostMailDefault)
+                    ->help(__('A member who chose for themselves keeps their choice. The notification on the site is sent either way.'))] : [],
             ),
         ];
     }

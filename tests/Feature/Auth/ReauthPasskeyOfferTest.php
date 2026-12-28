@@ -29,6 +29,7 @@ class ReauthPasskeyOfferTest extends OAuthTestCase
         'member/config/email',
         'member/config/mfa',
         'member/config/passkeys',
+        'member/config/password-help',
         'member/config/password',
         'member/config/recovery-codes',
         'member/config/withdrawal',
@@ -88,6 +89,6 @@ class ReauthPasskeyOfferTest extends OAuthTestCase
         }
 
         sort($drawing);
-        $this->assertSame(array_map(fn (string $page): string => "pages/{$page}.tsx", self::DIALOG_PAGES), $drawing);
+        $this->assertSame(['components/password-helpers.tsx', ...array_map(fn (string $page): string => "pages/{$page}.tsx", self::DIALOG_PAGES)], $drawing);
     }
 }

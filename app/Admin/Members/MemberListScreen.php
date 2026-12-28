@@ -7,8 +7,10 @@ namespace App\Admin\Members;
 use App\Admin\Items\Profiles;
 use App\Admin\Lists\MemberList;
 use App\Admin\Screen;
+use App\Admin\Settings\Screens\MemberPrivacySettings;
 use App\Admin\Settings\Screens\RegistrationSettings;
 use App\Features\Member\Export\MemberCsv;
+use App\Features\Profile\AdministratorEdits;
 use App\Models\Member;
 use Illuminate\Http\Request;
 
@@ -38,9 +40,14 @@ final class MemberListScreen extends Screen
         return self::getUrl().'?'.http_build_query([MemberList::MEMBER_FILTER => $member->getKey()]);
     }
 
+    public static function serves(string $path): bool
+    {
+        return preg_match('#\Amembers(/[1-9][0-9]*/edit)?\z#', $path) === 1;
+    }
+
     public function links(): array
     {
-        return [RegistrationSettings::class, Profiles::class];
+        return [RegistrationSettings::class, Profiles::class, MemberPrivacySettings::class];
     }
 
     /** @return array<string, mixed> */
@@ -49,6 +56,7 @@ final class MemberListScreen extends Screen
         return [
             ...$this->head(),
             'list' => (new MemberList($actor))->toProps($request),
+            'sameValueFields' => AdministratorEdits::allowed() ? MemberFieldsForm::forSeveral() : [],
             'export' => ['url' => route('admin.members.export'), 'maxSelected' => MemberCsv::MAX_SELECTED],
         ];
     }

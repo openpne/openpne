@@ -36,6 +36,7 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
+import { ClosesOnBack } from '@/components/ui/closes-on-back';
 import { Tip } from '@/components/ui/tooltip';
 import { focused } from '@/lib/return-focus';
 import { useOneTabStop } from '@/lib/use-one-tab-stop';
@@ -354,6 +355,7 @@ function MoreMenu({ editor }: { editor: Editor }) {
                             // The grid flows left→right, so the order below pairs related commands by row.
                             className="fixed inset-x-0 bottom-screen z-50 grid max-h-[70dvh] grid-cols-2 gap-x-1 overflow-y-auto rounded-t-xl border-t border-border bg-card p-1 pb-safe-1 shadow-lg outline-none"
                         >
+                            <ClosesOnBack />
                             <MoreItem label={t('Italic')} icon={Italic} pressed={actions.italic.active} onSelect={() => select(actions.italic.run)} />
                             <MoreItem
                                 label={t('Strikethrough')}

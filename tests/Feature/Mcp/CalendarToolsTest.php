@@ -87,13 +87,14 @@ class CalendarToolsTest extends McpTestCase
         $this->entry(['title' => 'over', 'start_date' => '2026-12-25']);
         $this->entry(['title' => 'far', 'start_date' => '2027-01-30']);
         $event = GroupEvent::factory()->create(['group_id' => $other->getKey(), 'open_date' => '2027-01-10']);
+        $event->participants()->attach($this->member);
 
         $got = $this->answer($this->calling(ListCalendarEntriesTool::class));
 
         $this->assertSame(['2026-12-26', '2027-01-29', '2026-12-26'], [$got['from'], $got['to'], $got['today']]);
         $this->assertSame([['trip', ['2026-12-24']], ['practice', ['2026-12-29', '2027-01-12', '2027-01-19', '2027-01-26']]], array_map(fn (array $entry): array => [$entry['title'], $entry['days']], $got['entries']));
         $this->assertLessThan(400, mb_strlen($got['entries'][1]['note']));
-        $this->assertSame([$event->getKey()], array_column($got['events'], 'eventId'));
+        $this->assertSame([[$event->getKey(), true, false]], array_map(fn (array $one): array => [$one['eventId'], $one['participating'], $one['waiting']], $got['events']));
         $this->assertEqualsCanonicalizing(
             [[$this->group->getKey(), true], [$other->getKey(), true], [$empty->getKey(), false]],
             array_map(fn (array $group): array => [$group['groupId'], $group['canWrite']], $got['groups']),
@@ -123,6 +124,7 @@ class CalendarToolsTest extends McpTestCase
             [ReadCalendarEntryTool::class, ['entry_id' => $id]], [ReadCalendarEntryTool::class, ['entry_id' => 999999]],
             [AddCalendarEntryTool::class, ['group_id' => $this->group->getKey(), 'title' => 'x', 'date' => '2027-01-05']],
             [EditCalendarEntryTool::class, ['entry_id' => $id, 'title' => 'x']], [EditCalendarEntryTool::class, ['entry_id' => 999999, 'title' => 'x']],
+            [EditCalendarEntryTool::class, ['entry_id' => $id, 'only_day' => '2027-01-12', 'title' => 'x']],
             [SkipCalendarDayTool::class, ['entry_id' => $id, 'day' => '2027-01-12']],
             [DeleteCalendarEntryTool::class, ['entry_id' => $id]],
         ] as [$tool, $arguments]) {
@@ -245,6 +247,15 @@ class CalendarToolsTest extends McpTestCase
         yield 'no note' => [['note' => null], ['note' => null]];
     }
 
+    public function test_a_color_is_picked_kept_and_taken_away(): void
+    {
+        $made = $this->answer($this->calling(AddCalendarEntryTool::class, ['group_id' => $this->group->getKey(), 'title' => 'Dentist', 'date' => '2027-01-05', 'color' => 'teal']))['entry'];
+        $edit = fn (array $sent): ?string => $this->answer($this->calling(EditCalendarEntryTool::class, ['entry_id' => $made['entryId'], ...$sent]))['entry']['color'];
+
+        $this->assertSame(['teal', 'teal', 'red', null], [$made['color'], $edit(['title' => 'Doctor']), $edit(['color' => 'red']), $edit(['color' => null])]);
+        $this->calling(EditCalendarEntryTool::class, ['entry_id' => $made['entryId'], 'color' => 'black'])->assertHasErrors();
+    }
+
     public function test_an_edit_that_leaves_something_impossible_changes_nothing(): void
     {
         $entry = $this->entry(['start_time' => '09:00', 'end_time' => '10:00']);
@@ -253,7 +264,7 @@ class CalendarToolsTest extends McpTestCase
         foreach ([['start_time' => '11:00'], ['title' => null], ['date' => null], ['date' => 'soon'], ['date' => 5], ['repeats_until' => '2027-03-01'], ['start_time' => null, 'end_time' => '10:00'], ['date' => '2199-12-31', 'end_date' => '2200-01-01']] as $sent) {
             $this->calling(EditCalendarEntryTool::class, ['entry_id' => $id, ...$sent])->assertHasErrors();
         }
-        $this->calling(EditCalendarEntryTool::class, ['entry_id' => $id])->assertHasErrors(['Nothing to change']);
+        $this->calling(EditCalendarEntryTool::class, ['entry_id' => $id])->assertHasErrors(['Nothing to change was sent.'])->assertDontSee('skip-calendar-day');
         $this->assertEquals($entry->fresh()->getAttributes(), GroupCalendarEntry::sole()->getAttributes());
         $this->assertNull($entry->fresh()->editor_id);
     }
@@ -282,6 +293,25 @@ class CalendarToolsTest extends McpTestCase
 
         $this->assertTrue($this->answer($this->calling(SkipCalendarDayTool::class, ['entry_id' => $id, 'day' => '2027-01-05']))['deleted']);
         $this->assertDatabaseCount('group_calendar_entries', 0);
+    }
+
+    public function test_an_edit_of_only_one_day_leaves_the_others(): void
+    {
+        $id = $this->entry(['title' => 'Practice', 'start_time' => '19:00', 'end_time' => '21:00', 'place' => 'Hall', 'repeats' => 'week'])->getKey();
+        $edit = fn (array $sent): TestResponse => $this->calling(EditCalendarEntryTool::class, ['entry_id' => $id, ...$sent]);
+
+        $own = $this->answer($edit(['only_day' => '2027-01-12', 'date' => '2027-01-14', 'start_time' => '18:00']))['entry'];
+        $this->assertNotSame($id, $own['entryId']);
+        $this->assertSame(['2027-01-14', '2027-01-14', '18:00', '21:00', 'Hall', null], array_map(fn (string $key): mixed => $own[$key], ['date', 'endDate', 'startTime', 'endTime', 'place', 'repeats']));
+        $this->assertSame(['2027-01-12'], $this->answer($this->calling(ReadCalendarEntryTool::class, ['entry_id' => $id]))['entry']['skippedDays']);
+
+        $edit(['only_day' => '2027-01-12', 'title' => 'x'])->assertHasErrors([__('This day is no longer among the repeats. Someone may have changed it.')]);
+        $edit(['only_day' => '2027-01-19', 'repeats' => null])->assertHasErrors(['does not repeat']);
+        $edit(['only_day' => 'soon', 'title' => 'x'])->assertHasErrors();
+        $edit(['only_day' => '2027-01-19'])->assertHasErrors(['Nothing to change was sent. To leave that day out, use skip-calendar-day.']);
+        $this->assertDatabaseCount('group_calendar_entries', 2);
+        // A client that sends a blank for what it leaves out means every day.
+        $this->assertSame([$id, 'All'], [($all = $this->answer($edit(['only_day' => '', 'title' => 'All']))['entry'])['entryId'], $all['title']]);
     }
 
     public function test_an_entry_that_is_once_is_not_skipped(): void
@@ -343,5 +373,55 @@ class CalendarToolsTest extends McpTestCase
 
         $this->assertSame('New', app(DeleteCalendarEntry::class)($this->member, $stale)?->title);
         $this->assertNull(app(DeleteCalendarEntry::class)($this->member, $stale));
+    }
+
+    public function test_an_entry_without_a_group_is_the_members_own_and_reaches_nobody_else(): void
+    {
+        $added = $this->answer($this->calling(AddCalendarEntryTool::class, ['title' => 'Dentist', 'date' => '2027-01-07']))['entry'];
+        $this->assertNull($added['groupId']);
+        $id = $added['entryId'];
+
+        $other = $this->memberOf($this->group);
+        $this->assertSame([$id], array_column($this->answer($this->calling(ListCalendarEntriesTool::class))['entries'], 'entryId'));
+        $this->assertSame([], $this->answer($this->calling(ListCalendarEntriesTool::class, ['group_id' => $this->group->getKey()]))['entries']);
+        $this->assertSame([], $this->answer($this->calling(ListCalendarEntriesTool::class, as: $other))['entries']);
+        foreach ([[ReadCalendarEntryTool::class, []], [EditCalendarEntryTool::class, ['title' => 'Mine']], [SkipCalendarDayTool::class, ['day' => '2027-01-07']], [DeleteCalendarEntryTool::class, []]] as [$tool, $more]) {
+            $this->calling($tool, ['entry_id' => $id, ...$more], $other)->assertHasErrors([self::REFUSED]);
+        }
+
+        $this->answer($this->calling(EditCalendarEntryTool::class, ['entry_id' => $id, 'title' => 'Dentist, noon']));
+        $this->answer($this->calling(DeleteCalendarEntryTool::class, ['entry_id' => $id]));
+        $this->assertDatabaseCount('group_calendar_entries', 0);
+    }
+
+    /** An AI takes the year of "7 January" wrong, reads an empty January long past and says that nothing is planned. */
+    public function test_days_that_are_over_are_said_to_be(): void
+    {
+        $read = fn (string $from, string $to): ?string => $this->answer($this->calling(ListCalendarEntriesTool::class, ['from' => $from, 'to' => $to]))['note'];
+        $this->assertSame('These days are over: today is 2026-12-26. If the coming ones were meant, call again with from=2027-01-01 and to=2027-01-31.', $read('2026-01-01', '2026-01-31'));
+        $this->assertNull($read('2026-12-01', '2026-12-26'));
+        // Last week may well be what was asked for.
+        $this->assertSame('These days are over: today is 2026-12-26.', $read('2026-12-14', '2026-12-20'));
+        $this->assertStringEndsWith('from=2026-12-27 and to=2027-01-05.', (string) $read('2025-12-27', '2026-01-05'));
+        // Two years off, which year was meant is anybody's guess.
+        $this->assertSame('These days are over: today is 2026-12-26.', $read('2025-01-01', '2025-01-31'));
+
+        $add = fn (string $date, array $more = []): ?string => $this->answer($this->calling(AddCalendarEntryTool::class, ['title' => 'Dentist', 'date' => $date, ...$more]))['note'];
+        $this->assertSame('These days are over: today is 2026-12-26. If the coming ones were meant, set it right with edit-calendar-entry, date=2027-01-07.', $add('2026-01-07'));
+        $this->assertStringStartsWith('These days are over', (string) $add('2026-01-07', ['group_id' => $this->group->getKey()]));
+        $this->assertNull($add('2026-12-26'));
+        // Moved a year on, it would begin after its last day of repeating.
+        $this->assertSame('These days are over: today is 2026-12-26.', $add('2026-01-07', ['repeats' => 'week', 'repeats_until' => '2026-03-25']));
+        // Still under way, and one whose next day is ahead.
+        $this->assertNull($add('2026-12-25', ['end_date' => '2026-12-28']));
+        $this->assertNull($add('1980-03-05', ['repeats' => 'year']));
+    }
+
+    public function test_an_ai_account_keeps_no_entry_of_its_own(): void
+    {
+        $ai = Member::factory()->aiAccount($this->member)->create();
+
+        $this->calling(AddCalendarEntryTool::class, ['title' => 'Dentist', 'date' => '2027-01-07'], $ai)->assertHasErrors(['Send group_id']);
+        $this->assertDatabaseCount('group_calendar_entries', 0);
     }
 }

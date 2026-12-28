@@ -65,7 +65,7 @@ final class EnsureAdministrator
                 abort(403);
             }
 
-            if (! AdminEntry::admit($request->session(), $member)) {
+            if (! AdminEntry::admit($request->session(), $member, StartSession::isBesideThePage($request))) {
                 return $this->toEntry($request);
             }
 

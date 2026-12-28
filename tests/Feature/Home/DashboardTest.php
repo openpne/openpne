@@ -457,6 +457,32 @@ class DashboardTest extends TestCase
         $this->assertSame(['polls' => [], 'morePolls' => 0], $this->awaiting($viewer));
     }
 
+    public function test_a_poll_the_viewer_will_not_answer_is_put_away_and_still_takes_their_vote(): void
+    {
+        $this->setSnsSetting(SnsSettingKey::FeaturePollsEnabled, true);
+        [$viewer, $other] = Member::factory()->count(2)->create();
+        $group = Group::factory()->create();
+        foreach ([$viewer, $other] as $member) {
+            GroupMember::factory()->member()->create(['group_id' => $group->getKey(), 'member_id' => $member->getKey()]);
+        }
+        $poll = $this->pollIn(GroupTopic::factory()->create(['group_id' => $group->getKey()]), 'Which day?', closesAt: CarbonImmutable::now()->addDay());
+        $foreign = $this->pollIn(GroupTopic::factory()->create(['group_id' => Group::factory()->create()->getKey()]), 'Not mine', closesAt: CarbonImmutable::now()->addDay());
+
+        foreach ([1, 2] as $_) {
+            $this->actingAs($viewer)->from('/dashboard')->post("/polls/{$poll->getKey()}/pass")->assertRedirect('/dashboard')->assertSessionHas('status');
+        }
+        $this->post("/polls/{$foreign->getKey()}/pass")->assertNotFound();
+
+        $this->assertDatabaseCount('poll_passes', 1);
+        $this->assertSame([], $this->awaiting($viewer)['polls']);
+        $this->assertCount(1, $this->awaiting($other)['polls']);
+        $this->actingAs($viewer)->post("/polls/{$poll->getKey()}/vote", ['option' => $poll->options[0]->getKey(), 'chosen' => true])->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('poll_votes', ['poll_id' => $poll->getKey(), 'member_id' => $viewer->getKey()]);
+
+        $this->travel(2)->days();
+        $this->post("/polls/{$poll->getKey()}/pass")->assertSessionHas('status', __('This poll has ended.'));
+    }
+
     public function test_only_the_first_polls_to_end_are_listed_and_the_rest_counted(): void
     {
         $this->setSnsSetting(SnsSettingKey::FeaturePollsEnabled, true);

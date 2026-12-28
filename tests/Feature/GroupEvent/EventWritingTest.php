@@ -81,6 +81,20 @@ class EventWritingTest extends GroupEventTestCase
         $this->assertSame([self::NOON, self::NOON, self::BEFORE], $this->times($event));
     }
 
+    /** Each page loads the event before it waits for the other's save. */
+    public function test_a_save_that_waited_for_another_stands_whole(): void
+    {
+        $author = $this->joined();
+        $event = $this->eventOf($author->getKey());
+        $waiting = $event->fresh();
+        $capacity = $event->capacity;
+
+        app(UpdateEvent::class)($author, $event, $this->data($event, name: 'First', capacity: 50), ImageEdit::none());
+        app(UpdateEvent::class)($author, $waiting, $this->data($waiting, name: 'Second'), ImageEdit::none());
+
+        $this->assertSame(['Second', $capacity], [$event->fresh()->name, $event->fresh()->capacity]);
+    }
+
     public function test_a_body_from_openpne3_keeps_its_format(): void
     {
         $author = $this->joined();

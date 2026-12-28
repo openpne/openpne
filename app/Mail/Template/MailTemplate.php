@@ -25,6 +25,7 @@ enum MailTemplate: string
     case TimelineMentionNotified = 'timeline-mention';
 
     case GroupTalkMentionNotified = 'group-talk-mention';
+    case GroupTalkReplyNotified = 'group-talk-reply';
     case GroupTalkMessageNotified = 'group-talk-message';
     case TimelinePostingNotified = 'timeline-posting';
     case GroupPostingNotified = 'group-posting';
@@ -183,6 +184,19 @@ enum MailTemplate: string
                 op3SourceName: null,
                 isConfigurable: true,
                 caption: 'Mentioned in a %community% talk message',
+                variables: [
+                    'member_name' => ['help' => 'The author’s name.', 'sample' => 'Example'],
+                    'community_name' => ['help' => 'The %community% the message was posted in.', 'sample' => 'Example %community%'],
+                    'body' => ['help' => 'The posted content.', 'sample' => 'Example body'],
+                    // Talk has no per-message screen, so the link opens the conversation at the message.
+                    'url' => ['help' => 'The %community% talk URL.', 'sample' => 'https://example.test'],
+                    ...self::NOTIFICATION_SETTINGS_URL,
+                ],
+            ),
+            self::GroupTalkReplyNotified => new MailTemplateDefinition(
+                op3SourceName: null,
+                isConfigurable: true,
+                caption: 'Replied to in %community% talk',
                 variables: [
                     'member_name' => ['help' => 'The author’s name.', 'sample' => 'Example'],
                     'community_name' => ['help' => 'The %community% the message was posted in.', 'sample' => 'Example %community%'],

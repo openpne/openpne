@@ -13,6 +13,7 @@ use App\Models\DirectMessage;
 use App\Models\DirectMessageRecipient;
 use App\Models\Group;
 use App\Models\GroupMember;
+use App\Models\GroupMessage;
 use App\Models\Member;
 use App\Support\BodyFormat;
 use App\Support\SnsSettingKey;
@@ -44,8 +45,15 @@ class FindingToolsTest extends McpTestCase
 
         $this->assertSame([[$ichiro->id, false], [$taro->id, true]], array_map(fn (array $row): array => [$row['memberId'], $row['isFriend']], $answer['members']));
         $this->assertSame([2, false, null], [$answer['total'], $answer['hasMore'], $answer['members'][0]['role']]);
+        $this->assertStringContainsString('ask the person you act for whom they mean', $answer['note']);
+        $this->assertNull($this->answer($viewer, 'list-members', ['name' => '田中太'])['note']);
+        $this->assertNull($this->answer($viewer, 'list-members')['note']);
+        // The whole name of one of them, and the caller themselves, leave nobody to ask about.
+        $this->assertNull($this->answer($taro, 'list-members', ['name' => '田中'])['note']);
+        Member::factory()->create(['name' => '田中太郎丸']);
+        $this->assertNull($this->answer($viewer, 'list-members', ['name' => '田中太郎'])['note']);
         $this->assertSame([$taro->id], $this->ids($viewer, ['name' => '田中', 'friends' => true]));
-        $this->assertCount(3, $this->ids($viewer, []));
+        $this->assertCount(4, $this->ids($viewer, []));
     }
 
     public function test_who_blocks_the_caller_is_not_found_and_their_friends_are_not_told(): void
@@ -194,6 +202,17 @@ class FindingToolsTest extends McpTestCase
         $elsewhere = $this->say($this->group(), $member, 'Elsewhere');
         $this->assertTrue($this->refuses($member, 'read-talk-messages', ['group_id' => $group->id, 'mode' => 'around', 'message_id' => $elsewhere->id]));
         $this->assertTrue($this->refuses($member, 'read-talk-messages', ['group_id' => $group->id, 'mode' => 'around']));
+
+        $day = fn (string $day): array => ['group_id' => $group->id, 'day' => $day];
+        $first = GroupMessage::query()->whereBelongsTo($group)->orderBy('created_at')->orderBy('id')->firstOrFail();
+        $this->assertContains((int) $first->getKey(), array_column($this->answer($member, 'read-talk-messages', $day('2000-01-01'))['messages'], 'id'));
+        $this->assertSame($page, $this->answer($member, 'read-talk-messages', $day('') + ['mode' => 'around', 'message_id' => $ids[19]]));
+        $this->assertSame($this->answer($member, 'read-talk-messages', ['group_id' => $group->id]), $this->answer($member, 'read-talk-messages', $day('')));
+        $empty = $this->group();
+        $this->assertSame([], $this->answer($member, 'read-talk-messages', ['group_id' => $empty->id, 'day' => '2000-01-01'])['messages']);
+        $this->assertTrue($this->refuses($member, 'read-talk-messages', $day('2000-02-30')));
+        $this->assertTrue($this->refuses($member, 'read-talk-messages', $day('2000-01-01') + ['message_id' => $ids[19]]));
+        $this->assertTrue($this->refuses($member, 'read-talk-messages', $day('2000-01-01') + ['mode' => 'latest']));
     }
 
     public function test_a_conversation_opens_around_a_message_of_it_alone(): void

@@ -4,15 +4,20 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Support\Stream;
 
+use App\Features\Timeline\Actions\CreateTimelinePost;
+use App\Features\Timeline\Data\TimelinePostFormData;
 use App\Models\Diary;
 use App\Models\Member;
+use App\Support\Stream\StreamRequest;
 use App\Support\Visibility;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\TestWith;
+use Tests\Concerns\PostsOnTimelines;
 use Tests\TestCase;
 
 class StreamPartialReloadTest extends TestCase
 {
-    use RefreshDatabase;
+    use PostsOnTimelines, RefreshDatabase;
 
     private const COMPONENT = 'diary/feed';
 
@@ -41,6 +46,29 @@ class StreamPartialReloadTest extends TestCase
 
         $this->assertCount(3, $page['props']['diaries']['data']);
         $this->assertArrayHasKey('diaries', $page['scrollProps']);
+    }
+
+    /** A page restored from history held more than its first page. */
+    #[TestWith(['/diary/list', 'diaries'])]
+    #[TestWith(['/diary/search?keyword=', 'diaries'])]
+    #[TestWith(['/diary/listFriend', 'diaries'])]
+    #[TestWith(['/search/diary?keyword=tea', 'entries'])]
+    #[TestWith(['/timeline', 'posts'])]
+    #[TestWith(['/timeline/friend', 'posts'])]
+    #[TestWith(['/timeline/tag/tea', 'posts'])]
+    public function test_a_restored_page_gets_as_many_rows_as_it_held(string $address, string $prop): void
+    {
+        $viewer = Member::factory()->create();
+        $friend = Member::factory()->create();
+        $this->makeFriends($viewer, $friend);
+        Diary::factory()->count(30)->for($friend)->create(['visibility' => Visibility::Members, 'body' => 'tea']);
+        foreach (range(1, 30) as $n) {
+            app(CreateTimelinePost::class)($friend, new TimelinePostFormData("{$n} #tea", Visibility::Members));
+        }
+        $rows = fn (array $headers = []): int => count($this->actingAs($viewer)->get($address, $headers)->assertOk()->viewData('page')['props'][$prop]['data']);
+
+        $this->assertSame(20, $rows());
+        $this->assertSame(27, $rows([StreamRequest::HELD_ROWS => '27']));
     }
 
     /** @return array<string, mixed> */

@@ -8,6 +8,7 @@ use App\Auth\Reauth\ReauthPurpose;
 use App\Auth\SessionCredential;
 use App\Models\EmailChangeRequest;
 use App\Models\Member;
+use App\Notifications\Member\AccountSecurityNotification;
 use App\Notifications\Member\EmailChangeConfirmationNotification;
 use App\Notifications\Member\EmailChangeNoticeNotification;
 use App\Rules\NewEmailAddress;
@@ -78,6 +79,11 @@ class RequestEmailChange
             new EmailChangeConfirmationNotification($raw, (int) $member->getKey(), app()->getLocale()),
         );
 
+        if ($currentEmail === '') {
+            rescue(fn () => $member->notify(new AccountSecurityNotification('address_asked')));
+
+            return;
+        }
         Notification::route('mail', $currentEmail)->notify(
             new EmailChangeNoticeNotification($newEmail, $rawCancel, app()->getLocale()),
         );

@@ -8,9 +8,9 @@
     <div class="timeline-post-delete-confirm">
         <div class="partsHeading"><h3>{{ __('Delete post') }}</h3></div>
         <div class="timeline-post-delete-confirm-context">{{ __('Delete this post?') }}</div>
-        @unless ($post->member->is(auth()->user()))
+        @if (\App\Features\Timeline\TimelineAccess::deletesAsAdministrator(auth()->user(), $post))
             <div class="timeline-post-delete-confirm-context">{{ __('As an administrator, you are deleting what :name wrote.', ['name' => $post->member->name]) }}</div>
-        @endunless
+        @endif
         <div class="timeline-post-delete-confirm-content">
             <div class="timeline-post-member-image"><x-classic.image :file="$post->member->avatarFile()" :size="48" :alt="$post->member->name" /></div>
             <div class="timeline-post-content">

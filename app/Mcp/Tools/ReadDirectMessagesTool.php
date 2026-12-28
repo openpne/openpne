@@ -21,7 +21,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('read-direct-messages')]
 #[Title('Read a direct-message conversation')]
-#[Description('One page of your direct-message conversation with a member, oldest message first. Read the newest page, then walk back with mode=before or forward with mode=after, handing back a cursor the previous page returned. To open it at one message that search or a notification named, use mode=around with its message_id. Reading marks nothing read; mark-direct-messages-read does.')]
+#[Description('One page of your direct messages with a member, oldest first: the newest page, unless mode says otherwise. For what was said around a message that search or a notification named, send its message_id. Reading does not mark them read; mark-direct-messages-read does.')]
 #[IsReadOnly]
 class ReadDirectMessagesTool extends DirectMessageTool
 {
@@ -88,10 +88,10 @@ class ReadDirectMessagesTool extends DirectMessageTool
             'member_id' => $schema->integer()->min(1)->required()
                 ->description('The other member, as list-conversations or list-members reports it in memberId.'),
             'mode' => $schema->string()->enum(self::MODES)->default('latest')
-                ->description('latest: the newest page. before: the page ending just before cursor. after: what has arrived since cursor. around: the '.ConversationMessages::CONTEXT.' messages up to and with message_id, and a page of those after it.'),
+                ->description('latest: the newest page. before: older than cursor. after: newer than cursor. around: about message_id.'),
             'cursor' => $schema->string()
-                ->description('A cursor from an earlier page of this conversation — previousCursor for mode=before, nextCursor for mode=after. Opaque: never build one.'),
-            'message_id' => $schema->integer()->min(1)->description('For mode=around alone, which it means when mode is left out: a message of this conversation, by the id search or a notification gave.'),
+                ->description('previousCursor of an earlier page for mode=before, nextCursor for mode=after.'),
+            'message_id' => $schema->integer()->min(1)->description('A message of this conversation to open it at. Leave mode out.'),
         ];
     }
 

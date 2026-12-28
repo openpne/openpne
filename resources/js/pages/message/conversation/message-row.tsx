@@ -1,5 +1,6 @@
 import { Link } from '@inertiajs/react';
 import { AiChip } from '@/components/ai-chip';
+import { speakerName } from '@/components/speaker-name';
 import { Avatar } from '@/components/avatar';
 import { Timestamp } from '@/components/timestamp';
 import { FileChips } from '@/components/file-chip';
@@ -34,7 +35,8 @@ export function ConversationMessageRow({
 
     return (
         // The id is the scroll anchor "load older" holds while the page grows above it.
-        <li
+        <div
+            role="listitem"
             data-conversation-message-id={message.id}
             className={cn(
                 'group px-4 py-1 sm:px-5',
@@ -77,7 +79,7 @@ export function ConversationMessageRow({
                     ) : (
                         <div className="flex items-center gap-2 text-sm text-muted-foreground">
                             {author ? (
-                                <Link href={`/member/${author.id}`} className="truncate text-link hover:underline">
+                                <Link href={`/member/${author.id}`} className={cn(speakerName, 'truncate hover:underline')}>
                                     {author.name}
                                 </Link>
                             ) : (
@@ -107,6 +109,6 @@ export function ConversationMessageRow({
                     <FileChips files={message.files} className="mt-2" />
                 </div>
             </div>
-        </li>
+        </div>
     );
 }

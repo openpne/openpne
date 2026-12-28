@@ -24,7 +24,7 @@ const allOn: Record<FeatureKey, boolean> = {
     group: true,
     groupTopic: true,
     groupEvent: true,
-    groupTalk: true, groupCalendar: true,
+    groupTalk: true, groupCalendar: true, groupTodo: true,
     friend: true,
     mcp: true,
     reactions: true,
@@ -277,7 +277,7 @@ test('a month of issues and a past day are titled as a hub alike', () => {
 
 test('a community-scoped page is scoped to the group, in the section it stands in', () => {
     const group = { id: 7, name: 'Cyclists', imageUrl: '/f/7' };
-    const openSections = { talk: true, calendar: true, topic: true, event: false };
+    const openSections = { talk: true, calendar: true, todo: true, topic: true, event: false };
 
     assert.deepEqual(chrome('group/topic/index', { group, canPost: true, openSections }).scope, {
         kind: 'group',
@@ -295,7 +295,7 @@ test('a page that does not say which boards are open offers none of them', () =>
     const scope = chrome('community/members', { group: cyclists }).scope;
 
     assert.equal(scope?.kind, 'group');
-    assert.deepEqual(scope?.kind === 'group' ? scope.open : null, { talk: false, calendar: false, topic: false, event: false });
+    assert.deepEqual(scope?.kind === 'group' ? scope.open : null, { talk: false, calendar: false, todo: false, topic: false, event: false });
 });
 
 test("another member's list is scoped to that member", () => {
@@ -713,4 +713,27 @@ test('the timeline write action follows the posting switch', () => {
     assert.equal(chrome('timeline/member', { owner, isOwner: true, canPost: false }).action, undefined);
     // A page that says nothing about posting keeps the action, as before the switch existed.
     assert.equal(chrome('timeline/index', {}).action?.href, '/timeline/new');
+});
+
+test('the menu and the bottom bar stand as the administrator arranged them, without what is off', () => {
+    const link = { id: 'link-1', shown: true, label: 'Home', url: 'https://example.com/', icon: 'map' };
+    const left = ['calendar', 'todo', 'timeline', 'friends', 'messages', 'search', 'files', 'settings'].map((id) => ({ id, shown: false }));
+    const menu = {
+        entries: [...left, { id: 'groups', shown: true }, link, { id: 'diary', shown: false }, { id: 'otherHome', shown: true }, { id: 'notifications', shown: true }],
+        bar: ['diary', 'link-1', 'home', 'groups'],
+    };
+
+    assert.deepEqual(
+        visibleNavSections(allOn, 'issue', menu).map(({ href, text }) => text ?? href),
+        ['/groups/mine', 'Home', '/dashboard', '/notifications'],
+    );
+    assert.equal(visibleNavSections(allOn, 'whats_new', menu)[2]?.href, '/home/latest');
+    // A section the server does not name, as one a site's own source adds, is not lost.
+    assert.equal(visibleNavSections(allOn, 'issue', { ...menu, entries: menu.entries.filter(({ id }) => id !== 'files') }).at(-1)?.id, 'files');
+    // A tab may be out of the menu, and still goes with its unit.
+    assert.deepEqual(bottomNavSections(allOn, 'issue', menu).map(({ href }) => href), ['/diary/list', 'https://example.com/', '/', '/groups/mine']);
+    assert.deepEqual(bottomNavSections({ ...allOn, diary: false }, 'issue', menu).map(({ id }) => id), ['link-1', 'home', 'groups']);
+    // Home may be left out, but a bar is never empty.
+    assert.deepEqual(bottomNavSections(allOn, 'issue', { ...menu, bar: ['diary'] }).map(({ id }) => id), ['diary']);
+    assert.deepEqual(bottomNavSections({ ...allOn, diary: false }, 'issue', { ...menu, bar: ['diary'] }).map(({ id }) => id), ['home']);
 });

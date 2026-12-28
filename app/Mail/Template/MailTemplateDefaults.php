@@ -63,6 +63,10 @@ final class MailTemplateDefaults
             'en' => '{{ member_name }} mentioned you in {{ community_name }}',
             'ja' => '【{{ op_config.sns_name }}】{{ community_name }}で{{ member_name }}さんからのメンション',
         ],
+        'group-talk-reply' => [
+            'en' => '{{ member_name }} replied to you in {{ community_name }}',
+            'ja' => '【{{ op_config.sns_name }}】{{ community_name }}で{{ member_name }}さんからの返信',
+        ],
         'group-talk-message' => [
             'en' => '{{ member_name }} posted in {{ community_name }}',
             'ja' => '【{{ op_config.sns_name }}】{{ community_name }}のトークに{{ member_name }}さんが投稿',

@@ -1,4 +1,5 @@
-import type { MemberRef } from '../../community/types';
+import type { IdentityColor } from '@/components/sections/identity-visual';
+import type { MemberRef, OwnPart } from '../../community/types';
 
 /** App\Features\GroupCalendar\Repeat: the first day says which weekday, or which day of the month. */
 export type Repeat = 'week' | 'two_weeks' | 'month_day' | 'month_weekday' | 'year';
@@ -16,11 +17,18 @@ export interface EntryDraft {
     /** The days above are then those of its first time. */
     repeats: Repeat | null;
     until: string | null;
+    /** App\Features\GroupCalendar\EntryColor; null is that of its place. */
+    color: IdentityColor | null;
 }
+
+/** Where an entry is kept: a group's calendar, or null for the member's own, which nobody else sees. */
+export type Place = number | null;
+
+export const calendarPath = (place: Place): string => (place === null ? '/calendar' : `/groups/${place}/calendar`);
 
 export interface Entry extends EntryDraft {
     id: number;
-    groupId: number;
+    groupId: Place;
     /** Those it begins on, of the days shown. */
     days: string[];
     /** null once they have withdrawn. */
@@ -35,6 +43,7 @@ export interface CalendarEvent {
     start: string;
     time: string | null;
     place: string | null;
+    part: OwnPart | null;
 }
 
 export interface CalendarGroup {
@@ -56,14 +65,18 @@ export interface CalendarWindow {
 /** An entry or an event, as the table and the lists draw both. */
 export interface Item {
     key: string;
-    groupId: number;
+    groupId: Place;
     title: string;
     start: string;
     end: string;
     time: string | null;
     endTime: string | null;
     place: string | null;
+    /** As CSS takes it. */
+    color: string;
     /** null for an event, which has a page of its own. */
     entry: Entry | null;
     eventId: number | null;
+    /** What the viewer has in the event; null for an entry, which has no roster. */
+    part: OwnPart | null;
 }

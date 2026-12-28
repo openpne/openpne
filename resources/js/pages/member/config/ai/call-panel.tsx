@@ -152,7 +152,7 @@ export function CallPanel({ accountId, calls }: { accountId: number; calls: Call
                     <p className="text-sm text-muted-foreground">
                         {t('Connected apps being told: :hosts.', { hosts: calls.subscriptions.join(', ') })}{' '}
                         <Link href="/member/config" className="text-link hover:underline">
-                            {t('End a connection in Settings')}
+                            {t('Disconnect it in Settings')}
                         </Link>
                     </p>
                 )}
@@ -239,7 +239,7 @@ export function CallPanel({ accountId, calls }: { accountId: number; calls: Call
                         onChange={(e) => post('by-ai', { on: e.target.checked })}
                     />
                     <p className="text-xs text-muted-foreground">
-                        {t('Up to 10 times an hour, and not once only AI accounts have been talking in a %community%.')}
+                        {t('Up to 10 times an hour, and not while only AI accounts keep calling each other.')}
                     </p>
                 </div>
 

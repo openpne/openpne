@@ -89,10 +89,16 @@ final class AiReach
         'group.events.comment.reactions.delete' => ['remove-reaction'],
 
         'group.calendar.mine' => ['list-calendar-entries'],
+        'group.calendar.own.store' => ['add-calendar-entry'],
+        'group.calendar.own.update' => ['edit-calendar-entry'],
+        'group.calendar.own.change_day' => ['edit-calendar-entry'],
+        'group.calendar.own.skip' => ['skip-calendar-day'],
+        'group.calendar.own.delete' => ['delete-calendar-entry'],
         'group.calendar.show' => ['list-calendar-entries', 'read-calendar-entry'],
         'group.calendar.store' => ['add-calendar-entry'],
         'group.calendar.store_from_message' => ['add-calendar-entry'],
         'group.calendar.update' => ['edit-calendar-entry'],
+        'group.calendar.change_day' => ['edit-calendar-entry'],
         'group.calendar.skip' => ['skip-calendar-day'],
         'group.calendar.delete' => ['delete-calendar-entry'],
 
@@ -127,12 +133,29 @@ final class AiReach
      */
     public const MISSING = [
         'home.issues' => 'which days have an issue of the front page: read-front-page goes from one to the one before',
+        'home.year' => 'the posts of a year, month by month: each is open to the tool of its kind',
         'home.month' => 'the issues of a month in one list',
         'diary.comment.history' => 'the diaries the caller commented on',
         'timeline.friend' => 'the posts of friends alone, which list-timeline-posts mixes with everyone\'s',
         'group.photos' => 'the pictures of a group in one list',
         'message.chat.withdrawn' => 'the conversation with members who left, which list-conversations names and no tool opens',
         'message.chat.withdrawn.read' => 'marking that conversation read',
+        'group.todo.mine' => 'what the caller has to do in all groups, and their own to-dos',
+        'group.todo.own.store' => 'a to-do of the caller\'s own',
+        'group.todo.show' => 'the to-dos of a group, list by list',
+        'group.todo.people' => 'whom a to-do of a group can be given to',
+        'group.todo.store' => 'a to-do put on a list of a group',
+        'group.todo.store_from_message' => 'a to-do made from a talk message',
+        'group.todo.import' => 'to-dos from another app put on a list at once',
+        'group.todo.own.import' => 'to-dos from another app put among the caller\'s own at once',
+        'group.todo.update' => 'a to-do changed, or given to another member',
+        'group.todo.done' => 'a to-do marked as done, or as still to be done',
+        'group.todo.take' => 'a to-do nobody had taken on until now',
+        'group.todo.delete' => 'a to-do deleted',
+        'group.todo.lists' => 'the names of a group\'s lists',
+        'group.todo.lists.store' => 'a list of to-dos added to a group',
+        'group.todo.lists.update' => 'a list of to-dos renamed',
+        'group.todo.lists.delete' => 'a list of to-dos deleted with what is on it',
     ];
 
     /**
@@ -143,7 +166,7 @@ final class AiReach
      */
     public const WITHOUT = [
         [WithoutAi::NeverAnAis, [
-            'login*', 'logout', 'two-factor.*', 'passkey.*', 'password.*', 'register*', 'invite_link.*', 'passport.*', 'mcp.*',
+            'login*', 'logout', 'two-factor.*', 'passkey.*', 'password.*', 'password_help*', 'register*', 'invite_link.*', 'passport.*', 'mcp.*',
             'member.reauth.*', 'member.second-factor.*', 'member.admin_entry*',
             'member.config.ai*', 'member.config.connections.*', 'member.config.devices.*', 'member.config.email*', 'member.config.mfa.*',
             'member.config.passkeys.*', 'member.config.password*', 'member.config.recovery-codes.*', 'member.config.withdrawal*',
@@ -166,7 +189,9 @@ final class AiReach
             'polls.close', 'polls.reopen',
             // The member's own page and settings.
             'member.profile.edit', 'member.profile.update', 'member.avatar.*', 'member.cover.*', 'member.config*', 'compose.editor', 'locale.switch',
-            'group.talk.notify', 'push.subscriptions.*', 'linkCard.visibility',
+            'group.talk.notify', 'polls.pass', 'push.subscriptions.*', 'linkCard.visibility',
+            // Taking one's old post off the front page.
+            'home.look_back.*',
             // A member's own box of files, handed out by address.
             'upload_file.*',
         ]],
@@ -223,6 +248,7 @@ final class AiReach
             'open_time' => 'start_time',
             'open_date_comment' => 'date_note',
             'application_deadline' => 'application_deadline',
+            'accepts_waiting' => 'waiting_list',
             'capacity' => 'capacity',
             'slots.id' => 'slots',
             'slots.name' => 'slots',
@@ -237,20 +263,26 @@ final class AiReach
             'copy_images' => WithoutAi::PartOfAnother,
             'remove_images' => WithoutAi::LeftToThePerson,
         ],
+        'group.calendar.own.store' => self::CALENDAR_FIELDS,
+        'group.calendar.own.update' => self::CALENDAR_FIELDS,
+        'group.calendar.own.change_day' => self::CALENDAR_FIELDS,
         'group.calendar.store' => self::CALENDAR_FIELDS,
         'group.calendar.store_from_message' => self::CALENDAR_FIELDS,
         'group.calendar.update' => self::CALENDAR_FIELDS,
+        'group.calendar.change_day' => self::CALENDAR_FIELDS,
         // An edit changes words. Who may read a post is a choice about people, and a format stays as it is.
         'diary.update' => ['visibility' => WithoutAi::LeftToThePerson, 'format' => WithoutAi::PartOfAnother],
         // The form of a reply, whose sticker an edit does not read.
         'timeline.update' => ['sticker' => WithoutAi::PartOfAnother],
+        'group.topics.store' => ['talk_from' => 'first_talk_message_id', 'talk_to' => 'last_talk_message_id'],
+        'group.talk.store' => ['send_key' => WithoutAi::PartOfAnother],
         'group.topics.update' => ['format' => WithoutAi::PartOfAnother],
         'group.events.update' => ['format' => WithoutAi::PartOfAnother],
     ];
 
     private const CALENDAR_FIELDS = [
         'start' => 'date', 'end' => 'end_date', 'time' => 'start_time', 'endTime' => 'end_time',
-        'place' => 'place', 'note' => 'note', 'repeats' => 'repeats', 'until' => 'repeats_until',
+        'place' => 'place', 'note' => 'note', 'repeats' => 'repeats', 'until' => 'repeats_until', 'color' => 'color',
     ];
 
     /**
@@ -325,12 +357,13 @@ final class AiReach
             'deletable' => WithoutAi::PartOfAnother,
             'canEdit' => WithoutAi::PartOfAnother,
             'canDelete' => WithoutAi::PartOfAnother,
+            'deletesAsAdministrator' => WithoutAi::PartOfAnother,
         ],
         'diary' => ['id' => 'diaryId'],
         // authorId says it.
-        'talk message' => ['isOwn' => WithoutAi::PartOfAnother, 'calendarEntry' => 'calendarEntry'],
+        'talk message' => ['isOwn' => WithoutAi::PartOfAnother, 'calendarEntry' => 'calendarEntry', 'keptTopics' => 'keptTopics'],
         'timeline post' => ['id' => 'timelinePostId'],
-        'topic' => ['id' => 'topicId'],
+        'topic' => ['id' => 'topicId', 'talk' => 'talkMessageId'],
         'event' => ['id' => 'eventId'],
         'member' => [
             'name' => 'name',
@@ -355,7 +388,9 @@ final class AiReach
      *
      * @var array<string, string> kind and key with a colon between => what is missing
      */
-    public const MISSING_SHOWN = [];
+    public const MISSING_SHOWN = [
+        'talk message:todo' => 'the to-do made from it',
+    ];
 
     /**
      * The tool that opens what a notification leads to, by its id. list-notifications gives every kind in words, so a new kind that
@@ -377,6 +412,11 @@ final class AiReach
         'FriendRequests' => WithoutAi::LeftToThePerson,
         'GroupJoinRequests' => WithoutAi::LeftToThePerson,
         'AiAccounts' => WithoutAi::NeverAnAis,
+        'OwnProfileForm' => WithoutAi::NeverAnAis,
+        // An administrator's own screens.
+        'AdminPanel' => WithoutAi::NeverAnAis,
+        // The account's own security, which only the person looks after.
+        'Settings' => WithoutAi::NeverAnAis,
     ];
 
     /**

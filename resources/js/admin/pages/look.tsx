@@ -2,6 +2,7 @@ import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import { ArrowLeft, Eye, EyeOff, ImagePlus, Monitor, Moon, Palette, Redo2, Smartphone, Sun, Undo2, X } from 'lucide-react';
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useId, useLayoutEffect, useReducer, useRef, useState } from 'react';
 import { IconLooks } from '@/admin/components/icon-looks';
+import { MenuFields, type MenuRules } from '@/admin/components/menu-fields';
 import type { ScreenProps } from '@/admin/components/screen-head';
 import { ScreenLink, type ScreenRow } from '@/admin/components/screen-link';
 import { SortableList } from '@/admin/components/sortable-list';
@@ -25,7 +26,7 @@ import type { HomeBlock } from '@/pages/home/home-blocks';
 import type { SiteNoticeBody } from '@/pages/home/site-notice';
 import type { PageProps } from '@/types';
 
-type Tab = 'brand' | 'home' | 'login';
+type Tab = 'brand' | 'menu' | 'home' | 'login';
 
 /** App\Admin\Look\LookScreen::toProps(). */
 interface Props extends ScreenProps {
@@ -34,6 +35,9 @@ interface Props extends ScreenProps {
     defaultColor: string;
     /** What the home and login tabs say where Classic is shown too, which has its own. */
     elsewhere: { note: string; link: ScreenRow } | null;
+    /** The same for the menu tab. */
+    classicMenu: { note: string; link: ScreenRow } | null;
+    menuRules: MenuRules;
     /** For the administrator to hand to their AI. */
     lookBrief: string;
     saved: Saved;
@@ -53,6 +57,7 @@ const SWATCHES: Record<string, string> = {
 
 const BLOCK_NAMES: Record<string, string> = {
     birthdays: 'Birthdays today',
+    yearReview: 'The year in review (December 26 to January 7)',
     stories: 'Featured posts',
     talk: 'Busy talks',
     upcomingEvents: 'Upcoming events',
@@ -66,7 +71,7 @@ const BLOCK_NAMES: Record<string, string> = {
     timeline: '%Activity%',
 };
 
-export default function LookPage({ title, url, note, links, modern, defaultColor, elsewhere, lookBrief, saved: savedProps }: Props) {
+export default function LookPage({ title, url, note, links, modern, defaultColor, elsewhere, classicMenu, menuRules, lookBrief, saved: savedProps }: Props) {
     const t = useT();
     const { flash, imageUpload } = usePage<PageProps>().props;
     const [{ saved, past, draft, future }, dispatch] = useReducer(step, savedProps, (props) => {
@@ -118,12 +123,22 @@ export default function LookPage({ title, url, note, links, modern, defaultColor
     };
     const changeLogo = (name: LogoName, file: File | null) => (file ? void pick(name, file, (picked) => lightLogo(picked, imageUpload)) : remove(name));
     const page = tab === 'login' ? 'login' : draft.home;
-    const text = useRendered(draft.notice, draft.loginMessage, draft.look);
+    const text = useRendered(draft.notice, draft.loginMessage, draft.look, draft.menu.entries.flatMap(({ url }) => (url ? [url] : [])).join('\n'));
+    const hiddenLinks = text.hiddenLinks ?? {};
 
+    /** What was pressed in the preview, to be brought into sight once its tab is drawn. */
+    const pressed = useRef<string | null>(null);
+    useEffect(() => {
+        if (pressed.current !== null && editing) {
+            panel.current?.querySelector(`[data-setting="${CSS.escape(pressed.current)}"]`)?.scrollIntoView({ block: 'center' });
+            pressed.current = null;
+        }
+    });
     const open = useCallback((id: string) => {
+        pressed.current = id;
         setActive(id);
         setWideLogo(false);
-        setTab(id === 'loginMessage' ? 'login' : id === 'notice' || id.startsWith('block:') ? 'home' : 'brand');
+        setTab(/^(menu|bar):/.test(id) ? 'menu' : id === 'loginMessage' ? 'login' : id === 'notice' || id.startsWith('block:') ? 'home' : 'brand');
         setEditing(true);
     }, []);
 
@@ -139,6 +154,9 @@ export default function LookPage({ title, url, note, links, modern, defaultColor
             darkUrl: draft.logos.wideDark?.url ?? null,
         },
         blocks: tab === 'login' ? null : draft.blocks[draft.home],
+        // As a member gets it.
+        menu: { ...draft.menu, entries: draft.menu.entries.filter(({ url }) => !url || !(url in hiddenLinks)) },
+        menuOpen: tab === 'menu' && phone && !active?.startsWith('bar:'),
         notice: tab === 'login' ? undefined : text.notice,
         loginMessage: tab === 'login' ? text.loginMessage : undefined,
         css: text.look?.css,
@@ -165,7 +183,7 @@ export default function LookPage({ title, url, note, links, modern, defaultColor
                 }),
             onError: (errors) => {
                 const field = Object.keys(errors)[0] ?? '';
-                setTab(field === 'loginMessage' ? 'login' : /^(home|notice|blocks)/.test(field) ? 'home' : 'brand');
+                setTab(field === 'menu' ? 'menu' : field === 'loginMessage' ? 'login' : /^(home|notice|blocks)/.test(field) ? 'home' : 'brand');
                 setEditing(true);
                 panel.current?.scrollTo({ top: 0 });
             },
@@ -223,6 +241,7 @@ export default function LookPage({ title, url, note, links, modern, defaultColor
                         <Tabs
                             tabs={[
                                 ['brand', t('Logo & color')],
+                                ['menu', t('Menu')],
                                 ['home', t('Home')],
                                 ['login', t('Login screen')],
                             ]}
@@ -261,6 +280,8 @@ export default function LookPage({ title, url, note, links, modern, defaultColor
                                             brief={lookBrief}
                                             value={draft.look}
                                             problems={text.look?.problems ?? []}
+                                            ready={draft.look !== saved.look && text.look?.of === draft.look && text.look.problems.length === 0}
+                                            onPreview={() => setEditing(false)}
                                             onChange={(look) => change((now) => withLook(now, saved, look), 'look')}
                                             onRemove={() => change((now) => withLook(now, saved, ''))}
                                         />
@@ -301,14 +322,22 @@ export default function LookPage({ title, url, note, links, modern, defaultColor
                             </>
                         )}
 
-                        {tab !== 'brand' && elsewhere && (
-                            <p className="text-xs text-muted-foreground">
-                                {elsewhere.note}
-                                <ScreenLink screen={elsewhere.link} className="ml-2 text-primary underline underline-offset-4">
-                                    {elsewhere.link.label}
-                                </ScreenLink>
-                            </p>
+                        {tab === 'menu' && (
+                            <>
+                                {classicMenu && <Elsewhere {...classicMenu} />}
+                                <MenuFields
+                                    menu={draft.menu}
+                                    rules={menuRules}
+                                    hiddenLinks={hiddenLinks}
+                                    home={draft.home}
+                                    active={active}
+                                    onActive={setActive}
+                                    onChange={(menu, what) => change({ menu }, what ?? null)}
+                                />
+                            </>
                         )}
+
+                        {(tab === 'home' || tab === 'login') && elsewhere && <Elsewhere {...elsewhere} />}
 
                         {tab === 'home' && (
                             <>
@@ -327,6 +356,11 @@ export default function LookPage({ title, url, note, links, modern, defaultColor
                                             key={home}
                                             name="home"
                                             label={home === 'issue' ? t('What happened') : t("What's new")}
+                                            description={
+                                                home === 'issue'
+                                                    ? t('A page a day of what happened on the site, published each morning.')
+                                                    : t('The latest posts of each kind, those of %my_friends% and %communities% first.')
+                                            }
                                             checked={draft.home === home}
                                             onChange={() => {
                                                 change({ home });
@@ -409,13 +443,28 @@ export default function LookPage({ title, url, note, links, modern, defaultColor
     );
 }
 
-/** The two texts as the server prints them, a moment after the last key. */
-function useRendered(notice: string, loginMessage: string, look: string) {
-    const [html, setHtml] = useState<{
-        notice?: SiteNoticeBody | null;
-        loginMessage?: SiteNoticeBody | null;
-        look?: { css: string; problems: string[] };
-    }>({});
+function Elsewhere({ note, link }: { note: string; link: ScreenRow }) {
+    return (
+        <p className="text-xs text-muted-foreground">
+            {note}
+            <ScreenLink screen={link} className="ml-2 text-primary underline underline-offset-4">
+                {link.label}
+            </ScreenLink>
+        </p>
+    );
+}
+
+interface Rendered {
+    notice: SiteNoticeBody | null;
+    loginMessage: SiteNoticeBody | null;
+    look: { css: string; problems: string[] };
+    /** Why a link of the menu is on no page, by its address. */
+    hiddenLinks: Record<string, 'BrokenLink' | 'FeatureOff'>;
+}
+
+/** The two texts as the server prints them, and the links as it finds them, a moment after the last key. */
+function useRendered(notice: string, loginMessage: string, look: string, links: string) {
+    const [html, setHtml] = useState<Partial<Rendered> & { look?: { /** The text it was read from. */ of: string } }>({});
 
     useEffect(() => {
         const stop = new AbortController();
@@ -427,11 +476,11 @@ function useRendered(notice: string, loginMessage: string, look: string) {
                     Accept: 'application/json',
                     ...xsrfHeader(),
                 },
-                body: JSON.stringify({ notice, loginMessage, look }),
+                body: JSON.stringify({ notice, loginMessage, look, links: links === '' ? [] : links.split('\n') }),
                 signal: stop.signal,
             })
-                .then((response) => (response.ok ? response.json() : Promise.reject(new Error(String(response.status)))))
-                .then(setHtml)
+                .then((response) => (response.ok ? (response.json() as Promise<Rendered>) : Promise.reject(new Error(String(response.status)))))
+                .then((answer: Rendered) => setHtml({ ...answer, look: { ...answer.look, of: look } }))
                 .catch(() => {});
         }, 250);
 
@@ -439,7 +488,7 @@ function useRendered(notice: string, loginMessage: string, look: string) {
             window.clearTimeout(timer);
             stop.abort();
         };
-    }, [notice, loginMessage, look]);
+    }, [notice, loginMessage, look, links]);
 
     return html;
 }
@@ -448,12 +497,17 @@ function AiLookField({
     brief,
     value,
     problems,
+    ready,
+    onPreview,
     onChange,
     onRemove,
 }: {
     brief: string;
     value: string;
     problems: string[];
+    /** Pasted, read and not saved yet. */
+    ready: boolean;
+    onPreview: () => void;
     onChange: (look: string) => void;
     onRemove: () => void;
 }) {
@@ -466,6 +520,12 @@ function AiLookField({
                 <span className="text-xs text-muted-foreground">{t('For your AI')}</span>
                 <CopyButton value={brief} />
             </div>
+            <details className="text-xs">
+                <summary className="flex min-h-6 w-fit cursor-pointer items-center text-muted-foreground underline underline-offset-4">{t('Read it')}</summary>
+                <p tabIndex={0} className="mt-2 max-h-60 overflow-y-auto rounded-field border border-border p-3 whitespace-pre-wrap wrap-anywhere">
+                    {brief}
+                </p>
+            </details>
             <Textarea
                 id={id}
                 rows={value === '' ? 3 : 8}
@@ -487,6 +547,16 @@ function AiLookField({
                     <CopyButton value={problems.join('\n')} />
                 </div>
             )}
+            <div role="status" className={cn('space-y-2 text-xs', !(ready && value !== '') && 'sr-only')}>
+                {ready && value !== '' && (
+                    <>
+                        <p>{t('This look can be used. See it in the preview, then save.')}</p>
+                        <Button type="button" variant="outline" size="sm" className="lg:hidden" onClick={onPreview}>
+                            {t('See the preview')}
+                        </Button>
+                    </>
+                )}
+            </div>
             {value !== '' && (
                 <Button type="button" variant="outline" size="sm" onClick={onRemove}>
                     {t('Back to the standard look')}
@@ -938,7 +1008,7 @@ function BlockList({
                         const name = nameOf(block);
 
                         return (
-                            <div className={cn('flex min-h-12 items-center gap-1', active === `block:${id}` && 'bg-tint/10')}>
+                            <div data-setting={`block:${id}`} className={cn('flex min-h-12 items-center gap-1', active === `block:${id}` && 'bg-tint/10')}>
                                 {handle}
                                 <button
                                     type="button"

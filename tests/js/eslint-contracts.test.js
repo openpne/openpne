@@ -238,3 +238,13 @@ test('the pages that held an lg branch already keep it, and a component outside 
         assert.deepEqual(found.filter((m) => m.startsWith(WIDTH)), [], file);
     }
 });
+
+test('a card in a card is refused on a page and in a component, and cards beside each other are not', async () => {
+    const refused = (found) => found.some((m) => m.startsWith('A card does not stand in a card'));
+    const draw = (jsx) => `export const Some = () => ${jsx};\n`;
+
+    for (const file of ['resources/js/pages/diary/some.tsx', 'resources/js/pages/diary/new.tsx', 'resources/js/components/some.tsx']) {
+        assert.ok(refused(await messages(draw('<Panel><div>{list.map((one) => <Card key={one} />)}</div></Panel>'), file)), file);
+        assert.ok(!refused(await messages(draw('<div><Panel><List /></Panel><HomeSection title="x"><List /></HomeSection></div>'), file)), file);
+    }
+});

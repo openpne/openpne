@@ -29,9 +29,6 @@ class GroupTalkMessagePostedNotification extends Notification implements Feature
     use Queueable;
     use RendersMailTemplate;
 
-    /** An author who withdrew before delivery takes the notification with them: the queued job cannot restore the serialized Member. */
-    public bool $deleteWhenMissingModels = true;
-
     /** @param list<string> $channels */
     public function __construct(
         public readonly Member $author,
@@ -65,7 +62,7 @@ class GroupTalkMessagePostedNotification extends Notification implements Feature
         return $this->mailFromTemplate(MailTemplate::GroupTalkMessageNotified, [
             'member_name' => MemberDisplayName::of($this->author),
             'community_name' => $this->message->group?->name ?? '',
-            'body' => $this->message->body,
+            'body' => $this->message->mailBody(),
             // Talk has no per-message screen, so the link is a place in the conversation.
             'url' => route('group.talk.show', ['group' => $this->message->group_id, 'm' => $this->message->getKey()]),
         ]);

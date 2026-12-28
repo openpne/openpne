@@ -6,15 +6,14 @@ const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X)';
 
 const SCREEN = 852;
 const KEYBOARD = 390;
-const COMPOSER = 60;
-/** Where the last message ends for a reader at the foot of a long conversation. */
-const FOOT = SCREEN - COMPOSER;
 
 let viewport: EventTarget & { offsetTop: number; height: number; scale: number };
 let uninstall: () => void;
 
 const settle = () => vi.advanceTimersByTime(1_000);
-const covered = () => document.documentElement.style.getPropertyValue('--viewport-keyboard');
+const seen = () => ['--seen-top', '--seen-height'].map((name) => document.documentElement.style.getPropertyValue(name));
+const above = (keyboard: number, top = 0) => [`${top}px`, `calc(${SCREEN - keyboard}px + env(safe-area-inset-bottom))`];
+const WHOLE = ['', ''];
 const shown = () => document.documentElement.style.getPropertyValue('--viewport-pan');
 
 function add(tag: 'button' | 'textarea'): HTMLElement {
@@ -29,38 +28,15 @@ function pan(offset: number): void {
     viewport.dispatchEvent(new Event('scroll'));
 }
 
-/** A conversation whose last message ends `end` px below the top of the screen, with its composer's natural place under it. */
-function conversation(end: number) {
-    const list = document.createElement('div');
-    list.style.position = 'static';
-    const pill = document.createElement('div');
-    pill.style.position = 'sticky';
+function composer() {
     const form = document.createElement('form');
     form.dataset.composer = '';
     const field = document.createElement('textarea');
     const send = document.createElement('button');
     form.append(field, send);
-    document.body.append(list, pill, form);
-    let scrolled = 0;
-    let raised = 0;
-    const rect = (top: number, bottom: number) => ({ top, bottom }) as DOMRect;
-    list.getBoundingClientRect = () => rect(0, end - scrolled);
-    form.getBoundingClientRect = () => {
-        const lowest = SCREEN - (Number.parseInt(covered()) || 0) - COMPOSER - raised;
+    document.body.append(form);
 
-        return rect(Math.min(end - scrolled, lowest), 0);
-    };
-    const scrollBy = vi.fn((to: ScrollToOptions) => {
-        scrolled += to.top ?? 0;
-    });
-    vi.stubGlobal('scrollBy', scrollBy);
-
-    /** The browser moves the composer up over the list. */
-    const panFirst = (by: number) => {
-        raised = by;
-    };
-
-    return { field, send, scrollBy, panFirst };
+    return { field, send };
 }
 
 function keyboard(height: number, panned = 0): void {
@@ -162,145 +138,76 @@ test('only iOS leaves a pan behind', () => {
     pan(240);
     settle();
     expect(shown()).toBe('');
+
+    composer().field.focus();
+    keyboard(KEYBOARD);
+    expect(seen()).toEqual(above(KEYBOARD));
 });
 
-test('a composer the keyboard came up over stands above it, with what was said last', () => {
-    const { field, scrollBy } = conversation(FOOT);
+test('while a composer is written in, the seen part of the screen ends at the keyboard', () => {
+    const { field } = composer();
     field.focus();
-    expect(covered()).toBe('');
+    expect(seen()).toEqual(WHOLE);
+    keyboard(200);
+    expect(seen()).toEqual(above(200));
     keyboard(KEYBOARD);
-    expect(covered()).toBe('390px');
-    settle();
-    expect(scrollBy).toHaveBeenCalledExactlyOnceWith({ top: KEYBOARD });
+    expect(seen()).toEqual(above(KEYBOARD));
 
     field.blur();
     settle();
-    expect(covered()).toBe('');
+    expect(seen()).toEqual(WHOLE);
 });
 
-test('a keyboard that grows, at once or later, takes the foot along', () => {
-    const { field, scrollBy } = conversation(FOOT);
-    field.focus();
-    keyboard(200);
-    keyboard(340);
-    settle();
-    keyboard(KEYBOARD);
-    settle();
-    expect(scrollBy.mock.calls).toEqual([[{ top: 340 }], [{ top: 50 }]]);
-});
-
-test('a conversation that ends above the keyboard is not scrolled', () => {
-    const { field, scrollBy } = conversation(200);
-    field.focus();
-    keyboard(KEYBOARD);
-    settle();
-    expect(scrollBy).not.toHaveBeenCalled();
-});
-
-test('a page panned before the keyboard is told of still counts as at its foot', () => {
-    const { field, scrollBy, panFirst } = conversation(FOOT);
-    field.focus();
-    panFirst(200);
-    keyboard(KEYBOARD, KEYBOARD);
-    settle();
-    expect(scrollBy).toHaveBeenCalledExactlyOnceWith({ top: 200 });
-});
-
-test('only what a partial pan leaves is added, and it is followed', () => {
-    const { field } = conversation(FOOT + 400);
-    field.focus();
-    keyboard(KEYBOARD, KEYBOARD);
-    expect(covered()).toBe('');
-    pan(150);
-    expect(covered()).toBe('240px');
+test('a pan made for the composer is followed, and is not one left over', () => {
+    composer().field.focus();
+    keyboard(KEYBOARD, 48);
+    expect(seen()).toEqual(above(KEYBOARD, 48));
+    pan(0);
+    expect(seen()).toEqual(above(KEYBOARD));
     expect(shown()).toBe('');
 });
 
-test('a reader further up, or one who takes the page, keeps their place', () => {
-    const up = conversation(FOOT + 400);
-    up.field.focus();
-    keyboard(KEYBOARD);
-    settle();
-    expect(covered()).toBe('390px');
-    expect(up.scrollBy).not.toHaveBeenCalled();
-    up.field.blur();
-    settle();
-    keyboard(0);
-    document.body.replaceChildren();
-
-    const { field, scrollBy } = conversation(FOOT);
+test('a height read late, or never taken back after the last time, is found without a resize', () => {
+    const { field } = composer();
     field.focus();
-    keyboard(KEYBOARD);
-    window.dispatchEvent(new Event('pointerdown'));
+    viewport.height = SCREEN - KEYBOARD;
+    vi.advanceTimersByTime(300);
+    expect(seen()).toEqual(above(KEYBOARD));
+
+    field.blur();
     settle();
-    expect(scrollBy).not.toHaveBeenCalled();
+    expect(seen()).toEqual(WHOLE);
+    field.focus();
+    expect(seen()).toEqual(above(KEYBOARD));
 });
 
-test('a reader who swipes away while the keyboard is still coming is not brought back', () => {
-    const { field, scrollBy } = conversation(FOOT);
-    field.focus();
-    keyboard(200);
-    window.dispatchEvent(new Event('pointerdown'));
-    window.dispatchEvent(new Event('pointercancel'));
-    window.dispatchEvent(new Event('scroll'));
+test('a pinch leaves the box as it was', () => {
+    composer().field.focus();
     keyboard(KEYBOARD);
-    settle();
-    expect(scrollBy).not.toHaveBeenCalled();
+    viewport.scale = 2;
+    keyboard(600);
+    expect(seen()).toEqual(above(KEYBOARD));
 });
 
-test('a keyboard that shrinks moves nobody', () => {
-    const { field, scrollBy } = conversation(FOOT + 60);
-    field.focus();
-    keyboard(KEYBOARD);
-    settle();
-    scrollBy.mockClear();
-    pan(20);
-    keyboard(340, 20);
-    settle();
-    expect(scrollBy).not.toHaveBeenCalled();
-});
-
-test('a keyboard no resize tells of, as its height was never taken back, brings the foot up too', () => {
-    const { field, scrollBy } = conversation(FOOT);
-    keyboard(KEYBOARD);
-    settle();
-    field.focus();
-    settle();
-    expect(covered()).toBe('390px');
-    expect(scrollBy).toHaveBeenCalledExactlyOnceWith({ top: KEYBOARD });
-});
-
-test('a scroll with no touch, long after the keyboard came, is not undone', () => {
-    const { field, scrollBy } = conversation(FOOT);
-    field.focus();
-    keyboard(KEYBOARD, KEYBOARD);
-    settle();
-    scrollBy.mockClear();
-    pan(0);
-    settle();
-    expect(covered()).toBe('390px');
-    expect(scrollBy).not.toHaveBeenCalled();
-});
-
-test("the composer waits for the click of the press that takes its field's focus", () => {
-    const { field, send } = conversation(FOOT + 400);
+test("the box waits for the click of the press that takes its field's focus", () => {
+    const { field, send } = composer();
     field.focus();
     keyboard(KEYBOARD);
     window.dispatchEvent(new Event('pointerdown'));
     send.focus();
     settle();
-    expect(covered()).toBe('390px');
+    expect(seen()).toEqual(above(KEYBOARD));
     window.dispatchEvent(new Event('pointerup'));
-    expect(covered()).toBe('390px');
+    expect(seen()).toEqual(above(KEYBOARD));
     settle();
-    expect(covered()).toBe('');
+    expect(seen()).toEqual(WHOLE);
 });
 
 test('a field elsewhere on the page is left to the browser', () => {
     add('textarea').focus();
     keyboard(KEYBOARD);
     settle();
-    expect(covered()).toBe('');
+    expect(seen()).toEqual(WHOLE);
 });
 
 test('the utilities that count it in give way to a later edge, and take the place of an earlier one', () => {

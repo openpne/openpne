@@ -10,6 +10,7 @@ const stored = (part: Partial<Saved> = {}): Saved => ({
     notice: '',
     blocks: { issue: [{ id: 'talk', shown: true }], whats_new: [{ id: 'timeline', shown: true }] },
     loginMessage: '',
+    menu: { entries: [{ id: 'diary', shown: true }], bar: ['diary'] },
     look: '',
     ...part,
 });

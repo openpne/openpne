@@ -1,6 +1,8 @@
 @extends('layouts.classic')
 
 @use('App\Features\GroupTalk\TalkNotifyLevel')
+@use('App\Support\LookBackPosts')
+@use('App\Support\SiteMail')
 @use('App\Support\Surface')
 @use('App\Features\Member\MemberConfigCategory')
 @use('App\Support\LocalizedDate')
@@ -17,6 +19,11 @@
 @endsection
 
 @section('content')
+    @if (($passwordHelpNotice['kind'] ?? null) === 'held')
+        <x-classic.parts id="member_config_password_help_notice" name="box" :title="__('About your password')">
+            <div class="body">@include('partials.password-help-notice', ['notice' => $passwordHelpNotice])</div>
+        </x-classic.parts>
+    @endif
     @switch($category)
         @case(MemberConfigCategory::Diary)
             {{-- Diary default audience (member_preferences[diary_default_visibility]). --}}
@@ -148,6 +155,24 @@
                     </div>
                 </form>
             </x-classic.parts>
+            {{-- The review is a page of Modern alone, which holds what is written on Classic too. --}}
+            @if ($lookBack !== null)
+            <x-classic.parts id="lookBackForm" name="form" :title="__('Your posts in the year in review')">
+                <form method="POST" action="{{ route('member.config.look_back') }}">
+                    @csrf
+                    <p>{{ __('At the end of the year, posts and talk of each month are gathered on one page. Only what every member can already see is used.') }}</p>
+                    @foreach (LookBackPosts::cases() as $option)
+                        <p><label><input type="radio" name="look_back" value="{{ $option->value }}" @checked($lookBack === $option)> {{ __($option->label()) }}</label></p>
+                    @endforeach
+                    @error('look_back')<p class="error">{{ $message }}</p>@enderror
+                    <div class="operation">
+                        <ul class="moreInfo button">
+                            <li><input type="submit" class="input_submit" value="{{ __('Save') }}"></li>
+                        </ul>
+                    </div>
+                </form>
+            </x-classic.parts>
+            @endif
             @break
 
         @case(MemberConfigCategory::Notification)
@@ -165,7 +190,7 @@
                             <tr><th colspan="2">{{ $group['caption'] }}</th></tr>
                             @if ($group['key'] === 'group_talk')
                                 <tr>
-                                    <td colspan="2">{{ __('Applies to every %community% you belong to. A %community%\'s talk screen has a choice for that %community% alone.') }}</td>
+                                    <td colspan="2">{{ __('Applies to every %community% you belong to. The bell at the top of a %community%\'s talk is for that %community% alone.') }}</td>
                                 </tr>
                             @endif
                             @foreach ($group['kinds'] as $kind)
@@ -256,7 +281,7 @@
                                     </td>
                                 </tr>
                             </table>
-                            <p>{{ __('It appears on this site as a member marked AI, and its profile will name you as the owner. It cannot sign in — you speak for it.') }}</p>
+                            <p>{{ __('It appears on this site as a member marked AI, and its profile will name you as the owner. Then connect the AI you use to it, and that AI reads and writes under this name.') }}</p>
                             <div class="operation">
                                 <ul class="moreInfo button">
                                     <li><input type="submit" class="input_submit" value="{{ __('Create') }}"></li>
@@ -281,15 +306,19 @@
             @if ($connectAi !== null)
                 <x-classic.parts id="member_config_connect_ai" name="form" :title="__('Connect your AI')">
                     <div class="body">
-                        <p>{{ __('An AI that can connect to MCP servers can read what you can see on this site, and post, reply and join events for you. On the way, a page of this site opens where you choose what it may do. You can let it only read.') }}</p>
+                        <p>{{ __('The AI you already use can read what you can see on this site, and post, reply and join events for you.') }}</p>
                         <p>{{ __('What it reads is sent to the service your AI runs on, including what other members wrote.') }}</p>
+                        <ol>
+                            <li>{{ __('Copy the text below and paste it to your AI. Some AI cannot connect, and it tells you so.') }}</li>
+                            <li>{{ __('Follow what your AI says to set it up.') }}</li>
+                            <li>{{ __('A page of this site opens. Choose there what the AI may do, and press “Connect”. You can let it only read.') }}</li>
+                        </ol>
                     </div>
                     <table>
                         <tr>
                             <th><label for="connect_ai_brief">{{ __('For your AI') }}</label></th>
                             <td>
                                 <textarea id="connect_ai_brief" class="input_textarea" rows="12" cols="50" readonly>{{ $connectAi['brief'] }}</textarea>
-                                <p>{{ __('Paste it to the AI you use. It tells you whether it can do this, and how to set it up.') }}</p>
                             </td>
                         </tr>
                         <tr>
@@ -311,7 +340,7 @@
                                     <form method="POST" action="{{ route('member.config.connections.destroy', ['client' => $c['client'], 'subject' => $c['subject']]) }}">
                                         @csrf
                                         {{ $c['host'] ?: $c['clientName'] }}「{{ $c['clientName'] }}」 — {{ $c['actor'] ? __('As :name', ['name' => $c['actor']['name']]) : __('As yourself') }}@if ($c['settingsOnly']) · {{ __('Site settings only') }}@endif @if ($c['readOnly']) · {{ __('Read-only') }}@endif @if ($c['withoutMessages']) · {{ __('Without direct messages') }}@endif @if ($c['older']) · {{ __('Connect again to use the newer tools') }}@endif
-                                        <input type="submit" class="input_submit" value="{{ __('End') }}">
+                                        <input type="submit" class="input_submit" value="{{ __('Disconnect') }}">
                                     </form>
                                 </li>
                             @endforeach
@@ -411,12 +440,15 @@
 
         @case(MemberConfigCategory::Password)
             <x-classic.parts id="passwordForm" name="form" :title="__('Password')">
+                @if ($codeWillEnd !== null)
+                    <p>{{ $codeWillEnd === 'mail' ? __('When you change your password, the password reset code you have stops working. If you forget the new password, your email address lets you set another.') : __('When you change your password, any password reset code you have stops working, and anyone who helps with your password no longer does. You can prepare them again in the settings.') }}</p>
+                @endif
                 @if ($passwordGrant !== null)
                     <form method="POST" action="{{ route('member.config.password') }}">
                         @csrf
                         <input type="hidden" name="reauth_grant" value="{{ $passwordGrant }}">
                         {{-- Not sent: it tells a password manager which saved account the new password updates. Without readonly, an address the browser calls invalid would stop the form. --}}
-                        <input type="email" id="password_change_username" autocomplete="username" value="{{ $email }}" readonly hidden>
+                        <input type="{{ $email === null ? 'text' : 'email' }}" id="password_change_username" autocomplete="username" value="{{ $email ?? $loginId }}" readonly hidden>
                         <table>
                             <tr>
                                 <th><label for="password">{{ __('New password') }}</label></th>
@@ -509,6 +541,50 @@
             @endif
             @break
 
+        @case(MemberConfigCategory::PasswordHelp)
+            {{-- What waits for this member's answer comes before their own settings. --}}
+            @php($helpingFirst = array_filter($passwordHelpers['helping'], fn (array $person): bool => ! $person['accepted']) !== [] && $passwordCode['shown'] === null)
+            @includeWhen($helpingFirst, 'member.partials.password-helping')
+            <x-classic.parts id="member_config_password_help" name="box" :title="$passwordCode['joined'] && $passwordCode['shown'] !== null ? __('Your account is ready.') : __('If you forget your password')">
+                <div class="body">
+                    @if ($passwordCode['shown'] !== null)
+                        @include('partials.password-code', ['code' => $passwordCode['shown'], 'loginId' => $loginId])
+                        <ul>
+                            <li><a href="{{ route('home') }}">{{ __('I have written it down. Go to the home page') }}</a></li>
+                        </ul>
+                    @else
+                        @if ($loginId !== null)
+                            <p>{{ __('Login ID') }}: <strong>{{ $loginId }}</strong></p>
+                        @endif
+                        @if (! $passwordCode['offered'])
+                            <p>{{ __('Your email address lets you set a new password.') }}</p>
+                        @else
+                        <p>{{ __('Password reset code') }}: {{ $passwordCode['expired'] ? ($passwordHelpers['held'] ? __('It no longer works.') : __('It no longer works. Make a new one.')) : ($passwordCode['madeAt'] === null ? __('Not made yet') : __('Made on :time', ['time' => LocalizedDate::dateTime($passwordCode['madeAt'])])) }}</p>
+                        <p>{{ __('A code you keep on paper. With it you can set a new password by yourself.') }}</p>
+                        @endif
+                    @endif
+                </div>
+            </x-classic.parts>
+            @if ($passwordCode['shown'] === null)
+            @if ($passwordCode['offered'] && ! $passwordHelpers['held'])
+            <x-classic.parts id="member_config_password_help_create" name="form" :title="$passwordCode['madeAt'] === null ? __('Make a code') : __('Make a new code')">
+                @if ($passwordCode['madeAt'] !== null)
+                    <p>{{ __('If you did not write it down, make a new one. The one you have now then stops working.') }}</p>
+                @endif
+                <form method="GET" action="{{ route('member.reauth.show', ['purpose' => 'password-code']) }}">
+                    <div class="operation">
+                        <ul class="moreInfo button">
+                            <li><input type="submit" class="input_submit" value="{{ $passwordCode['madeAt'] === null ? __('Make a code') : __('Make a new code') }}"></li>
+                        </ul>
+                    </div>
+                </form>
+            </x-classic.parts>
+            @endif
+            @include('member.partials.password-helpers')
+            @includeWhen(! $helpingFirst, 'member.partials.password-helping')
+            @endif
+            @break
+
         @case(MemberConfigCategory::RecoveryCodes)
             @if (! $recoveryCodes['hasTotp'] && ! $recoveryCodes['hasPasskey'])
                 <x-classic.parts id="member_config_recovery_codes" name="box" :title="__('Recovery codes')">
@@ -543,6 +619,9 @@
                             </div>
                             @php($back = ['passkey' => [MemberConfigCategory::Passkey, __('Back to passkeys')], 'mfa' => [MemberConfigCategory::Mfa, __('Back to the authenticator app')]][$recoveryCodes['arrivedFrom'] ?? ''] ?? [MemberConfigCategory::RecoveryCodes, __('Done')])
                             <ul>
+                                @if ($recoveryCodes['panelUrl'] !== null)
+                                    <li><a href="{{ $recoveryCodes['panelUrl'] }}">{{ __('Open the admin panel') }}</a></li>
+                                @endif
                                 <li><a href="{{ route('member.config', ['category' => $back[0]->value]) }}">{{ $back[1] }}</a></li>
                             </ul>
                         @else
@@ -618,24 +697,24 @@
 
         @case(MemberConfigCategory::Email)
             <x-classic.parts id="member_config_email" name="form" :title="__('Email address')">
-                @if ($emailGrant !== null)
+                @if ($emailGrant !== null && SiteMail::enabled())
                     <form method="POST" action="{{ route('member.config.email') }}">
                         @csrf
                         <input type="hidden" name="reauth_grant" value="{{ $emailGrant }}">
                         <table>
                             <tr>
                                 <th>{{ __('Current email address') }}</th>
-                                <td>{{ $email }}</td>
+                                <td>{{ $email ?? __('Not set up') }}</td>
                             </tr>
                             <tr>
-                                <th><label for="new_email">{{ __('New email address') }}</label></th>
+                                <th><label for="new_email">{{ $email === null ? __('Email address') : __('New email address') }}</label></th>
                                 <td>
                                     <input type="email" id="new_email" name="new_email" value="{{ old('new_email') }}" autocomplete="email" autofocus>
                                     @error('new_email')<p class="error">{{ $message }}</p>@enderror
                                 </td>
                             </tr>
                         </table>
-                        <p>{{ __('A confirmation link will be sent to the new address. The change takes effect once you open it.') }}</p>
+                        <p>{{ $email === null ? __('A confirmation link will be sent to this address. It is added once you open the link.') : __('A confirmation link will be sent to the new address. The change takes effect once you open it.') }}</p>
                         <div class="operation">
                             <ul class="moreInfo button">
                                 <li><input type="submit" class="input_submit" value="{{ __('Send a confirmation email') }}"></li>
@@ -646,16 +725,20 @@
                     <table>
                         <tr>
                             <th>{{ __('Current email address') }}</th>
-                            <td>{{ $email }}</td>
+                            <td>{{ $email ?? __('Not set up') }}</td>
                         </tr>
                     </table>
+                    @if (! SiteMail::enabled())
+                    <p>{{ __('This site sends no mail, so an address cannot be added or changed here.') }}</p>
+                    @else
                     <form method="GET" action="{{ route('member.reauth.show', ['purpose' => 'email-change']) }}">
                         <div class="operation">
                             <ul class="moreInfo button">
-                                <li><input type="submit" class="input_submit" value="{{ __('Change your email address') }}"></li>
+                                <li><input type="submit" class="input_submit" value="{{ $email === null ? __('Add an email address') : __('Change your email address') }}"></li>
                             </ul>
                         </div>
                     </form>
+                    @endif
                 @endif
             </x-classic.parts>
             @break
@@ -669,6 +752,8 @@
                 @endif
                 @if ($withdrawalStarted)
                     <p>{{ __('The withdrawal of this account has already started. If it does not finish, ask the site administrator.') }}</p>
+                @elseif ($heldBecause !== null)
+                    <p>{{ $heldBecause }}</p>
                 @elseif (! $withdrawable)
                     <p>{{ __('This account cannot withdraw: it is an administrator or the site\'s first member.') }}</p>
                 @elseif ($withdrawalGrant !== null)

@@ -70,7 +70,7 @@ class GroupEventController extends Controller
                 // Loaded here, not in the shared query: the Classic list draws neither.
                 CountAfterCut::load($events->getCollection()->load('group.image'), ...GroupEvent::HEADS);
 
-                return Inertia::render('group/event/recent', ['events' => HomeSerializer::activityPaginator($events)]);
+                return Inertia::render('group/event/recent', ['events' => HomeSerializer::activityPaginator($events, OwnEventParts::of($this->viewer(), $events->items()))]);
             },
         ]);
     }
@@ -94,14 +94,14 @@ class GroupEventController extends Controller
             },
             SurfaceResolver::MODERN => fn () => Inertia::render('group/event/index', [
                 'group' => GroupSerializer::summary($group),
-                'events' => GroupEventSerializer::paginator($events),
+                'events' => GroupEventSerializer::paginator($events, OwnEventParts::of($viewer, $events->items())),
                 'canPost' => $canPost,
                 'openSections' => GroupPlace::openSections($group, $viewer),
             ]),
         ]);
     }
 
-    public function show(Request $request, int $event, ShowEvent $query, LinkCardSync $linkCards, ConsumeNotificationRows $feedRows, ReactionAggregates $reactions, FriendReactors $friendReactors): View|InertiaResponse
+    public function show(Request $request, int $event, ShowEvent $query, LinkCardSync $linkCards, ConsumeNotificationRows $feedRows, ReactionAggregates $reactions, FriendReactors $friendReactors, EventWaitingList $waiting): View|InertiaResponse
     {
         $found = $query($event);
         abort_if($found === null, 404);
@@ -110,6 +110,10 @@ class GroupEventController extends Controller
         abort_unless(GroupEventAccess::canViewEvent($found, $viewer), 404);
         $linkCards->ensure($found);
         $feedRows->markTargetsRead((int) $viewer->getKey(), NotificationTarget::event((int) $found->getKey()));
+        // After the notices are marked read, so that a place given here is still news to whoever got it.
+        if ($waiting->fillLeftFree($found)) {
+            $found = $query($event) ?? abort(404);
+        }
 
         return $this->respondWith($request, 'group', [
             SurfaceResolver::CLASSIC => function () use ($request, $found, $viewer, $linkCards, $reactions, $friendReactors) {
@@ -139,6 +143,7 @@ class GroupEventController extends Controller
                     'isClosed' => $found->isClosed(),
                     'isExpired' => $found->isExpired(),
                     'isFull' => $found->isFull(),
+                    'acceptsWaiting' => $found->accepts_waiting,
                     'waitingCount' => EventWaitingList::countOf($found),
                     'waitingPosition' => EventWaitingList::positionOf($found, $viewer),
                     ...$this->slots($found, $viewer),
@@ -169,6 +174,7 @@ class GroupEventController extends Controller
                         default => 'open',
                     },
                     'isFull' => $found->isFull(),
+                    'acceptsWaiting' => $found->accepts_waiting,
                     'waitingCount' => EventWaitingList::countOf($found),
                     'waitingPosition' => EventWaitingList::positionOf($found, $viewer),
                     ...$this->slots($found, $viewer),
@@ -374,6 +380,7 @@ class GroupEventController extends Controller
             'area' => $event->area ?? '',
             'applicationDeadline' => $event->application_deadline?->format('Y-m-d'),
             'capacity' => $event->capacity,
+            'acceptsWaiting' => $event->accepts_waiting,
             'slots' => $event->slots->map(static fn (GroupEventSlot $slot): array => ['id' => $slot->getKey(), 'name' => $slot->name, 'capacity' => $slot->capacity])->all(),
             'participantCount' => $event->participantCount(),
             'hasPoll' => PollSerializer::of($event, $this->viewer()) !== null,

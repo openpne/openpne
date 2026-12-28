@@ -45,6 +45,12 @@ class TimelinePost extends Model
         ];
     }
 
+    /** Who really reads it: one stored as open to the web, by OpenPNE 3 or an earlier release, is open to the members. */
+    public function audience(): Visibility
+    {
+        return $this->visibility === Visibility::Open ? Visibility::Members : $this->visibility;
+    }
+
     /** @return BelongsTo<Member, $this> */
     public function member(): BelongsTo
     {

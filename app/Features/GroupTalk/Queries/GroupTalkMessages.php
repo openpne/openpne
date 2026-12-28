@@ -7,6 +7,7 @@ use App\Features\GroupTalk\GroupTalkPage;
 use App\Models\Group;
 use App\Models\GroupMessage;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
 /**
@@ -25,7 +26,7 @@ class GroupTalkMessages
      *
      * @var list<string>
      */
-    public const WITH = ['author.avatar.file', 'mentions', 'images.file', 'linkCard.image', 'pictureSticker.file', 'calendarEntry:id,group_message_id,title,start_date,repeats,repeats_until,skipped_days'];
+    public const WITH = ['author.avatar.file', 'mentions', 'images.file', 'linkCard.image', 'pictureSticker.file', 'calendarEntry:id,group_message_id,title,start_date,repeats,repeats_until,skipped_days', 'todo:id,group_message_id,title,done_at', 'keptTopics:id,talk_to_id,name'];
 
     public const CONTEXT = 10;
 
@@ -47,6 +48,18 @@ class GroupTalkMessages
         return new GroupTalkPage($page->messages, $page->hasOlder, hasNewer: $this->newerThan($group, $cursor)->exists());
     }
 
+    /**
+     * Those of the named messages that are still there, as they read now.
+     *
+     * @param  list<int>  $ids
+     */
+    public function only(Group $group, array $ids): GroupTalkPage
+    {
+        $rows = GroupMessage::query()->where('group_id', $group->getKey())->with(self::WITH)->whereKey(array_slice($ids, 0, self::PER_PAGE))->orderBy('created_at')->orderBy('id')->get();
+
+        return new GroupTalkPage($rows->toBase(), hasOlder: false, hasNewer: false);
+    }
+
     public function after(Group $group, GroupTalkCursor $cursor): GroupTalkPage
     {
         $rows = $this->forwardFrom($group, $cursor);
@@ -65,12 +78,7 @@ class GroupTalkMessages
      */
     public function around(Group $group, GroupTalkCursor $cursor): GroupTalkPage
     {
-        $read = $this->query($group)
-            ->where(fn (Builder $q) => $q
-                ->where('created_at', '<', $cursor->at)
-                ->orWhere(fn (Builder $tie) => $tie
-                    ->where('created_at', '=', $cursor->at)
-                    ->where('id', '<=', $cursor->id)))
+        $read = $this->beyond($this->query($group), $cursor, '<=')
             ->orderByDesc('created_at')
             ->orderByDesc('id')
             ->limit(self::CONTEXT + 1)
@@ -83,6 +91,18 @@ class GroupTalkMessages
             hasOlder: $read->count() > self::CONTEXT,
             hasNewer: $unread->count() > self::PER_PAGE,
         );
+    }
+
+    /**
+     * Where the talk opens for a day: at the first message of it, or else at the next one after it, or at the
+     * newest where nothing was said since. Null in a talk without a message.
+     *
+     * @param  string  $day  Y-m-d on the site's clock
+     */
+    public function firstFrom(Group $group, string $day): ?GroupMessage
+    {
+        return $this->query($group)->where('created_at', '>=', Carbon::parse($day)->startOfDay())->orderBy('created_at')->orderBy('id')->first()
+            ?? $this->query($group)->orderByDesc('created_at')->orderByDesc('id')->first();
     }
 
     /**
@@ -103,12 +123,21 @@ class GroupTalkMessages
     /** @return Builder<GroupMessage> */
     private function newerThan(Group $group, GroupTalkCursor $cursor): Builder
     {
-        return $this->query($group)
-            ->where(fn (Builder $q) => $q
-                ->where('created_at', '>', $cursor->at)
-                ->orWhere(fn (Builder $tie) => $tie
-                    ->where('created_at', '=', $cursor->at)
-                    ->where('id', '>', $cursor->id)));
+        return $this->beyond($this->query($group), $cursor, '>');
+    }
+
+    /**
+     * @param  Builder<GroupMessage>  $query
+     * @param  '<'|'<='|'>'  $side  how the rows lie to the cursor
+     * @return Builder<GroupMessage>
+     */
+    private function beyond(Builder $query, GroupTalkCursor $cursor, string $side): Builder
+    {
+        // The first bound adds no condition; it is the one an index range starts from.
+        return $query->where('created_at', $side === '>' ? '>=' : '<=', $cursor->at)
+            ->where(fn (Builder $within) => $within
+                ->where('created_at', $side === '>' ? '>' : '<', $cursor->at)
+                ->orWhere('id', $side, $cursor->id));
     }
 
     private function backwardsFrom(Group $group, ?GroupTalkCursor $cursor, int $limit, bool $inclusive = false): GroupTalkPage
@@ -116,11 +145,7 @@ class GroupTalkMessages
         $query = $this->query($group);
 
         if ($cursor !== null) {
-            $query->where(fn (Builder $q) => $q
-                ->where('created_at', '<', $cursor->at)
-                ->orWhere(fn (Builder $tie) => $tie
-                    ->where('created_at', '=', $cursor->at)
-                    ->where('id', $inclusive ? '<=' : '<', $cursor->id)));
+            $this->beyond($query, $cursor, $inclusive ? '<=' : '<');
         }
 
         $rows = $query
@@ -134,10 +159,16 @@ class GroupTalkMessages
         return new GroupTalkPage($rows->take($limit)->reverse()->values(), $hasOlder);
     }
 
-    /** @return Builder<GroupMessage> */
+    /**
+     * The index is named because MySQL and MariaDB, given only the group, read every message between the newest
+     * and the cursor (docs/internals/ordering.md, "The index of a deep page").
+     *
+     * @return Builder<GroupMessage>
+     */
     private function query(Group $group): Builder
     {
         return GroupMessage::query()
+            ->forceIndex(GroupMessage::TIME_AXIS_INDEX)
             ->where('group_id', $group->getKey())
             ->with(self::WITH);
     }

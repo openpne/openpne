@@ -65,7 +65,7 @@ final class TimelineStoryCandidates implements StoryCandidates
      *
      * @return Builder<TimelinePost>
      */
-    private function readableByEveryMember(): Builder
+    public function readableByEveryMember(): Builder
     {
         return TimelinePost::query()
             ->whereNull('timeline_posts.in_reply_to_id')

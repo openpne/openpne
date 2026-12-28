@@ -36,6 +36,8 @@ export interface Column<Row> {
     optional?: boolean;
     /** Short, such as a date: kept on one line in the table. */
     nowrap?: boolean;
+    /** A member's name: a tight column of the table breaks it at a space, and inside a word only where the word alone is over 7rem. */
+    isName?: boolean;
     cell: (row: Row) => ReactNode;
     /** On a phone each row is a block: `title` heads it, `plain` goes without its label, and one with neither is labelled. */
     phone?: 'title' | 'plain';
@@ -144,7 +146,7 @@ function Rows<Row extends { id: number }>({
             <Panel flush>
                 {/* One bar whether or not rows are chosen, so choosing one does not move the list. */}
                 <div className="flex min-h-14 flex-wrap items-center gap-3 border-b border-border px-4 py-2 text-sm">
-                    {bulkActions && <label className="flex min-h-11 items-center gap-3 md:hidden">{all}</label>}
+                    {bulkActions && list.rows.length > 0 && <label className="flex min-h-11 items-center gap-3 md:hidden">{all}</label>}
                     <p role="status" className="text-muted-foreground">
                         {ids.length > 0 ? t(':count selected', { count: ids.length }) : entriesPhrase(t, list.meta.total)}
                     </p>
@@ -155,7 +157,7 @@ function Rows<Row extends { id: number }>({
                         </Button>
                     )}
                 </div>
-                {list.rows.length === 0 && <p className="px-4 py-10 text-center text-sm text-muted-foreground">{t('Nothing found.')}</p>}
+                {list.rows.length === 0 && <p className="px-4 py-10 text-center text-sm text-muted-foreground">{list.state.q === '' && Object.keys(list.state.filters).length === 0 ? t('Nothing here yet.') : t('Nothing found.')}</p>}
 
                 <div className={cn('relative overflow-x-auto max-md:hidden', list.rows.length === 0 && 'hidden')}>
                     <table aria-label={title} className="w-full text-sm">
@@ -190,7 +192,7 @@ function Rows<Row extends { id: number }>({
                                                     column.nowrap && 'whitespace-nowrap',
                                                 )}
                                             >
-                                                {column.cell(row) ?? <None />}
+                                                {column.isName ? <div className="max-w-28 break-keep wrap-break-word 2xl:max-w-48">{column.cell(row) ?? <None />}</div> : (column.cell(row) ?? <None />)}
                                             </Cell>
                                         );
                                     })}
@@ -275,7 +277,7 @@ function visit(changes: Record<string, string>, by: string): void {
 
 function HeadCell<Row>({ column, sort }: { column: Column<Row>; sort: string }) {
     if (!column.sortable) {
-        return <th className="h-11 px-3 font-normal whitespace-nowrap">{column.label}</th>;
+        return <th className="h-11 px-3 font-normal break-keep">{column.label}</th>;
     }
     const direction = sort === column.key ? 'ascending' : sort === `-${column.key}` ? 'descending' : undefined;
     const Arrow = direction === 'descending' ? ArrowDown : ArrowUp;

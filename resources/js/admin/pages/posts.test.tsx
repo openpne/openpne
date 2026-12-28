@@ -23,7 +23,7 @@ function open(status: number) {
     vi.stubGlobal('location', { ...window.location, reload });
     vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status })));
     const row = { id: 1, text: 'A day out', readUrl: '/admin/posts/diaries/1', member: null, createdAt: null, visibility: null };
-    const props = { title: 'Posts', note: null, links: [], url: '/admin/posts', kind: 'diaries', tabs: [], columns: ['text'], sortable: [], list: { rows: [row] } };
+    const props = { title: 'Posts', note: null, links: [], url: '/admin/posts', kind: 'diaries', kindLabel: 'Diaries', tabs: [], columns: ['text'], sortable: [], list: { rows: [row] } };
     render(<PostsPage {...(props as unknown as ComponentProps<typeof PostsPage>)} />, { wrapper: TooltipProvider });
     fireEvent.click(screen.getByRole('button', { name: 'A day out' }));
 

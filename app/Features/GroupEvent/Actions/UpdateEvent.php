@@ -43,6 +43,8 @@ class UpdateEvent
             // not interleave with another edit, or both could claim the same slot (number is not
             // unique) or push past the image cap.
             $locked = GroupEvent::whereKey($event->getKey())->lockForUpdate()->firstOrFail();
+            // A save writes only what differs from the model, and the one loaded before the lock can be older than another save.
+            $event->setRawAttributes($locked->getAttributes(), sync: true);
             if ($data instanceof Closure) {
                 $data = $data($locked);
             }
@@ -60,6 +62,9 @@ class UpdateEvent
             ]);
             if ($data->open_time !== null) {
                 $event->open_time = $data->open_time ?: null;
+            }
+            if ($data->accepts_waiting !== null) {
+                $event->accepts_waiting = $data->accepts_waiting;
             }
             // An op3 body keeps its format regardless of input: op3 is a migration-only format with no
             // author-facing editor, so an edit must never convert it (invariant, not just validation).

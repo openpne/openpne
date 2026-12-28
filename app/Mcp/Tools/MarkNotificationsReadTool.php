@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Mcp\Tools;
 
 use App\Features\Notifications\Actions\MarkNotificationsRead;
+use App\Features\Notifications\NotificationTarget;
 use App\Features\Notifications\Queries\CountUnreadNotifications;
 use App\Mcp\Attributes\AsMember;
 use App\Mcp\Attributes\Writes;
@@ -21,7 +22,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 
 #[Name('mark-notifications-read')]
 #[Title('Mark notifications as read')]
-#[Description('Mark some of your notifications as read, or all of them. It cannot be undone, and the member then no longer sees them as new, so mark what they have been told of or have asked you to clear. The messages and posts themselves are not marked.')]
+#[Description('Mark your notifications as read, some or all; those about the security of the account are the member\'s to see and stay. It cannot be undone, so mark what they have been told of or have asked you to clear. The messages and posts themselves are not marked.')]
 #[IsIdempotent]
 #[IsDestructive(false)]
 #[Writes]
@@ -49,10 +50,12 @@ class MarkNotificationsReadTool extends NotificationTool
 
         // Neither is not taken for all: a client that lost its list would clear the member's.
         if ($all === ($ids !== [])) {
-            return Response::error('Name the notifications in notification_ids, or, to mark every one of them, send all as true and no ids.');
+            return Response::error('Name the notifications in notification_ids, or, to mark all of them, send all as true and no ids.');
         }
 
-        $mark($member, $all ? null : $ids, self::leftOut());
+        // Where no mail is sent such a row is all that tells of a stolen account.
+        $kept = NotificationTarget::accountSecurity()->classes();
+        $mark($member, $all ? null : $ids, [...self::leftOut(), ...$kept]);
 
         return Response::structured(['unreadCount' => $unread($member, self::leftOut())]);
     }
@@ -70,8 +73,8 @@ class MarkNotificationsReadTool extends NotificationTool
     {
         return [
             'notification_ids' => $schema->array()->items($schema->string())
-                ->description('The notificationId of each, at most '.self::MAX_IDS.', as list-notifications reports them; not with all. One that is not yours is passed over.'),
-            'all' => $schema->boolean()->description('true for every one of them, those you have not listed too.'),
+                ->description('The notificationId of each, at most '.self::MAX_IDS.', as list-notifications reports them; not with all.'),
+            'all' => $schema->boolean()->description('true for all of them, those you have not listed too.'),
         ];
     }
 

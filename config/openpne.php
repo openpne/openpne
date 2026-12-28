@@ -164,6 +164,10 @@ return [
     |
     */
 
+    // Off, nothing is mailed, and members register and recover without it. Every value that
+    // does not clearly say on is off (App\Support\SiteMail). config/mail.php reads it too.
+    'mail_enabled' => filter_var(env('OPENPNE_MAIL_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
+
     'registration' => [
         // Who may create an account is the admin `registration_mode` setting (App\Support\SnsSettingKey),
         // not env: 'invite' (the fail-closed default) and 'closed' both 404 the open /register entry;

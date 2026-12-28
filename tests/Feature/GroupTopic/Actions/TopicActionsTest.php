@@ -73,6 +73,20 @@ class TopicActionsTest extends TestCase
         );
     }
 
+    /** Each page loads the topic before it waits for the other's save. */
+    public function test_a_save_that_waited_for_another_stands_whole(): void
+    {
+        $group = Group::factory()->create();
+        $author = $this->joined($group, GroupRole::Member);
+        $topic = GroupTopic::factory()->create(['group_id' => $group->getKey(), 'member_id' => $author->getKey(), 'body' => 'As it was']);
+        $waiting = $topic->fresh();
+
+        app(UpdateTopic::class)($author, $topic, new GroupTopicFormData('First', 'Changed'), ImageEdit::none());
+        app(UpdateTopic::class)($author, $waiting, new GroupTopicFormData('Second', 'As it was'), ImageEdit::none());
+
+        $this->assertSame(['Second', 'As it was'], [$topic->fresh()->name, $topic->fresh()->body]);
+    }
+
     public function test_update_topic_sets_edited_at_only_on_a_content_change_and_never_lifts_the_board(): void
     {
         $group = Group::factory()->create();

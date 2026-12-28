@@ -27,5 +27,7 @@ export function conversationVisitOptions(options: { preserveScroll?: unknown }):
 
     // A callback so the page being arrived at decides: `setPreserveOptions` resolves it to a boolean
     // before `page.set`, where a function would read as truthy for every page in the app.
-    return { preserveScroll: (page) => SELF_PLACING.has(page.component) };
+    return {
+        preserveScroll: (page) => SELF_PLACING.has(page.component),
+    };
 }

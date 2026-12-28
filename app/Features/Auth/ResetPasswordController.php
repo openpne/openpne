@@ -42,7 +42,7 @@ class ResetPasswordController extends NewPasswordController
         }
 
         $request->validate([
-            'token' => 'required',
+            'token' => ['required', 'string'],
             Fortify::email() => ['required', new MailableEmailAddress],
             'password' => 'required',
         ]);

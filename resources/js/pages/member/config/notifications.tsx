@@ -261,7 +261,7 @@ export default function NotificationSettings() {
                             <Heading as="h2" variant="section" divided>{group.caption}</Heading>
                             {group.key === TALK_GROUP && (
                                 <p className="text-sm text-muted-foreground">
-                                    {t('Applies to every %community% you belong to. A %community%\'s talk screen has a choice for that %community% alone.')}
+                                    {t('Applies to every %community% you belong to. The bell at the top of a %community%\'s talk is for that %community% alone.')}
                                 </p>
                             )}
                             {singles.map((kind) => (
@@ -288,7 +288,7 @@ export default function NotificationSettings() {
                             {broad && narrow && (
                                 <div className="space-y-4">
                                     <p aria-hidden className="text-sm text-foreground">{newPosts}</p>
-                                    {CHANNELS.map((channel) => {
+                                    {CHANNELS.filter((channel) => broad.channels.includes(channel)).map((channel) => {
                                         const state: TriState = broad[channel] ? 'all' : narrow[channel] ? 'friends' : 'off';
                                         const options: { value: TriState; label: string }[] = [
                                             { value: 'all', label: t('All members') },

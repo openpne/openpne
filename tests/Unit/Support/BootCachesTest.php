@@ -61,6 +61,36 @@ class BootCachesTest extends TestCase
         $this->assertSame(self::CACHES, $this->caches());
     }
 
+    public function test_one_cut_short_drops_them_all_unless_it_may_be_being_written(): void
+    {
+        $this->optimize();
+        $config = "{$this->base}/bootstrap/cache/config.php";
+        file_put_contents($config, "<?php return array (\n  'app' =>");
+
+        BootCaches::dropStale($this->site);
+        $this->assertSame(self::CACHES, $this->caches());
+
+        touch($config, time() - 60);
+        clearstatcache();
+        BootCaches::dropStale($this->site);
+        $this->assertSame([], $this->caches());
+    }
+
+    public function test_a_list_of_packages_cut_short_goes_alone(): void
+    {
+        $this->optimize();
+        foreach (['packages.php' => '<?php return array (', 'services.php' => '<?php return [];'] as $file => $content) {
+            file_put_contents("{$this->base}/bootstrap/cache/{$file}", $content);
+            touch("{$this->base}/bootstrap/cache/{$file}", time() - 60);
+        }
+        clearstatcache();
+
+        BootCaches::dropStale($this->site);
+        $this->assertFileDoesNotExist("{$this->base}/bootstrap/cache/packages.php");
+        $this->assertFileExists("{$this->base}/bootstrap/cache/services.php");
+        $this->assertSame(self::CACHES, $this->caches());
+    }
+
     /** @param Closure(string): mixed $change */
     #[DataProvider('changes')]
     public function test_a_change_drops_them(Closure $change): void

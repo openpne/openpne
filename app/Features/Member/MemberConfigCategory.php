@@ -6,7 +6,7 @@ use App\Support\SurfaceResolver;
 
 /**
  * Keys mirror the OpenPNE 3 `member_config.yml` category keys, which the URLs carry. `Ai`, `Passkey`,
- * `Mfa`, `RecoveryCodes`, `Devices`, `Email` and `Withdrawal` are new, with no OpenPNE 3 category.
+ * `Mfa`, `PasswordHelp`, `RecoveryCodes`, `Devices`, `Email` and `Withdrawal` are new, with no OpenPNE 3 category.
  */
 enum MemberConfigCategory: string
 {
@@ -21,6 +21,7 @@ enum MemberConfigCategory: string
     case Ai = 'ai';
     case Passkey = 'passkey';
     case Password = 'password';
+    case PasswordHelp = 'passwordHelp';
     case Mfa = 'mfa';
     case RecoveryCodes = 'recoveryCodes';
     case Devices = 'devices';
@@ -47,6 +48,7 @@ enum MemberConfigCategory: string
             self::Ai => __('AI'),
             self::Passkey => __('Passkeys'),
             self::Password => __('Password'),
+            self::PasswordHelp => __('If you forget your password'),
             self::Mfa => __('Authenticator app'),
             self::RecoveryCodes => __('Recovery codes'),
             self::Devices => __('Logged-in devices'),

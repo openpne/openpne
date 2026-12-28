@@ -10,6 +10,7 @@ use App\Features\Diary\DiaryVisibility;
 use App\Features\Diary\Serializers\McpDiarySerializer;
 use App\Mcp\Attributes\Spends;
 use App\Mcp\Attributes\Writes;
+use App\Mcp\Attributes\WritesOnce;
 use App\Rules\MaxBytes;
 use App\Support\BodyFormat;
 use App\Support\MemberBudget;
@@ -27,8 +28,9 @@ use Laravel\Mcp\Server\Attributes\Title;
 
 #[Name('post-diary')]
 #[Title('Post a diary')]
-#[Description('Write a diary entry as yourself, visible immediately. Mind the audience: an entry for all members — the default unless your account prefers another — or for anyone on the web is announced to the site\'s active members (minus those who opted out of the mail), by mail and on the site. Post at private when it is a note for yourself.')]
+#[Description('Write a diary entry as yourself, visible immediately. Mind the audience: one for all members or for anyone on the web is announced to the members, by mail and on the site. Post at private when it is a note for yourself.')]
 #[Writes]
+#[WritesOnce]
 #[Spends(MemberBudget::Posting)]
 class PostDiaryTool extends DiaryTool
 {
@@ -68,7 +70,7 @@ class PostDiaryTool extends DiaryTool
 
         $visibility = isset($validated['visibility'])
             ? $offered[$validated['visibility']]
-            : DiaryVisibility::defaultFor($member);
+            : DiaryVisibility::defaultUnseenFor($member);
 
         $data = new DiaryFormData(
             title: $validated['title'] ?? '',
@@ -114,11 +116,11 @@ class PostDiaryTool extends DiaryTool
     {
         return [
             'title' => $schema->string()
-                ->description('The entry\'s title, at most '.self::BODY_MAX_BYTES.' bytes. Omitted, lists show the opening of the text in its place.'),
+                ->description('The entry\'s title, at most '.self::BODY_MAX_BYTES.' bytes. Give one.'),
             'body' => $schema->string()->required()
-                ->description('The entry\'s text, at most '.self::BODY_MAX_BYTES.' bytes — bytes, not characters, so a Japanese one costs about three each.'),
+                ->description('The entry\'s text, at most '.self::BODY_MAX_BYTES.' bytes.'),
             'visibility' => $schema->string()->enum($audiences)
-                ->description('Who may read it. Omitted, your account\'s own default is used (all members unless you have set another). open: anyone on the web. members: everyone signed in. friends: your friends. private: only you. Which of these are offered is the site\'s decision, and an audience it does not offer is refused.'),
+                ->description('Who may read it. Omitted, your account\'s own default is used (all members unless you have set another); a default of friends on a site without friends is written as private. open: anyone on the web. members: everyone signed in. friends: your friends. private: only you.'),
             'format' => $schema->string()->enum([BodyFormat::Plain->value, BodyFormat::Markdown->value])->default(BodyFormat::Plain->value)
                 ->description('How the text is read: plain leaves it as typed, markdown renders it.'),
         ];

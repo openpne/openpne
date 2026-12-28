@@ -5,6 +5,8 @@ namespace App\Features\Member\Serializers;
 use App\Features\AiAccount\AiAccountSettings;
 use App\Features\Block\BlockLookup;
 use App\Features\Diary\DiaryVisibility;
+use App\Features\Home\Queries\YearReview;
+use App\Features\PasswordHelp\PasswordHelp;
 use App\Features\Profile\ProfilePageVisibility;
 use App\Files\ImageProcessor;
 use App\Mcp\OAuth\ConnectGuide;
@@ -12,6 +14,8 @@ use App\Mcp\OAuth\Connections;
 use App\Models\Member;
 use App\Support\Autoplay;
 use App\Support\Feature;
+use App\Support\LookBackPosts;
+use App\Support\SiteMail;
 use App\Support\Surface;
 use App\Support\SurfaceResolver;
 use App\Support\Visibility;
@@ -28,7 +32,12 @@ class MemberConfigSerializer
         $form = [
             'email' => [
                 'value' => (string) $member->email,
+                'reached' => $member->isReachedByMail(),
+                // The new address has to answer a mail.
+                'changeable' => SiteMail::enabled(),
             ],
+            'loginId' => $member->login_id,
+            'passwordHelp' => PasswordHelp::hasPage($member),
             // Status only; secret material stays on the MFA detail page's own serializer.
             'mfa' => [
                 'enabled' => $member->hasEnabledTwoFactorAuthentication(),
@@ -64,6 +73,16 @@ class MemberConfigSerializer
                 'options' => array_map(
                     static fn (Visibility $v): array => ['value' => (string) $v->value, 'label' => $v->label()],
                     ProfilePageVisibility::options(),
+                ),
+            ];
+        }
+
+        if (YearReview::offered()) {
+            $form['lookBack'] = [
+                'value' => $member->lookBackPosts()->value,
+                'options' => array_map(
+                    static fn (LookBackPosts $choice): array => ['value' => $choice->value, 'label' => $choice->label()],
+                    LookBackPosts::cases(),
                 ),
             ];
         }

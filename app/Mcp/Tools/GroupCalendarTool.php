@@ -29,6 +29,6 @@ abstract class GroupCalendarTool extends McpTool
     {
         $entry = GroupCalendarEntry::find($id);
 
-        return $entry?->group !== null && GroupCalendarAccess::canWrite($entry->group, $member) ? $entry : null;
+        return $entry !== null && GroupCalendarAccess::canChangeEntry($entry, $member) ? $entry : null;
     }
 }

@@ -20,13 +20,21 @@ use App\LinkCard\OembedClient;
 use App\Models\File;
 use App\Models\LinkCard;
 use App\Outbound\SafeHttpFetcher;
+use App\Outbound\WaitAllowance;
 use App\Support\LinkCardStatus;
 use App\Support\SnsSettingKey;
 use Carbon\CarbonImmutable;
+use GuzzleHttp\Exception\ConnectException;
+use GuzzleHttp\Psr7\PumpStream;
+use GuzzleHttp\Psr7\Request;
 use GuzzleHttp\Psr7\Response;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\RateLimiter;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
+use RuntimeException;
 use Tests\Concerns\FakesOutboundTransport;
 use Tests\TestCase;
 
@@ -147,6 +155,151 @@ class FetchLinkCardTest extends TestCase
         $timeout = $this->outboundOptions[0]['timeout'];
         $this->assertGreaterThan(1, $timeout);
         $this->assertLessThanOrEqual(2, $timeout);
+    }
+
+    public function test_past_the_time_for_slow_sites_a_worker_puts_the_fetch_off(): void
+    {
+        config(['queue.default' => 'database']);
+        WaitAllowance::linkCards()->spend(99);
+        $this->queueHtml('<html><head><meta property="og:title" content="An article"></head></html>');
+        $this->queueHtml('<html><head><meta property="og:title" content="Another"></head></html>');
+        $this->app->instance(SafeHttpFetcher::class, $this->fakeFetcher());
+
+        $this->runJob($this->card('https://example.com/within'));
+        $this->assertCount(1, $this->outboundRequests);
+
+        WaitAllowance::linkCards()->spend(1);
+        $later = $this->card('https://example.com/later');
+        FetchLinkCard::dispatch($later->id);
+        $this->artisan('queue:work', ['--stop-when-empty' => true]);
+        $this->assertCount(1, $this->outboundRequests);
+        $this->assertSame(1, DB::table('jobs')->count());
+        $this->assertSame(1, unserialize(json_decode((string) DB::table('jobs')->value('payload'), true)['data']['command'])->postponed);
+
+        // Not before the five minutes are over, when it would only be put off once more.
+        $this->travel(290)->seconds();
+        $this->artisan('queue:work', ['--stop-when-empty' => true]);
+        $this->assertCount(1, $this->outboundRequests);
+        $this->assertSame(1, unserialize(json_decode((string) DB::table('jobs')->value('payload'), true)['data']['command'])->postponed);
+
+        $this->travel(80)->seconds();
+        $this->artisan('queue:work', ['--stop-when-empty' => true]);
+        $this->assertSame('Another', $later->refresh()->title);
+        $this->assertSame(0, DB::table('jobs')->count());
+    }
+
+    public function test_a_host_past_its_time_puts_off_its_own_cards_alone(): void
+    {
+        config(['queue.default' => 'database']);
+        $this->resolvesTo('slow.example.net', ['93.184.216.34']);
+        WaitAllowance::linkCardsOf('https://slow.example.net/')->spend(40);
+        $this->queueHtml('<html><head><meta property="og:title" content="An article"></head></html>');
+
+        $this->runJob($this->card('https://slow.example.net/later'));
+        $this->assertCount(0, $this->outboundRequests);
+        $this->assertSame(1, DB::table('jobs')->count());
+
+        $this->runJob($healthy = $this->card('https://example.com/article'));
+        $this->assertSame('An article', $healthy->refresh()->title);
+        // It answered at once, so nothing of it counts against its host.
+        $this->assertSame(0, (int) RateLimiter::attempts('wait|link-cards|'.sha1('example.com')));
+    }
+
+    public function test_a_slow_answer_counts_against_the_host_that_was_slow_and_not_the_one_that_led_there(): void
+    {
+        $this->resolvesTo('short.example.net', ['93.184.216.34']);
+        $this->queueResponse(new Response(302, ['Location' => 'https://example.com/slow']));
+        $this->queueResponse(new Response(200, ['Content-Type' => 'text/html'], new PumpStream(static function (): false {
+            usleep(3_050_000);
+
+            return false;
+        })));
+
+        $this->runJob($this->card('https://short.example.net/x'));
+
+        $this->assertSame(0, (int) RateLimiter::attempts('wait|link-cards|'.sha1('short.example.net')));
+        $this->assertGreaterThanOrEqual(3000, (int) RateLimiter::attempts('wait|link-cards|'.sha1('example.com')));
+    }
+
+    public function test_a_fetch_put_off_waits_as_one_job_however_often_its_card_is_shown(): void
+    {
+        config(['queue.default' => 'database']);
+        WaitAllowance::linkCards()->spend(100);
+        $card = $this->card('https://example.com/later');
+
+        for ($i = 0; $i < 3; $i++) {
+            if ($card->refresh()->isDueForFetch()) {
+                FetchLinkCard::dispatch($card->id);
+            }
+            $this->artisan('queue:work', ['--stop-when-empty' => true]);
+        }
+        $this->app->call((new FetchLinkCard($card->id))->handle(...));
+
+        $this->assertSame(1, DB::table('jobs')->count());
+    }
+
+    public function test_a_failover_connection_is_judged_by_its_first_choice(): void
+    {
+        config(['queue.default' => 'failover', 'queue.connections.failover.connections' => ['database', 'deferred']]);
+        WaitAllowance::linkCards()->spend(100);
+
+        $this->runJob($this->card('https://example.com/later'));
+
+        $this->assertCount(0, $this->outboundRequests);
+        $this->assertSame(1, DB::table('jobs')->count());
+    }
+
+    public function test_a_count_that_cannot_be_written_does_not_lose_the_card(): void
+    {
+        config(['queue.default' => 'database']);
+        RateLimiter::partialMock()->shouldReceive('increment')->andThrow(new RuntimeException('cache full'));
+        $card = $this->card('https://example.com/article');
+        $this->queueHtml('<html><head><meta property="og:title" content="An article"></head></html>');
+
+        $this->runJob($card);
+
+        $this->assertSame('An article', $card->refresh()->title);
+    }
+
+    public function test_it_is_put_off_a_limited_number_of_times(): void
+    {
+        config(['queue.default' => 'database']);
+        WaitAllowance::linkCards()->spend(100);
+        $job = new FetchLinkCard($this->card('https://example.com/later')->id);
+        $job->postponed = 20;
+
+        $this->app->call($job->handle(...));
+
+        $this->assertSame(0, DB::table('jobs')->count());
+    }
+
+    #[TestWith(['deferred'])]
+    #[TestWith(['sync'])]
+    public function test_without_a_worker_nothing_is_put_off(string $connection): void
+    {
+        config(['queue.default' => $connection]);
+        WaitAllowance::linkCards()->spend(1000);
+        $card = $this->card('https://example.com/article');
+        $this->queueHtml('<html><head><meta property="og:title" content="An article"></head></html>');
+
+        $this->runJob($card);
+
+        $this->assertSame('An article', $card->refresh()->title);
+    }
+
+    public function test_the_time_a_fetch_took_is_counted_whether_or_not_it_worked(): void
+    {
+        config(['queue.default' => 'database']);
+        $spent = fn (): int => (int) RateLimiter::attempts('wait|link-cards');
+
+        $this->queueResponse(new ConnectException('timed out', new Request('GET', 'https://example.com/')));
+        $this->runJob($this->card('https://example.com/silent'));
+        $failed = $spent();
+        $this->assertGreaterThan(0, $failed);
+
+        $this->queueHtml('<html><head><meta property="og:title" content="An article"></head></html>');
+        $this->runJob($this->card('https://example.com/article'));
+        $this->assertGreaterThan($failed, $spent());
     }
 
     /** @return array<string, array{mixed}> */
@@ -544,5 +697,55 @@ class FetchLinkCardTest extends TestCase
         imagepng($image);
 
         return (string) ob_get_clean();
+    }
+
+    public function test_a_short_link_to_a_host_past_its_time_is_put_off_without_asking_that_host(): void
+    {
+        config(['queue.default' => 'database']);
+        $this->resolvesTo('short.example.net', ['93.184.216.34']);
+        WaitAllowance::linkCardsOf('https://example.com/')->spend(40);
+        $this->queueResponse(new Response(302, ['Location' => 'https://example.com/slow']));
+        $card = $this->card('https://short.example.net/x');
+
+        $this->runJob($card);
+
+        $this->assertCount(1, $this->outboundRequests);
+        $this->assertSame(LinkCardStatus::Pending, $card->refresh()->status);
+        $this->assertSame(0, $card->failure_count);
+        $this->assertSame((int) DB::table('jobs')->sole()->available_at, $card->next_attempt_at->getTimestamp());
+    }
+
+    public function test_a_page_whose_picture_is_on_a_host_past_its_time_is_drawn_without_it_for_now(): void
+    {
+        config(['queue.default' => 'database']);
+        WaitAllowance::linkCardsOf('https://slow.example.net/')->spend(40);
+        $this->queueHtml('<html><head><meta property="og:title" content="An article"><meta property="og:image" content="https://slow.example.net/a.png"></head></html>');
+        $card = $this->card('https://example.com/article');
+
+        $this->runJob($card);
+
+        $this->assertCount(1, $this->outboundRequests);
+        $this->assertSame('An article', $card->refresh()->title);
+        $this->assertTrue($card->next_attempt_at->isFuture());
+        $this->assertTrue($card->expires_at->lte(now()));
+    }
+
+    public function test_an_oembed_host_past_its_time_leaves_the_picture_or_the_whole_card_for_later(): void
+    {
+        config(['queue.default' => 'database']);
+        WaitAllowance::linkCardsOf('https://slow.example.net/')->spend(40);
+        $oembed = '<link rel="alternate" type="application/json+oembed" href="https://slow.example.net/o">';
+
+        $this->queueHtml('<html><head><meta property="og:title" content="An article">'.$oembed.'</head></html>');
+        $this->runJob($titled = $this->card('https://example.com/titled'));
+        $this->assertSame('An article', $titled->refresh()->title);
+        $this->assertTrue($titled->expires_at->lte(now()));
+        $this->assertSame(0, DB::table('jobs')->count());
+
+        $this->queueHtml('<html><head>'.$oembed.'</head></html>');
+        $this->runJob($bare = $this->card('https://example.com/bare'));
+        $this->assertSame(LinkCardStatus::Pending, $bare->refresh()->status);
+        $this->assertSame(1, DB::table('jobs')->count());
+        $this->assertCount(2, $this->outboundRequests);
     }
 }

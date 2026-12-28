@@ -12,18 +12,22 @@ use App\Features\AiAccount\Calls\DestinationKind;
 use App\Features\AiAccount\Calls\HeldCall;
 use App\Features\AiAccount\Calls\RecordCall;
 use App\Features\AiAccount\Serializers\AiCallSerializer;
+use App\Features\Diary\Actions\CreateComment;
 use App\Features\GroupTalk\Actions\CreateGroupMessage;
 use App\Mcp\McpAbilities;
 use App\Mcp\OAuth\Connections;
 use App\Models\AiCall;
 use App\Models\AiCallDelivery;
 use App\Models\AiCallDestination;
+use App\Models\Diary;
 use App\Models\Group;
 use App\Models\GroupMember;
 use App\Models\GroupMessage;
 use App\Models\Member;
 use App\Notifications\Friend\FriendRequestedNotification;
+use App\Outbound\OutboundException;
 use App\Outbound\SafeHttpFetcher;
+use App\Outbound\WaitAllowance;
 use App\Queue\StoredDeliveries;
 use App\Support\Feature;
 use App\Support\Housekeeping;
@@ -189,6 +193,54 @@ class AiCallTest extends TestCase
         $this->assertNotNull($destination->refresh()->paused_at);
     }
 
+    public function test_where_a_worker_runs_slow_receivers_of_one_owner_use_up_their_own_time_alone(): void
+    {
+        config(['queue.default' => 'database']);
+        $destination = $this->destination();
+        $elsewhere = Member::factory()->aiAccount()->create(['name' => 'Umi']);
+        $this->join($elsewhere);
+        AiCallDestination::create(['member_id' => $elsewhere->getKey(), 'kind' => DestinationKind::Webhook, 'url' => 'https://bot.example.net/other', 'secret' => CallSender::newSecret()]);
+        WaitAllowance::callsFor((int) $this->owner->getKey())->spend(60);
+
+        $this->mention($this->caller);
+        $this->artisan('queue:work', ['--stop-when-empty' => true, '--sleep' => 0, '--memory' => 4096]);
+        $this->assertCount(0, $this->outboundRequests);
+        $delivery = AiCallDelivery::sole();
+        $this->assertSame([0, 'waiting', null], [$delivery->attempts, $delivery->result, $delivery->given_up_at]);
+        $this->assertSame(0, $destination->fresh()->failures);
+
+        $this->queueResponse(new Response(204));
+        $this->mention($this->caller, $elsewhere);
+        $this->artisan('queue:work', ['--stop-when-empty' => true, '--sleep' => 0, '--memory' => 4096]);
+        $this->assertCount(1, $this->outboundRequests);
+
+        $this->travel(11)->minutes();
+        $this->queueResponse(new Response(204));
+        $this->artisan('queue:work', ['--stop-when-empty' => true, '--sleep' => 0, '--memory' => 4096]);
+        $this->assertNotNull($delivery->fresh()->delivered_at);
+    }
+
+    #[TestWith(['database', true])]
+    #[TestWith(['deferred', false])]
+    public function test_the_time_a_receiver_takes_is_counted_where_mails_wait_behind_it(string $queue, bool $counted): void
+    {
+        config(['queue.default' => $queue]);
+        $this->destination();
+        WaitAllowance::callsFor((int) $this->owner->getKey())->spend(59.98);
+        $sender = $this->createMock(CallSender::class);
+        $sender->expects($this->once())->method('send')->willReturnCallback(function (): never {
+            usleep(30_000);
+
+            throw OutboundException::failed('No answer.');
+        });
+        $this->app->instance(CallSender::class, $sender);
+
+        $this->mention($this->caller);
+        $this->artisan('queue:work', ['--stop-when-empty' => true, '--sleep' => 0, '--memory' => 4096]);
+
+        $this->assertSame($counted, WaitAllowance::callsFor((int) $this->owner->getKey())->isSpent());
+    }
+
     public function test_calls_that_only_waited_neither_pause_the_receiver_nor_wait_for_ever(): void
     {
         $destination = $this->destination();
@@ -314,6 +366,55 @@ class AiCallTest extends TestCase
         }
         $this->assertSame(HeldCall::Loop, AiCall::latest('id')->first()->held);
         $this->assertSame(RecordCall::TALK_RUN - 1, $told);
+    }
+
+    public function test_ai_accounts_that_visit_each_others_diaries_come_to_an_end(): void
+    {
+        // Two of the steps below are as long as the span that is looked back over, so not one second may pass by itself.
+        $this->freezeSecond();
+        [$other, $reporter] = Member::factory()->count(2)->aiAccount()->create(['is_callable_by_ai' => true])->all();
+        $this->ai->forceFill(['is_callable_by_ai' => true])->save();
+        $goRound = function () use ($other, $reporter): int {
+            [$from, $to] = [$this->ai, $other];
+            for ($told = 0; $told < 30 && $this->visit($from, $to)->held === null; $told++) {
+                $this->travel(15)->minutes();
+                // One that nobody calls does not set them going again.
+                $this->visit($reporter, $this->ai);
+                [$from, $to] = [$to, $from];
+            }
+
+            return $told;
+        };
+
+        $this->visit($this->caller, $this->ai);
+        // The first is still told of the person's call when it writes for the second and the third time.
+        $this->assertSame(RecordCall::CHAIN + 2, $goRound());
+        $this->assertSame(HeldCall::Loop, AiCall::latest('id')->first()->held);
+
+        $this->assertNull($this->visit($this->caller, $this->ai)->held);
+        $this->assertNull($this->visit($this->ai, $other)->held, 'a person asked for it');
+    }
+
+    public function test_reports_by_the_hour_go_through_though_each_is_answered(): void
+    {
+        $this->ai->forceFill(['is_callable_by_ai' => true])->save();
+        $reporter = Member::factory()->aiAccount()->create(['is_callable_by_ai' => true]);
+
+        for ($hour = 0; $hour < 24; $hour++) {
+            $this->assertNull($this->visit($reporter, $this->ai)->held);
+            $this->travel(5)->minutes();
+            $this->assertNull($this->visit($this->ai, $reporter)->held);
+            $this->travel(55)->minutes();
+        }
+    }
+
+    private function visit(Member $by, Member $whom): AiCall
+    {
+        $diary = Diary::where('member_id', $whom->getKey())->first() ?? Diary::factory()->create(['member_id' => $whom->getKey()]);
+        app(CreateComment::class)($by, $diary, 'Thank you for coming.');
+        $this->finish();
+
+        return AiCall::latest('id')->first();
     }
 
     public function test_one_member_calls_it_only_so_often(): void

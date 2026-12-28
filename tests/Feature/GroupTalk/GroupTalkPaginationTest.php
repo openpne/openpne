@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\GroupTalk;
 
+use App\Features\GroupTalk\GroupTalkCursor;
 use App\Features\GroupTalk\Queries\GroupTalkMessages;
 use App\Models\Group;
 use App\Models\GroupMessage;
@@ -152,6 +153,34 @@ class GroupTalkPaginationTest extends TalkTestCase
         );
     }
 
+    public function test_every_page_from_a_cursor_starts_its_index_range_there(): void
+    {
+        if (DB::getDriverName() !== 'sqlite') {
+            $this->markTestSkipped('MySQL plans a freshly filled table by statistics InnoDB gathers in the background, so only the SQLite plan is pinned.');
+        }
+        $group = $this->group();
+        $cursor = GroupTalkCursor::of($this->conversation($group, 3)[1]);
+        $messages = app(GroupTalkMessages::class);
+
+        DB::enableQueryLog();
+        $messages->before($group, $cursor);
+        $messages->after($group, $cursor);
+        $messages->upTo($group, $cursor);
+        $messages->around($group, $cursor);
+        $reads = array_filter(DB::getQueryLog(), static fn (array $entry): bool => str_contains($entry['query'], '"created_at"') && str_contains($entry['query'], '"group_messages"'));
+        DB::disableQueryLog();
+
+        // One each for before and after, two each for upTo and around.
+        $this->assertCount(6, $reads);
+        foreach ($reads as $read) {
+            $plan = implode("\n", array_map(
+                static fn (object $row): string => $row->detail,
+                DB::select('EXPLAIN QUERY PLAN '.$read['query'], $read['bindings']),
+            ));
+            $this->assertMatchesRegularExpression('/\(group_id=\? AND created_at[<>]\?\)/', $plan, "{$read['query']}\n{$plan}");
+        }
+    }
+
     public function test_reading_a_page_costs_no_query_per_message(): void
     {
         $group = $this->group();
@@ -162,8 +191,8 @@ class GroupTalkPaginationTest extends TalkTestCase
         $queries = $this->countApplicationQueries(fn () => $this->getJson("/groups/{$group->getKey()}/talk/messages")->assertOk());
 
         // Session, access gate, permissions, the page read, its eager loads, the one grouped
-        // count behind the chips, and one read each of their polls and calendar entries — a constant, and far below the 20 rows it just serialized.
-        $this->assertLessThan(18, $queries, "reading 20 messages took {$queries} queries");
+        // count behind the chips, and one read each of their polls, calendar entries, to-dos and topics — a constant, where one more for each row would be 40.
+        $this->assertLessThan(25, $queries, "reading 20 messages took {$queries} queries");
     }
 
     /**

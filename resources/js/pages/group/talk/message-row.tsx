@@ -1,7 +1,9 @@
 import { Link } from '@inertiajs/react';
-import { CalendarCheck, CalendarPlus, Check, Link as LinkIcon, Pencil, Reply, Trash2, X } from 'lucide-react';
-import { useRef } from 'react';
+import { CalendarCheck, CalendarPlus, Check, Link as LinkIcon, ListTodo, NotebookPen, Pencil, Reply, Trash2, X } from 'lucide-react';
+import { type ReactNode, useRef } from 'react';
 import { AiChip } from '@/components/ai-chip';
+import { speakerName } from '@/components/speaker-name';
+import { useAtRest } from '@/components/chat-list';
 import { Avatar } from '@/components/avatar';
 import { Timestamp } from '@/components/timestamp';
 import { EditedMark } from '@/components/edited-mark';
@@ -15,6 +17,7 @@ import { Polls } from '@/components/polls/poll';
 import { Button } from '@/components/ui/button';
 import { Tip } from '@/components/ui/tooltip';
 import type { ChatReactionChip } from '@/lib/chat/types';
+import { CONTENT_KINDS } from '@/lib/content-kinds';
 import { useT } from '@/lib/i18n';
 import { markedName } from '@/lib/identity-mark';
 import { useCopyLink } from '@/lib/use-copy-link';
@@ -98,6 +101,19 @@ export interface TalkRowCalendar {
     onAdd: () => void;
 }
 
+export interface TalkRowTodo {
+    /** The day read out of the message, offered under it as a calendar's is. */
+    due: string | null;
+    onAdd: () => void;
+}
+
+/** While messages are chosen to be kept, a press anywhere on the row chooses it. */
+export interface TalkRowChoice {
+    chosen: boolean;
+    /** Null where the message holds nothing to keep. */
+    onToggle: (() => void) | null;
+}
+
 /**
  * `data-ack` also holds the bar out while an answer is showing ({@see RevealBar}), so a click that
  * leaves the row does not fade the check it earned.
@@ -133,6 +149,11 @@ function CopyLinkButton({ messageId }: { messageId: number }) {
     );
 }
 
+/** Most of what a row is made of, so a row at rest goes without. */
+function AwakeBar({ children }: { children: ReactNode }) {
+    return useAtRest() ? null : <RevealBar>{children}</RevealBar>;
+}
+
 export function TalkMessageRow({
     message,
     groupId,
@@ -141,6 +162,9 @@ export function TalkMessageRow({
     onOpenActions,
     onReply,
     calendar,
+    todo,
+    keep = null,
+    choice = null,
     onJumpToReply,
     canReply,
     highlighted = false,
@@ -156,6 +180,10 @@ export function TalkMessageRow({
     onReply: () => void;
     /** Null where the viewer may not write in the group's calendar. */
     calendar: TalkRowCalendar | null;
+    todo: TalkRowTodo | null;
+    /** Null where the viewer has neither a topic nor a diary to make of it. */
+    keep?: { label: string; onKeep: () => void } | null;
+    choice?: TalkRowChoice | null;
     onJumpToReply: (parent: { id: number; cursor: string }) => void;
     /** Whether the viewer may post, and so start a reply. Not the message's own fact like canDelete. */
     canReply: boolean;
@@ -171,7 +199,7 @@ export function TalkMessageRow({
     const author = message.author;
     const hasBody = message.body.trim() !== '';
     const asSticker = isSticker(message);
-    const row = useRef<HTMLLIElement>(null);
+    const row = useRef<HTMLDivElement>(null);
     // An empty vocabulary is reactions switched off: no way to add, wherever the row offers one.
     const canReact = reactions.canReact && reactions.vocabulary.length > 0;
     const pressOpens = rowSheetOpens({
@@ -183,7 +211,7 @@ export function TalkMessageRow({
         onDelete: message.canDelete ? () => {} : undefined,
         link: () => '',
     });
-    const press = useLongPress(() => onOpenActions(row.current!), { enabled: pressOpens });
+    const press = useLongPress(() => onOpenActions(row.current!), { enabled: pressOpens && choice === null });
 
     const content = (
         <>
@@ -222,6 +250,30 @@ export function TalkMessageRow({
                     </Button>
                 )
             )}
+            {message.todo !== null ? (
+                <p className="mt-1 text-xs">
+                    <Link href={`/groups/${groupId}/todo#todo-${message.todo.id}`} className="inline-flex min-h-6 max-w-full items-center gap-1 text-link hover:underline">
+                        <ListTodo className="size-3.5 shrink-0" aria-hidden />
+                        <span className="truncate">{t(message.todo.done ? 'To-do, done: :title' : 'To-do: :title', { title: message.todo.title })}</span>
+                    </Link>
+                </p>
+            ) : (
+                todo !== null &&
+                todo.due !== null && (
+                    <Button variant="outline" size="sm" className="mt-1.5 max-w-full" onClick={todo.onAdd}>
+                        <ListTodo className="size-4 shrink-0" aria-hidden />
+                        <span className="truncate">{t('Add to the to-dos, by :day', { day: todo.due })}</span>
+                    </Button>
+                )
+            )}
+            {message.keptTopics.map((topic) => (
+                <p key={topic.id} className="mt-1 text-xs">
+                    <Link href={`/topics/${topic.id}`} className="inline-flex min-h-6 max-w-full items-center gap-1 text-link hover:underline">
+                        <CONTENT_KINDS.topic.icon className="size-3.5 shrink-0" aria-hidden />
+                        <span className="truncate">{t('Kept in a %topic%: :title', { title: topic.name })}</span>
+                    </Link>
+                </p>
+            ))}
             <ReactionChips
                 chips={reactions.chips}
                 vocabulary={reactions.vocabulary}
@@ -234,19 +286,20 @@ export function TalkMessageRow({
 
     // canCopyLink puts the bar on rows whose reader has no other power — an Everyone room's
     // non-member — deliberately: an address is takeable by anyone who may read the message.
-    const actions = (canReact || canReply || message.canDelete || canCopyLink()) && (
-        <RevealBar>
+    const actions = choice === null && (canReact || canReply || message.canDelete || canCopyLink()) && (
+        <AwakeBar>
             {canReact && (
                 <>
-                    {/* Gone entirely on coarse pointers rather than invisible: a screen reader would
-                        otherwise hear each one beside the same emoji's chip, two same-named toggles
-                        per row. */}
-                    <div className="flex items-center gap-1 pointer-coarse:hidden">
+                    {/* A short way for the mouse alone, so a screen reader and the keyboard are left out: the
+                        button after it offers the same, and each row would say three toggles more, two of
+                        them of one name beside the emoji's own chip. */}
+                    <div aria-hidden className="flex items-center gap-1 pointer-coarse:hidden">
                         <ReactionPickerGrid
                             chips={reactions.chips}
                             vocabulary={quickReactions(reactions.vocabulary)}
                             onPick={reactions.onToggle}
                             size="chip"
+                            byMouseOnly
                             buttonClassName="size-8 text-base"
                         />
                     </div>
@@ -264,6 +317,20 @@ export function TalkMessageRow({
                 <Tip label={t('Add to the calendar')}>
                     <button type="button" onClick={calendar.onAdd} className={ICON_BUTTON}>
                         <CalendarPlus className="size-4" aria-hidden />
+                    </button>
+                </Tip>
+            )}
+            {todo !== null && message.todo === null && (
+                <Tip label={t('Add to the to-dos')}>
+                    <button type="button" onClick={todo.onAdd} className={ICON_BUTTON}>
+                        <ListTodo className="size-4" aria-hidden />
+                    </button>
+                </Tip>
+            )}
+            {keep !== null && (
+                <Tip label={keep.label}>
+                    <button type="button" onClick={keep.onKeep} className={ICON_BUTTON}>
+                        <NotebookPen className="size-4" aria-hidden />
                     </button>
                 </Tip>
             )}
@@ -291,13 +358,14 @@ export function TalkMessageRow({
                     </button>
                 </Tip>
             )}
-        </RevealBar>
+        </AwakeBar>
     );
 
     return (
         // The id is the scroll anchor "load older" holds while the page grows above it.
-        <li
+        <div
             ref={row}
+            role="listitem"
             tabIndex={-1}
             data-talk-message-id={message.id}
             {...press}
@@ -322,12 +390,27 @@ export function TalkMessageRow({
                 aria-hidden
                 className={cn(
                     'pointer-events-none absolute inset-0 -z-10 bg-tint/8 transition-opacity motion-reduce:transition-none',
-                    highlighted ? 'opacity-100 duration-0' : 'opacity-0 duration-1000',
+                    highlighted || choice?.chosen ? 'opacity-100 duration-0' : 'opacity-0 duration-1000',
                 )}
             />
             {/* Rows are named as well as columns: with only the column fixed, the face would be
                 auto-placed into the first row with room for it, which is the reference's. */}
-            <div className="grid grid-cols-[2.5rem_1fr] gap-x-2">
+            {choice !== null && (
+                // Over the whole row, whose links and buttons are out of reach meanwhile.
+                <label className={cn('absolute inset-0 z-10', choice.onToggle !== null && 'cursor-pointer')}>
+                    <span className="sr-only select-none">
+                        {author ? markedName(author.name, author.isAi, t) : t('%Withdrawn_member%')}: {hasBody ? message.body : t('Image')}
+                    </span>
+                    <input
+                        type="checkbox"
+                        checked={choice.chosen}
+                        disabled={choice.onToggle === null}
+                        onChange={() => choice.onToggle?.()}
+                        className="absolute inset-0 size-full appearance-none outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+                    />
+                </label>
+            )}
+            <div inert={choice !== null} className={cn('grid grid-cols-[2.5rem_1fr] gap-x-2', choice !== null && choice.onToggle === null && 'opacity-50')}>
                 {/* Above the author header, and why a reply never groups (lib/chat/message-grouping):
                     the reference needs the header under it to say who is answering. */}
                 {message.inReplyTo !== null && (
@@ -338,7 +421,14 @@ export function TalkMessageRow({
                     </div>
                 )}
                 <div className="col-start-1 row-start-2">
-                    {grouped ? (
+                    {choice !== null ? (
+                        // In the face's place and not beside it, so that no line breaks anew and the page stays where it was.
+                        <span className={cn('flex justify-center', !grouped && 'h-10 items-center')}>
+                            <span className={cn('flex size-6 items-center justify-center rounded-full border-2', choice.chosen ? 'border-primary bg-primary text-primary-foreground' : 'border-input bg-background', choice.onToggle === null && 'invisible')}>
+                                {choice.chosen && <Check className="size-4" strokeWidth={3} aria-hidden />}
+                            </span>
+                        </span>
+                    ) : grouped ? (
                         // `aria-hidden`, because a screen reader is told rather than shown: a folded
                         // row speaks its author and its time below. Neither is in a copy
                         // across rows, which carries only what the reader sees.
@@ -372,7 +462,7 @@ export function TalkMessageRow({
                         <>
                             <div className="flex items-center gap-2 text-sm text-muted-foreground">
                                 {author ? (
-                                    <Link href={`/member/${author.id}`} className="truncate text-link hover:underline">
+                                    <Link href={`/member/${author.id}`} className={cn(speakerName, 'truncate hover:underline')}>
                                         {author.name}
                                     </Link>
                                 ) : (
@@ -387,6 +477,6 @@ export function TalkMessageRow({
                 </div>
             </div>
             {actions}
-        </li>
+        </div>
     );
 }

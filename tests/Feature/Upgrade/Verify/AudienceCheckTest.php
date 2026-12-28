@@ -111,7 +111,7 @@ class AudienceCheckTest extends UpgradeSqlTestCase
         $this->diary(5, 1, 1, 2);
         // Each variant comes after the row it would fold into under a _ci collation.
         $this->config(1, 'age_public_flag', '3 ');
-        $this->groupConfig(2, 'public_flag', 'Auth_Commu_Member');
+        DB::table('community_config')->where('community_id', 2)->where('name', 'public_flag')->update(['value' => 'Auth_Commu_Member']);
         DB::table('member_profile')->where('id', 1)->update(['public_flag' => 9]);
 
         $out = $this->upgradeAndCheck();

@@ -61,9 +61,9 @@ class ReadTalkMessageImagesTool extends TalkTool
                 ->description('The message to look at, as read-talk-messages reports it in id.'),
             'size' => $this->sizeArgument($schema),
             'number' => $schema->integer()->min(1)
-                ->description('The pictures in one slot of the message, numbered from 1 in the order they were attached; nothing keeps a slot to one picture, and the answer tells two apart by id. Omit it for every picture on the message, which is also the way to learn the numbers and ids.'),
+                ->description('Only the pictures with this number in the answer. Omit it for all of them.'),
             'image_id' => $schema->integer()->min(1)
-                ->description('One picture exactly, by the id the answer reports beside its number.'),
+                ->description('Only the picture with this id in the answer.'),
         ];
     }
 }

@@ -3,7 +3,7 @@ import { Avatar } from '@/components/avatar';
 import { KindMark } from '@/components/kind-mark';
 import { Timestamp } from '@/components/timestamp';
 import { UnreadDot, UnreadLabel, unreadTextClass } from '@/components/unread';
-import type { ContentKind } from '@/lib/content-kinds';
+import { CONTENT_KINDS, type ContentKind } from '@/lib/content-kinds';
 import { useT } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 
@@ -30,8 +30,12 @@ export interface FeedItem {
     actor: FeedActor | null;
 }
 
+/** They tell of no member, on purpose or since there is none, and the blank face would read as a withdrawn one's. */
+const OF_NOBODY = new Set(['group_event_place_given', 'group_join_approved']);
+
 export function NotificationRow({ item }: { item: FeedItem }) {
     const t = useT();
+    const OwnMark = item.contentKind !== null && OF_NOBODY.has(item.kind) ? CONTENT_KINDS[item.contentKind].icon : null;
 
     return (
         <Link
@@ -40,15 +44,21 @@ export function NotificationRow({ item }: { item: FeedItem }) {
             href={`/notifications/${item.id}/open`}
             className="flex min-h-11 w-full items-center gap-3 px-4 py-3 text-left text-foreground sm:px-5 transition-colors hover:bg-muted/40 active:bg-muted/60"
         >
-            <Avatar
-                id={item.actor?.id ?? 0}
-                name={item.actor?.name ?? t('%Withdrawn_member%')}
-                src={item.actor?.imageUrl ?? null}
-                color={item.actor?.avatarColor ?? null}
-                isAi={item.actor?.isAi ?? false}
-                size="md"
-                decorative
-            />
+            {OwnMark === null ? (
+                <Avatar
+                    id={item.actor?.id ?? 0}
+                    name={item.actor?.name ?? t('%Withdrawn_member%')}
+                    src={item.actor?.imageUrl ?? null}
+                    color={item.actor?.avatarColor ?? null}
+                    isAi={item.actor?.isAi ?? false}
+                    size="md"
+                    decorative
+                />
+            ) : (
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground" aria-hidden>
+                    <OwnMark className="size-5" />
+                </span>
+            )}
             <span className="min-w-0 flex-1">
                 {item.contentKind && <KindMark kind={item.contentKind} className="mb-0.5" />}
                 <span className={cn('block text-sm', unreadTextClass(!item.read))}>

@@ -1,4 +1,8 @@
+import { IDENTITY_COLORS } from '../../../components/sections/identity-visual.ts';
 import type { CalendarEvent, Entry, Item } from './types.ts';
+
+/** Of an entry that is no group's: none of those a group can have. */
+export const OWN_COLOR = '#78716c';
 
 const utc = (day: string): Date => new Date(`${day}T00:00:00Z`);
 const iso = (date: Date): string => date.toISOString().slice(0, 10);
@@ -31,12 +35,23 @@ export function weeksBetween(from: string, to: string): string[][] {
     return Array.from({ length: Math.floor(daysBetween(from, to) / 7) + 1 }, (_, week) => Array.from({ length: 7 }, (__, n) => addDays(from, week * 7 + n)));
 }
 
-/** In the order of a day: what lasts all of it first, then by the clock. */
-export function itemsOf(entries: Entry[], events: CalendarEvent[]): Item[] {
+/** `groupColor` is what an entry with none of its own, and every event, is drawn in. In the order of a day: what lasts all of it first, then by the clock. */
+export function itemsOf(entries: Entry[], events: CalendarEvent[], groupColor: (groupId: number) => string): Item[] {
     return [
-        ...entries.flatMap((entry) => entry.days.map((day): Item => ({ key: `entry-${entry.id}-${day}`, groupId: entry.groupId, title: entry.title, start: day, end: addDays(day, daysBetween(entry.start, entry.end)), time: entry.time, endTime: entry.endTime, place: entry.place, entry, eventId: null }))),
-        ...events.map((event): Item => ({ key: `event-${event.id}`, groupId: event.groupId, title: event.title, start: event.start, end: event.start, time: event.time, endTime: null, place: event.place, entry: null, eventId: event.id })),
-    ].sort((a, b) => a.start.localeCompare(b.start) || (a.time ?? '').localeCompare(b.time ?? '') || a.key.localeCompare(b.key));
+        ...entries.flatMap((entry) => entry.days.map((day): Item => ({ key: `entry-${entry.id}-${day}`, groupId: entry.groupId, title: entry.title, start: day, end: addDays(day, daysBetween(entry.start, entry.end)), time: entry.time, endTime: entry.endTime, place: entry.place, color: entry.color !== null ? IDENTITY_COLORS[entry.color] : entry.groupId === null ? OWN_COLOR : groupColor(entry.groupId), entry, eventId: null, part: null }))),
+        ...events.map((event): Item => ({ key: `event-${event.id}`, groupId: event.groupId, title: event.title, start: event.start, end: event.start, time: event.time, endTime: null, place: event.place, color: groupColor(event.groupId), entry: null, eventId: event.id, part: event.part })),
+    ].sort((a, b) => a.start.localeCompare(b.start) || (a.time ?? '').localeCompare(b.time ?? '') || a.key.localeCompare(b.key, 'en', { numeric: true }));
+}
+
+const MOST = 3;
+const SOON_DAYS = 14;
+
+/** The next few of `items`, and of those that come once, or once a year, the next few soon: what comes back every week is known, and would leave no place for them. */
+export function comingUp(items: Item[], today: string): Item[] {
+    const next = items.slice(0, MOST);
+    const rare = items.filter((item) => item.start >= today && item.start <= addDays(today, SOON_DAYS) && [undefined, null, 'year'].includes(item.entry?.repeats)).slice(0, MOST);
+
+    return items.filter((item) => next.includes(item) || rare.includes(item));
 }
 
 export const onDay = (items: Item[], day: string): Item[] => items.filter((item) => item.start <= day && item.end >= day);

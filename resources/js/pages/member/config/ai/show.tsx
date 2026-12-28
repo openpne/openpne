@@ -9,6 +9,7 @@ import { useConfirm } from '@/components/confirm-dialog';
 import { Pagination, type PaginationMeta } from '@/components/pagination';
 import { SearchSubmitButton } from '@/components/search-submit-button';
 import { ReauthDialog, type ReauthGrant } from '@/components/reauth-dialog';
+import { ActionLink } from '@/components/ui/action-link';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Field, FormActions } from '@/components/ui/field';
@@ -66,6 +67,8 @@ interface Tokens {
     mcpEnabled: boolean;
     /** Live OAuth connections speaking for this account; they are listed and ended in Settings. */
     connections: number;
+    /** Whether an AI can connect by logging in, which the guide in Settings leads to. */
+    offersConnecting: boolean;
     /** Whether to ask about the settings alone: the owner is an administrator, or one lets this account propose about them. */
     offersSettingsOnly: boolean;
 }
@@ -244,6 +247,44 @@ function IdentityPanel({ account, selfIntroduction }: { account: MemberRef; self
     );
 }
 
+/** The first thing a new account needs, and what an owner looks for when it says nothing. */
+function ConnectionPanel({ tokens }: { tokens: Tokens }) {
+    const t = useT();
+    const linked = tokens.connections > 0;
+
+    if (!linked && !tokens.offersConnecting) {
+        return null;
+    }
+
+    return (
+        <Panel title={t('The AI behind this account')}>
+            <div className="space-y-4">
+                <p className="text-sm text-foreground">
+                    {linked
+                        ? t('Connected apps: :count', { count: tokens.connections })
+                        : tokens.tokens.length > 0
+                          ? t('No AI is connected by logging in. This account has an access token.')
+                          : t('No AI is connected yet, so this account does nothing by itself.')}
+                </p>
+                {!linked && (
+                    <p className="text-sm text-muted-foreground">{t('Connect the AI you use, and on the page that opens on the way choose this account.')}</p>
+                )}
+                <FormActions>
+                    {linked ? (
+                        <ActionLink href="/member/config" variant="outline" size="sm">
+                            {t('See or disconnect them in Settings')}
+                        </ActionLink>
+                    ) : (
+                        <ActionLink href="/member/config/connections" variant="outline" size="sm">
+                            {t('How to connect')}
+                        </ActionLink>
+                    )}
+                </FormActions>
+            </div>
+        </Panel>
+    );
+}
+
 /** Revoking asks for nothing; issuing asks for the identity check first, then offers the read-only choice. */
 function TokenPanel({ account, tokens, reauth }: { account: MemberRef; tokens: Tokens; reauth: ReauthState }) {
     const t = useT();
@@ -302,7 +343,7 @@ function TokenPanel({ account, tokens, reauth }: { account: MemberRef; tokens: T
 
             return;
         }
-        if ((response.status !== 201 && response.status !== 409) || answer === null) {
+        if ((response.status !== 201 && response.status !== 409) || answer === null || (answer.token ?? answer.status ?? answer.error) === undefined) {
             raiseHttpFailure(response.status, from);
 
             return;
@@ -356,17 +397,9 @@ function TokenPanel({ account, tokens, reauth }: { account: MemberRef; tokens: T
                 {issued !== null && <NewToken value={issued} />}
 
                 <p className="text-sm text-muted-foreground">
-                    {t('A token lets an MCP client take part in this site as this AI account, reaching exactly what it reaches.')}
+                    {t('For an AI or a program that cannot connect by logging in on a page of this site. With a token it takes part as this AI account, reaching exactly what it reaches.')}
                     {!tokens.mcpEnabled && ` ${t('This site has the MCP endpoint switched off, so a token cannot be used until an administrator turns it back on.')}`}
                 </p>
-
-                {tokens.connections > 0 && (
-                    <p className="text-sm text-muted-foreground">
-                        <Link href="/member/config" className="text-link hover:underline">
-                            {t('Connected apps: :count', { count: tokens.connections })}
-                        </Link>
-                    </p>
-                )}
 
                 {tokens.tokens.length === 0 ? (
                     <p className="text-sm text-muted-foreground">{t('This AI account has no tokens.')}</p>
@@ -497,6 +530,8 @@ export default function AiAccountShow() {
             <Heading variant="page">{account.name}</Heading>
 
             <IdentityPanel account={account} selfIntroduction={selfIntroduction} />
+
+            <ConnectionPanel tokens={tokens} />
 
             {groups && (
                 <>

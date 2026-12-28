@@ -9,6 +9,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Hashing\BcryptHasher;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
 
 /** Timing itself is not asserted; the equalizing hash call is, on each fast-fail path. */
@@ -54,6 +55,20 @@ class LoginTimingTest extends TestCase
 
         $this->assertGuest();
         $this->assertNotEmpty($spy->made);
+    }
+
+    public function test_every_answer_to_a_reset_request_costs_one_hash(): void
+    {
+        Notification::fake();
+        $member = Member::factory()->create();
+        $spy = $this->spyHasher();
+
+        // A link, a second request too soon for another, and an address without an account.
+        foreach ([$member->email, $member->email, 'nobody@example.com'] as $i => $email) {
+            $this->post('/forgot-password', ['email' => $email])->assertSessionHasNoErrors();
+            $this->assertCount($i + 1, $spy->made);
+        }
+        Notification::assertCount(1);
     }
 
     public function test_a_passwordless_member_still_costs_a_hash(): void

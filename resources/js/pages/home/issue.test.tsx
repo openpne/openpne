@@ -561,3 +561,17 @@ test("today's birthdays stand above the band, unless the site put them lower", (
     expect(isAbove()).toBe(true);
 });
 
+
+test('around New Year the front page leads to the review of the year, with its pictures when there are any', () => {
+    arrive({ issue: issueOf(), yearReview: { year: 2026, href: '/home/2026', images: [] } });
+
+    expect(screen.getByRole('link', { name: 'Looking back on 2026' }).getAttribute('href')).toBe('/home/2026');
+});
+
+test.each([[1, 1], [3, 1], [4, 4], [9, 8]])('the way to the review with %i pictures shows %i of them', (count, shown) => {
+    const images = Array.from({ length: count }, (_, n) => picture(n + 1));
+    arrive({ issue: issueOf(), yearReview: { year: 2026, href: '/home/2026', images } });
+
+    const entry = screen.getByRole('link', { name: 'Looking back on 2026' }).closest('section');
+    expect(entry?.querySelectorAll('img')).toHaveLength(shown);
+});

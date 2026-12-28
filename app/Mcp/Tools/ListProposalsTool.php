@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Mcp\Tools;
 
+use App\Admin\AiProposals\ProposalsScreen;
 use App\Features\AiProposals\ProposableSetting;
 use App\Features\AiProposals\ProposalAction;
 use App\Features\AiProposals\ProposalLeave;
@@ -25,7 +26,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('list-proposals')]
 #[Title('List your proposals')]
-#[Description('For an AI account an administrator lets propose. Your latest proposals, and what became of each: waiting, approved, declined or expired. What was declined says how this site judges; propose less of its kind.')]
+#[Description('For an AI account an administrator lets propose. Your latest proposals, and what became of each: waiting, approved, declined or expired. What was declined says how this site judges; propose less of its kind. You cannot take one back: where the person no longer wants it, an administrator declines it at reviewUrl, or it lapses at expiresAt, and nothing on the site has changed.')]
 #[IsReadOnly]
 #[AsMember]
 #[WithSettingsOnly]
@@ -69,7 +70,8 @@ class ListProposalsTool extends McpTool
             'explanation' => $words ? $proposal->explanation : null,
             'state' => $proposal->state === ProposalState::Waiting && $proposal->expires_at->isPast() ? 'expired' : $proposal->state->value,
             'proposedAt' => $proposal->created_at->toIso8601String(),
-        ])->all()]);
+            'expiresAt' => $proposal->expires_at->toIso8601String(),
+        ])->all(), 'reviewUrl' => ProposalsScreen::getUrl()]);
     }
 
     private static function short(?string $value): ?string
@@ -96,6 +98,7 @@ class ListProposalsTool extends McpTool
             'explanation' => $schema->string()->nullable()->required()->description('What you wrote. Null once it is answered, and so are the quotes. Always null over a connection for the settings alone.'),
             'state' => $schema->string()->required()->description('waiting, approved, declined or expired.'),
             'proposedAt' => $schema->string()->required(),
-        ]))];
+            'expiresAt' => $schema->string()->required()->description('When it lapses, or would have, unanswered.'),
+        ])), 'reviewUrl' => $schema->string()->required()->description('Where an administrator approves or declines those that wait.')];
     }
 }
