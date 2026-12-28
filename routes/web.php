@@ -1292,6 +1292,7 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
     Route::middleware(EnsureFeatureEnabled::class.':groupTodo')->controller(GroupTodoController::class)->name('group.todo.')->group(function () {
         Route::get('/todo', 'mine')->name('mine');
         Route::post('/todo', 'storeOwn')->middleware('throttle:posting')->name('own.store');
+        Route::post('/todo/import', 'importOwn')->middleware('throttle:posting')->name('own.import');
         // One address for a group's and a member's own: which it is, the to-do says.
         Route::post('/todo/{todo}/edit', 'update')->whereNumber('todo')->middleware('throttle:posting')->name('update');
         Route::post('/todo/{todo}/done', 'done')->whereNumber('todo')->middleware('throttle:reaction')->name('done');
@@ -1299,6 +1300,7 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         Route::post('/todo/{todo}/delete', 'delete')->whereNumber('todo')->name('delete');
         Route::get('/groups/{group}/todo', 'show')->whereNumber('group')->name('show');
         Route::post('/groups/{group}/todo', 'store')->whereNumber('group')->middleware('throttle:posting')->name('store');
+        Route::post('/groups/{group}/todo/import', 'import')->whereNumber('group')->middleware('throttle:posting')->name('import');
         Route::get('/groups/{group}/todo/people', 'people')->whereNumber('group')->middleware('throttle:mention-search')->name('people');
         Route::post('/groups/{group}/todo/lists', 'storeList')->whereNumber('group')->middleware('throttle:posting')->name('lists.store');
         Route::post('/groups/{group}/todo/lists/{list}/edit', 'updateList')->whereNumber(['group', 'list'])->middleware('throttle:posting')->name('lists.update');

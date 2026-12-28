@@ -9,6 +9,7 @@ use App\Features\Group\Serializers\GroupSerializer;
 use App\Features\GroupTodo\Actions\CreateTodo;
 use App\Features\GroupTodo\Actions\DeleteTodo;
 use App\Features\GroupTodo\Actions\DeleteTodoList;
+use App\Features\GroupTodo\Actions\ImportTodos;
 use App\Features\GroupTodo\Actions\MarkTodoDone;
 use App\Features\GroupTodo\Actions\SaveTodoList;
 use App\Features\GroupTodo\Actions\TakeTodo;
@@ -17,6 +18,7 @@ use App\Features\GroupTodo\Queries\AssignablePeople;
 use App\Features\GroupTodo\Queries\ReadTodos;
 use App\Features\GroupTodo\Serializers\TodoSerializer;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\GroupTodo\ImportTodosRequest;
 use App\Http\Requests\GroupTodo\TodoListRequest;
 use App\Http\Requests\GroupTodo\TodoRequest;
 use App\Models\Group;
@@ -96,6 +98,32 @@ class GroupTodoController extends Controller
         $create($this->viewer(), null, $request->todo());
 
         return $this->toWhereItWasSentFrom($request);
+    }
+
+    public function import(ImportTodosRequest $request, Group $group, ImportTodos $import): RedirectResponse
+    {
+        $viewer = $this->viewer();
+        if ($request->validated('list') === null) {
+            $count = $import->intoNewList($viewer, $group, $request->validated('name'), $request->todos());
+        } else {
+            $list = $group->todoLists()->find($request->validated('list'))
+                ?? throw ValidationException::withMessages(['list' => __('Someone has deleted this list.')]);
+            $count = $import($viewer, $list->setRelation('group', $group), $request->todos());
+        }
+
+        return $this->toWhereItWasSentFrom($request, $group)->with('status', self::imported($count));
+    }
+
+    public function importOwn(ImportTodosRequest $request, ImportTodos $import): RedirectResponse
+    {
+        $count = $import($this->viewer(), null, $request->todos());
+
+        return $this->toWhereItWasSentFrom($request)->with('status', self::imported($count));
+    }
+
+    private static function imported(int $count): string
+    {
+        return $count === 1 ? __('1 to-do added') : __(':count to-dos added', ['count' => $count]);
     }
 
     public function update(TodoRequest $request, UpdateTodo $update): RedirectResponse

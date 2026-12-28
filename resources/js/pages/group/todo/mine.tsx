@@ -1,8 +1,11 @@
 import { Head } from '@inertiajs/react';
+import { Import } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
+import { Button } from '@/components/ui/button';
 import { Heading } from '@/components/ui/heading';
 import { List, Panel } from '@/components/ui/surface';
 import { useT } from '@/lib/i18n';
+import { ImportDialog } from './import-dialog';
 import { ListCard } from './list-card';
 import { TodoDialog } from './todo-dialog';
 import { TodoRow } from './todo-row';
@@ -21,6 +24,7 @@ interface Props {
 export default function MyTodo({ assigned, free, own, ownDoneCount }: Props) {
     const t = useT();
     const [open, setOpen] = useState<Todo | null>(null);
+    const [importing, setImporting] = useState(false);
     const standing = useStanding([...assigned, ...free]);
     const rows = (todos: Todo[], personSaid = false) =>
         todos
@@ -39,6 +43,11 @@ export default function MyTodo({ assigned, free, own, ownDoneCount }: Props) {
                 </Section>
             )}
             <ListCard list={{ id: null, name: t('Your own'), plain: false, doneCount: ownDoneCount, todos: own }} groupId={null} onOpen={setOpen} />
+            <Button variant="outline" className="mt-2" onClick={() => setImporting(true)}>
+                <Import className="size-4" aria-hidden />
+                {t('Bring from another app')}
+            </Button>
+            <ImportDialog open={importing} groupId={null} onClose={() => setImporting(false)} />
             <TodoDialog todo={open} groupId={open?.group?.id ?? null} onClose={() => setOpen(null)} />
         </>
     );

@@ -1,10 +1,12 @@
 import { Head } from '@inertiajs/react';
-import { ListPlus } from 'lucide-react';
+import { Import, ListPlus } from 'lucide-react';
 import { useState } from 'react';
 import { PageTabs } from '@/components/page-tabs';
 import { Button } from '@/components/ui/button';
 import { Panel } from '@/components/ui/surface';
 import { useT } from '@/lib/i18n';
+import { cn } from '@/lib/utils';
+import { ImportDialog } from './import-dialog';
 import { ListCard } from './list-card';
 import { ListDialog } from './list-dialog';
 import { TodoDialog } from './todo-dialog';
@@ -15,11 +17,18 @@ export default function GroupTodo({ group, lists }: { group: { id: number; name:
     const t = useT();
     const [open, setOpen] = useState<Todo | null>(null);
     const [editing, setEditing] = useState<TodoList | 'new' | null>(null);
+    const [importing, setImporting] = useState(false);
     const add = (
-        <Button variant={lists.length === 0 ? 'default' : 'outline'} className={lists.length === 0 ? 'mt-4' : 'mt-2'} onClick={() => setEditing('new')}>
+        <div className={cn('flex flex-wrap gap-2', lists.length === 0 ? 'mt-4' : 'mt-2')}>
+        <Button variant={lists.length === 0 ? 'default' : 'outline'} onClick={() => setEditing('new')}>
             <ListPlus className="size-4" aria-hidden />
             {t('Add a list')}
         </Button>
+            <Button variant="outline" onClick={() => setImporting(true)}>
+                <Import className="size-4" aria-hidden />
+                {t('Bring from another app')}
+            </Button>
+        </div>
     );
 
     return (
@@ -47,6 +56,7 @@ export default function GroupTodo({ group, lists }: { group: { id: number; name:
                 </>
             )}
             <TodoDialog todo={open} groupId={group.id} lists={lists} onClose={() => setOpen(null)} />
+            <ImportDialog open={importing} groupId={group.id} lists={lists} onClose={() => setImporting(false)} />
             <ListDialog shown={editing} groupId={group.id} onClose={() => setEditing(null)} />
         </>
     );
