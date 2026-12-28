@@ -172,7 +172,7 @@ and the access token, at exchange and at every refresh, by
 [`LockedAccessTokenRepository`](../../app/Mcp/OAuth/LockedAccessTokenRepository.php). A refresh token
 is consumed exactly once
 ([`SingleUseRefreshTokenRepository`](../../app/Mcp/OAuth/SingleUseRefreshTokenRepository.php)).
-Refresh tokens rotate on use, and revocation is read from the database on every request, so a deleted
+The code exchange takes PKCE with S256 only. Refresh tokens rotate on use, and revocation is read from the database on every request, so a deleted
 row is refused at once whatever the token says.
 
 **A connection is a client speaking for a member, and the member can end it.** The settings hub
@@ -526,8 +526,10 @@ site-wide mail and notification every hour.
 
 **The audience travels as a slug**, never the stored int. Only the tiers the site currently offers
 are accepted ([`DiaryVisibility`](../../app/Features/Diary/DiaryVisibility.php)). Omitted, the
-audience is the member's own default clamped the same way: the tier their compose form pre-selects,
-not a constant.
+audience is the member's own default, not a constant. A default the site no longer offers is
+clamped, and never to a wider tier, since no select shows the caller what it became: Open narrows to
+Members as the compose form does, and Friends while friends are off is written as Private, where the
+form pre-selects Members (`DiaryVisibility::defaultUnseenFor()`).
 
 **Bodies go out flattened**, by the same `BodyRenderer::plainText` that
 [mail uses](body-text.md#excerpts-and-mail-text), so a Markdown entry does not arrive as literal
@@ -736,6 +738,8 @@ first word. `ToolDeclarationTest` holds a limit, so a new tool is paid for by sh
   use instead. What the arguments or the answer say themselves is not said again, and how a thing works inside belongs in this file.
 - **An argument's description names where its value comes from**, as an id does with the tool that reports it.
 - **An empty answer says what to do next**, in words, as `tryNext` of `search` does. A small model reports an empty list as "there is nothing".
+- **So does an answer that is easily taken wrong.** A small model puts "7 January" in the year that is ending, and writes to the first of two members of a name. The `note` of
+  `list-calendar-entries`, `add-calendar-entry` and `list-members` says so there, and is null otherwise.
 - **The instructions begin with "call a tool first".** Without it a small model asks the member "Which group do you mean?" and calls nothing, and the same said
   further down did not help it. Such a model turns on single words: try a change of that paragraph on one before it goes in.
 

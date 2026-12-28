@@ -19,7 +19,10 @@ final class OutboundException extends RuntimeException
 
     public const FAILED = 'failed';
 
-    private function __construct(string $message, public readonly string $reason)
+    public const RESTING = 'resting';
+
+    /** @param  int  $retryAfter  seconds, for RESTING alone */
+    private function __construct(string $message, public readonly string $reason, public readonly int $retryAfter = 0)
     {
         parent::__construct($message);
     }
@@ -34,6 +37,17 @@ final class OutboundException extends RuntimeException
     public static function failed(string $message): self
     {
         return new self($message, self::FAILED);
+    }
+
+    /** The host has used up its time for now (WaitAllowance); nothing was asked of it. */
+    public static function resting(string $message, int $retryAfter): self
+    {
+        return new self($message, self::RESTING, $retryAfter);
+    }
+
+    public function isResting(): bool
+    {
+        return $this->reason === self::RESTING;
     }
 
     public function isBlocked(): bool

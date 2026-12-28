@@ -136,6 +136,14 @@ class McpEndpointTest extends McpTestCase
         $this->call('POST', '/mcp', [], [], [], ['CONTENT_TYPE' => 'application/json'], $json)->assertUnauthorized();
     }
 
+    public function test_a_form_typed_body_with_too_many_names_is_refused_before_authentication(): void
+    {
+        require_once base_path('bootstrap/body-length-cap.php');
+        $json = json_encode((object) range(0, OPENPNE_MAX_BODY_KEYS));
+
+        $this->call('POST', '/mcp', [], [], [], ['CONTENT_TYPE' => 'application/x-www-form-urlencoded'], $json)->assertStatus(413);
+    }
+
     public function test_the_package_decodes_a_form_typed_body_as_json_rpc(): void
     {
         $envelope = json_encode($this->envelope('tools/list'));

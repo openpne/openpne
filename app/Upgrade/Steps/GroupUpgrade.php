@@ -14,7 +14,7 @@ use App\Upgrade\UpgradeStep;
  * OpenPNE 3 `community` → OpenPNE `groups`. register_policy, description, the topic gates,
  * is_default and the join-notification flag live in the `community_config` KV table and
  * pending_admin_member_id in community_member_position, so they are pulled in by correlated
- * subquery, latest row per name.
+ * subquery, the row OpenPNE 3 reads for each name.
  */
 class GroupUpgrade extends UpgradeStep
 {
@@ -27,7 +27,7 @@ class GroupUpgrade extends UpgradeStep
         return [
             'id' => Column::source('id'),
             'name' => Column::source('name'),
-            'description' => Column::expr($this->configValueLatest('description'), uses: ['id']),
+            'description' => Column::expr($this->configValue('description'), uses: ['id']),
             'register_policy' => Column::expr($this->registerPolicyExpr(), uses: ['id']),
             'is_default' => Column::expr($this->isDefaultExpr(), uses: ['id']),
             'is_join_notification_enabled' => Column::expr($this->joinNotificationExpr(), uses: ['id']),
@@ -52,13 +52,17 @@ class GroupUpgrade extends UpgradeStep
 
     public function audiences(): array
     {
-        return [new Audience('topic_read_access', ['public_flag' => [$this->configValueLatest('public_flag'), [null, '', 'public', 'auth_commu_member']]])];
+        return [new Audience('topic_read_access', ['public_flag' => [$this->configValue('public_flag'), [null, '', 'public', 'auth_commu_member']]])];
     }
 
-    /** The latest `community_config` value for a name (the KV table has no uniqueness), else NULL. */
-    private function configValueLatest(string $name): string
+    /**
+     * The `community_config` value OpenPNE 3 reads for a name, else NULL. The table has no unique
+     * key, and where a name has two rows OpenPNE 3 reads and saves the first one, so the later row
+     * holds a value nobody has seen since.
+     */
+    private function configValue(string $name): string
     {
-        return '(SELECT `value` FROM '.SourceRef::table('community_config')." WHERE `community_id` = `community`.`id` AND `name` = '{$name}' ORDER BY `id` DESC LIMIT 1)";
+        return '(SELECT `value` FROM '.SourceRef::table('community_config')." WHERE `community_id` = `community`.`id` AND `name` = '{$name}' ORDER BY `id` ASC LIMIT 1)";
     }
 
     /**
@@ -71,8 +75,8 @@ class GroupUpgrade extends UpgradeStep
     {
         return sprintf(
             "CASE COALESCE(%s, %s) WHEN 'close' THEN %d WHEN 'open' THEN %d ELSE %d END",
-            $this->configValueLatest('register_policy'),
-            $this->configValueLatest('register_poricy'),
+            $this->configValue('register_policy'),
+            $this->configValue('register_poricy'),
             JoinPolicy::Approval->value,
             JoinPolicy::Open->value,
             JoinPolicy::Open->value,
@@ -86,17 +90,17 @@ class GroupUpgrade extends UpgradeStep
      */
     private function joinNotificationExpr(): string
     {
-        return sprintf("CASE WHEN %s = '0' THEN 0 ELSE 1 END", $this->configValueLatest('is_send_pc_joinCommunity_mail'));
+        return sprintf("CASE WHEN %s = '0' THEN 0 ELSE 1 END", $this->configValue('is_send_pc_joinCommunity_mail'));
     }
 
     /**
-     * community_config[is_default] → groups.is_default. OpenPNE 3 marks the default community
-     * with the KV value '1' (CommunityTable::getDefaultCommunities queries value = true); only that
-     * maps to true, everything else (missing/empty/other) to false.
+     * community_config[is_default] → groups.is_default. OpenPNE 3 joins a new member to every
+     * community that has a row of the value '1' (CommunityTable::getDefaultCommunities queries
+     * value = true over all rows, not the first one), so any such row makes the group a default one.
      */
     private function isDefaultExpr(): string
     {
-        return sprintf("CASE WHEN %s = '1' THEN 1 ELSE 0 END", $this->configValueLatest('is_default'));
+        return 'CASE WHEN EXISTS (SELECT 1 FROM '.SourceRef::table('community_config')." WHERE `community_id` = `community`.`id` AND `name` = 'is_default' AND `value` = '1') THEN 1 ELSE 0 END";
     }
 
     /**
@@ -107,7 +111,7 @@ class GroupUpgrade extends UpgradeStep
     {
         return sprintf(
             "CASE %s WHEN 'auth_commu_member' THEN %d WHEN 'public' THEN %d ELSE %d END",
-            $this->configValueLatest('public_flag'),
+            $this->configValue('public_flag'),
             TopicReadAccess::MembersOnly->value,
             TopicReadAccess::Everyone->value,
             TopicReadAccess::Everyone->value,
@@ -122,7 +126,7 @@ class GroupUpgrade extends UpgradeStep
     {
         return sprintf(
             "CASE %s WHEN 'admin_only' THEN %d WHEN 'public' THEN %d ELSE %d END",
-            $this->configValueLatest('topic_authority'),
+            $this->configValue('topic_authority'),
             TopicPostAuthority::AdminsOnly->value,
             TopicPostAuthority::Members->value,
             TopicPostAuthority::Members->value,

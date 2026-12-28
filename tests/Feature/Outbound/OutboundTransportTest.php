@@ -228,6 +228,7 @@ class OutboundTransportTest extends TestCase
                 requestTimeout: 8,
                 fetchTimeout: 10,
                 maxRedirects: 3,
+                restsSlowHosts: false,
             );
 
             $fetcher->get('http://example.com/page', 1024);
@@ -272,6 +273,7 @@ class OutboundTransportTest extends TestCase
             requestTimeout: 8,
             fetchTimeout: 10,
             maxRedirects: 3,
+            restsSlowHosts: false,
         );
 
         $fetcher->get('https://example.com/page', 1024);

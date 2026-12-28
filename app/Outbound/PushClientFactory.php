@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Outbound;
 
+use Closure;
 use GuzzleHttp\Client;
 use GuzzleHttp\Exception\ResponseException;
 use GuzzleHttp\HandlerStack;
@@ -11,6 +12,7 @@ use GuzzleHttp\Promise\Create;
 use GuzzleHttp\Promise\PromiseInterface;
 use GuzzleHttp\Psr7\Utils;
 use GuzzleHttp\RequestOptions;
+use GuzzleHttp\TransferStats;
 use Psr\Http\Client\ClientInterface;
 use Psr\Http\Message\RequestInterface;
 
@@ -35,8 +37,11 @@ final class PushClientFactory
      */
     public const MAX_RESPONSE_BYTES = 16 * 1024;
 
-    /** @param  array<string, mixed>  $options */
-    public function make(array $options): ClientInterface
+    /**
+     * @param  array<string, mixed>  $options
+     * @param  (Closure(float): void)|null  $transferred  told the seconds each request took, answered or not
+     */
+    public function make(array $options, ?Closure $transferred = null): ClientInterface
     {
         $handler = $options['handler'] ?? null;
         // Cloned, not pushed onto: the channel's provider builds a client per resolve from one
@@ -51,6 +56,10 @@ final class PushClientFactory
             // After the caller's options, so a site deleting them cannot make `proxy` the environment's.
             'allow_redirects' => false,
             'proxy' => '',
+            RequestOptions::RESPONSE_FACTORY => new BoundedResponseFactory,
+            ...($transferred === null ? [] : [
+                'on_stats' => static fn (TransferStats $stats) => $transferred((float) $stats->getTransferTime()),
+            ]),
         ]);
     }
 

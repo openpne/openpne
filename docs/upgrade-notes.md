@@ -198,6 +198,13 @@ the rest. Class names leave out the leading `App\`.
   `createdAt` (`TimelinePostSerializer::summary()`, the type `TimelinePostSummary`). A site whose row draws more, such as the
   pictures, goes back to `TimelinePostSerializer::entry()` in `HomeSerializer::dashboard()`, which no longer takes the viewer,
   and loads the relations in `HomeFeed::summaries()`, which was `take()`.
+- **A talk and a message conversation on Modern scroll in a box of their own**, not with the window
+  ([modern-frame.md](internals/modern-frame.md)). A script of the site's own that reads or sets `window.scrollY` there, and CSS that
+  counts on it, has to be changed. `resources/js/lib/chat/use-foot-kept.ts` is `use-foot-held.ts`, and the messages are drawn by
+  `stretch.tsx` beside each page.
+- **A page that writes to the database when it is opened** answers 503 while nothing can be written, as on a full disk, where the
+  pages of OpenPNE go on being read. Put a write the page can do without into `App\Support\ReadOnlySite::skip()`
+  ([runtime.md](internals/runtime.md#while-nothing-can-be-written)).
 - **`SiteIcon::faviconUrl()`** and **`GadgetLayout::isSelectable()`**, which nothing used, are gone.
 - **Comments and timeline replies may be stickers** ([stickers.md](internals/stickers.md)).
   - `Create…Comment`, `SubmitEventComment` and `CreateReply` take a `StickerLook`, a `Models\Sticker` or `null` as
@@ -218,6 +225,9 @@ the rest. Class names leave out the leading `App\`.
   `BEFORE_MEMBER` in `ToolDeclarationTest`. One that reads direct messages and does not extend `DirectMessageTool` has to return
   `true` from `readsMessages()`, or it reads them for a person who chose, on connecting, that they are not to be read.
 
+- **A tool of the site's own that makes something new each time**, such as a post, writes it twice when a client calls again because the
+  answer was lost. `#[WritesOnce]` keeps it from that; what it makes has to be in `App\Mcp\WrittenOnce::MADE` and written in a
+  transaction ([mcp.md](internals/mcp.md#written-once)).
 - **Posts through the MCP tools and on the screens are counted together**, per member, at the figures of the screens
   (`OPENPNE_THROTTLE_POSTING`, `_DIRECT_MESSAGE`, `_REACTION`, `_SEARCH`). A bot of the site's that posts more often than that
   needs a higher figure. A tool of the site's own that posts says so with `#[Spends(MemberBudget::Posting)]`.
@@ -259,6 +269,14 @@ the rest. Class names leave out the leading `App\`.
 - **Classic views**: `member/partials/reauth-method` takes `$loginName` in place of `$email`; `member/invite` is made of
   `member/partials/invite-links` and `member/partials/invite-link-form`; `partials/login-form` can be given `$loginId`, which makes its
   field take a login ID as well as an address.
+
+- **A page names the member it was drawn for in each request that changes something**, and one that names another member than the
+  one signed in is answered 409 ([security.md](internals/security.md#a-page-drawn-for-another-member)). `@csrf` and `xsrfHeader()`
+  add the name, so a form or script of the site's own that uses them needs nothing, and one that does not is served as before.
+- **Calls that changed**: `DirectMessage\Actions\DeleteConversation` takes the newest message the screen held as a
+  `ConversationCursor`, and the address that deletes a conversation needs `messageId`; `Outbound\PushClientFactory::make()` takes
+  one more optional argument; `Outbound\SafeHttpFetcher` is told as `restsSlowHosts` whether to pass over a host that keeps being slow.
+- **`throttle:posting`** also counts the saving of a profile, an avatar, a cover and a group.
 
 ## 4.0.0-alpha.5
 

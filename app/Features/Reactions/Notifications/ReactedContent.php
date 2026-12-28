@@ -11,7 +11,6 @@ use App\Features\GroupTalk\GroupTalkAccess;
 use App\Features\GroupTalk\GroupTalkPermissions;
 use App\Features\GroupTopic\GroupTopicAccess;
 use App\Features\Timeline\TimelineAccess;
-use App\Features\Timeline\TimelineNotificationEligibility;
 use App\Models\Diary;
 use App\Models\DiaryComment;
 use App\Models\GroupEvent;
@@ -28,6 +27,7 @@ use App\Notifications\GroupTopic\TopicReactedNotification;
 use App\Notifications\Reactions\ReactionReceivedNotification;
 use App\Notifications\Timeline\TimelineReactedNotification;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\Relation;
 
 final class ReactedContent
 {
@@ -44,17 +44,22 @@ final class ReactedContent
 
     public static function find(string $type, int $id): ?self
     {
-        return match ($type) {
-            'timelinePost' => self::timelinePost(TimelinePost::find($id)),
-            'diary' => self::diary(Diary::find($id)),
-            'diaryComment' => self::diaryComment(DiaryComment::find($id)),
-            'groupTopic' => self::topic(GroupTopic::find($id)),
-            'groupTopicComment' => self::topicComment(GroupTopicComment::find($id)),
-            'groupEvent' => self::event(GroupEvent::find($id)),
-            'groupEventComment' => self::eventComment(GroupEventComment::find($id)),
-            'groupMessage' => self::talkMessage(GroupMessage::find($id)),
-            default => null,
+        $class = Relation::getMorphedModel($type);
+        $model = $class === null ? null : $class::find($id);
+
+        [$notification, $targetIds] = match (true) {
+            $model instanceof TimelinePost => [TimelineReactedNotification::class, ['post_id' => $id]],
+            $model instanceof Diary => [DiaryReactedNotification::class, ['diary_id' => $id]],
+            $model instanceof DiaryComment => [DiaryReactedNotification::class, ['diary_id' => (int) $model->diary_id, 'comment_id' => $id]],
+            $model instanceof GroupTopic => [TopicReactedNotification::class, ['topic_id' => $id]],
+            $model instanceof GroupTopicComment => [TopicReactedNotification::class, ['topic_id' => (int) $model->group_topic_id, 'comment_id' => $id]],
+            $model instanceof GroupEvent => [EventReactedNotification::class, ['event_id' => $id]],
+            $model instanceof GroupEventComment => [EventReactedNotification::class, ['event_id' => (int) $model->group_event_id, 'comment_id' => $id]],
+            $model instanceof GroupMessage => [GroupTalkReactedNotification::class, ['group_id' => (int) $model->group_id, 'message_id' => $id]],
+            default => [null, null],
         };
+
+        return $notification === null ? null : new self($model, $model->member_id === null ? null : (int) $model->member_id, $notification, $targetIds);
     }
 
     public function canView(Member $viewer): bool
@@ -62,8 +67,7 @@ final class ReactedContent
         $model = $this->model;
 
         return match (true) {
-            $model instanceof TimelinePost => ($root = TimelineNotificationEligibility::threadRoot($model)) !== null
-                && TimelineAccess::canView($viewer, $root),
+            $model instanceof TimelinePost => TimelineAccess::canViewThread($viewer, $model),
             $model instanceof Diary => DiaryAccess::canView($viewer, $model),
             $model instanceof DiaryComment => $model->diary !== null && DiaryAccess::canView($viewer, $model->diary),
             $model instanceof GroupTopic => GroupTopicAccess::canViewTopic($model, $viewer),
@@ -83,70 +87,5 @@ final class ReactedContent
         return $this->model instanceof GroupMessage
             && $this->model->group !== null
             && GroupTalkPermissions::notifyLevel($this->model->group, $recipient)?->isQuiet() === true;
-    }
-
-    private static function timelinePost(?TimelinePost $post): ?self
-    {
-        return $post === null ? null : new self($post, self::author($post->member_id), TimelineReactedNotification::class, [
-            'post_id' => (int) $post->getKey(),
-        ]);
-    }
-
-    private static function diary(?Diary $diary): ?self
-    {
-        return $diary === null ? null : new self($diary, self::author($diary->member_id), DiaryReactedNotification::class, [
-            'diary_id' => (int) $diary->getKey(),
-        ]);
-    }
-
-    private static function diaryComment(?DiaryComment $comment): ?self
-    {
-        return $comment === null ? null : new self($comment, self::author($comment->member_id), DiaryReactedNotification::class, [
-            'diary_id' => (int) $comment->diary_id,
-            'comment_id' => (int) $comment->getKey(),
-        ]);
-    }
-
-    private static function topic(?GroupTopic $topic): ?self
-    {
-        return $topic === null ? null : new self($topic, self::author($topic->member_id), TopicReactedNotification::class, [
-            'topic_id' => (int) $topic->getKey(),
-        ]);
-    }
-
-    private static function topicComment(?GroupTopicComment $comment): ?self
-    {
-        return $comment === null ? null : new self($comment, self::author($comment->member_id), TopicReactedNotification::class, [
-            'topic_id' => (int) $comment->group_topic_id,
-            'comment_id' => (int) $comment->getKey(),
-        ]);
-    }
-
-    private static function event(?GroupEvent $event): ?self
-    {
-        return $event === null ? null : new self($event, self::author($event->member_id), EventReactedNotification::class, [
-            'event_id' => (int) $event->getKey(),
-        ]);
-    }
-
-    private static function eventComment(?GroupEventComment $comment): ?self
-    {
-        return $comment === null ? null : new self($comment, self::author($comment->member_id), EventReactedNotification::class, [
-            'event_id' => (int) $comment->group_event_id,
-            'comment_id' => (int) $comment->getKey(),
-        ]);
-    }
-
-    private static function talkMessage(?GroupMessage $message): ?self
-    {
-        return $message === null ? null : new self($message, self::author($message->member_id), GroupTalkReactedNotification::class, [
-            'group_id' => (int) $message->group_id,
-            'message_id' => (int) $message->getKey(),
-        ]);
-    }
-
-    private static function author(mixed $memberId): ?int
-    {
-        return $memberId === null ? null : (int) $memberId;
     }
 }

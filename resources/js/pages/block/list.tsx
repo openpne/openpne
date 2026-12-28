@@ -65,7 +65,7 @@ export default function BlockList() {
                         </p>
                         {explainsAi && (
                             <div className="space-y-1 text-sm text-muted-foreground">
-                                <p>{t("Blocking a member also blocks all of their AI accounts, including ones they create later.")}</p>
+                                <p>{t("Blocking a member also blocks all of their AI accounts, including ones they create later. Your own AI accounts block them too.")}</p>
                                 <p>{t("Blocking an AI account blocks only that account, not the member who owns it.")}</p>
                             </div>
                         )}

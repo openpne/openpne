@@ -28,7 +28,7 @@ final class McpGroupCalendarSerializer
      * @param  array<int, list<string>>  $days  by the entry's id
      * @param  Collection<int, GroupEvent>  $events
      * @param  array<int, 'in'|'waiting'>  $parts  {@see OwnEventParts}
-     * @return array{from: string, to: string, today: string, timezone: string, entries: list<array<string, mixed>>, events: list<array<string, mixed>>}
+     * @return array{from: string, to: string, today: string, note: string|null, timezone: string, entries: list<array<string, mixed>>, events: list<array<string, mixed>>}
      */
     public static function window(CalendarWindow $window, Collection $entries, array $days, Collection $events, array $parts): array
     {
@@ -36,6 +36,7 @@ final class McpGroupCalendarSerializer
             'from' => $window->from->format('Y-m-d'),
             'to' => $window->to->format('Y-m-d'),
             'today' => now()->format('Y-m-d'),
+            'note' => self::over($window->from, $window->to, 'call again with from=%s and to=%s'),
             'timezone' => config('app.timezone'),
             'entries' => $entries->toBase()
                 ->map(fn (GroupCalendarEntry $entry): array => [
@@ -98,6 +99,28 @@ final class McpGroupCalendarSerializer
         ];
     }
 
+    /**
+     * Of days that are over, that they are, and which call reads or writes them a year on where those come sooner than the past
+     * ones went: a small AI puts "7 January" in the year that is ending. Whether the past was meant is left to the caller.
+     *
+     * @param  string|null  $then  with a %s for the first day and one for the last
+     */
+    public static function over(Carbon $from, Carbon $to, ?string $then): ?string
+    {
+        $today = now()->startOfDay();
+        if ($to->greaterThanOrEqualTo($today)) {
+            return null;
+        }
+        [$first, $last] = [$from->copy()->addYear(), $to->copy()->addYear()];
+        // 29 February has no such day.
+        $same = $first->day === $from->day && $last->day === $to->day;
+
+        return 'These days are over: today is '.$today->format('Y-m-d').'.'
+            .($then !== null && $same && $last->greaterThanOrEqualTo($today) && $today->diffInDays($first) < $to->diffInDays($today)
+                ? ' If the coming ones were meant, '.sprintf($then, $first->format('Y-m-d'), $last->format('Y-m-d')).'.'
+                : '');
+    }
+
     private static function shortened(?string $text): ?string
     {
         return $text === null || $text === '' ? null : BodyRenderer::excerpt($text, BodyFormat::Plain);
@@ -110,6 +133,7 @@ final class McpGroupCalendarSerializer
             'from' => $schema->string()->required(),
             'to' => $schema->string()->required(),
             'today' => $schema->string()->required()->description('The day it is on the site\'s clock.'),
+            'note' => $schema->string()->nullable()->required()->description('Where all of these days are over: that they are.'),
             'timezone' => $schema->string()->required()->description('The zone the days and times are in.'),
             'entries' => $schema->array()->required()->description('By the first of the days they begin on.')->items($schema->object([
                 ...self::lineSchema($schema),

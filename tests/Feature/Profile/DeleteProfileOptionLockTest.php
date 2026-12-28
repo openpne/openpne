@@ -77,7 +77,7 @@ class DeleteProfileOptionLockTest extends TestCase
         MemberProfile::query()->create(['member_id' => $member->getKey(), 'profile_id' => $profile->getKey(), 'profile_option_id' => $deleted->getKey(), 'visibility' => Visibility::Friends]);
 
         $ticked = $choosesAnother ? [(string) $other->getKey()] : [];
-        $outcome = $this->racedAfter('/^select `last`\.`id` from `member_profiles` as `last`/i', fn () => $this->save($member, $profile, $ticked), fn () => app(DeleteProfileOption::class)($deleted));
+        $outcome = $this->racedAfter('/^select `id` from `member_profiles`/i', fn () => $this->save($member, $profile, $ticked), fn () => app(DeleteProfileOption::class)($deleted));
 
         $this->assertSame('done', $outcome);
         $this->assertSame([[$choosesAnother ? $other->getKey() : null, Visibility::Private]], MemberProfile::query()->orderBy('id')->get()
@@ -95,7 +95,7 @@ class DeleteProfileOptionLockTest extends TestCase
         }
         $steps = [
             '/^select \* from `profile_options`.*for update$/is',
-            '/^select `last`\.`id` from `member_profiles` as `last`/i',
+            '/^select `id` from `member_profiles`/i',
             '/^update `member_profiles` force index/i',
         ];
         $outcomes = [];

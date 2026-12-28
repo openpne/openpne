@@ -155,7 +155,7 @@ Route::get('/', [HomeController::class, 'index'])->middleware([RedirectOpenpne2U
 Route::get('/member', fn () => redirect('/'))->name('member.index_compat');
 
 Route::post('/locale', function (Request $request) {
-    $locale = (string) $request->input('locale');
+    $locale = $request->input('locale');
     if (in_array($locale, SetLocale::SUPPORTED_LOCALES, strict: true)) {
         $request->session()->put('locale', $locale);
         // Written to both the column and the session so the two never disagree for a member.
@@ -188,7 +188,7 @@ Route::post('/admin/logout', function (Request $request) {
 
 // Under /admin so EnsureAdministrator gates it; SetLocale reads it on the admin realm.
 Route::post('/admin/locale/session', function (Request $request) {
-    $locale = (string) $request->input('locale');
+    $locale = $request->input('locale');
     if (in_array($locale, SetLocale::SUPPORTED_LOCALES, strict: true)) {
         $request->session()->put(SetLocale::ADMIN_SESSION_KEY, $locale);
     }
@@ -440,7 +440,7 @@ Route::get('/privacyPolicy', fn () => redirect()->route('policy.privacy', [], 30
 Route::get('/default/privacyPolicy', fn () => redirect()->route('policy.privacy', [], 301))->name('policy.privacy.default_compat');
 
 Route::get('/altcha/challenge', fn (Captcha $captcha) => response()->json($captcha->challenge()))
-    ->middleware(['throttle:60,1', AsBackgroundFetch::class])->name('altcha.challenge');
+    ->middleware(['throttle:captcha-challenge', AsBackgroundFetch::class])->name('altcha.challenge');
 
 // Standalone display with a site-wide scope: without it iOS overlays a title bar on every in-app
 // navigation.
@@ -1014,13 +1014,13 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
 
     Route::prefix('member')->controller(MemberAvatarController::class)->group(function () {
         Route::get('/avatar', 'edit')->name('member.avatar.edit');
-        Route::post('/avatar', 'update')->name('member.avatar.update');
+        Route::post('/avatar', 'update')->middleware('throttle:posting')->name('member.avatar.update');
         Route::delete('/avatar', 'destroy')->name('member.avatar.destroy');
         Route::post('/avatar/color', 'updateColor')->name('member.avatar.color');
     });
 
     Route::prefix('member')->controller(MemberCoverController::class)->group(function () {
-        Route::post('/cover', 'update')->name('member.cover.update');
+        Route::post('/cover', 'update')->middleware('throttle:posting')->name('member.cover.update');
         Route::delete('/cover', 'destroy')->name('member.cover.destroy');
     });
 
@@ -1065,7 +1065,7 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
 
     // OpenPNE 3 member/editProfile.
     Route::get('/member/edit/profile', [ProfileController::class, 'edit'])->name('member.profile.edit');
-    Route::post('/member/edit/profile', [ProfileController::class, 'update'])->name('member.profile.update');
+    Route::post('/member/edit/profile', [ProfileController::class, 'update'])->middleware('throttle:posting')->name('member.profile.update');
 
     // OpenPNE 3 community.
     Route::prefix('groups')->middleware(EnsureFeatureEnabled::class.':group')->controller(GroupController::class)->group(function () {
@@ -1073,7 +1073,7 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         Route::get('/mine', 'listMine')->name('group.list_mine');
         // Single endpoint for new+edit and create+update (?id= switches), as in OpenPNE 3.
         Route::get('/edit', 'edit')->name('group.edit');
-        Route::post('/edit', 'save')->name('group.save');
+        Route::post('/edit', 'save')->middleware('throttle:posting')->name('group.save');
         // join / quit / delete: GET confirm, POST submit.
         Route::get('/{group}/join', 'showJoin')->whereNumber('group')->name('group.join.show');
         Route::post('/{group}/join', 'join')->whereNumber('group')->middleware('throttle:group-join')->name('group.join');
@@ -1087,7 +1087,7 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         Route::get('/{group}/members/pending', 'pendingMembers')->whereNumber('group')->name('group.members.pending');
         Route::post('/{group}/members/approve', 'approve')->whereNumber('group')->middleware('throttle:group-join')->name('group.members.approve');
         Route::post('/{group}/members/decline', 'decline')->whereNumber('group')->middleware('throttle:group-join')->name('group.members.decline');
-        Route::post('/{group}/cover', [GroupCoverController::class, 'update'])->whereNumber('group')->name('group.cover.update');
+        Route::post('/{group}/cover', [GroupCoverController::class, 'update'])->whereNumber('group')->middleware('throttle:posting')->name('group.cover.update');
         Route::delete('/{group}/cover', [GroupCoverController::class, 'destroy'])->whereNumber('group')->name('group.cover.destroy');
 
         Route::middleware(EnsureFeatureEnabled::class.':stickers')->controller(GroupStickerController::class)->group(function () {

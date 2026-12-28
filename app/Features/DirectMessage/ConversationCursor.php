@@ -5,6 +5,7 @@ namespace App\Features\DirectMessage;
 use App\Models\DirectMessage;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
+use Illuminate\Database\Eloquent\Builder;
 use Throwable;
 
 /**
@@ -40,6 +41,20 @@ final readonly class ConversationCursor
         } catch (Throwable) {
             return null;
         }
+    }
+
+    /**
+     * Narrows to the messages at or before this position.
+     *
+     * @param  Builder<DirectMessage>  $message
+     */
+    public function upTo(Builder $message): void
+    {
+        $message->where(fn (Builder $upTo) => $upTo
+            ->where('created_at', '<', $this->at)
+            ->orWhere(fn (Builder $tie) => $tie
+                ->where('created_at', '=', $this->at)
+                ->where('id', '<=', $this->id)));
     }
 
     public function __toString(): string

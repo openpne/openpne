@@ -70,7 +70,7 @@ class PostDiaryTool extends DiaryTool
 
         $visibility = isset($validated['visibility'])
             ? $offered[$validated['visibility']]
-            : DiaryVisibility::defaultFor($member);
+            : DiaryVisibility::defaultUnseenFor($member);
 
         $data = new DiaryFormData(
             title: $validated['title'] ?? '',
@@ -120,7 +120,7 @@ class PostDiaryTool extends DiaryTool
             'body' => $schema->string()->required()
                 ->description('The entry\'s text, at most '.self::BODY_MAX_BYTES.' bytes.'),
             'visibility' => $schema->string()->enum($audiences)
-                ->description('Who may read it. Omitted, your account\'s own default is used (all members unless you have set another). open: anyone on the web. members: everyone signed in. friends: your friends. private: only you.'),
+                ->description('Who may read it. Omitted, your account\'s own default is used (all members unless you have set another); a default of friends on a site without friends is written as private. open: anyone on the web. members: everyone signed in. friends: your friends. private: only you.'),
             'format' => $schema->string()->enum([BodyFormat::Plain->value, BodyFormat::Markdown->value])->default(BodyFormat::Plain->value)
                 ->description('How the text is read: plain leaves it as typed, markdown renders it.'),
         ];

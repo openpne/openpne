@@ -59,7 +59,8 @@ class EditProfileFields
 
         return match (true) {
             $profile->form_type === 'date' => $this->dateInputValue($row),
-            $this->usesOptionId($profile) => (string) ($row->profile_option_id ?? ''),
+            // The first row may only hold the audience, its choice deleted (DeleteProfileOption).
+            $this->usesOptionId($profile) => (string) ($rows->firstWhere('profile_option_id', '!==', null)?->profile_option_id ?? ''),
             default => (string) ($row->value ?? ''),
         };
     }

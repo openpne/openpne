@@ -3,6 +3,8 @@
 namespace Tests\Feature\Auth;
 
 use App\Actions\Fortify\ResetMemberPassword;
+use App\Auth\Reauth\ReauthPurpose;
+use App\Features\Member\Actions\WithdrawMember;
 use App\Http\Middleware\NoStore;
 use App\Models\EmailChangeRequest;
 use App\Models\Member;
@@ -391,5 +393,75 @@ class PasswordResetTest extends TestCase
         ]);
 
         $this->assertFalse(EmailChangeRequest::where('member_id', $member->id)->firstOrFail()->isLiveFor($member->fresh()));
+    }
+
+    public function test_a_refused_reset_does_not_tell_whether_the_address_has_an_account(): void
+    {
+        $member = Member::factory()->create();
+        $refusal = function (string $email): string {
+            $this->post('/reset-password', ['token' => 'made-up', 'email' => $email, 'password' => 'correct-horse-battery-1', 'password_confirmation' => 'correct-horse-battery-1'])
+                ->assertSessionHasErrors('email');
+
+            return session('errors')->first('email');
+        };
+
+        $this->assertSame($refusal($member->email), $refusal('nobody@example.com'));
+    }
+
+    public function test_a_token_that_is_not_text_is_refused_by_the_form_for_every_address(): void
+    {
+        Notification::fake();
+        $member = Member::factory()->create();
+        $this->post('/forgot-password', ['email' => $member->email]);
+
+        foreach ([$member->email, 'nobody@example.com'] as $email) {
+            $this->post('/reset-password', ['token' => ['a'], 'email' => $email, 'password' => 'correct-horse-battery-1', 'password_confirmation' => 'correct-horse-battery-1'])
+                ->assertRedirect(route('password.request'))->assertSessionHasErrors('token');
+        }
+    }
+
+    public function test_a_second_request_at_the_same_moment_is_answered_like_the_first(): void
+    {
+        Notification::fake();
+        $member = Member::factory()->create();
+        $raced = false;
+        DB::beforeExecuting(function (string $sql) use (&$raced, $member): void {
+            if (! $raced && preg_match('/^insert into .password_reset_tokens/', $sql) === 1) {
+                $raced = true;
+                DB::table('password_reset_tokens')->insert(['email' => $member->email, 'token' => 'of the other request', 'created_at' => now()]);
+            }
+        });
+
+        $this->post('/forgot-password', ['email' => $member->email])->assertSessionHasNoErrors()->assertRedirect();
+
+        $this->assertTrue($raced);
+        $this->assertNotSame('of the other request', DB::table('password_reset_tokens')->where('email', $member->email)->sole()->token);
+    }
+
+    public function test_a_password_change_while_signed_in_ends_the_link_asked_for_before(): void
+    {
+        $member = Member::factory()->create();
+        $token = Password::broker()->createToken($member);
+
+        $this->logInMember($member)->post('/member/config/password', [
+            'reauth_grant' => $this->grantFor($member, ReauthPurpose::PasswordChange),
+            'password' => 'a-password-of-my-own',
+            'password_confirmation' => 'a-password-of-my-own',
+        ])->assertRedirect();
+
+        $this->assertTrue(Hash::check('a-password-of-my-own', $member->refresh()->password));
+        $this->assertFalse(Password::broker()->tokenExists($member, $token));
+    }
+
+    public function test_a_withdrawal_takes_the_link_of_the_address_with_it(): void
+    {
+        Member::factory()->create();
+        $member = Member::factory()->create();
+        $token = Password::broker()->createToken($member);
+
+        app(WithdrawMember::class)($member);
+
+        $next = Member::factory()->create(['email' => $member->email]);
+        $this->assertFalse(Password::broker()->tokenExists($next, $token));
     }
 }

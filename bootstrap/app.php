@@ -15,6 +15,7 @@ use App\Http\Middleware\NoStore;
 use App\Http\Middleware\PrefixSessionCookie;
 use App\Http\Middleware\PreventRequestForgery as AppPreventRequestForgery;
 use App\Http\Middleware\RefuseOversizedIds;
+use App\Http\Middleware\RefusePageOfAnotherMember;
 use App\Http\Middleware\RefuseWritesWhileReadOnly;
 use App\Http\Middleware\RemoveCookiesFromPublicFileResponses;
 use App\Http\Middleware\ScrubMalformedInput;
@@ -32,6 +33,7 @@ use Illuminate\Auth\AuthenticationException;
 use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Contracts\Session\Middleware\AuthenticatesSessions;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -112,6 +114,7 @@ $app = Application::configure(basePath: dirname(__DIR__))
             HandleInertiaRequests::class,
             EnsureAdministrator::class,
             RefuseOversizedIds::class,
+            RefusePageOfAnotherMember::class,
         ], replace: [
             PreventRequestForgery::class => AppPreventRequestForgery::class,
         ]);
@@ -124,11 +127,18 @@ $app = Application::configure(basePath: dirname(__DIR__))
         // Around auth, whose redirect it changes.
         $middleware->prependToPriorityList(AuthenticatesRequests::class, LandOnDownloadPage::class);
 
+        // Before the binding, so that a write from another member's page is refused whether or not the record exists.
+        $middleware->appendToPriorityList(AuthenticatesSessions::class, RefusePageOfAnotherMember::class);
+
         // The feature gate runs after auth, so a guest at a signed-in route never learns the toggle state, and before
         // ThrottleRequests and SubstituteBindings, so a disabled unit consumes no limiter and reads no
         // bound record.
         $middleware->appendToPriorityList(AuthenticatesRequests::class, EnsureFeatureEnabled::class);
         $middleware->appendToPriorityList(EnsureFeatureEnabled::class, EnsureTimelinePostingEnabled::class);
+
+        // Around the binding, so a record that does not exist is answered with the same headers (`Vary`)
+        // as one the visitor may not see.
+        $middleware->appendToPriorityList(AuthenticatesSessions::class, HandleInertiaRequests::class);
 
         // After the session's credential check and before route-model binding, so a refused visitor
         // learns nothing of whether the bound record exists.
@@ -174,6 +184,10 @@ $app = Application::configure(basePath: dirname(__DIR__))
         $exceptions->map(ImageProcessingException::class, fn (ImageProcessingException $e) => new NotFoundHttpException('', $e));
         $exceptions->map(CanonicalUnavailableException::class, fn (CanonicalUnavailableException $e) => new NotFoundHttpException('', $e));
         $exceptions->map(ImageProcessorUnavailableException::class, fn (ImageProcessorUnavailableException $e) => new HttpException(503, '', $e, ['Retry-After' => '30']));
+
+        // Its message names the model and the id, which would set a record that does not exist apart from
+        // one the visitor may not see.
+        $exceptions->map(ModelNotFoundException::class, fn (ModelNotFoundException $e) => new NotFoundHttpException('', $e));
 
         // The database takes no write (a full disk, a server made read-only): what was sent is still on the page. A commit
         // fails without a query.

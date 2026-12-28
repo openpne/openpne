@@ -42,7 +42,7 @@ const lines = (message: string) => <span className="break-words whitespace-pre-l
 
 export function AdminLayout({ children }: { children?: ReactNode }) {
     const t = useT();
-    const { panelName: title, flash } = usePage<AdminPageProps>().props;
+    const { panelName: title, flash, pageMember } = usePage<AdminPageProps>().props;
     const [open, setOpen] = useState(false);
 
     return (
@@ -69,6 +69,7 @@ export function AdminLayout({ children }: { children?: ReactNode }) {
                 <LanguageSwitch />
                 <form method="post" action="/admin/logout">
                     <input type="hidden" name="_token" value={csrfToken()} />
+                    <input type="hidden" name="_page_member" value={pageMember ?? ''} />
                     <Button type="submit" variant="ghost" size="sm" aria-label={t('Log out')}>
                         <LogOut className="size-4" aria-hidden />
                         <span className="max-sm:hidden">{t('Log out')}</span>

@@ -91,7 +91,7 @@ export default function MessageConversation() {
 
             {/* The withdrawn bucket keeps it: nobody can write there again, so it is the one
                 conversation whose only remaining action is clearing it out. */}
-            <DeleteConversation path={path} />
+            <DeleteConversation path={path} newestShownId={messages[messages.length - 1]?.id} />
 
             <ChatArrivals messages={messages} live={atLatest && stream.caughtUp} generation={generation} sent={stream.sent} />
 

@@ -84,7 +84,7 @@ class MemberCsv
     /** @return list<string> */
     private function row(Member $member): array
     {
-        $values = $member->memberProfiles->groupBy('profile_id');
+        $values = $member->memberProfiles->sortBy('id')->groupBy('profile_id');
 
         return [
             (string) $member->getKey(),

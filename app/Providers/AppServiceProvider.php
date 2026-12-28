@@ -75,6 +75,7 @@ use App\Session\RealmDatabaseSessionHandler;
 use App\Support\BootCaches;
 use App\Support\ClassicOnlyResponseFactory;
 use App\Support\MemberBudget;
+use App\Support\PageMember;
 use App\Support\ReadOnlySite;
 use App\Support\SchedulerMark;
 use App\Support\SiteMail;
@@ -108,6 +109,7 @@ use Illuminate\Session\Middleware\StartSession as FrameworkStartSession;
 use Illuminate\Session\SessionManager;
 use Illuminate\Support\Defer\DeferredCallbackCollection;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
@@ -274,6 +276,10 @@ class AppServiceProvider extends ServiceProvider
         SiteMail::obeyServer();
         BootCaches::listen($this->app->make(Dispatcher::class), $this->app);
         SchedulerMark::listen($this->app->make(Dispatcher::class));
+
+        // Every form of a Blade page names the member it was drawn for beside its token, in the one place all of them
+        // pass through (App\Http\Middleware\RefusePageOfAnotherMember).
+        Blade::directive('csrf', fn (): string => '<?php echo csrf_field(), \\'.PageMember::class.'::field(); ?>');
 
         // Registered after the package providers' listeners so it measures the body they leave.
         Event::listen(RequestHandled::class, DeclareContentLength::class);

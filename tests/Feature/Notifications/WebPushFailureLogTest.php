@@ -55,14 +55,14 @@ class WebPushFailureLogTest extends TestCase
         $this->assertSame(429, $line->context['status']);
     }
 
-    /** A real Guzzle failure against a closed loopback port, so the reason is the one the library writes. */
+    /** A real Guzzle failure for a name that never resolves (RFC 6761), so the reason is the one the library writes. */
     public function test_a_transport_failure_is_a_warning_whose_reason_quotes_no_endpoint_path(): void
     {
-        $this->pushThrough(null, ['https://127.0.0.1:1/device/capability-token?k=v']);
+        $this->pushThrough(null, ['https://push.invalid/device/capability-token?k=v']);
 
         [$line] = $this->logged('warning');
         $this->assertArrayNotHasKey('status', $line->context);
-        $this->assertStringContainsString('https://127.0.0.1:1', $line->context['reason']);
+        $this->assertStringContainsString('https://push.invalid', $line->context['reason']);
         $this->assertStringNotContainsString('capability-token', $line->context['reason']);
         $this->assertStringNotContainsString('libcurl-errors', $line->context['reason']);
     }

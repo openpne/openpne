@@ -32,6 +32,7 @@ use App\Support\ViewerRelations;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Contracts\Session\Session;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Password;
 use RuntimeException;
 
 /**
@@ -232,6 +233,8 @@ class WithdrawMember
                 $left = EventWaitingList::leftBy((int) $id);
                 $swept = $this->sweepTimeline($id) + $this->sweepDiaries($id);
 
+                // Keyed by the address, which the next member may register with.
+                Password::broker(config('fortify.passwords'))->deleteToken($locked);
                 $locked->delete(); // MemberObserver purges the member's files after this commit
 
                 return true;

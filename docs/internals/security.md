@@ -1,5 +1,8 @@
 # Security
 
+The secrets a site holds and the algorithms in use are in [keys.md](keys.md); what is held about members,
+and for how long, in [personal-data.md](personal-data.md).
+
 ## Administrators
 
 An administrator is a member holding the role ([administrators.md](administrators.md)) and signs
@@ -651,7 +654,9 @@ wrap cost (`PasswordWrap`, lower than the default). Fortify pads every failed pa
 `auth.timebox_duration` (200 ms by default), which hides the difference wherever a default-cost
 bcrypt fits inside it; on a slower host a fast wrong-password answer still identifies a
 still-wrapped imported account, revealing that it exists and has not signed in since the upgrade.
-A slow answer stays ambiguous, and the signal disappears on the account's first sign-in.
+A slow answer stays ambiguous, and the signal disappears on the account's first sign-in. A request for
+a password reset hashes whether or not the address has an account
+([`EvenPasswordBroker`](../../app/Auth/EvenPasswordBroker.php)).
 
 ## Rate limits on member requests
 
@@ -676,6 +681,42 @@ a refusal there is not a `throttle.hit`.
 The MCP tools are not routes of their own, so each counts its call itself, in the per-member limb of the screens' limiter
 ([mcp.md](mcp.md#rate-limits)).
 
+## A page drawn for another member
+
+A browser holds one session and any number of tabs. A tab left open by one member still shows that
+member's screen after they sign out and another member signs in, and the browser sends the new
+session with whatever is pressed there: the CSRF check passes, as the request is the site's own, and
+what was written on the first member's screen would be stored as the second member's.
+
+So a page names the member it was drawn for in every request that changes something, and
+[`RefusePageOfAnotherMember`](../../app/Http/Middleware/RefusePageOfAnotherMember.php), on every
+`POST`, `PUT`, `PATCH` and `DELETE` of the `web` group, answers 409 when that is not the member signed
+in. Nothing is stored and nobody is signed out.
+
+- **Modern and the admin panel** take the name from the shared prop `pageMember` of the page on
+  screen, not from the document: signing out and in loads no new document, and a page taken back out
+  of the history is the one drawn then ([`lib/page-member.ts`](../../resources/js/lib/page-member.ts)).
+  It goes out as the `X-Page-Member` header in two places: a handler on Inertia's HTTP client, for
+  every visit and form, and `xsrfHeader()`, which every `fetch` that writes already calls. The 409
+  comes back as no Inertia page, so the screen stays with what was written on it and the dialog of
+  [`http-error-dialog.tsx`](../../resources/js/components/http-error-dialog.tsx) says to reload. An answer that
+  redraws the page in place for another member loads the document again, as what was typed would stay on it.
+- **A Blade page** names it in each form: `@csrf` prints a hidden `_page_member` beside the token
+  (`AppServiceProvider`), which also covers a script that sends a form's own fields. The Classic
+  layout carries `<meta name="page-member">` for the scripts that build their own request. The
+  middleware takes the field out of the input, so no action meets it. The answer is the Classic error
+  page, or JSON with the message for a script.
+- **Only a mismatch is refused.** A request that names nobody is served as it always was: a page
+  loaded before an update that brought this, a guest's page (the login form names nobody, and with
+  nobody signed in a named request is a guest's), a form the browser sends by itself from a React
+  page (the panel's entry, the member CSV, an identity check and the consent screen, each bound to the
+  sign-in by its own proof or token; the panel's logout names its member in a hidden field), a form
+  in a package's page or an administrator's HTML, `/mcp` and any other client. The name is not a
+  credential and the check is not a defence against a forged request; it keeps a member from acting
+  by accident.
+- **Reading is not refused.** A stale tab still asks for news with the new session and draws what it
+  gets; its next page is drawn for the member signed in.
+
 ## Request body length
 
 A body that is not a form, such as JSON, is refused with 413 past `OPENPNE_MAX_BODY_BYTES`
@@ -690,6 +731,10 @@ pass validation, such as fields of characters JSON escapes, still go over it.
   JSON.
 - The declared `Content-Length` is checked first, then at most one byte past the limit is read, so a
   chunked body or a short declared length is measured by what arrives.
+- The names in a JSON body are counted before it is decoded, and more than `OPENPNE_MAX_BODY_KEYS` get the same 413.
+  PHP hashes names without a secret, so 65,000 chosen to collide, which fit in the length, took five
+  seconds to decode, before the route and its throttle are known and for a guest too. List items do not
+  collide and are not counted.
 - `/mcp` decodes its body whatever the type, so `RefuseLongMcpBody` holds every type there to the
   same limit, right after the per-IP throttle ([mcp.md](mcp.md#rate-limits)); a multipart body PHP
   has parsed leaves nothing to read.
