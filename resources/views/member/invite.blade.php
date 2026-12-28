@@ -13,7 +13,7 @@
     @if ($withoutEmail && (! $paused || $links->where('without_email', true)->isNotEmpty()))
     <x-classic.parts id="inviteWithoutEmail" name="form" :title="$mail ? __('Invite someone without an email address') : __('Invite link')">
         @if (! $paused)
-            <div class="block">{{ __('Opening the link registers a person at once with a login ID and a password, so give it only to those you invite.') }}</div>
+            <div class="block">{{ __('Opening the link lets a person register at once, with no email address, so give it only to those you invite.') }}</div>
         @endif
         @include('member.partials.invite-links', ['links' => $links->where('without_email', true)])
         @if (! $paused)

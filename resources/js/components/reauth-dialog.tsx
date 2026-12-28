@@ -46,6 +46,8 @@ interface PanelProps {
     /** For a purpose with no grant, which `onConfirmed` is then not called for. */
     action?: ReauthAction;
     codeHelp?: string;
+    /** Called as the member leaves to sign in at another service, for a page whose choices would be lost. */
+    onLeave?: () => void;
     /**
      * Moved on by the host as it opens, closes or unmounts the panel, and by the panel's own `invalidate`; an answer begun before is dropped.
      * A 401 from the check or the passkey ceremony still goes to sign-in, the server having ended the login; an operation's own answer (`run`) drops it like the rest.
@@ -90,7 +92,7 @@ const EMPTY: Record<FieldName, string> = { current_password: '', code: '', recov
 const RELOGIN_URL = '/login';
 
 /** One method at a time, the strongest this device can use first (docs/internals/security.md, "Grants"). */
-export function ReauthPanel({ purpose, subject, consentToken, state, onConfirmed, onStale, action, codeHelp, opening, onGone, onClose, initialMethod, initialErrors }: PanelProps) {
+export function ReauthPanel({ purpose, subject, consentToken, state, onConfirmed, onStale, action, codeHelp, onLeave, opening, onGone, onClose, initialMethod, initialErrors }: PanelProps) {
     const t = useT();
     const { user } = usePage<PageProps>().props.auth;
     const { passwordHelpNotice: hold, passwordRecovery } = usePage<PageProps>().props;
@@ -493,7 +495,7 @@ export function ReauthPanel({ purpose, subject, consentToken, state, onConfirmed
                 )}
                 {external.providers.map((provider) => (
                     // Not a visit of Inertia's: it leads out of the site.
-                    <a key={provider.key} href={`/member/reauth/with/${provider.key}?${query.toString()}`} className={cn(buttonVariants(), 'w-full')}>
+                    <a key={provider.key} href={`/member/reauth/with/${provider.key}?${query.toString()}`} onClick={onLeave} className={cn(buttonVariants(), 'w-full')}>
                         {t('Confirm with :name', { name: provider.name })}
                     </a>
                 ))}

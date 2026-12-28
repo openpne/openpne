@@ -419,7 +419,9 @@ enum MailTemplate: string
                 op3SourceName: null,
                 isConfigurable: false,
                 caption: 'Authenticator app codes paused',
-                variables: [],
+                variables: [
+                    'provider' => ['help' => 'The names of the services whose accounts sign in a member who has no password; empty for one who has.', 'sample' => ''],
+                ],
             ),
             self::MfaLoginCodesPaused => new MailTemplateDefinition(
                 op3SourceName: null,

@@ -586,7 +586,8 @@ could be read, and which redirect URI to register, which goes by `APP_URL`.
   address the service has confirmed needs no mail of its own; without one the person is asked for theirs first.
 - **A member without a password** proves who they are, before a change to their account or at the admin panel's
   entry, by signing in at the service again. That needs a service that says when they signed in (the claim
-  `auth_time`); where it does not, they need a passkey. In Entra ID you add `auth_time` to the app
+  `auth_time`); where it does not, they can change nothing until they set a password by "Forgot
+  your password?" on the login page. In Entra ID you add `auth_time` to the app
   registration as an optional claim of the ID token. All of this was tried with Keycloak, not yet with the real
   Google, LINE or Entra ID: try it with an account of your own before you invite people.
 - **Their last way to sign in cannot be removed**, and they can set a password at any time.

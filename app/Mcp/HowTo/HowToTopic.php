@@ -43,7 +43,7 @@ enum HowToTopic: string
     case GroupCreate = 'group-create';
     case OwnPostsDownload = 'own-posts-download';
 
-    private const CONFIRM = 'the site first asks them to confirm it is them, with a passkey or with their password (without one, by signing in at the other service again), and with a code of their authenticator app or a recovery code where they have set that up';
+    private const CONFIRM = 'the site first asks them to confirm it is them, with a passkey or with their password, and with a code of their authenticator app or a recovery code where they have set that up';
 
     /** What a member says when they mean it. */
     public function about(): string
@@ -77,7 +77,7 @@ enum HowToTopic: string
             self::PasswordPrepare => self::passwordPrepare(),
             self::PasswordChange => Guide::steps([
                 ...self::settings('member.config.password.edit', MemberConfigCategory::Password),
-                Step::press('Change your password', self::CONFIRM.'. Whoever has no password yet finds “'.__('Set a password').'” instead'),
+                Step::press('Change your password', self::CONFIRM.(Provider::all() === [] ? '' : '. Whoever has no password yet finds “'.__('Set a password').'” instead, and signs in at the other service again where the password would be asked for')),
                 Step::fill('New password'),
                 Step::fill('New password (confirm)'),
                 Step::press('Save'),
@@ -95,7 +95,7 @@ enum HowToTopic: string
                 ], [
                     'The services here: '.implode(', ', array_column(Provider::all(), 'name')).'. Once connected, the login page signs them in with the account there. Two-factor authentication is still asked for where they have set it up.',
                     'The same page disconnects it, which also logs their other devices out. The only way they have to sign in cannot be disconnected: they set a password (password-change) or add a passkey first.',
-                    'Somebody who is not a member yet can register with such an account where the site lets them register, and then has no password.',
+                    'Somebody who is not a member yet can register with such an account where the site lets them register, and then has no password. Where the site would ask for the password to confirm it is them, they sign in at the service again.',
                     'For some days after they set a new password with another member\'s help, the site refuses both.',
                 ]),
             self::EmailChange => SiteMail::enabled() ? Guide::steps([

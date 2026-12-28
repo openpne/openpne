@@ -38,7 +38,7 @@ redirects to `/admin`.
   settings, and one holding a factor but no usable recovery code to make some. Nothing in the panel polls, so a dashboard left open does not
   keep [the panel's entry](#the-panels-entry) open.
 - **Registering through an administrator invite** lands on the panel, whatever URL the visitor
-  asked for before.
+  asked for before. One who registers with an external account passes the panel's entry first.
 
 ## Links between the realms
 

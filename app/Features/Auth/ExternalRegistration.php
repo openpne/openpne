@@ -12,6 +12,7 @@ use App\Models\AdminRoleInvite;
 use App\Models\ExternalAccount;
 use App\Models\InviteLink;
 use App\Models\Member;
+use App\Models\RegistrationToken;
 use App\Rules\NewEmailAddress;
 use Illuminate\Contracts\Session\Session;
 use Illuminate\Http\RedirectResponse;
@@ -57,11 +58,17 @@ final class ExternalRegistration
     /** Where someone goes on whose account signs no member in; null where nothing here is open to them. */
     public function next(Session $session, Identity $identity, ?string $form): ?RedirectResponse
     {
+        $address = $identity->confirmedAddress;
+        $isMembers = $address !== null && Member::whereRaw('lower(email) = ?', [$address])->exists();
         $link = null;
         if ($form !== null) {
             $link = InviteLink::open()->where('token', basename($form))->where('without_email', false)->with('member')->first();
             $asksAddress = $form === route('invite_link.show', ['token' => basename($form)]) && $link !== null && RegistrationMode::current()->allowsInviteLinkOf($link->member);
             if (! $asksAddress) {
+                // The account would sign in the second member from then on, and no longer the one they are.
+                if ($isMembers) {
+                    return self::toSignIn($address);
+                }
                 self::keep($session, $identity, $form);
 
                 return redirect()->to($form);
@@ -70,28 +77,57 @@ final class ExternalRegistration
             return null;
         }
 
-        $address = $identity->confirmedAddress;
-        $toAddress = redirect()->to($form ?? route('register'));
+        if ($isMembers) {
+            return self::toSignIn($address);
+        }
+
+        $asked = $form ?? route('register');
+        $owned = $identity->address !== null;
+        // Its link stays as it is, with who invited them, and they may not go on here.
+        if ($address !== null && ! $owned && IssueRegistrationToken::isInvited($address)) {
+            return redirect()->to($asked)->with('status', __('You have an invitation to :email already. Open the link in it, and register with :name there.', ['email' => $address, 'name' => $identity->provider->name]));
+        }
+        $toAddress = redirect()->to($asked)->with('status', __('This :name account is not connected to a member. If you are already a member, do not register again: sign in, then connect it under "External accounts" in the settings.', ['name' => $identity->provider->name])
+            .' '.__('To register, enter your email address first. The page that the mail leads to lets you register with :name.', ['name' => $identity->provider->name]));
         // An administrator's invitation goes to whoever reads the mail of the address now, which a provider that does not own it cannot say.
-        if ($address === null || ! NewEmailAddress::accepts($address) || ($identity->address === null && AdminRoleInvite::liveFor($address))) {
-            return $toAddress->with('status', __('Enter your email address first. The page that the mail leads to lets you register with :name.', ['name' => $identity->provider->name]));
+        if ($address === null || ! NewEmailAddress::accepts($address) || (! $owned && AdminRoleInvite::liveFor($address))) {
+            return $toAddress;
+        }
+        if (($open = self::alreadyOpen($session, $address, $link)) !== null) {
+            self::keep($session, $identity, $open);
+
+            return redirect()->to($open);
         }
         try {
-            $issued = $this->issue->unmailedToken($address, $link === null ? RegistrationTokenSource::Selfservice : RegistrationTokenSource::InviteLink, $link?->member, $link);
+            $issued = $this->issue->unmailedToken($address, $link === null ? RegistrationTokenSource::Selfservice : RegistrationTokenSource::InviteLink, $link?->member, $link, toMailbox: ! $owned);
         } catch (RegistrationLinkUnusable) {
-            return $toAddress;
+            return $link === null ? $toAddress : redirect()->to($asked);
         }
         if ($issued === IssueResult::CapacityFull) {
-            return $toAddress;
+            return redirect()->to($asked);
         }
         if ($issued instanceof IssueResult) {
-            return redirect()->route('login')->with('error', __('A member has the address :email already. If that is you, sign in here first, then connect the account under "External accounts" in the settings.', ['email' => $address]));
+            return self::toSignIn($address);
         }
 
         $form = route('register.form', ['token' => $issued]);
         self::keep($session, $identity, $form);
 
         return redirect()->to($form)->with('status', __('This :name account is not connected to a member. If you are already a member, do not register again: sign in, then connect it under "External accounts" in the settings.', ['name' => $identity->provider->name]));
+    }
+
+    private static function toSignIn(string $address): RedirectResponse
+    {
+        return redirect()->route('login')->with('error', __('A member has the address :email already. If that is you, sign in here first, then connect the account under "External accounts" in the settings.', ['email' => $address]));
+    }
+
+    /** The form an earlier sign-in opened for the address, which may be under way in another tab. */
+    private static function alreadyOpen(Session $session, string $address, ?InviteLink $link): ?string
+    {
+        $form = $session->get(self::SLOT.'.form');
+
+        return is_string($form) && $form === route('register.form', ['token' => basename($form)])
+            && RegistrationToken::where('token', hash('sha256', basename($form)))->where('email', $address)->where('invite_link_id', $link?->getKey())->live()->exists() ? $form : null;
     }
 
     private static function keep(Session $session, Identity $identity, string $form): void

@@ -188,8 +188,8 @@ trait would infer `member_id`, so `Member::passkeys()` pins `user_id`.
   sign-in must prove, so a session opened on the password alone must not outlive it. Any other
   addition revokes nothing. Every registration and removal is mailed to the registered address, a registration with
   [a link that takes it back](#taking-back-a-registration).
-- **The last passkey may be removed**: the password remains, so there is no lockout and no new
-  recovery path.
+- **The last passkey may be removed** where a password or an account elsewhere remains, so there is no lockout and no
+  new recovery path; otherwise it stays ([Without a password](#without-a-password)).
 - **Relying party = `APP_URL`'s host.** Moving a site to another domain orphans its passkeys:
   authenticators stop offering them, and while the rows stay a password sign-in still asks for one,
   so a recovery code, or an administrator removing the member's two-factor authentication, is the way
@@ -497,12 +497,14 @@ A member may have no password at all, having registered with an account elsewher
   session for an hour, for the one form the person left for the provider, and used only by a form drawn with it.
 - **An address the provider confirmed** (`email_verified`, or one it owns) needs no mail. One with an administrator's
   invitation waiting does, unless the provider owns it: the invitation is for whoever reads the mailbox now. An address
-  that is a member's registers nobody and connects nothing; the person is told to sign in and connect the account.
+  that is a member's registers nobody and connects nothing, whichever form the person came from; they are told to sign in
+  and connect the account. A personal invitation is left as it is, and the person is sent to its link.
 - **The account stands for the password at an identity check, and for nothing more**
   ([`ExternalProof`](../../app/Auth/Reauth/ExternalProof.php)): the second factor is asked for beside it, and a member
   with a password is never offered it. The provider is asked with `max_age=0`, and the answer counts only for the
   connected account and with an `auth_time` after the member left (60 seconds are allowed for clocks). A provider that
-  leaves `auth_time` out may have asked nothing of whoever sits at the browser, so its answer is refused.
+  leaves `auth_time` out may have asked nothing of whoever sits at the browser, so its answer is refused, and the member is
+  told of a passkey or, as they cannot add one now, of the way for a forgotten password.
 - **What it leaves in the session** is bound as a passkey's proof is, serves one request, and lapses after five
   minutes. It is spent after everything else was verified, so a mistyped code does not send the member back there.
   Coming back does nothing by itself: the member still presses the button of the page they left.

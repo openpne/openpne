@@ -35,6 +35,14 @@ final class ExternalAccounts
         return array_values(array_filter(Provider::all(), static fn (Provider $provider): bool => in_array($provider->issuer, $issuers, true)));
     }
 
+    /** The services a member without a password signs in with: a new password here does not shut out who holds an account there. */
+    public static function inPlaceOfPassword(object $told): ?string
+    {
+        $providers = $told instanceof Member && blank($told->getAuthPassword()) ? array_column(self::usable($told), 'name') : [];
+
+        return $providers === [] ? null : implode(', ', $providers);
+    }
+
     public static function settingsUrl(): string
     {
         return SurfaceResolver::resolve(request(), 'member') === SurfaceResolver::CLASSIC

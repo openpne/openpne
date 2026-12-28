@@ -20,7 +20,7 @@ final class WaysIn
     /** False for an account of a provider that is no longer set up, which signs nobody in. */
     public static function isLastAccount(Member $member, ExternalAccount $account): bool
     {
-        return blank($member->getAuthPassword()) && ExternalAccounts::providerOf($account) !== null && count(ExternalAccounts::usable($member)) === 1 && ! $member->passkeys()->exists();
+        return blank($member->getAuthPassword()) && ExternalAccounts::providerOf($account) !== null && count(array_unique(array_column(ExternalAccounts::usable($member), 'issuer'))) === 1 && ! $member->passkeys()->exists();
     }
 
     /**

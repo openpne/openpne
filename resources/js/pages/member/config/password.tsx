@@ -65,6 +65,7 @@ export default function ConfigPassword({ loginName, endsPrepared, byMail, discon
             {!hasPassword && (
                 <div className="space-y-2 pb-3 text-sm text-muted-foreground">
                     <p>{t('You sign in without a password now. With one, you can also sign in if you lose the other way.')}</p>
+                    {endsPrepared && <p>{t('When you set a password, any password reset code you have stops working, and anyone who helps with your password no longer does. You can prepare them again in the settings.')}</p>}
                     {disconnects && <p>{t('Only the external account you confirm with stays connected.')}</p>}
                 </div>
             )}

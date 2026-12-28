@@ -64,17 +64,9 @@ class NewBrowserLoginNotification extends Notification implements HeldAddress, S
     /** @return array<string, mixed> */
     public function toArray(object $notifiable): array
     {
-        $providers = self::inPlaceOfPassword($notifiable);
+        $providers = ExternalAccounts::inPlaceOfPassword($notifiable);
 
         return ($providers === null ? [] : ['reason' => 'new_login_external', 'name' => $providers]) + $this->told($notifiable);
-    }
-
-    /** The services a member without a password signs in with: a new password here does not shut out who holds an account there. */
-    private static function inPlaceOfPassword(object $notifiable): ?string
-    {
-        $providers = $notifiable instanceof Member && blank($notifiable->getAuthPassword()) ? array_column(ExternalAccounts::usable($notifiable), 'name') : [];
-
-        return $providers === [] ? null : implode(', ', $providers);
     }
 
     public function toMail(object $notifiable): MailMessage
@@ -86,7 +78,7 @@ class NewBrowserLoginNotification extends Notification implements HeldAddress, S
                 'at' => LocalizedDate::dateTime(Carbon::createFromTimestamp($this->at, $timezone))." ({$timezone})",
                 'device' => $this->device ?? __('Unknown device'),
             ],
-            'provider' => self::inPlaceOfPassword($notifiable),
+            'provider' => ExternalAccounts::inPlaceOfPassword($notifiable),
             'password_url' => MemberConfigCategory::passwordUrl(),
             'reset_url' => route('password.request'),
             'config_url' => route('member.config'),

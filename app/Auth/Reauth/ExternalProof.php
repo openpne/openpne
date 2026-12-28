@@ -20,7 +20,7 @@ final class ExternalProof
 {
     private const string SLOT = 'reauth.external_proof';
 
-    /** The account the login last confirmed itself with, which a first password leaves connected. */
+    /** The account the login's last identity check was made with, which a first password leaves connected. */
     private const string LAST = 'reauth.external_account';
 
     /** Long enough to type the code of the second factor after coming back. */
@@ -84,6 +84,11 @@ final class ExternalProof
         $id = $session->get(self::LAST);
 
         return is_int($id) ? $id : null;
+    }
+
+    public static function forgetLast(Session $session): void
+    {
+        $session->forget(self::LAST);
     }
 
     private static function lapsed(): ValidationException

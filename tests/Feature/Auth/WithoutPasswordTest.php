@@ -6,6 +6,10 @@ namespace Tests\Feature\Auth;
 
 use App\Auth\Reauth\PasskeyProof;
 use App\Auth\Reauth\ReauthPurpose;
+use App\Auth\WaysIn;
+use App\Features\Auth\Actions\IssueRegistrationToken;
+use App\Features\Auth\RegistrationLinkUnusable;
+use App\Features\Auth\RegistrationTokenSource;
 use App\Features\Notifications\NotificationKindLabel;
 use App\Models\AdminRoleInvite;
 use App\Models\ExternalAccount;
@@ -13,6 +17,7 @@ use App\Models\InviteLink;
 use App\Models\Member;
 use App\Models\RegistrationToken;
 use App\Notifications\Auth\RegistrationLinkNotification;
+use App\Notifications\Member\MfaCodesPausedNotification;
 use App\Notifications\Member\NewBrowserLoginNotification;
 use App\Support\SnsSettingKey;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -22,10 +27,15 @@ use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
+use Laravel\Passkeys\Actions\GenerateRegistrationOptions;
+use Laravel\Passkeys\Actions\StorePasskey;
+use Laravel\Passkeys\Support\WebAuthn;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PragmaRX\Google2FA\Google2FA;
 use Tests\Concerns\FakesSignInProvider;
+use Tests\Support\FakeAuthenticator;
 use Tests\TestCase;
+use Webauthn\PublicKeyCredential;
 
 /** docs/internals/security.md, "Without a password". */
 class WithoutPasswordTest extends TestCase
@@ -286,6 +296,39 @@ class WithoutPasswordTest extends TestCase
         $this->postJson('/member/reauth/password-change', ['current_password' => 'a-long-secret-of-hers'])->assertCreated();
     }
 
+    public function test_a_first_password_confirmed_otherwise_leaves_no_account_connected(): void
+    {
+        $this->logInMember($this->hanako);
+        $this->confirm('email-change');
+        $this->postJson('/member/reauth/email-change')->assertCreated();
+
+        $phone = FakeAuthenticator::forApp();
+        $options = app(GenerateRegistrationOptions::class)($this->hanako);
+        app(StorePasskey::class)($this->hanako, 'phone', WebAuthn::fromJson((string) json_encode($phone->attest(WebAuthn::toBrowserArray($options))), PublicKeyCredential::class), $options);
+        $asked = $this->getJson('/member/reauth/passkey/options?purpose=password-change')->assertOk()->json('options');
+        $grant = $this->postJson('/member/reauth/passkey', ['credential' => $phone->assert($asked)])->assertCreated()->json('grant');
+
+        $this->post('/member/config/password', ['password' => 'a-long-secret-of-hers', 'password_confirmation' => 'a-long-secret-of-hers', 'reauth_grant' => $grant])->assertSessionHasNoErrors();
+        $this->assertDatabaseCount('external_accounts', 0);
+    }
+
+    public function test_one_account_under_two_names_of_its_provider_is_still_the_last(): void
+    {
+        config(['openpne.sign_in_providers.again' => ['name' => 'Again'] + config('openpne.sign_in_providers.company')]);
+
+        $this->assertTrue(WaysIn::isLastAccount($this->hanako, $this->account));
+    }
+
+    public function test_the_notice_of_paused_codes_does_not_speak_of_a_password(): void
+    {
+        $notice = new MfaCodesPausedNotification('en');
+
+        $this->assertStringNotContainsString('knows your password', (string) $notice->toMail($this->hanako)->render());
+        $this->assertStringContainsString('your Example account', NotificationKindLabel::accountSecurity($notice->toArray($this->hanako)));
+        $this->hanako->forceFill(['password' => 'a-long-secret-of-hers'])->save();
+        $this->assertStringContainsString('knows your password', (string) $notice->toMail($this->hanako)->render());
+    }
+
     public function test_the_notice_of_a_new_device_says_to_secure_the_account_there_first(): void
     {
         $notice = new NewBrowserLoginNotification(0, 'Chrome (Windows)', 'en');
@@ -331,7 +374,10 @@ class WithoutPasswordTest extends TestCase
     public function test_an_address_the_provider_did_not_confirm_goes_through_the_mail(): void
     {
         foreach ([['email_verified' => false], ['email_verified' => null], ['email' => null]] as $claims) {
-            $this->through('/login/with/company', $this->someoneNew($claims))->assertRedirect(route('register'));
+            $said = $this->through('/login/with/company', $this->someoneNew($claims))->assertRedirect(route('register'))->getSession()->get('status');
+            // They may be a member who has not connected it yet.
+            $this->assertStringContainsString('If you are already a member, do not register again', $said);
+            $this->assertStringContainsString('enter your email address first', $said);
         }
         $this->assertDatabaseCount('registration_tokens', 0);
         $this->get('/register')->assertInertia(fn (Assert $page) => $page->where('providers.0.name', 'Example'));
@@ -351,6 +397,49 @@ class WithoutPasswordTest extends TestCase
 
         $this->through('/login/with/company', $this->someoneNew())->assertRedirect(route('register'));
         $this->assertDatabaseCount('registration_tokens', 0);
+        // One made while the link is being issued, too.
+        try {
+            app(IssueRegistrationToken::class)->unmailedToken('jiro@example.com', RegistrationTokenSource::Selfservice, toMailbox: true);
+            $this->fail('issued');
+        } catch (RegistrationLinkUnusable) {
+            $this->assertDatabaseCount('registration_tokens', 0);
+        }
+    }
+
+    public function test_a_personal_invitation_is_left_as_it_was_mailed(): void
+    {
+        $token = Str::random(40);
+        RegistrationToken::create(['email' => 'jiro@example.com', 'token' => hash('sha256', $token), 'source' => 'member_invite', 'inviter_id' => 1, 'created_at' => now()]);
+
+        $this->through('/login/with/company', $this->someoneNew())->assertRedirect(route('register'))->assertSessionHas('status', 'You have an invitation to jiro@example.com already. Open the link in it, and register with Example there.');
+        $this->get(route('register.form', ['token' => $token]))->assertOk();
+
+        // Whoever owns the address needs no mail, and is still the one who was invited.
+        config(['openpne.sign_in_providers.company.owns_addresses' => true]);
+        $this->through('/login/with/company', $this->someoneNew());
+        $this->assertSame(RegistrationTokenSource::MemberInvite, RegistrationToken::where('email', 'jiro@example.com')->sole()->source);
+        $this->post($this->app['session.store']->get('registration.external')['form'], ['name' => 'Jiro', 'with_account' => true])->assertRedirect(route('home'));
+        $this->assertSame(1, Member::where('email', 'jiro@example.com')->sole()->inviter_id);
+    }
+
+    public function test_a_second_tab_goes_on_with_the_form_of_the_first(): void
+    {
+        $first = $this->through('/login/with/company', $this->someoneNew())->headers->get('Location');
+
+        $this->assertSame($first, $this->through('/login/with/company', $this->someoneNew())->headers->get('Location'));
+        $this->get((string) $first)->assertOk();
+    }
+
+    public function test_no_link_makes_a_member_a_second_one(): void
+    {
+        $token = Str::random(40);
+        RegistrationToken::create(['email' => 'private@example.net', 'token' => hash('sha256', $token), 'source' => 'member_invite', 'inviter_id' => 1, 'created_at' => now()]);
+        $link = InviteLink::create(['member_id' => 1, 'token' => Str::random(24), 'without_email' => true, 'max_uses' => 3, 'expires_at' => now()->addDay(), 'created_at' => now()]);
+
+        foreach (['register='.$token, 'invite='.$link->token] as $from) {
+            $this->through('/login/with/company?'.$from, $this->someoneNew(['email' => 'hanako@example.com']))->assertRedirect('/login')->assertSessionHas('error');
+            $this->assertFalse($this->app['session.store']->has('registration.external'));
+        }
     }
 
     public function test_the_mailed_link_registers_with_an_account_of_another_address(): void

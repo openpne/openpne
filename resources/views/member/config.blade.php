@@ -445,7 +445,13 @@
         @case(MemberConfigCategory::Password)
             <x-classic.parts id="passwordForm" name="form" :title="__('Password')">
                 @unless ($hasPassword)
-                    <p>{{ __('You sign in without a password now. With one, you can also sign in if you lose the other way.') }}</p>@if ($disconnects)<p>{{ __('Only the external account you confirm with stays connected.') }}</p>@endif
+                    <p>{{ __('You sign in without a password now. With one, you can also sign in if you lose the other way.') }}</p>
+                    @if ($codeWillEnd !== null)
+                        <p>{{ __('When you set a password, any password reset code you have stops working, and anyone who helps with your password no longer does. You can prepare them again in the settings.') }}</p>
+                    @endif
+                    @if ($disconnects)
+                        <p>{{ __('Only the external account you confirm with stays connected.') }}</p>
+                    @endif
                 @endunless
                 @if ($hasPassword && $codeWillEnd !== null)
                     <p>{{ $codeWillEnd === 'mail' ? __('When you change your password, the password reset code you have stops working. If you forget the new password, your email address lets you set another.') : __('When you change your password, any password reset code you have stops working, and anyone who helps with your password no longer does. You can prepare them again in the settings.') }}</p>
