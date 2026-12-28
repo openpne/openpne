@@ -29,6 +29,7 @@ class FeatureNotificationCoverageTest extends TestCase
         'GroupTopic' => Feature::GroupTopic,
         'GroupEvent' => Feature::GroupEvent,
         'GroupTalk' => Feature::GroupTalk,
+        'GroupTodo' => Feature::GroupTodo,
         'Timeline' => Feature::Timeline,
     ];
 

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Features\GroupTodo\Actions;
 
 use App\Features\GroupTodo\Data\TodoData;
+use App\Features\GroupTodo\Events\PutInCharge;
 use App\Features\GroupTodo\GroupTodoAccess;
 use App\Features\GroupTodo\TodoRules;
 use App\Models\GroupMessage;
@@ -37,7 +38,7 @@ class CreateTodo
             }
             TodoRules::assertRoom($author, $list);
 
-            return Todo::query()->create([
+            $made = Todo::query()->create([
                 'todo_list_id' => $list?->getKey(),
                 'owner_id' => $list === null ? $author->getKey() : null,
                 'member_id' => $author->getKey(),
@@ -47,6 +48,11 @@ class CreateTodo
                 'assignee_id' => $shared ? $data->assigneeId : null,
                 'group_message_id' => $from?->getKey(),
             ]);
+            if ($shared) {
+                PutInCharge::tell($author, (int) $list->group_id, [$made]);
+            }
+
+            return $made;
         }, attempts: 3);
     }
 }

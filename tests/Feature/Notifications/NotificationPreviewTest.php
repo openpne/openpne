@@ -18,6 +18,8 @@ use App\Models\GroupTopic;
 use App\Models\GroupTopicComment;
 use App\Models\Member;
 use App\Models\TimelinePost;
+use App\Models\Todo;
+use App\Models\TodoList;
 use App\Support\LocalizedDate;
 use App\Support\ViewerRelations;
 use App\Support\Visibility;
@@ -72,6 +74,12 @@ class NotificationPreviewTest extends TestCase
                     'group_id' => self::joinedGroup($recipient)->getKey(), 'name' => 'Meetup', 'body' => 'At noon', 'open_date' => '2026-05-10', 'open_date_comment' => '19:00-', 'area' => 'Shibuya',
                 ])->getKey()],
                 "Meetup\n".LocalizedDate::date(CarbonImmutable::parse('2026-05-10'))." 19:00-\nShibuya",
+            ]],
+            'group_todo_put_in_charge' => [fn (Member $recipient): array => [
+                ['kind' => 'group_todo_put_in_charge', 'todo_id' => Todo::factory()->create([
+                    'todo_list_id' => TodoList::factory()->create(['group_id' => self::joinedGroup($recipient)->getKey()])->getKey(), 'title' => 'Book the hall', 'due_date' => '2027-01-09',
+                ])->getKey()],
+                "Book the hall\n".__('Due: :date', ['date' => LocalizedDate::date(CarbonImmutable::parse('2027-01-09'))]),
             ]],
             'group_event_place_given' => [fn (Member $recipient): array => [
                 ['kind' => 'group_event_place_given', 'event_id' => GroupEvent::factory()->create([

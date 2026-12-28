@@ -424,6 +424,7 @@ final class AiReach
         'Event' => 'read-event',
         'TalkMessage' => 'read-talk-messages',
         'TalkRoom' => 'read-talk-messages',
+        'Todos' => 'list-todos',
         'TimelinePost' => 'read-timeline-post',
         'Group' => 'read-group',
         // Answered on the site's own screens.

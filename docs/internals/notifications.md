@@ -435,8 +435,8 @@ whole chunk at once.
 
 The nudge is a job of its own and may wait behind others, so its `shouldSend()` asks again what may have
 changed since the row: the keys, the member's pause, a ban, and a block between the member and whoever the
-row is about. Three kinds pass over the block, because their rows are written across one as well: the
-changed date or place, the request to take over a group and the appointment as a sub-administrator. What
+row is about. Four kinds pass over the block, because their rows are written across one as well: the
+changed date or place, the request to take over a group, the appointment as a sub-administrator and being put in charge of a to-do. What
 the member can no longer open leaves the body out instead.
 
 The payload ([`WebPushNudge`](../../app/Notifications/Push/WebPushNudge.php)) carries as its title

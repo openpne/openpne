@@ -22,6 +22,8 @@ use App\Features\GroupTodo\Actions\UpdateTodo;
 use App\Features\GroupTodo\Queries\AssignablePeople;
 use App\Features\GroupTodo\Queries\ReadTodos;
 use App\Features\GroupTodo\Serializers\TodoSerializer;
+use App\Features\Notifications\ConsumeNotificationRows;
+use App\Features\Notifications\NotificationTarget;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\GroupTodo\ImportTodosRequest;
 use App\Http\Requests\GroupTodo\TodoListRequest;
@@ -46,9 +48,11 @@ class GroupTodoController extends Controller
 {
     public function __construct(private readonly ReadTodos $todos) {}
 
-    public function mine(): Response
+    public function mine(ConsumeNotificationRows $feedRows): Response
     {
-        $mine = $this->todos->mine($this->viewer());
+        $viewer = $this->viewer();
+        $mine = $this->todos->mine($viewer);
+        $feedRows->markTargetsRead((int) $viewer->getKey(), ...array_map(NotificationTarget::todos(...), $mine['assigned']->map(static fn (Todo $todo): int => (int) $todo->list->group_id)->unique()->values()->all()));
 
         return Inertia::render('group/todo/mine', [
             'assigned' => TodoSerializer::todos($mine['assigned']),
@@ -58,13 +62,15 @@ class GroupTodoController extends Controller
         ]);
     }
 
-    public function show(Request $request, Group $group): Response|RedirectResponse
+    public function show(Request $request, Group $group, ConsumeNotificationRows $feedRows): Response|RedirectResponse
     {
         $viewer = $this->viewer();
         abort_unless(GroupTodoAccess::canUse($group, $viewer), 404);
         if (SurfaceResolver::resolve($request, 'group') === SurfaceResolver::CLASSIC) {
             return redirect()->route('group.show', $group);
         }
+
+        $feedRows->markTargetsRead((int) $viewer->getKey(), NotificationTarget::todos((int) $group->getKey()));
 
         return Inertia::render('group/todo/index', [
             'group' => GroupSerializer::summary($group),

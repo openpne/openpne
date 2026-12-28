@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Features\GroupTodo\Actions;
 
 use App\Features\GroupTodo\Data\TodoData;
+use App\Features\GroupTodo\Events\PutInCharge;
 use App\Features\GroupTodo\GroupTodoAccess;
 use App\Features\GroupTodo\TodoRules;
 use App\Models\Member;
@@ -58,6 +59,9 @@ class UpdateTodo
                 }
             }
             $now->save();
+            if ($groupId !== null && $now->wasChanged('assignee_id')) {
+                PutInCharge::tell($actor, $groupId, [$now]);
+            }
 
             return $now;
         }, attempts: 3);

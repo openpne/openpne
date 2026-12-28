@@ -39,6 +39,7 @@ use App\Notifications\GroupEvent\EventReactedNotification;
 use App\Notifications\GroupTalk\GroupTalkMentionedNotification;
 use App\Notifications\GroupTalk\GroupTalkMessagePostedNotification;
 use App\Notifications\GroupTalk\GroupTalkReactedNotification;
+use App\Notifications\GroupTodo\PutInChargeNotification;
 use App\Notifications\GroupTopic\TopicCommentBroadcastNotification;
 use App\Notifications\GroupTopic\TopicCommentedNotification;
 use App\Notifications\GroupTopic\TopicPostedNotification;
@@ -200,6 +201,8 @@ class NotificationTargetReadTest extends TestCase
             EventParticipationNotification::class => $this->eventScenario($class, $viewer, 'group_event_participation'),
             EventPlaceGivenNotification::class => $this->eventScenario($class, $viewer, 'group_event_place_given'),
 
+            PutInChargeNotification::class => $this->todoScenario($class, $viewer),
+
             DiaryCommentedNotification::class => $this->diaryScenario($class, $viewer, 'diary_commented'),
             DiaryPostedNotification::class => $this->diaryScenario($class, $viewer, 'diary_posted'),
 
@@ -292,6 +295,19 @@ class NotificationTargetReadTest extends TestCase
             'data' => ['kind' => $kind, 'post_id' => $post->getKey()],
             'decoys' => [[$class, ['kind' => $kind, 'post_id' => $elsewhere->getKey()]]],
             'read' => fn () => $this->actingAs($viewer)->get("/timeline/{$post->getKey()}")->assertOk(),
+        ];
+    }
+
+    /** @return array{data: array<string, mixed>, decoys: list<array{0: class-string, 1: array<string, mixed>}>, read: Closure} */
+    private function todoScenario(string $class, Member $viewer): array
+    {
+        config()->set('openpne.surface_mode', 'modern_default');
+        $group = $this->joinedGroup($viewer);
+
+        return [
+            'data' => ['kind' => PutInChargeNotification::KIND, 'group_id' => $group->getKey(), 'todo_id' => 1],
+            'decoys' => [[$class, ['kind' => PutInChargeNotification::KIND, 'group_id' => $this->joinedGroup($viewer)->getKey(), 'todo_id' => 2]]],
+            'read' => fn () => $this->actingAs($viewer)->get("/groups/{$group->getKey()}/todo")->assertOk(),
         ];
     }
 

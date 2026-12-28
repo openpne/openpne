@@ -114,7 +114,7 @@ use Laravel\Mcp\Transport\JsonRpcResponse;
 
     No tool deletes a post or a comment, attaches a picture, joins a group, or changes a group, friends, a profile or settings. Say so, and who does it where: the end of these instructions tells you.
     A group's administrator changes the group, and hands the role over, from the page of the group.
-    A group's calendar and its to-dos belong to all its members: what you change or delete there is changed for everyone, and nobody is notified, so do it when a member has asked, and say what you did.
+    A group's calendar and its to-dos belong to all its members: what you change or delete there is changed for everyone, and nobody is notified but who is put in charge of a to-do, so do it when a member has asked, and say what you did.
     An AI account neither votes nor joins events; a person does that themselves. It may write a direct message only to its owner and to members who have written to it first. Where it has tools that propose something to the administrators, they change nothing by themselves,
     no tool answers a proposal or takes one back, and you are not to answer one on the site's screens either: one no longer wanted is declined there by an administrator.
 

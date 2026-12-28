@@ -29,7 +29,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 
 #[Name('edit-todo')]
 #[Title('Change a to-do, or mark it as done')]
-#[Description('Mark a to-do as done, say who does it, or change it: any of a group you are in, or one of your own. Send only what changes. Nobody is notified. Take from somebody what they are in charge of only when a member asks for it.')]
+#[Description('Mark a to-do as done, say who does it, or change it: any of a group you are in, or one of your own. Send only what changes. Only who is put in charge is notified. Take from somebody what they are in charge of only when a member asks for it.')]
 #[IsIdempotent]
 #[Writes]
 #[Spends(MemberBudget::Posting)]
