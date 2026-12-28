@@ -51,7 +51,7 @@ address and the status.
 ## PII / injection contract
 
 - **Identifiers.** The attempted identifier is logged for `login.failed` / `login.lockout` (no actor
-  resolved yet), and an email address for the `email.*` events and `registration.link_printed` (the
+  resolved yet), and an email address for the `email.*` events, `registration.link_printed` and an administrator invite's `registration.link_revoked` (the
   address is the subject).
 - **Sanitisation.** Each control character in a context value becomes a space, CR/LF included,
   which would otherwise forge log lines.
