@@ -363,7 +363,9 @@
             @endif
             <x-classic.parts id="member_config_passkeys" name="box" :title="__('Passkeys')">
                 <div class="body">
-                    <p>{{ __('A passkey is a simple, safe way to sign in without your password.') }}</p>
+                    @unless (\App\Auth\External\ExternalSignInOnly::inForce())
+                        <p>{{ __('A passkey is a simple, safe way to sign in without your password.') }}</p>
+                    @endunless
                     <ul>
                         <li>{{ __('Nothing to remember, nothing to type.') }}</li>
                         <li>{{ __('You sign in the way you unlock your device: fingerprint, face or PIN.') }}</li>
@@ -388,7 +390,7 @@
                                         {{ $passkey['lastUsedAt'] ? __('Last used :date', ['date' => LocalizedDate::dateTime(Carbon::parse($passkey['lastUsedAt']))]) : __('Never used') }}
                                     </p>
                                     @if ($passkeys['onlyWayIn'])
-                                        <p>{{ __('This is your only way to sign in. Set a password first, or add another way.') }}</p>
+                                        <p>{{ \App\Auth\WaysIn::whyKept() }}</p>
                                     @else
                                         <form method="GET" action="{{ route('member.reauth.show', ['purpose' => 'passkey-remove']) }}">
                                             <input type="hidden" name="subject" value="{{ $passkey['id'] }}">
@@ -582,7 +584,7 @@
                                     {{ __('Connected :date', ['date' => LocalizedDate::dateTime(Carbon::parse($row['account']['connectedAt']))]) }} ·
                                     {{ $row['account']['lastUsedAt'] ? __('Last used :date', ['date' => LocalizedDate::dateTime(Carbon::parse($row['account']['lastUsedAt']))]) : __('Never used') }}
                                     @if ($row['account']['onlyWayIn'])
-                                        <br>{{ __('This is your only way to sign in. Set a password first, or add another way.') }}
+                                        <br>{{ \App\Auth\WaysIn::whyKept() }}
                                     @endif
                                 @endif
                             </td>
@@ -680,7 +682,7 @@
                             @if ($first)
                                 <p class="error">{{ __('You have no usable recovery codes. Create some in case you can no longer use your two-factor authentication.') }}</p>
                             @endif
-                            <p>{{ __('Use one with your password when you cannot use your two-factor authentication. Each code works once.') }}</p>
+                            <p>{{ $hasPassword ? __('Use one with your password when you cannot use your two-factor authentication. Each code works once.') : __('Use one when you cannot use your two-factor authentication. Each code works once.') }}</p>
                             <p>{{ __('In case you lose a device, set up two-factor authentication on another device too, and keep your recovery codes somewhere safe.') }}</p>
                         @endif
                     </div>
@@ -708,7 +710,7 @@
         @case(MemberConfigCategory::Devices)
             <x-classic.parts id="member_config_devices" name="form" :title="__('Logged-in devices')">
                 <p>{{ $devices === null ? __('This site cannot show which devices are logged in, but you can log out all of them except this one.') : __('The browsers and apps logged in to your account.') }}</p>
-                <p>{{ __('If you see one you do not recognize, log it out and change your password.') }}</p>
+                <p>{{ \App\Auth\External\ExternalSignInOnly::inForce() ? __('If you see one you do not recognize, log it out and secure the account you sign in with.') : __('If you see one you do not recognize, log it out and change your password.') }}</p>
                 @if ($devices !== null)
                     <table>
                         @foreach ($devices as $device)

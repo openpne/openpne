@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Notifications\Member;
 
+use App\Auth\External\ExternalSignInOnly;
 use App\Auth\Reauth\ReauthGrants;
 use App\Features\Member\ExternalAccounts;
 use App\Features\Member\MemberConfigCategory;
@@ -74,6 +75,7 @@ class NewBrowserLoginNotification extends Notification implements HeldAddress, S
         $timezone = (string) config('app.timezone');
 
         return $this->mailFromTemplate(MailTemplate::NewBrowserLogin, [
+            'external_only' => ExternalSignInOnly::inForce(),
             'login' => [
                 'at' => LocalizedDate::dateTime(Carbon::createFromTimestamp($this->at, $timezone))." ({$timezone})",
                 'device' => $this->device ?? __('Unknown device'),

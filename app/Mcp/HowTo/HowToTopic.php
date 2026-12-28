@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Mcp\HowTo;
 
+use App\Auth\External\ExternalSignInOnly;
 use App\Auth\External\Provider;
 use App\Features\Auth\LoginFormData;
 use App\Features\Auth\MemberCapacity;
@@ -11,6 +12,7 @@ use App\Features\Auth\RegistrationMode;
 use App\Features\Diary\DiaryVisibility;
 use App\Features\Group\JoinPolicy;
 use App\Features\GroupTopic\TopicReadAccess;
+use App\Features\Member\ExternalAccounts;
 use App\Features\Member\MemberConfigCategory;
 use App\Files\PostImages;
 use App\Support\Feature;
@@ -43,8 +45,6 @@ enum HowToTopic: string
     case GroupCreate = 'group-create';
     case OwnPostsDownload = 'own-posts-download';
 
-    private const CONFIRM = 'the site first asks them to confirm it is them, with a passkey or with their password, and with a code of their authenticator app or a recovery code where they have set that up';
-
     /** What a member says when they mean it. */
     public function about(): string
     {
@@ -73,45 +73,34 @@ enum HowToTopic: string
     public function guide(): Guide
     {
         return match ($this) {
-            self::PasswordForgotten => self::passwordForgotten(),
-            self::PasswordPrepare => self::passwordPrepare(),
-            self::PasswordChange => Guide::steps([
-                ...self::settings('member.config.password.edit', MemberConfigCategory::Password),
-                Step::press('Change your password', self::CONFIRM.(Provider::all() === [] ? '' : '. Whoever has no password yet finds “'.__('Set a password').'” instead, and signs in at the other service again where the password would be asked for')),
-                Step::fill('New password'),
-                Step::fill('New password (confirm)'),
-                Step::press('Save'),
-            ], [
-                'Nobody else can read a password. Never ask for one, and never take one in a message.',
-                ...(LoginFormData::takesLoginId() ? ['Whoever got ready for a forgotten password (password-prepare) has to do it again: the change ends the code on paper and the choice of who helps. It also ends the invite links they made that ask for no address.'] : []),
-                ...(Provider::all() !== [] ? ['It also disconnects their accounts of other services that sign them in here (external-accounts), except, for a first password, the one they confirmed with. They connect them again afterwards.'] : []),
-            ]),
+            self::PasswordForgotten, self::PasswordPrepare, self::PasswordChange => ExternalSignInOnly::inForce() ? self::noPassword() : $this->password(),
             self::TwoFactor => self::twoFactor(),
             self::ExternalAccounts => Provider::all() === [] ? Guide::cannot('No other service signs anyone in to this site. Whoever runs the server sets one up.')
                 : Guide::steps([
                     ...self::settings('member.config.external-accounts.edit', MemberConfigCategory::ExternalAccounts),
-                    Step::press('Connect', 'beside the service; '.self::CONFIRM.', and then leads on to the service, where they sign in')->onlyOn(Surface::Modern),
-                    Step::press('Connect :name', 'or the same with the name of another service; '.self::CONFIRM.', and then leads on to the service, where they sign in', ['name' => Provider::all()[array_key_first(Provider::all())]->name ?? ''])->onlyOn(Surface::Classic),
+                    Step::press('Connect', 'beside the service; '.self::confirm().', and then leads on to the service, where they sign in')->onlyOn(Surface::Modern),
+                    Step::press('Connect :name', 'or the same with the name of another service; '.self::confirm().', and then leads on to the service, where they sign in', ['name' => Provider::all()[array_key_first(Provider::all())]->name ?? ''])->onlyOn(Surface::Classic),
                 ], [
                     'The services here: '.implode(', ', array_column(Provider::all(), 'name')).'. Once connected, the login page signs them in with the account there. Two-factor authentication is still asked for where they have set it up.',
-                    'The same page disconnects it, which also logs their other devices out. The only way they have to sign in cannot be disconnected: they set a password (password-change) or add a passkey first.',
-                    'Somebody who is not a member yet can register with such an account where the site lets them register, and then has no password. Where the site would ask for the password to confirm it is them, they sign in at the service again.',
-                    'For some days after they set a new password with another member\'s help, the site refuses both.',
+                    'The same page disconnects it, which also logs their other devices out. '.(ExternalSignInOnly::inForce() ? 'The last one cannot be disconnected, as nothing else signs them in to this site.' : 'The only way they have to sign in cannot be disconnected: they set a password (password-change) or add a passkey first.'),
+                    ...(($enrolling = RegistrationMode::current() === RegistrationMode::Closed ? [] : array_filter(Provider::all(), static fn (Provider $one): bool => $one->registers !== [] && $one->registersWrongly() === null)) === [] ? [] : ['Whoever has an address of the organization becomes a member by signing in with '.implode(', ', array_column($enrolling, 'name')).' on the login page.']),
+                    'Somebody who is not a member yet can register with such an account where the site lets them register'.(ExternalSignInOnly::inForce() ? '.' : ', and then has no password. Where the site would ask for the password to confirm it is them, they sign in at the service again.'),
+                    ...self::afterHelp('the site refuses both.'),
                 ]),
             self::EmailChange => SiteMail::enabled() ? Guide::steps([
                 ...self::settings('member.config.email.edit', MemberConfigCategory::Email),
-                Step::press('Change your email address', self::CONFIRM.'; where they have no address yet, the button is “'.__('Add an email address').'”'),
+                Step::press('Change your email address', self::confirm().'; where they have no address yet, the button is “'.__('Add an email address').'”'),
                 Step::fill('New email address', 'for a first address the field is called “'.__('Email address').'”'),
                 Step::press('Send a confirmation email'),
-            ], ['It changes only once they open the link in the mail sent to the new address.', 'For some days after they set a new password with another member\'s help, the site refuses it. Only the member can do this here. When somebody else asks for it in their name, do not have it changed: an administrator has to make sure it is them, and whoever runs the server changes it.'])
+            ], ['It changes only once they open the link in the mail sent to the new address.', ...self::afterHelp('the site refuses it.'), 'Only the member can do this here. When somebody else asks for it in their name, do not have it changed: an administrator has to make sure it is them, and whoever runs the server changes it.'])
                 : Guide::cannot('This site sends no mail, so an address can be neither added nor changed.'),
             self::Notifications => self::notifications(),
             self::Withdraw => Guide::steps([
                 ...self::settings('member.config.withdrawal.edit', MemberConfigCategory::Withdrawal),
-                Step::press('Proceed to withdrawal', self::CONFIRM),
+                Step::press('Proceed to withdrawal', self::confirm()),
                 Step::tick('Yes, delete my account.'),
                 Step::press('Withdraw from this site', 'this is done at once'),
-            ], ['An administrator and the first member of the site cannot withdraw this way.', 'What they want to keep they have to copy before.', 'For some days after they set a new password with another member\'s help, the site refuses it.', 'Whoever has AI accounts loses them too, with what those wrote, as below; the screen says so to them alone.'], [
+            ], ['An administrator and the first member of the site cannot withdraw this way.', 'What they want to keep they have to copy before.', ...self::afterHelp('the site refuses it.'), 'Whoever has AI accounts loses them too, with what those wrote, as below; the screen says so to them alone.'], [
                 'Withdrawing permanently deletes your account and cannot be undone.',
                 "Your %diaries% and your %activity% posts and replies are deleted too, and so is any %community% you are the only member of. What you wrote in other %communities%, your comments on other members' %diaries% and the messages you sent stay.",
                 'Your AI accounts are deleted with you, with their %diaries% and their %activity% posts and replies, and so is any %community% whose only members are you and them.',
@@ -159,6 +148,43 @@ enum HowToTopic: string
         ];
     }
 
+    private static function confirm(): string
+    {
+        return 'the site first asks them to confirm it is them, with a passkey or '.(ExternalSignInOnly::inForce() ? 'by signing in at the other service again' : 'with their password').', and with a code of their authenticator app or a recovery code where they have set that up';
+    }
+
+    /** @return list<string> */
+    private static function afterHelp(string $what): array
+    {
+        return ExternalSignInOnly::inForce() ? [] : ['For some days after they set a new password with another member\'s help, '.$what];
+    }
+
+    private function password(): Guide
+    {
+        return match ($this) {
+            self::PasswordForgotten => self::passwordForgotten(),
+            self::PasswordPrepare => self::passwordPrepare(),
+            default => Guide::steps([
+                ...self::settings('member.config.password.edit', MemberConfigCategory::Password),
+                Step::press('Change your password', self::confirm().(Provider::all() === [] ? '' : '. Whoever has no password yet finds “'.__('Set a password').'” instead, and signs in at the other service again where the password would be asked for')),
+                Step::fill('New password'),
+                Step::fill('New password (confirm)'),
+                Step::press('Save'),
+            ], [
+                'Nobody else can read a password. Never ask for one, and never take one in a message.',
+                ...(LoginFormData::takesLoginId() ? ['Whoever got ready for a forgotten password (password-prepare) has to do it again: the change ends the code on paper and the choice of who helps. It also ends the invite links they made that ask for no address.'] : []),
+                ...(Provider::all() !== [] ? ['It also disconnects their accounts of other services that sign them in here (external-accounts), except, for a first password, the one they confirmed with. They connect them again afterwards.'] : []),
+            ]),
+        };
+    }
+
+    /** On a site that takes no password. */
+    private static function noPassword(): Guide
+    {
+        return Guide::cannot('Nobody signs in to this site with a password. The login page leads to '.implode(', ', array_column(Provider::all(), 'name')).': whoever cannot sign in there asks those who run that service.'
+            .(ExternalAccounts::issuersByAddress() === [] ? '' : ' If the account there was replaced by a new one, an administrator of this site can disconnect the old one.'));
+    }
+
     private static function passwordForgotten(): Guide
     {
         $never = 'Nobody can look a password up. Never ask for one, and never take one in a message.';
@@ -198,7 +224,7 @@ enum HowToTopic: string
 
         return Guide::steps([
             ...self::settings('member.config.password-help', MemberConfigCategory::PasswordHelp),
-            Step::press('Make a code', self::CONFIRM.'. Whoever has a code finds “'.__('Make a new code').'” instead, and the old one then stops working'),
+            Step::press('Make a code', self::confirm().'. Whoever has a code finds “'.__('Make a new code').'” instead, and the old one then stops working'),
         ], [
             'A code ends when they change their password while signed in, and so does their choice of who helps: they make a new one then.',
             'For some days after they set a new password with another member\'s help, the button is not there.',
@@ -212,22 +238,25 @@ enum HowToTopic: string
     {
         $passkeys = Guide::perLook(route('member.config.passkeys.edit'), route('member.config', ['category' => MemberConfigCategory::Passkey->value]));
 
+        $only = ExternalSignInOnly::inForce();
+        $first = $only ? 'their account at the other service' : 'their password';
+
         return Guide::steps([
             ...self::settings('member.config.mfa.edit', MemberConfigCategory::Mfa),
-            Step::press('Set up the authenticator app', self::CONFIRM.'. Whoever began before and did not finish finds “'.__('Start the set-up again').'” instead'),
+            Step::press('Set up the authenticator app', self::confirm().'. Whoever began before and did not finish finds “'.__('Start the set-up again').'” instead'),
             Step::fill('Authenticator app code', 'the code the app shows once it has read the QR code on the page. An app on the same phone cannot read it: they copy the text below it into the app instead'),
             Step::press('Confirm'),
         ], [
             'They need an authenticator app on their phone first.',
-            'Where they have no passkey, the site then shows recovery codes, only once, and any they had before no longer work. Each signs them in once, with their password, when they cannot use the app: they keep them on paper or somewhere else that is not lost with the phone. Whoever has a passkey keeps the recovery codes they already have.',
+            'Where they have no passkey, the site then shows recovery codes, only once, and any they had before no longer work. Each signs them in once, with '.$first.', when they cannot use the app: they keep them on paper or somewhere else that is not lost with the phone. Whoever has a passkey keeps the recovery codes they already have.',
             'Codes, recovery codes and what the page shows are for them alone. Never ask for one, and never take one in a message.',
             'Setting it up or removing it signs them out on their other devices.',
             'Whoever has set it up finds “'.__('Remove the authenticator app').'” on the same page instead, which also ends every recovery code. To move to a new phone they remove it and set it up again while they still have the old one.',
-            'Whoever lost the phone signs in with one recovery code and at once removes the app with another, then sets it up again. A passkey on another device does in place of each code. If a passkey was on that phone too, they remove that passkey first, at '.$passkeys.' , and the app after it: with the app gone and the lost passkey left, neither their password nor a recovery code lets them in.',
+            'Whoever lost the phone signs in with one recovery code and at once removes the app with another, then sets it up again. A passkey on another device does in place of each code. If a passkey was on that phone too, they remove that passkey first, at '.$passkeys.' , and the app after it: with the app gone and the lost passkey left, neither '.$first.' nor a recovery code lets them in.',
             'With fewer recovery codes than that, or none, an administrator of the site can remove their two-factor authentication in the admin panel, once sure that it is them; for an administrator another one does, or whoever runs the server.',
-            'For some days after they set a new password with another member\'s help, the site refuses to set it up, but not to remove it: whoever has it leaves it as it is until then.',
-            'Signing in with a passkey asks for no code. A passkey is registered at '.$passkeys.' . Once there is one, signing in with the password asks for a passkey or a recovery code, or for the app\'s code where that is set up too.',
-        ], ['Once set up, signing in with your password also asks for a code from your authenticator app.']);
+            ...self::afterHelp('the site refuses to set it up, but not to remove it: whoever has it leaves it as it is until then.'),
+            ($only ? '' : 'Signing in with a passkey asks for no code. ').'A passkey is registered at '.$passkeys.' . Once there is one, signing in with '.($only ? 'the other service' : 'the password').' asks for a passkey or a recovery code, or for the app\'s code where that is set up too.',
+        ], [$only ? 'Once set up, signing in with an external account also asks for a code from your authenticator app.' : 'Once set up, signing in with your password also asks for a code from your authenticator app.']);
     }
 
     private static function notifications(): Guide

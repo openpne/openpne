@@ -1,4 +1,4 @@
-import { router } from '@inertiajs/react';
+import { router, usePage } from '@inertiajs/react';
 import { Passkeys } from '@laravel/passkeys';
 import type { PublicKeyCredentialCreationOptionsJSON } from '@simplewebauthn/browser';
 import { KeyRound, TriangleAlert } from 'lucide-react';
@@ -13,6 +13,7 @@ import { useT } from '@/lib/i18n';
 import { passkeyErrorKey, registerPasskey } from '@/lib/passkeys';
 import type { ReauthState } from '@/lib/reauth-methods';
 import { useDateFormat } from '@/lib/use-date-format';
+import type { PageProps } from '@/types';
 
 interface PasskeyRow {
     id: number;
@@ -36,10 +37,11 @@ interface Props {
 
 function Explanation({ password }: { password: boolean }) {
     const t = useT();
+    const { externalOnly } = usePage<PageProps>().props;
 
     return (
         <div className="space-y-3">
-            <p className="text-sm text-foreground">{t('A passkey is a simple, safe way to sign in without your password.')}</p>
+            {!externalOnly && <p className="text-sm text-foreground">{t('A passkey is a simple, safe way to sign in without your password.')}</p>}
             <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
                 <li>{t('Nothing to remember, nothing to type.')}</li>
                 <li>{t('You sign in the way you unlock your device: fingerprint, face or PIN.')}</li>
@@ -171,6 +173,7 @@ function Register({ reauth }: { reauth: ReauthState }) {
 
 function PasskeyCard({ passkey, last, onlyWayIn, reauth }: { passkey: PasskeyRow; last: boolean; onlyWayIn: boolean; reauth: ReauthState }) {
     const t = useT();
+    const { externalOnly } = usePage<PageProps>().props;
     const { absolute } = useDateFormat();
     const [checking, setChecking] = useState(false);
     const name = passkey.name ?? t('Passkey');
@@ -195,7 +198,7 @@ function PasskeyCard({ passkey, last, onlyWayIn, reauth }: { passkey: PasskeyRow
                     {t('Remove')}
                 </Button>
             </div>
-            {onlyWayIn && <p className="text-sm text-muted-foreground">{t('This is your only way to sign in. Set a password first, or add another way.')}</p>}
+            {onlyWayIn && <p className="text-sm text-muted-foreground">{externalOnly ? t('This is your only way to sign in, so it cannot be removed.') : t('This is your only way to sign in. Set a password first, or add another way.')}</p>}
             <ReauthDialog
                 open={checking}
                 onOpenChange={setChecking}

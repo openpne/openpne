@@ -1,4 +1,4 @@
-import { Link } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import { ReauthDialog } from '@/components/reauth-dialog';
 import { SettingsSubpage } from '@/components/settings-subpage';
@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { useT } from '@/lib/i18n';
 import type { ReauthState } from '@/lib/reauth-methods';
 import { useDateFormat } from '@/lib/use-date-format';
+import type { PageProps } from '@/types';
 
 interface Row {
     /** Null where the site no longer offers the provider and only the account is left. */
@@ -23,6 +24,7 @@ interface Props {
 
 function AccountRow({ row, held, reauth }: { row: Row; held: boolean; reauth: ReauthState }) {
     const t = useT();
+    const { externalOnly } = usePage<PageProps>().props;
     const { absolute } = useDateFormat();
     const [checking, setChecking] = useState(false);
     const { account, name } = row;
@@ -54,10 +56,16 @@ function AccountRow({ row, held, reauth }: { row: Row; held: boolean; reauth: Re
             </div>
             {account?.onlyWayIn && (
                 <p className="text-sm text-muted-foreground">
-                    {t('This is your only way to sign in. Set a password first, or add another way.')}{' '}
-                    <Link href="/member/config/password" className="text-link hover:underline">
-                        {t('Set a password')}
-                    </Link>
+                    {externalOnly ? (
+                        t('This is your only way to sign in, so it cannot be removed.')
+                    ) : (
+                        <>
+                            {t('This is your only way to sign in. Set a password first, or add another way.')}{' '}
+                            <Link href="/member/config/password" className="text-link hover:underline">
+                                {t('Set a password')}
+                            </Link>
+                        </>
+                    )}
                 </p>
             )}
             {account === null ? (

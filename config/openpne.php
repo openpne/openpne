@@ -376,9 +376,15 @@ return [
     |
     | 'owns_addresses' lets the address a provider gives say who the member is,
     | with nothing connected first: only for one that hands its addresses out
-    | itself, such as an organization's own.
+    | itself, such as an organization's own. 'registers' lists the domains of
+    | those addresses whose people become members by signing in, '*' for any.
+    |
+    | 'external_sign_in_only' leaves signing in to these providers alone: no
+    | password, no passkey as the first step.
     |
     */
+
+    'external_sign_in_only' => env('OPENPNE_SIGN_IN_EXTERNAL_ONLY', false),
 
     'sign_in_providers' => (static function (): array {
         $providers = [];
@@ -390,6 +396,7 @@ return [
                 'client_id' => env($named.'CLIENT_ID'),
                 'client_secret' => env($named.'CLIENT_SECRET'),
                 'owns_addresses' => env($named.'OWNS_ADDRESSES', false),
+                'registers' => env($named.'REGISTERS'),
             ];
         }
 

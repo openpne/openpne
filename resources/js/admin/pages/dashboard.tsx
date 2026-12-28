@@ -1,4 +1,4 @@
-import { Link, useForm } from '@inertiajs/react';
+import { Link, useForm, usePage } from '@inertiajs/react';
 import { ClipboardCheck, ShieldAlert, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import { ScreenHead, type ScreenProps } from '@/admin/components/screen-head';
@@ -10,6 +10,7 @@ import { Heading } from '@/components/ui/heading';
 import { Input } from '@/components/ui/input';
 import { Panel } from '@/components/ui/surface';
 import { useT } from '@/lib/i18n';
+import type { PageProps } from '@/types';
 import { cn } from '@/lib/utils';
 
 interface Step {
@@ -152,19 +153,24 @@ function CreateDefaultGroup() {
 
 function SecondFactorReminder({ lacks, url }: NonNullable<Props['secondFactor']>) {
     const t = useT();
+    const { externalOnly } = usePage<PageProps>().props;
     const copy = {
         factor: {
             title: t('Your account is not protected by two-factor authentication'),
-            text: t(
-                'This account opens the admin panel. Set up two-factor authentication in your member settings, so that your password alone cannot open it.',
-            ),
+            text: externalOnly
+                ? t('This account opens the admin panel. Set up two-factor authentication in your member settings, so that your external account alone cannot open it.')
+                : t(
+                      'This account opens the admin panel. Set up two-factor authentication in your member settings, so that your password alone cannot open it.',
+                  ),
             action: t('Set up two-factor authentication'),
         },
         'recovery-codes': {
             title: t('You have no usable recovery codes'),
-            text: t(
-                'If you cannot use your two-factor authentication, a recovery code lets you sign in with your password. Create a set in your member settings and keep it somewhere safe.',
-            ),
+            text: externalOnly
+                ? t('If you cannot use your two-factor authentication, a recovery code takes its place. Create a set in your member settings and keep it somewhere safe.')
+                : t(
+                      'If you cannot use your two-factor authentication, a recovery code lets you sign in with your password. Create a set in your member settings and keep it somewhere safe.',
+                  ),
             action: t('Create recovery codes'),
         },
     }[lacks];

@@ -3,6 +3,7 @@
 namespace App\Auth\Reauth;
 
 use App\Auth\AdminEntry;
+use App\Auth\External\ExternalSignInOnly;
 use App\Auth\External\Provider;
 use App\Auth\PassportKeys;
 use App\Auth\WaysIn;
@@ -100,12 +101,12 @@ enum ReauthPurpose: string
 
         return match ($this) {
             self::PasswordCode => $subject === null && PasswordHelp::offeredTo($member),
-            self::PasswordHelperAdd => ($id = self::canonicalId($subject)) !== null && PasswordHelpers::mayHave($member) && Feature::Friend->enabled() && $member->friendships()->whereNull('owner_member_id')->whereKey($id)->exists(),
+            self::PasswordHelperAdd => ($id = self::canonicalId($subject)) !== null && PasswordHelpers::mayHave($member) && ! ExternalSignInOnly::inForce() && Feature::Friend->enabled() && $member->friendships()->whereNull('owner_member_id')->whereKey($id)->exists(),
             self::PasswordHelperRemove => ($id = self::canonicalId($subject)) !== null && PasswordHelper::of((int) $member->getKey(), $id)->exists(),
-            self::PasswordHelpGive => ($given = self::helpGiven($subject)) !== null && ($asker = Member::find($given[0])) !== null && PasswordHelpers::helps((int) $member->getKey(), $asker),
+            self::PasswordHelpGive => ! ExternalSignInOnly::inForce() && ($given = self::helpGiven($subject)) !== null && ($asker = Member::find($given[0])) !== null && PasswordHelpers::helps((int) $member->getKey(), $asker),
             // Only a mailed link confirms an address.
             self::EmailChange => $subject === null && SiteMail::enabled(),
-            self::PasswordChange => $subject === null,
+            self::PasswordChange => $subject === null && ! ExternalSignInOnly::inForce(),
             self::MfaDisable => $subject === null && $member->hasEnabledTwoFactorAuthentication(),
             self::MfaRecoveryCodes => $subject === null && $member->holdsSecondFactor(),
             self::PasskeyRemove => self::canonicalId($subject) !== null && $member->passkeys()->whereKey(self::canonicalId($subject))->exists(),
@@ -317,7 +318,9 @@ enum ReauthPurpose: string
 
     private static function viewerHasPassword(): bool
     {
-        return filled(Auth::guard('member')->user()?->getAuthPassword());
+        $viewer = Auth::guard('member')->user();
+
+        return $viewer instanceof Member && ExternalSignInOnly::asksPasswordOf($viewer);
     }
 
     private static function passkeyLead(?string $subject): string

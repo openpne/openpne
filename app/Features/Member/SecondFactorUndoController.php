@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Member;
 
+use App\Auth\External\ExternalSignInOnly;
 use App\Features\Member\Actions\UndoSecondFactor;
 use App\Http\Controllers\Controller;
 use App\Models\Member;
@@ -86,6 +87,12 @@ class SecondFactorUndoController extends Controller
 
         // The registrations are gone by now, so a failed enqueue is reported rather than shown as a failed undo.
         rescue(fn () => $member->notify(new SecondFactorUndoneNotification($member->locale ?? app()->getLocale())));
+
+        if (ExternalSignInOnly::inForce()) {
+            return redirect()->route('login')->with('status', $earlierRemains
+                ? __('The registration has been cancelled and every device logged out. An earlier registration is still there: if you do not recognize it either, cancel it from its own mail too.')
+                : __('The registration has been cancelled and every device logged out.'));
+        }
 
         return redirect()->route('password.request')->with('status', $earlierRemains
             ? __('The registration has been cancelled and every device logged out. An earlier registration is still there: if you do not recognize it either, cancel it from its own mail first. The previous password no longer works, so please set a new one.')

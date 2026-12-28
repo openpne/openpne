@@ -60,6 +60,9 @@ class SearchCollationSeamTest extends TestCase
             " LIKE '%:id%' THEN REPLACE(" => 'a constant address of this step',
             " LIKE '%?%' THEN '&'" => 'a constant address of this step',
         ],
+        'app/SiteCheck/SettingsCheck.php' => [
+            'lower(email) like ?' => 'the end of a lowered address against a domain of .env, which has no wildcard',
+        ],
         'app/Upgrade/Runner/ProfileAnswerPreflight.php' => [
             "`p`.`name` not like 'op_preset_%'" => 'reads an OpenPNE 3 table, which keeps its own collation',
         ],

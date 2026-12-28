@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\PasswordHelp;
 
+use App\Auth\External\ExternalSignInOnly;
 use App\Auth\LoginAddress;
 use App\Features\Member\MemberConfigCategory;
 use App\Models\Member;
@@ -29,13 +30,13 @@ final class PasswordHelp
     /** Whether the settings offer a code: someone a mail reaches keeps the one they have, but needs none. */
     public static function offeredTo(Member $member): bool
     {
-        return ! $member->isAiAccount() && (! $member->isReachedByMail() || self::hasCode($member));
+        return ! ExternalSignInOnly::inForce() && ! $member->isAiAccount() && (! $member->isReachedByMail() || self::hasCode($member));
     }
 
     /** Whether the settings have the page: for one's own ways back in, or for those one helps. */
     public static function hasPage(Member $member): bool
     {
-        return self::offeredTo($member) || PasswordHelpers::concerns($member);
+        return self::offeredTo($member) || (! ExternalSignInOnly::inForce() && PasswordHelpers::concerns($member));
     }
 
     public static function hasCode(Member $member): bool
@@ -52,12 +53,16 @@ final class PasswordHelp
     /** Whether to ask this member to prepare for a forgotten password; not during a hold, when they cannot. */
     public static function unprepared(Member $member): bool
     {
-        return ! $member->isAiAccount() && ! $member->isReachedByMail() && ! self::hasCode($member) && ! PasswordHelpers::has($member)
+        return ! ExternalSignInOnly::inForce() && ! $member->isAiAccount() && ! $member->isReachedByMail() && ! self::hasCode($member) && ! PasswordHelpers::has($member)
             && PasswordHelpers::hold($member) === null;
     }
 
     public static function unpreparedMembers(): int
     {
+        if (ExternalSignInOnly::inForce()) {
+            return 0;
+        }
+
         return Member::query()->whereNull('owner_member_id')
             ->when(SiteMail::enabled(), static fn (Builder $unmailed): Builder => $unmailed->whereNull('email'))
             ->where(static fn (Builder $named): Builder => $named->whereNotNull('email')->orWhereNotNull('login_id'))

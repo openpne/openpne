@@ -21,6 +21,10 @@ final readonly class Identity
         public ?string $confirmedAddress,
         /** When the person signed in there, where it says. */
         public ?int $signedInAt,
+        /** Whether signing in is enough to become a member. */
+        public bool $registers = false,
+        /** What the provider calls them, asked for only where it registers people. */
+        public ?string $name = null,
     ) {}
 
     public static function of(Provider $provider, stdClass $claims): self
@@ -33,6 +37,8 @@ final readonly class Identity
         $said = $claims->email_verified ?? null;
         $owned = $address !== null && in_array($said ?? true, [true, 'true'], true) && $provider->answersFor($address, is_string($domain) ? $domain : null) ? $address : null;
         $signedInAt = $claims->auth_time ?? null;
+        $registers = $owned !== null && $provider->registers($owned, is_string($domain) ? $domain : null);
+        $name = $registers && is_string($claims->name ?? null) ? Str::trim((string) preg_replace('/\p{Cc}+/u', ' ', mb_scrub($claims->name))) : '';
 
         return new self(
             $provider,
@@ -42,6 +48,8 @@ final readonly class Identity
             $owned,
             $owned ?? (in_array($said, [true, 'true'], true) ? $address : null),
             is_int($signedInAt) ? $signedInAt : null,
+            $registers,
+            $name === '' ? null : $name,
         );
     }
 
@@ -51,18 +59,18 @@ final readonly class Identity
         return $this->signedInAt !== null && $this->signedInAt >= $since - 60;
     }
 
-    /** @return array{provider: string, subject: string, label: string|null} for a session to keep until the person has registered */
+    /** @return array{provider: string, subject: string, label: string|null, name: string|null} for a session to keep until the person has registered */
     public function toKeep(): array
     {
-        return ['provider' => $this->provider->key, 'subject' => $this->subject, 'label' => $this->label];
+        return ['provider' => $this->provider->key, 'subject' => $this->subject, 'label' => $this->label, 'name' => $this->name];
     }
 
-    /** @param  array{provider: string, subject: string, label: string|null}  $kept */
+    /** @param  array{provider: string, subject: string, label: string|null, name?: string|null}  $kept */
     public static function kept(array $kept): ?self
     {
         $provider = Provider::find($kept['provider']);
 
-        return $provider === null ? null : new self($provider, $kept['subject'], $kept['label'], null, null, null);
+        return $provider === null ? null : new self($provider, $kept['subject'], $kept['label'], null, null, null, name: $kept['name'] ?? null);
     }
 
     /** Compared by its bytes, which a column would not do in every database. */

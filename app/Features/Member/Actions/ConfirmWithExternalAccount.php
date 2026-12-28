@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Features\Member\Actions;
 
 use App\Auth\External\Attempt;
+use App\Auth\External\ExternalSignInOnly;
 use App\Auth\External\Identity;
 use App\Auth\Reauth\ExternalProof;
 use App\Auth\Reauth\ReauthLogin;
@@ -33,7 +34,9 @@ final class ConfirmWithExternalAccount
         $account = ExternalAccount::holding($identity);
         $refused = match (true) {
             $account === null || $account->member_id !== (int) $viewer->getKey() => ['account', __('That is not the :name account you sign in here with. Please use that one.', $name)],
-            $identity->signedInAt === null => ['time_unsaid', __(':name does not say when you signed in there, so this site cannot tell that it is you. Use a passkey if you have one. If not, log out and set a password from the login page, by "Forgot your password?".', $name)],
+            $identity->signedInAt === null => ['time_unsaid', ExternalSignInOnly::inForce()
+                ? __(':name does not say when you signed in there, so this site cannot tell that it is you. Use a passkey if you have one. If not, please ask whoever runs this site.', $name)
+                : __(':name does not say when you signed in there, so this site cannot tell that it is you. Use a passkey if you have one. If not, log out and set a password from the login page, by "Forgot your password?".', $name)],
             ! $identity->signedInSince($attempt->at) => ['not_anew', __(':name did not have you sign in again. Please try once more, and sign in there.', $name)],
             default => null,
         };

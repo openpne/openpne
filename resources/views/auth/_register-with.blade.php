@@ -3,12 +3,14 @@
     <p>{{ $external['account']['label'] === null
         ? __('You will sign in with your :name account.', ['name' => $external['account']['name']])
         : __('You will sign in with your :name account (:account).', ['name' => $external['account']['name'], 'account' => $external['account']['label']]) }}
-        <a href="{{ $external['account']['declineUrl'] }}">{{ __('Use a password instead') }}</a></p>
+        <a href="{{ $external['account']['declineUrl'] }}">{{ \App\Auth\External\ExternalSignInOnly::inForce() ? __('Use another account') : __('Use a password instead') }}</a></p>
 @elseif ($external['providers'] !== [])
     <div class="block externalRegister">
         @foreach ($external['providers'] as $provider)
             <p><a href="{{ $provider['url'] }}">{{ __('Register with :name', ['name' => $provider['name']]) }}</a></p>
         @endforeach
-        <p>{{ $or }}</p>
+        @if ($or !== null)
+            <p>{{ $or }}</p>
+        @endif
     </div>
 @endif

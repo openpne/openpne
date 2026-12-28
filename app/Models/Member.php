@@ -104,6 +104,12 @@ class Member extends Authenticatable implements PasskeyUser
         return $this->hasMany(Passkey::class, 'user_id');
     }
 
+    /** @return HasMany<ExternalAccount, $this> */
+    public function externalAccounts(): HasMany
+    {
+        return $this->hasMany(ExternalAccount::class, 'member_id');
+    }
+
     /**
      * The framework's trait names its own model, which would hand out the times as the database holds them.
      *

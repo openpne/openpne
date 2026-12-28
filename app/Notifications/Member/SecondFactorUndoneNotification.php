@@ -2,6 +2,7 @@
 
 namespace App\Notifications\Member;
 
+use App\Auth\External\ExternalSignInOnly;
 use App\Mail\Template\MailTemplate;
 use App\Notifications\Concerns\RendersMailTemplate;
 use Illuminate\Bus\Queueable;
@@ -28,6 +29,7 @@ class SecondFactorUndoneNotification extends Notification implements ShouldQueue
     public function toMail(object $notifiable): MailMessage
     {
         return $this->mailFromTemplate(MailTemplate::SecondFactorUndone, [
+            'external_only' => ExternalSignInOnly::inForce(),
             'reset_url' => route('password.request'),
         ]);
     }

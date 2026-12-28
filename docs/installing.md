@@ -599,6 +599,58 @@ could be read, and which redirect URI to register, which goes by `APP_URL`.
 
 How it works: [security.md](internals/security.md#signing-in-through-an-identity-provider).
 
+#### For an organization
+
+Two more settings make the site one that people enter with your organization's account and nothing else.
+Each works without the other.
+
+**Members by signing in.** Whoever signs in at the service for the first time becomes a member, without an
+invitation:
+
+```ini
+OPENPNE_SIGN_IN_COMPANY_OWNS_ADDRESSES=true
+OPENPNE_SIGN_IN_COMPANY_REGISTERS=example.com,example.co.jp
+```
+
+- **Name the domains** of the addresses that may join, each in full (`example.com` does not cover
+  `sales.example.com`). `*` takes everyone the service signs in: only for a service where nobody but your
+  own people has an account.
+- **For Google** the domain is the one of your organization on Google Workspace, and `*` and `gmail.com` are
+  refused, since anyone can have a Google account.
+- **They are a member at once**, under the name the service gives. Where it gives none, or the site
+  requires a profile item at registration, they fill in the form first.
+- **The registration mode** does not matter, except that nobody joins while registration is closed.
+- **On a site that has members already**, one who registered with another address and has not connected their account
+  is a newcomer to it, and gets a second membership. Have such members connect the account, or change their address,
+  before you set it: `php artisan openpne:check` counts them.
+- **To keep someone out**, stop their account at the service. Stopping their sign-in in the admin panel is enough
+  only for a member with the address they have there, or with the account connected; a member you delete can sign
+  in again as a new one.
+
+**External sign-in only.** The login page has the services alone, and no password is asked for or taken:
+
+```ini
+OPENPNE_SIGN_IN_EXTERNAL_ONLY=true
+```
+
+- **Before you set it**, sign in with the service yourself, and run `php artisan openpne:check` after it: it counts
+  the members who cannot sign in any more, having neither connected an account nor an address by which
+  `OWNS_ADDRESSES` would know them.
+- **When the service is down**, nobody can sign in. Take the line out of `.env` (and run `php artisan optimize`
+  again if the site uses it), and the passwords members had work as before,
+  except for whoever cancelled the registration of a passkey or an app meanwhile, who sets a new one.
+- **A passkey or an authenticator app** is still asked for as the second step of whoever has set one up. A passkey alone
+  signs nobody in.
+- **When someone's account at the service was made anew**, it is another account to the site. With
+  `OWNS_ADDRESSES` set, an administrator disconnects the old one from the member's row in the admin panel, and the
+  new one is connected by its address at the next sign-in.
+- **Identity checks** go by signing in at the service again, so it has to send `auth_time` (above). Where it does not,
+  nobody without a passkey can open the admin panel or change their account: open the panel once by the account, as a
+  member without a password, before you rely on it.
+- **Mail templates you have edited** may still tell members to change their password: look through those of the
+  sign-in notices.
+- **Do not set it on a site behind an access proxy** that signs members in: that needs no login page.
+
 ## 6. Background work
 
 Both parts run as the site user.

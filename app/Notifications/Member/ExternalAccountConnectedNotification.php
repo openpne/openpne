@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Notifications\Member;
 
+use App\Auth\External\ExternalSignInOnly;
 use App\Mail\Template\MailTemplate;
 use App\Notifications\Concerns\RendersMailTemplate;
 use App\Notifications\Concerns\TellsOnSiteWithoutMail;
@@ -38,6 +39,6 @@ class ExternalAccountConnectedNotification extends Notification implements Shoul
 
     public function toMail(object $notifiable): MailMessage
     {
-        return $this->mailFromTemplate(MailTemplate::ExternalAccountConnected, ['provider' => $this->provider, 'by_address' => $this->byAddress, 'reset_url' => route('password.request')]);
+        return $this->mailFromTemplate(MailTemplate::ExternalAccountConnected, ['external_only' => ExternalSignInOnly::inForce(), 'config_url' => route('member.config'), 'provider' => $this->provider, 'by_address' => $this->byAddress, 'reset_url' => route('password.request')]);
     }
 }

@@ -263,12 +263,18 @@ class RegistrationController extends Controller
             throw $e;
         }
 
+        return self::enter($request, $member, byAccount: $account !== null);
+    }
+
+    /** Signs the new member in and leads them on. */
+    public static function enter(Request $request, Member $member, bool $byAccount): RedirectResponse
+    {
         // Before the login, which then opens the panel's entry too (docs/internals/administrators.md, "The panel's entry").
         if ($member->isAdministrator()) {
             redirect()->setIntendedUrl(url('/admin'));
         }
 
-        ExternalSignInController::login($request, $member, byAccount: $account !== null);
+        ExternalSignInController::login($request, $member, byAccount: $byAccount);
         $request->session()->regenerate();
         ExternalRegistration::forget($request->session());
 

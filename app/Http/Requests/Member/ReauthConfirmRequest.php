@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Member;
 
+use App\Auth\External\ExternalSignInOnly;
 use App\Auth\Reauth\ExternalProof;
 use App\Auth\Reauth\ReauthProof;
 use App\Auth\Reauth\ReauthPurpose;
@@ -116,7 +117,7 @@ class ReauthConfirmRequest extends FormRequest
 
     private function byExternal(): bool
     {
-        return blank($this->viewer()->getAuthPassword()) && ! $this->filled('current_password');
+        return ExternalSignInOnly::passesOverPasswordOf($this->viewer()) || (blank($this->viewer()->getAuthPassword()) && ! $this->filled('current_password'));
     }
 
     private function holdsSecondFactor(): bool

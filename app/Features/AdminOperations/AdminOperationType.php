@@ -15,6 +15,7 @@ enum AdminOperationType: string
     case ProposingSettingsStopped = 'member.proposing_settings_stopped';
     case MemberWithdrawn = 'member.withdrawn';
     case MemberMfaDisabled = 'member.mfa_disabled';
+    case AccountsDisconnected = 'member.accounts_disconnected';
     case MemberEmailChanged = 'member.email_changed';
     case MemberEdited = 'member.edited';
     case MembersEdited = 'members.edited';
@@ -47,7 +48,7 @@ enum AdminOperationType: string
     public function category(): AdminOperationCategory
     {
         return match ($this) {
-            self::MemberBanned, self::MemberUnbanned, self::MemberWithdrawn, self::MemberMfaDisabled,
+            self::MemberBanned, self::MemberUnbanned, self::MemberWithdrawn, self::MemberMfaDisabled, self::AccountsDisconnected,
             self::MemberEdited, self::MembersEdited, self::MemberEmailChanged, self::PasswordPagePrinted, self::AdministratorGranted, self::AdministratorRevoked,
             self::TokenIssued, self::TokenRevoked, self::MembersExported, self::ProposingAllowed, self::ProposingStopped,
             self::ProposingSettingsAllowed, self::ProposingSettingsStopped, self::InvitationsSent,
@@ -64,7 +65,7 @@ enum AdminOperationType: string
     public function hasOwnSecurityEvent(): bool
     {
         return match ($this) {
-            self::MemberBanned, self::MemberUnbanned, self::MemberWithdrawn, self::MemberMfaDisabled,
+            self::MemberBanned, self::MemberUnbanned, self::MemberWithdrawn, self::MemberMfaDisabled, self::AccountsDisconnected,
             self::MemberEmailChanged, self::PasswordPagePrinted, self::AdministratorGranted, self::AdministratorRevoked,
             self::TokenIssued, self::TokenRevoked, self::MembersExported, self::ProposingAllowed, self::ProposingStopped,
             self::ProposingSettingsAllowed, self::ProposingSettingsStopped, self::InvitationLinkPrinted,

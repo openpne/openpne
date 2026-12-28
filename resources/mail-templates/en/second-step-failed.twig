@@ -10,14 +10,17 @@ There is nothing you need to do. This mail is also sent when you mistype a code.
 
 If this was not you:
 {% if provider %}
-Someone else can use your {{ provider }} account. Secure it there now. If you also have a password here, then disconnect the account in the settings; a new password disconnects it too:
+Someone else can use your {{ provider }} account. Secure it there now.{% if not external_only %} If you also have a password here, then disconnect the account in the settings; a new password disconnects it too:{% endif %}
+
 {% else %}
 Someone else may know your password. Change it now, and on any other service where you use the same one.
 {% endif %}
+{% if not external_only %}
 {{ password_url }}
 
 If you cannot sign in, reset your password:
 {{ reset_url }}
+{% endif %}
 
 This mail is sent at most once in 24 hours, however many attempts fail. If you need help, please contact us:
 {{ op_config.admin_mail_address }}

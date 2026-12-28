@@ -34,6 +34,8 @@ final readonly class Provider
         public bool $ownsAddresses,
         /** @var array<string, string> sent along beside `max_age` where the person has to sign in anew */
         public array $freshParameters,
+        /** @var list<string> the domains of its addresses whose people become members by signing in, or `*` alone for any */
+        public array $registers,
     ) {}
 
     /** @return array<string, self> those that can be used, by key */
@@ -59,17 +61,21 @@ final readonly class Provider
         $preset = self::PRESETS[$key] ?? [];
         $issuer = $setting('issuer') ?: ($preset['issuer'] ?? '');
 
+        $registers = array_values(array_filter(array_map(static fn (string $domain): string => ltrim(strtolower(trim($domain)), '@'), explode(',', $setting('registers')))));
+
         return new self(
             key: $key,
             name: $setting('name') ?: ($preset['name'] ?? $key),
             issuer: rtrim($issuer, '/'),
             clientId: $setting('client_id'),
             clientSecret: $setting('client_secret'),
-            scope: $preset['scope'] ?? 'openid email',
+            // The name of whoever it makes a member comes with their profile.
+            scope: ($preset['scope'] ?? 'openid email').($registers !== [] && ! isset($preset['scope']) ? ' profile' : ''),
             parameters: $preset['parameters'] ?? [],
             secretInBody: $preset['secretInBody'] ?? false,
             ownsAddresses: filter_var($setting('owns_addresses'), FILTER_VALIDATE_BOOL),
             freshParameters: $preset['freshParameters'] ?? [],
+            registers: $registers,
         );
     }
 
@@ -99,9 +105,34 @@ final readonly class Provider
      */
     public function answersFor(string $address, ?string $hostedDomain): bool
     {
-        return $this->ownsAddresses && ($this->issuer !== self::PRESETS['google']['issuer']
+        return $this->ownsAddresses && (! $this->isGoogle()
             || str_ends_with($address, '@gmail.com')
             // Not compared with the address, which may be in another domain of the same organization.
             || ($hostedDomain !== null && $hostedDomain !== ''));
+    }
+
+    /** Whether signing in with an address it answers for makes someone a member. Anyone can have an account at Google, so there the organization counts and not the address. */
+    public function registers(string $address, ?string $hostedDomain): bool
+    {
+        $domain = $this->isGoogle() ? strtolower((string) $hostedDomain) : substr($address, (int) strrpos($address, '@') + 1);
+
+        return $this->registersWrongly() === null && $domain !== '' && ($this->registers === ['*'] || in_array($domain, $this->registers, true));
+    }
+
+    /** Why nobody is registered by it although the setting asks for that: `owns`, `anyone` or `domain`. */
+    public function registersWrongly(): ?string
+    {
+        return match (true) {
+            $this->registers === [] => null,
+            ! $this->ownsAddresses => 'owns',
+            $this->isGoogle() && array_intersect($this->registers, ['*', 'gmail.com', 'googlemail.com']) !== [] => 'anyone',
+            $this->registers !== ['*'] && array_any($this->registers, static fn (string $domain): bool => preg_match('/\A[a-z0-9-]+(\.[a-z0-9-]+)+\z/', $domain) !== 1) => 'domain',
+            default => null,
+        };
+    }
+
+    private function isGoogle(): bool
+    {
+        return $this->issuer === self::PRESETS['google']['issuer'];
     }
 }

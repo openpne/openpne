@@ -2,6 +2,7 @@
 
 namespace App\Auth\Reauth;
 
+use App\Auth\External\ExternalSignInOnly;
 use App\Models\Member;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Validation\Rule;
@@ -174,10 +175,11 @@ trait RequiresReauth
         $viewer = $this->reauthViewer();
 
         return $this->reauthPath = match (true) {
-            $this->filled('current_password') => 'password',
+            // One that signs nobody in any more proves nothing either.
+            $this->filled('current_password') && ! ExternalSignInOnly::passesOverPasswordOf($viewer) => 'password',
             ! $this->reauthRequired() => 'none',
             PasskeyProof::stands($this->session(), $viewer, $this->reauthPurpose(), $this->reauthSubject()) => 'passkey',
-            blank($viewer->getAuthPassword()) => 'external',
+            ! ExternalSignInOnly::asksPasswordOf($viewer) => 'external',
             default => 'password',
         };
     }

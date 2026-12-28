@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Auth\Reauth;
 
+use App\Auth\External\ExternalSignInOnly;
 use App\Auth\External\Provider;
 use App\Features\Member\ExternalAccounts;
 use App\Models\Member;
@@ -12,7 +13,7 @@ use App\Models\Member;
 final class ReauthMethods
 {
     /**
-     * `external` stands for the password of a member who has none: the providers of their accounts, and what has just been
+     * `external` stands for the password of a member who is not asked for one: the providers of their accounts, and what has just been
      * confirmed with one.
      *
      * @return array{password: bool, totp: bool, totpPaused: bool, passkey: bool, recoveryCodes: bool, external: array{providers: list<array{key: string, name: string}>, confirmed: array{purpose: string, subject: string|null, name: string}|null}|null}
@@ -20,7 +21,7 @@ final class ReauthMethods
     public static function of(Member $member): array
     {
         $totp = $member->hasEnabledTwoFactorAuthentication();
-        $password = filled($member->getAuthPassword());
+        $password = ExternalSignInOnly::asksPasswordOf($member);
         $providers = $password ? [] : ExternalAccounts::usable($member);
 
         return [

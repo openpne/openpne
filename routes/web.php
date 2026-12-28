@@ -124,6 +124,7 @@ use App\Http\Middleware\AsBackgroundFetch;
 use App\Http\Middleware\EnsureFeatureEnabled;
 use App\Http\Middleware\EnsureMemberInviteAllowed;
 use App\Http\Middleware\EnsureOpenRegistration;
+use App\Http\Middleware\EnsurePasswordSignIn;
 use App\Http\Middleware\EnsureTimelinePostingEnabled;
 use App\Http\Middleware\EnsureWebPublicDiaryEnabled;
 use App\Http\Middleware\LandOnDownloadPage;
@@ -313,36 +314,36 @@ Route::middleware([NoReferrer::class, 'throttle:password-reset'])->group(functio
     Route::get('/login', [AuthenticatedSessionController::class, 'create'])
         ->middleware('guest:member')->name('login');
     Route::post('/login', [AuthenticatedSessionController::class, 'store'])
-        ->middleware(['guest:member', 'throttle:login'])->name('login.store');
+        ->middleware([EnsurePasswordSignIn::class, 'guest:member', 'throttle:login'])->name('login.store');
     Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])
         ->middleware('auth:member')->name('logout');
 
     Route::get('/forgot-password', [PasswordResetLinkController::class, 'create'])
-        ->middleware('guest:member')->name('password.request');
+        ->middleware([EnsurePasswordSignIn::class, 'guest:member'])->name('password.request');
     Route::post('/forgot-password', [PasswordResetLinkController::class, 'store'])
-        ->middleware('guest:member')->name('password.email');
+        ->middleware([EnsurePasswordSignIn::class, 'guest:member'])->name('password.email');
     Route::get('/reset-password/{token}', [ResetPasswordController::class, 'create'])
-        ->middleware(['guest:member', NoStore::class])->name('password.reset');
+        ->middleware([EnsurePasswordSignIn::class, 'guest:member', NoStore::class])->name('password.reset');
     Route::post('/reset-password', [ResetPasswordController::class, 'store'])
-        ->middleware('guest:member')->name('password.update');
+        ->middleware([EnsurePasswordSignIn::class, 'guest:member'])->name('password.update');
 
     // The challenge GET is deliberately unthrottled (vendor parity): a refresh or back-navigation
     // render must not consume the code-guess budget before the member has typed anything.
     Route::get('/two-factor-challenge', [TwoFactorAuthenticatedSessionController::class, 'create'])
-        ->middleware('guest:member')->name('two-factor.login');
+        ->middleware([EnsurePasswordSignIn::SECOND_STEP, 'guest:member'])->name('two-factor.login');
     Route::post('/two-factor-challenge', [TwoFactorAuthenticatedSessionController::class, 'store'])
-        ->middleware(['guest:member', 'throttle:two-factor'])->name('two-factor.login.store');
+        ->middleware([EnsurePasswordSignIn::SECOND_STEP, 'guest:member', 'throttle:two-factor'])->name('two-factor.login.store');
 
     // The options GET carries no limiter, as at the login screen; an assertion cannot be guessed, so
     // its POST shares the login screen's per-IP budget, and only the recovery code is keyed by member.
     Route::get('/login/passkey', [PasskeyChallengeController::class, 'create'])
-        ->middleware('guest:member')->block()->name('login.passkey');
+        ->middleware([EnsurePasswordSignIn::SECOND_STEP, 'guest:member'])->block()->name('login.passkey');
     Route::get('/login/passkey/options', [PasskeyChallengeController::class, 'options'])
-        ->middleware('guest:member')->block()->name('login.passkey.options');
+        ->middleware([EnsurePasswordSignIn::SECOND_STEP, 'guest:member'])->block()->name('login.passkey.options');
     Route::post('/login/passkey', [PasskeyChallengeController::class, 'store'])
-        ->middleware(['guest:member', 'throttle:passkey-login'])->block()->name('login.passkey.store');
+        ->middleware([EnsurePasswordSignIn::SECOND_STEP, 'guest:member', 'throttle:passkey-login'])->block()->name('login.passkey.store');
     Route::post('/login/passkey/recovery', [PasskeyChallengeController::class, 'recovery'])
-        ->middleware(['guest:member', 'throttle:passkey-challenge'])->block()->name('login.passkey.recovery');
+        ->middleware([EnsurePasswordSignIn::SECOND_STEP, 'guest:member', 'throttle:passkey-challenge'])->block()->name('login.passkey.recovery');
 
     // The callback stands outside the guest gate, as a member comes back through it who connects an account.
     Route::controller(ExternalSignInController::class)->prefix('/login/with/{provider}')->where(['provider' => '[a-z][a-z0-9_]*'])->middleware([NoStore::class, 'throttle:external-sign-in'])->group(function () {
@@ -353,13 +354,13 @@ Route::middleware([NoReferrer::class, 'throttle:password-reset'])->group(functio
     // The options GET carries no passkey limiter (the group's password-reset limiter is name-filtered
     // to the reset routes): the login page's autofill fetches it on every view.
     Route::get('/passkeys/login/options', [PasskeyLoginController::class, 'index'])
-        ->middleware('guest:member')->name('passkey.login-options');
+        ->middleware([EnsurePasswordSignIn::class, 'guest:member'])->name('passkey.login-options');
     Route::post('/passkeys/login', [PasskeyLoginController::class, 'store'])
-        ->middleware(['guest:member', 'throttle:passkey-login'])->name('passkey.login');
+        ->middleware([EnsurePasswordSignIn::class, 'guest:member', 'throttle:passkey-login'])->name('passkey.login');
 });
 
 // For members no mail reaches.
-Route::middleware([NoReferrer::class, NoStore::class])->prefix('/password-help')->controller(PasswordHelpController::class)->group(function () {
+Route::middleware([NoReferrer::class, NoStore::class, EnsurePasswordSignIn::class])->prefix('/password-help')->controller(PasswordHelpController::class)->group(function () {
     Route::get('/', 'start')->name('password_help');
     Route::post('/code', 'useCode')->middleware('throttle:password-help')->name('password_help.code');
     Route::get('/done', 'done')->name('password_help.done');
@@ -879,7 +880,7 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
     Route::post('/member/config/connections/{client}/{subject}/delete', [MemberConfigController::class, 'destroyConnection'])
         ->whereUuid('client')->whereNumber('subject')->middleware('throttle:ai-manage')->name('member.config.connections.destroy');
     Route::post('/member/config/password', [MemberConfigController::class, 'updatePassword'])
-        ->middleware('throttle:member-credential-write')
+        ->middleware([EnsurePasswordSignIn::class, 'throttle:member-credential-write'])
         // One at a time per session, so a second press reads the session the first one bound to the new password.
         ->block()->name('member.config.password');
     Route::post('/member/config/withdrawal', [MemberConfigController::class, 'withdraw'])
@@ -888,10 +889,10 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         ->middleware('throttle:email-change')->name('member.config.email');
 
     Route::get('/member/config/password-help', [PasswordCodeController::class, 'edit'])
-        ->middleware(NoStore::class.':recorded')->name('member.config.password-help');
+        ->middleware([EnsurePasswordSignIn::class, NoStore::class.':recorded'])->name('member.config.password-help');
     Route::post('/member/config/password-help/code', [PasswordCodeController::class, 'newCode'])
-        ->middleware('throttle:member-credential-write')->name('member.config.password-help.code');
-    Route::controller(PasswordHelpersController::class)->prefix('/member/config/password-help')->name('member.config.password-help.')->group(function () {
+        ->middleware([EnsurePasswordSignIn::class, 'throttle:member-credential-write'])->name('member.config.password-help.code');
+    Route::controller(PasswordHelpersController::class)->middleware(EnsurePasswordSignIn::class)->prefix('/member/config/password-help')->name('member.config.password-help.')->group(function () {
         Route::get('/give', 'giveCheck')->name('give.check');
         Route::middleware('throttle:member-credential-write')->group(function () {
             Route::post('/helpers/{subject}', 'add')->whereNumber('subject')->name('helper.add');
@@ -915,7 +916,7 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
     // Modern-only detail pages with no Classic twin, so no surface default and no `.modern.` name.
     Route::get('/member/config/connections', [MemberConfigController::class, 'connectAi'])->name('member.config.connections.guide');
     Route::get('/member/config/email', [MemberConfigController::class, 'editEmail'])->name('member.config.email.edit');
-    Route::get('/member/config/password', [MemberConfigController::class, 'editPassword'])->name('member.config.password.edit');
+    Route::get('/member/config/password', [MemberConfigController::class, 'editPassword'])->middleware(EnsurePasswordSignIn::class)->name('member.config.password.edit');
     Route::get('/member/config/withdrawal', [MemberConfigController::class, 'editWithdrawal'])->name('member.config.withdrawal.edit');
 
     Route::get('/member/config/notifications', [NotificationSettingsController::class, 'edit'])->name('member.config.notifications.edit');

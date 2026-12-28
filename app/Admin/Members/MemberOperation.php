@@ -4,10 +4,14 @@ declare(strict_types=1);
 
 namespace App\Admin\Members;
 
+use App\Auth\External\ExternalSignInOnly;
 use App\Features\AiProposals\ProposalLeave;
+use App\Features\Member\ExternalAccounts;
 use App\Features\Member\ListedSecondFactor;
 use App\Models\Member;
 use App\Support\Feature;
+use Closure;
+use Illuminate\Database\Eloquent\Builder;
 
 /** What the member list offers on one member. None of these opens the member's account to the administrator. */
 enum MemberOperation: string
@@ -21,16 +25,23 @@ enum MemberOperation: string
     case LetProposeSettings = 'let-propose-settings';
     case StopProposingSettings = 'stop-proposing-settings';
     case RemoveSecondFactor = 'remove-second-factor';
+    case DisconnectAccounts = 'disconnect-accounts';
     case Withdraw = 'withdraw';
+
+    /** @return array<int|string, string|Closure> for withExists() and loadExists() */
+    public static function exists(): array
+    {
+        return ['passkeys', 'externalAccounts as replaceable_accounts_exists' => static fn (Builder $accounts): Builder => $accounts->whereIn('issuer_hash', ExternalAccounts::issuersByAddress())];
+    }
 
     /** Those that leave a way in which outlives the session (docs/internals/administrators.md, "The panel's entry"). */
     public function needsFreshProof(): bool
     {
-        return $this === self::GrantAdministrator || $this === self::RemoveSecondFactor;
+        return in_array($this, [self::GrantAdministrator, self::RemoveSecondFactor, self::DisconnectAccounts], true);
     }
 
     /**
-     * @param  Member  $member  loaded withExists('passkeys')
+     * @param  Member  $member  loaded withExists(self::exists())
      * @return list<self>
      */
     public static function offered(Member $member, Member $actor): array
@@ -54,6 +65,8 @@ enum MemberOperation: string
             self::LetProposeSettings => self::mayBeLet($member, ProposalLeave::Settings),
             self::StopProposingSettings => $member->mayPropose(ProposalLeave::Settings),
             self::RemoveSecondFactor => ListedSecondFactor::held($member) && ! $self,
+            // Elsewhere a new password does it; here the member's address connects the account they have now.
+            self::DisconnectAccounts => ! $self && (bool) $member->getAttribute('replaceable_accounts_exists') && filled($member->email) && ExternalSignInOnly::inForce(),
             self::Withdraw => $rejectable && (int) $member->getKey() !== 1,
         };
     }

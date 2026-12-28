@@ -49,6 +49,7 @@ final class AdminOperationText
             AdminOperationType::MemberWithdrawn => __('Withdrew :member', ['member' => $member]),
             AdminOperationType::PasswordPagePrinted => __('Printed a page where :member sets a new password', ['member' => $member]),
             AdminOperationType::MemberMfaDisabled => __('Removed the two-factor authentication of :member', ['member' => $member]),
+            AdminOperationType::AccountsDisconnected => __('Disconnected the external accounts of :member', ['member' => $member]),
             AdminOperationType::MemberEmailChanged => __('Changed the email address of :member', ['member' => $member]),
             AdminOperationType::MemberEdited => __('Edited what :member entered', ['member' => $member]),
             AdminOperationType::MembersEdited => __('Edited what members entered (members: :count)', ['count' => $count]),

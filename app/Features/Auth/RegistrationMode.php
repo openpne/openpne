@@ -95,7 +95,8 @@ enum RegistrationMode: string
         return match ($source) {
             RegistrationTokenSource::Selfservice => $this->allowsOpenRegistration(),
             RegistrationTokenSource::MemberInvite, RegistrationTokenSource::InviteLink => $this->allowsMemberInvite(),
-            RegistrationTokenSource::AdminInvite => $this->allowsAdminInvite(),
+            // The operator's own decision, which only a closed site stops.
+            RegistrationTokenSource::AdminInvite, RegistrationTokenSource::Provider => $this->allowsAdminInvite(),
             RegistrationTokenSource::AdminRoleInvite => $adminRoleInviteLive,
         };
     }

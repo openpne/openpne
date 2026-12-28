@@ -11,7 +11,7 @@
             <p>{{ __('Open the link in the mail to begin your registration.') }}</p>
             {{-- Enumeration-safe hint: the screen is identical for a brand-new and an already-registered
                  address, but a registered one is silently not mailed, so point that user somewhere useful. --}}
-            <p>{{ __('If no email arrives, this address may already be registered. Try signing in, or reset your password.') }}</p>
+            <p>{{ \App\Auth\External\ExternalSignInOnly::inForce() ? __('If no email arrives, this address may already be registered. Try signing in.') : __('If no email arrives, this address may already be registered. Try signing in, or reset your password.') }}</p>
             <p class="loginLink"><a href="{{ route('login') }}">{{ __('Back to login') }}</a></p>
         </div>
     </x-classic.parts>
