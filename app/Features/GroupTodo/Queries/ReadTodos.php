@@ -16,7 +16,7 @@ use Illuminate\Database\Eloquent\Collection;
 final class ReadTodos
 {
     /** Of what is done, the latest of each list. */
-    public const DONE = 20;
+    public const DONE = 50;
 
     /** Of what nobody has taken on in all the groups of a member, the most urgent. */
     public const FREE = 20;
@@ -48,8 +48,7 @@ final class ReadTodos
         $open = self::ordered($of()->whereNull('done_at'))->limit($most)->get();
 
         return [
-            // With nothing left the section is not drawn, and what was done has no place to stand in.
-            'todos' => $open->isEmpty() ? $open : $open->concat(self::justDone($of())->get()),
+            'todos' => $open->concat(self::justDone($of())->get()),
             'plain' => TodoList::query()->whereKey($lists(true))
                 ->withCount(['todos as open_count' => fn (Builder $todos) => $todos->whereNull('done_at')])
                 ->whereHas('todos', fn (Builder $todos) => $todos->whereNull('done_at'))

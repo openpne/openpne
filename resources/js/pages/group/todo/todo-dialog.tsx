@@ -16,6 +16,7 @@ import { AssigneeSelect } from './assignee-select';
 import type { Todo, TodoList } from './types';
 
 interface Props {
+    /** As it was when it was opened: deleted meanwhile, what was written stays here with the word of it. */
     todo: Todo | null;
     /** The group it is of, or null for the member's own. */
     groupId: number | null;
@@ -63,7 +64,13 @@ function TodoForm({ todo, groupId, lists, onUnsaved, onDone }: Required<Omit<Pro
         event.preventDefault();
         // What another member has changed meanwhile is not written back.
         form.transform((data) => Object.fromEntries(Object.entries(data).filter(([key, value]) => value !== before[key as keyof typeof before])));
-        form.post(`/todo/${todo.id}/edit`, { preserveScroll: true, preserveState: true, onSuccess: onDone });
+        form.post(`/todo/${todo.id}/edit`, {
+            preserveScroll: true,
+            preserveState: true,
+            onSuccess: onDone,
+            // The list picked is gone, and with the one it was on the rest can still be saved.
+            onError: (errors) => 'list' in errors && form.setData('list', before.list),
+        });
     };
     const destroy = async () => {
         if (await confirm({ title: t('Delete this to-do?'), description: todo.title, confirmLabel: t('Delete'), danger: true })) {
@@ -93,7 +100,7 @@ function TodoForm({ todo, groupId, lists, onUnsaved, onDone }: Required<Omit<Pro
                     </Field>
                 </div>
             )}
-            {lists.length > 1 && (
+            {(lists.length > 1 || form.errors.list !== undefined) && (
                 <Field label={t('List')} error={form.errors.list}>
                     <Select value={form.data.list} onChange={(e) => form.setData('list', e.target.value)}>
                         {lists.map((one) => (

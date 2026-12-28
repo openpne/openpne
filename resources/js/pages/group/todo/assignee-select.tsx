@@ -1,4 +1,4 @@
-import { type ComponentProps, useEffect, useState } from 'react';
+import { type ComponentProps, type KeyboardEvent, useEffect, useState } from 'react';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { useT } from '@/lib/i18n';
@@ -35,6 +35,9 @@ function usePeople(groupId: number, name: string): Found | null {
 
     return found;
 }
+
+/** Enter here is for the search, and would send the form around it. */
+const stay = (event: KeyboardEvent) => event.key === 'Enter' && event.preventDefault();
 
 type Props = Omit<ComponentProps<typeof Select>, 'value' | 'onChange' | 'children'> & {
     groupId: number;
@@ -76,7 +79,7 @@ export function AssigneeSelect({ groupId, value, current = null, onChange, ...se
                     </option>
                 ))}
             </Select>
-            {large && <Input className="mt-2" value={name} onChange={(e) => setName(e.target.value)} aria-label={t('Find a member by name')} placeholder={t('Find a member by name')} autoComplete="off" />}
+            {large && <Input className="mt-2" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={stay} aria-label={t('Find a member by name')} placeholder={t('Find a member by name')} autoComplete="off" />}
         </>
     );
 }

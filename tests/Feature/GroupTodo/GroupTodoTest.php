@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace Tests\Feature\GroupTodo;
 
+use App\Features\Diary\Actions\DeleteDiary;
 use App\Features\Group\Actions\QuitGroup;
 use App\Features\GroupTodo\Queries\ReadTodos;
 use App\Features\GroupTodo\TodoRules;
 use App\Features\GroupTopic\TopicReadAccess;
 use App\Features\Member\Actions\WithdrawMember;
+use App\Models\Diary;
 use App\Models\Group;
 use App\Models\GroupMember;
 use App\Models\Member;
@@ -18,6 +20,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia;
 use PHPUnit\Framework\Attributes\DataProvider;
+use RuntimeException;
 use Tests\TestCase;
 
 class GroupTodoTest extends TestCase
@@ -83,7 +86,7 @@ class GroupTodoTest extends TestCase
         $this->todo(['title' => 'Later', 'due_date' => '2027-01-20']);
         $this->todo(['title' => 'Late', 'due_date' => '2026-12-20', 'assignee_id' => $this->member->getKey()]);
         foreach (range(0, ReadTodos::DONE) as $i) {
-            $this->todo(['title' => "Done {$i}", 'done_at' => now()->subDays(30 - $i), 'done_by_id' => $this->other->getKey()]);
+            $this->todo(['title' => "Done {$i}", 'done_at' => now()->subDays(80 - $i), 'done_by_id' => $this->other->getKey()]);
         }
         $shopping = TodoList::factory()->create(['group_id' => $this->group->getKey(), 'name' => 'Shopping', 'is_plain' => true]);
         $this->todo(['title' => 'Milk'], $shopping);
@@ -91,7 +94,7 @@ class GroupTodoTest extends TestCase
         $lists = $this->props($this->member, $this->path())['lists'];
 
         $this->assertSame(['Festival', 'Shopping'], array_column($lists, 'name'));
-        $this->assertSame(['Late', 'Later', 'No day', 'Done 20'], array_slice(array_column($lists[0]['todos'], 'title'), 0, 4));
+        $this->assertSame(['Late', 'Later', 'No day', 'Done '.ReadTodos::DONE], array_slice(array_column($lists[0]['todos'], 'title'), 0, 4));
         $this->assertCount(3 + ReadTodos::DONE, $lists[0]['todos']);
         $this->assertSame(ReadTodos::DONE + 1, $lists[0]['doneCount']);
         $this->assertSame(['2026-12-20', $this->member->getKey(), false], [$lists[0]['todos'][0]['due'], $lists[0]['todos'][0]['assignee']['id'], $lists[0]['todos'][0]['done']]);
@@ -227,7 +230,9 @@ class GroupTodoTest extends TestCase
         $this->todo(list: $made);
         $kept = $this->todo();
 
-        $this->send($this->other, $this->path("/lists/{$made->getKey()}/edit"), ['name' => 'Food', 'plain' => false])->assertSessionHasNoErrors();
+        $this->send($this->other, $this->path("/lists/{$made->getKey()}/edit"), ['name' => 'Food'])->assertSessionHasNoErrors();
+        $this->assertTrue($made->refresh()->is_plain);
+        $this->send($this->member, $this->path("/lists/{$made->getKey()}/edit"), ['plain' => false])->assertSessionHasNoErrors();
         $this->assertSame(['Food', false], [$made->refresh()->name, $made->is_plain]);
         $this->send($this->other, $this->path("/lists/{$made->getKey()}/delete"));
         $this->send($this->member, $this->path("/lists/{$made->getKey()}/delete"))->assertRedirect();
@@ -321,6 +326,20 @@ class GroupTodoTest extends TestCase
 
         $this->send($this->other, "/todo/{$done->getKey()}/done", ['done' => false]);
         $this->assertNull($done->refresh()->assignee_id, 'nor of what is taken back to be done again');
+    }
+
+    public function test_a_withdrawal_that_stops_after_the_seat_leaves_nobody_outside_in_charge(): void
+    {
+        $open = $this->todo(['assignee_id' => $this->other->getKey()]);
+        Diary::factory()->create(['member_id' => $this->other->getKey()]);
+        $this->mock(DeleteDiary::class)->shouldReceive('purge')->andThrow(new RuntimeException('stopped'));
+        try {
+            app(WithdrawMember::class)($this->other);
+            $this->fail('It went through, so nothing was tried.');
+        } catch (RuntimeException) {
+        }
+        $this->assertNotNull($this->other->fresh());
+        $this->assertNull($open->refresh()->assignee_id);
     }
 
     public function test_what_a_withdrawn_member_wrote_and_did_stays_with_the_group(): void

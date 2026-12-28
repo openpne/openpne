@@ -81,8 +81,11 @@ class GroupTodoController extends Controller
     public function store(TodoRequest $request, Group $group, CreateTodo $create): RedirectResponse
     {
         $data = $request->todo();
-        $list = $group->todoLists()->find($data->listId)
-            ?? throw ValidationException::withMessages(['title' => __('Someone has deleted this list.')]);
+        $list = $group->todoLists()->find($data->listId);
+        if ($list === null) {
+            // The list is gone from the page this leads to, and the field with it.
+            return $this->toWhereItWasSentFrom($request, $group)->with('error', $gone = __('Someone has deleted this list.'))->withErrors(['title' => $gone]);
+        }
         $create($this->viewer(), $list->setRelation('group', $group), $data);
 
         return $this->toWhereItWasSentFrom($request, $group);
@@ -153,7 +156,7 @@ class GroupTodoController extends Controller
     {
         $found = $group->todoLists()->find($list)
             ?? throw ValidationException::withMessages(['name' => __('Someone has deleted this list.')]);
-        $save($this->viewer(), $group, $found, $request->validated('name'), $request->boolean('plain'));
+        $save($this->viewer(), $group, $found, $request->validated('name'), $request->has('plain') ? $request->boolean('plain') : null);
 
         return $this->toWhereItWasSentFrom($request, $group);
     }

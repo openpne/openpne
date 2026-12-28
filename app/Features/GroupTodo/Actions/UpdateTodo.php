@@ -45,7 +45,7 @@ class UpdateTodo
             if ($groupId === null) {
                 $now->due_date = $sent->due;
             } else {
-                $list = TodoList::query()->where('group_id', $groupId)->find($sent->listId ?? $now->todo_list_id)
+                $list = TodoList::query()->where('group_id', $groupId)->sharedLock()->find($sent->listId ?? $now->todo_list_id)
                     ?? throw ValidationException::withMessages(['list' => __('Someone has deleted this list.')]);
                 $now->todo_list_id = $list->getKey();
                 // A plain list shows neither, so its form sends neither: what is there comes back with a move to another list.

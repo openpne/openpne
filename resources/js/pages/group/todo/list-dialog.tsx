@@ -1,5 +1,5 @@
 import { useForm, router } from '@inertiajs/react';
-import type { FormEvent } from 'react';
+import { type FormEvent, useState } from 'react';
 import { useConfirm } from '@/components/confirm-dialog';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle, focusDialogOnTouch } from '@/components/ui/dialog';
@@ -24,12 +24,16 @@ export function ListDialog({ shown, groupId, onClose }: { shown: TodoList | 'new
 function ListForm({ list, groupId, onDone }: { list: TodoList | null; groupId: number; onDone: () => void }) {
     const t = useT();
     const confirm = useConfirm();
-    const form = useForm({ name: list?.name ?? '', plain: list?.plain ?? false });
+    const [before] = useState({ name: list?.name ?? '', plain: list?.plain ?? false });
+    const form = useForm(before);
     const path = `/groups/${groupId}/todo/lists`;
     const inside = list === null ? 0 : list.todos.filter(({ done }) => !done).length + list.doneCount;
 
     const submit = (event: FormEvent) => {
         event.preventDefault();
+        if (list !== null) {
+            form.transform((data) => Object.fromEntries(Object.entries(data).filter(([key, value]) => value !== before[key as keyof typeof before])));
+        }
         form.post(list === null ? path : `${path}/${list.id}/edit`, { preserveScroll: true, preserveState: true, onSuccess: onDone });
     };
     const destroy = async () => {

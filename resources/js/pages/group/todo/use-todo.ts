@@ -1,4 +1,5 @@
 import { router, usePage } from '@inertiajs/react';
+import { useState } from 'react';
 import { useDateFormat } from '@/lib/use-date-format';
 import type { MemberRef } from '@/pages/community/types';
 import type { PageProps } from '@/types';
@@ -23,6 +24,17 @@ export function changed<T>(value: T, id: number, change: (todo: Todo) => Partial
 }
 const HOLDS = new Set(['lists', 'todos', 'assigned', 'free', 'own']);
 
+/** Whether one is still to be done or was so on this visit. Ticked, it stays where it was, so that a slip is taken back with a second press. */
+export function useStanding(todos: Todo[]): (todo: Todo) => boolean {
+    const [seen, setSeen] = useState<ReadonlySet<number>>(new Set());
+    const fresh = todos.filter(({ id, done }) => !done && !seen.has(id));
+    if (fresh.length > 0) {
+        setSeen(new Set([...seen, ...fresh.map(({ id }) => id)]));
+    }
+
+    return ({ id, done }) => !done || seen.has(id);
+}
+
 export function useMe(): MemberRef {
     const user = usePage<PageProps>().props.auth.user!;
 
@@ -35,8 +47,15 @@ export const useToday = (): string => useDateFormat().siteDay(new Date().toISOSt
 /** Not one after another as other visits are: a second tick must not stop the first. */
 export function usePress(): { tick: (todo: Todo) => void; take: (todo: Todo) => void } {
     const me = useMe();
-    const press = (url: string, data: Record<string, boolean>, id: number, change: Partial<Todo>) =>
-        router.post(url, data, { async: true, preserveScroll: true, preserveState: true, optimistic: (props) => changed(props, id, () => change) });
+    const press = (url: string, data: Record<string, boolean>, id: number, change: Partial<Todo>) => {
+        // After an update of the site Inertia loads the page anew, but not for a visit of this kind, whose answer is then never shown.
+        const off = router.on('location', ({ detail }) => {
+            if (detail.versionChange) {
+                window.location.reload();
+            }
+        });
+        router.post(url, data, { async: true, preserveScroll: true, preserveState: true, optimistic: (props) => changed(props, id, () => change), onFinish: off });
+    };
 
     return {
         tick: (todo) => press(`/todo/${todo.id}/done`, { done: !todo.done }, todo.id, { done: !todo.done, doneBy: todo.done ? null : me }),

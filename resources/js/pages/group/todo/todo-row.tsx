@@ -1,4 +1,5 @@
 import { Check, Hand } from 'lucide-react';
+import { useState } from 'react';
 import { Avatar } from '@/components/avatar';
 import { Button } from '@/components/ui/button';
 import { daysLatePhrase } from '@/lib/count-phrase';
@@ -41,6 +42,8 @@ function Due({ day, done }: { day: string; done: boolean }) {
         </span>
     );
 }
+
+const DOUBLE_PRESS_MS = 600;
 
 function Person({ person }: { person: MemberRef }) {
     const t = useT();
@@ -88,13 +91,18 @@ export function TodoRow({ todo, plain = false, personSaid = false, onOpen }: Row
     const t = useT();
     const { tick, take } = usePress();
     const me = useMe();
+    const [taken, setTaken] = useState(Number.NEGATIVE_INFINITY);
     const free = !plain && !todo.done && todo.assignee === null && todo.listId !== null;
 
     return (
         <li className="relative flex min-h-12 items-center gap-1.5 px-4 py-2.5 transition-colors hover:bg-muted/40 sm:px-5">
             <Tick todo={todo} onPress={() => tick(todo)} />
             <div className="min-w-0 flex-1">
-                <button type="button" onClick={onOpen} className="block w-full cursor-pointer text-left after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-ring">
+                <button
+                    type="button"
+                    // The second press of a double one lands here, as the button to take it is gone by then.
+                    onClick={(event) => event.timeStamp - taken > DOUBLE_PRESS_MS && onOpen()}
+                    className="block w-full cursor-pointer text-left after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-ring">
                     <span className={cn('wrap-anywhere', todo.done && 'text-muted-foreground line-through')}>{todo.title}</span>
                 </button>
                 {/* The height of a face, so that the row does not jump when a tick puts words in its place. */}
@@ -107,7 +115,10 @@ export function TodoRow({ todo, plain = false, personSaid = false, onOpen }: Row
                 </div>
             </div>
             {free && (
-                <Button variant="outline" size="sm" className="relative z-10 shrink-0" aria-label={t('I will do it: :title', { title: todo.title })} onClick={() => take(todo)}>
+                <Button variant="outline" size="sm" className="relative z-10 shrink-0" aria-label={t('I will do it: :title', { title: todo.title })} onClick={(event) => {
+                        setTaken(event.timeStamp);
+                        take(todo);
+                    }}>
                     <Hand className="size-4" aria-hidden />
                     {t('I will do it')}
                 </Button>

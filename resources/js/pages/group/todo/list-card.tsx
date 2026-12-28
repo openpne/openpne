@@ -12,7 +12,7 @@ import { AssigneeSelect } from './assignee-select';
 import { readTodo } from './read-todo';
 import { TodoRow, useDueWords } from './todo-row';
 import type { Todo, TodoList } from './types';
-import { byDue, useToday } from './use-todo';
+import { byDue, useStanding, useToday } from './use-todo';
 
 interface Props {
     /** `id` is null for the member's own. */
@@ -22,18 +22,13 @@ interface Props {
     onEdit?: () => void;
 }
 
-/** The to-dos that were done before this visit. Ticked on it, one stays where it was, so that a slip is taken back with a second press. */
-export function useDoneBefore(todos: Todo[]): Set<number> {
-    return useState(() => new Set(todos.filter(({ done }) => done).map(({ id }) => id)))[0];
-}
-
 export function ListCard({ list, groupId, onOpen, onEdit }: Props) {
     const t = useT();
     const [showsDone, setShowsDone] = useState(false);
-    const doneBefore = useDoneBefore(list.todos);
-    const here = list.todos.filter(({ id, done }) => !done || !doneBefore.has(id));
+    const standing = useStanding(list.todos);
+    const here = list.todos.filter(standing);
     const lines = list.plain ? [...here].sort((a, b) => a.id - b.id) : [...here].sort(byDue);
-    const past = list.todos.filter(({ id, done }) => done && doneBefore.has(id));
+    const past = list.todos.filter((one) => !standing(one));
     const pastCount = list.doneCount - here.filter(({ done }) => done).length;
     const left = list.todos.filter(({ done }) => !done).length;
 
@@ -121,7 +116,13 @@ function AddLine({ list, groupId }: Pick<Props, 'list' | 'groupId'>) {
                 <Input
                     ref={field}
                     value={line}
-                    onChange={(e) => setLine(e.target.value)}
+                    onChange={(e) => {
+                        setLine(e.target.value);
+                        // The field of who does it goes with the line.
+                        if (e.target.value.trim() === '') {
+                            setWho('');
+                        }
+                    }}
                     aria-label={t('Add to :name', { name: list.name })}
                     aria-describedby={`${id}-read`}
                     aria-invalid={error !== null || undefined}

@@ -8,12 +8,12 @@ import { useT } from '@/lib/i18n';
 import { ListCard } from './list-card';
 import { ListDialog } from './list-dialog';
 import { TodoDialog } from './todo-dialog';
-import type { TodoList } from './types';
+import type { Todo, TodoList } from './types';
 
 /** The to-dos of a group, list by list. */
 export default function GroupTodo({ group, lists }: { group: { id: number; name: string }; lists: TodoList[] }) {
     const t = useT();
-    const [open, setOpen] = useState<number | null>(null);
+    const [open, setOpen] = useState<Todo | null>(null);
     const [editing, setEditing] = useState<TodoList | 'new' | null>(null);
     const add = (
         <Button variant={lists.length === 0 ? 'default' : 'outline'} className={lists.length === 0 ? 'mt-4' : 'mt-2'} onClick={() => setEditing('new')}>
@@ -41,12 +41,12 @@ export default function GroupTodo({ group, lists }: { group: { id: number; name:
             ) : (
                 <>
                     {lists.map((list) => (
-                        <ListCard key={list.id} list={list} groupId={group.id} onOpen={(todo) => setOpen(todo.id)} onEdit={() => setEditing(list)} />
+                        <ListCard key={list.id} list={list} groupId={group.id} onOpen={setOpen} onEdit={() => setEditing(list)} />
                     ))}
                     {add}
                 </>
             )}
-            <TodoDialog todo={lists.flatMap(({ todos }) => todos).find(({ id }) => id === open) ?? null} groupId={group.id} lists={lists} onClose={() => setOpen(null)} />
+            <TodoDialog todo={open} groupId={group.id} lists={lists} onClose={() => setOpen(null)} />
             <ListDialog shown={editing} groupId={group.id} onClose={() => setEditing(null)} />
         </>
     );

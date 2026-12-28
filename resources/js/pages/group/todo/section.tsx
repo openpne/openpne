@@ -4,11 +4,10 @@ import { HomeSection } from '@/components/sections/home-section';
 import { List, ListRow, stretchedLink } from '@/components/ui/surface';
 import { CONTENT_KINDS } from '@/lib/content-kinds';
 import { useT } from '@/lib/i18n';
-import { useDoneBefore } from './list-card';
 import { TodoDialog } from './todo-dialog';
 import { TodoRow } from './todo-row';
 import type { Todo } from './types';
-import { byDue } from './use-todo';
+import { byDue, useStanding } from './use-todo';
 
 const ROWS = 3;
 
@@ -22,9 +21,9 @@ export interface TodosAhead {
 /** On the group's page: what waits, the late and the near first. With nothing to do it is not drawn. */
 export function TodoSection({ groupId, todos, plain }: TodosAhead & { groupId: number }) {
     const t = useT();
-    const [open, setOpen] = useState<number | null>(null);
-    const doneBefore = useDoneBefore(todos);
-    const rows = todos.filter(({ id, done }) => !done || !doneBefore.has(id)).sort(byDue).slice(0, ROWS);
+    const [open, setOpen] = useState<Todo | null>(null);
+    const standing = useStanding(todos);
+    const rows = todos.filter(standing).sort(byDue).slice(0, ROWS);
     if (rows.length === 0 && plain.length === 0) {
         return null;
     }
@@ -34,7 +33,7 @@ export function TodoSection({ groupId, todos, plain }: TodosAhead & { groupId: n
         <HomeSection title={t('To-dos')} icon={CONTENT_KINDS.todo.icon} viewAll={{ label: t('View all'), href }} flush>
             <List>
                 {rows.map((one) => (
-                    <TodoRow key={one.id} todo={one} onOpen={() => setOpen(one.id)} />
+                    <TodoRow key={one.id} todo={one} onOpen={() => setOpen(one)} />
                 ))}
                 {plain.map((one) => (
                     <ListRow key={one.id} rowLink>
@@ -45,7 +44,7 @@ export function TodoSection({ groupId, todos, plain }: TodosAhead & { groupId: n
                     </ListRow>
                 ))}
             </List>
-            <TodoDialog todo={todos.find(({ id }) => id === open) ?? null} groupId={groupId} onClose={() => setOpen(null)} />
+            <TodoDialog todo={open} groupId={groupId} onClose={() => setOpen(null)} />
         </HomeSection>
     );
 }

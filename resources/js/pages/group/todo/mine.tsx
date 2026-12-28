@@ -3,11 +3,11 @@ import { type ReactNode, useState } from 'react';
 import { Heading } from '@/components/ui/heading';
 import { List, Panel } from '@/components/ui/surface';
 import { useT } from '@/lib/i18n';
-import { ListCard, useDoneBefore } from './list-card';
+import { ListCard } from './list-card';
 import { TodoDialog } from './todo-dialog';
 import { TodoRow } from './todo-row';
 import type { Todo } from './types';
-import { byDue } from './use-todo';
+import { byDue, useStanding } from './use-todo';
 
 interface Props {
     /** With what was done a moment ago, as in `free`. */
@@ -20,14 +20,13 @@ interface Props {
 /** What the member has to do, over all their groups. */
 export default function MyTodo({ assigned, free, own, ownDoneCount }: Props) {
     const t = useT();
-    const [open, setOpen] = useState<number | null>(null);
-    const doneBefore = useDoneBefore([...assigned, ...free]);
-    const shown = [...assigned, ...free, ...own].find(({ id }) => id === open) ?? null;
+    const [open, setOpen] = useState<Todo | null>(null);
+    const standing = useStanding([...assigned, ...free]);
     const rows = (todos: Todo[], personSaid = false) =>
         todos
-            .filter(({ id, done }) => !done || !doneBefore.has(id))
+            .filter(standing)
             .sort(byDue)
-            .map((one) => <TodoRow key={one.id} todo={one} personSaid={personSaid} onOpen={() => setOpen(one.id)} />);
+            .map((one) => <TodoRow key={one.id} todo={one} personSaid={personSaid} onOpen={() => setOpen(one)} />);
     const [mine, untaken] = [rows(assigned, true), rows(free)];
 
     return (
@@ -39,8 +38,8 @@ export default function MyTodo({ assigned, free, own, ownDoneCount }: Props) {
                     <List>{untaken}</List>
                 </Section>
             )}
-            <ListCard list={{ id: null, name: t('Your own'), plain: false, doneCount: ownDoneCount, todos: own }} groupId={null} onOpen={(todo) => setOpen(todo.id)} />
-            <TodoDialog todo={shown} groupId={shown?.group?.id ?? null} onClose={() => setOpen(null)} />
+            <ListCard list={{ id: null, name: t('Your own'), plain: false, doneCount: ownDoneCount, todos: own }} groupId={null} onOpen={setOpen} />
+            <TodoDialog todo={open} groupId={open?.group?.id ?? null} onClose={() => setOpen(null)} />
         </>
     );
 }

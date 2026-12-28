@@ -20,7 +20,7 @@ A to-do that is not the reader's to use is answered as one that is not there, be
 ## Lists
 
 A group has as many lists as it makes, up to 50, and up to 500 open to-dos in all, since a page shows every open one
-([`TodoRules`](../../app/Features/GroupTodo/TodoRules.php)). Of what is done it shows the latest 20 of each list, with the count.
+([`TodoRules`](../../app/Features/GroupTodo/TodoRules.php)). Of what is done it shows the latest 50 of each list, with the count.
 
 A **plain** list, for shopping and the like, has lines to tick and neither people nor days. It hides them and does not erase them: a list
 made plain by mistake, or a to-do moved there and back, has them again.
@@ -36,7 +36,7 @@ Nobody is notified.
 ## Two at once
 
 - A tick says the state it wants and does not turn it round, so two members ticking at once do not undo each other. The first is who did it.
-- The form sends the fields that were changed, so it does not write back what another member has changed since it was opened. Of the same
+- The forms, of a to-do and of a list, send the fields that were changed, and do not write back what another member has changed since they were opened. Of the same
   field the later save stands.
 - Deleting what is already gone succeeds. Editing or ticking it says that it has been deleted.
 
@@ -50,6 +50,7 @@ A line such as "1/9まで 会場の予約" or "by 1/9 Book the hall" is read in 
 
 Ticked, a row stays where it was until the page is opened again, so that a slip is taken back with a second press. The pages that show open
 to-dos alone are sent what was done within twelve hours for it, and leave out what was done before they were opened.
+The two presses that work this way are asynchronous visits, so `use-todo.ts` loads the page anew itself when the site has been updated.
 
 ## A member's own
 

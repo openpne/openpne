@@ -17,10 +17,11 @@ class SaveTodoList
 {
     /**
      * @param  TodoList|null  $list  null for a new one
+     * @param  string|null  $name  null leaves it as it is, and so does null for the plain one
      *
      * @throws ValidationException
      */
-    public function __invoke(Member $actor, Group $group, ?TodoList $list, string $name, bool $plain): TodoList
+    public function __invoke(Member $actor, Group $group, ?TodoList $list, ?string $name, ?bool $plain): TodoList
     {
         if (! GroupTodoAccess::canUse($group, $actor)) {
             throw new AuthorizationException;
@@ -29,7 +30,7 @@ class SaveTodoList
             throw ValidationException::withMessages(['name' => __('There are :max lists already. Delete one first.', ['max' => TodoRules::MOST_LISTS])]);
         }
         $list ??= $group->todoLists()->make();
-        $list->fill(['name' => $name, 'is_plain' => $plain])->save();
+        $list->fill(array_filter(['name' => $name, 'is_plain' => $plain], static fn (string|bool|null $sent): bool => $sent !== null))->save();
 
         return $list;
     }

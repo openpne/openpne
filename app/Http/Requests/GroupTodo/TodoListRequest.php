@@ -25,7 +25,8 @@ class TodoListRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'name' => ['required', 'string', 'max:60'],
+            // A change sends what was changed, as of a to-do.
+            'name' => [...$this->route('list') === null ? [] : ['sometimes'], 'required', 'string', 'max:60'],
             'plain' => ['boolean'],
         ];
     }

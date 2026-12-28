@@ -14,6 +14,8 @@ test('a day named in the line is what it is due, and the rest is the title', () 
         ['by 1/9 Book the hall', 'Book the hall', '2027-01-09'],
         ['Book the hall by 1/9', 'Book the hall', '2027-01-09'],
         ['1/9 駅まで迎えに行く', '駅まで迎えに行く', '2027-01-09'],
+        ['1/9 問題集を30まで解く', '問題集を30まで解く', '2027-01-09'],
+        ['金曜 申込者を20までに絞る', '申込者を20までに絞る', '2027-01-01'],
         ['ごみを駅まで 1/9', 'ごみを駅まで', '2027-01-09'],
     ] as const) {
         assert.deepEqual(readTodo(line, TODAY), { title, due }, line);

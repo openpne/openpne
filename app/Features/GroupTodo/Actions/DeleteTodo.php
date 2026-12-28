@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace App\Features\GroupTodo\Actions;
 
 use App\Features\GroupTodo\GroupTodoAccess;
+use App\Features\GroupTodo\TodoRules;
 use App\Models\Member;
 use App\Models\Todo;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Facades\DB;
 
 class DeleteTodo
 {
@@ -16,6 +18,11 @@ class DeleteTodo
         if (! GroupTodoAccess::canUseTodo($todo, $actor)) {
             throw new AuthorizationException;
         }
-        $todo->delete();
+        DB::transaction(function () use ($todo): void {
+            if ($todo->list !== null) {
+                TodoRules::holdGroup((int) $todo->list->group_id);
+            }
+            $todo->delete();
+        }, attempts: 3);
     }
 }
