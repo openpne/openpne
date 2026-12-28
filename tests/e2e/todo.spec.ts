@@ -99,3 +99,37 @@ test('what another member changed while the form was open is not written back', 
     await expect(page.getByRole('dialog')).toBeHidden();
     await expect(page.getByRole('listitem').filter({ hasText: 'Print the notes' })).toContainText('Max');
 });
+
+test('what is asked for in talk is made into a to-do, which leads back to it', async ({ newMember }) => {
+    const { page, ...olga } = await newMember('Olga');
+    const { page: theirs, ...pim } = await newMember('Pim');
+    const group = newGroup('Brass band', olga, pim);
+    await page.goto(`/groups/${group}/talk`);
+    const soon = new Date(Date.now() + 9 * 864e5);
+    await page.getByRole('textbox', { name: 'Message' }).fill(`Please book the hall by ${soon.getMonth() + 1}/${soon.getDate()}`);
+    await page.getByRole('button', { name: 'Send' }).click();
+
+    await theirs.goto(`/groups/${group}/talk`);
+    await theirs.getByRole('button', { name: /^Add to the to-dos, by/ }).click();
+    const form = theirs.getByRole('dialog');
+    await expect(form.getByLabel('What to do')).toHaveValue('Please book the hall');
+    await expect(form.getByLabel('List')).toHaveValue('');
+    await form.getByLabel('Assigned to').selectOption('You');
+    await form.getByRole('button', { name: 'Add' }).click();
+    await expect(form).toBeHidden();
+    // The other member's open screen asks every 8 seconds.
+    await expect(page.getByRole('link', { name: 'To-do: Please book the hall' })).toBeVisible({ timeout: 15_000 });
+
+    await theirs.getByRole('link', { name: 'To-do: Please book the hall' }).click();
+    await theirs.getByRole('button', { name: 'Please book the hall', exact: true }).click();
+    await theirs.getByRole('link', { name: 'What was said in the talk' }).click();
+    await expect(theirs).toHaveURL(/\/talk\?m=\d+/);
+
+    // Done, it is still found from there.
+    await page.goto(`/groups/${group}/todo`);
+    await page.getByRole('checkbox').click();
+    await expect(page.getByRole('checkbox')).toBeChecked();
+    await page.goto(`/groups/${group}/talk`);
+    await page.getByRole('link', { name: 'To-do, done: Please book the hall' }).click();
+    await expect(page.getByRole('checkbox', { name: 'Done: Please book the hall' })).toBeChecked();
+});

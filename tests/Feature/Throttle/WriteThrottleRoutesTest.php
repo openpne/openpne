@@ -79,6 +79,7 @@ class WriteThrottleRoutesTest extends TestCase
             'group.todo.own.store' => ['group.todo.own.store', 'throttle:posting'],
             'group.todo.people' => ['group.todo.people', 'throttle:mention-search'],
             'group.todo.store' => ['group.todo.store', 'throttle:posting'],
+            'group.todo.store_from_message' => ['group.todo.store_from_message', 'throttle:posting'],
             'group.todo.take' => ['group.todo.take', 'throttle:reaction'],
             'group.todo.update' => ['group.todo.update', 'throttle:posting'],
             'group.talk.store' => ['group.talk.store', 'throttle:posting'],

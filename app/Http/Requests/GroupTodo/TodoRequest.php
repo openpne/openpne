@@ -54,7 +54,7 @@ class TodoRequest extends FormRequest
             'note' => self::noteRules(),
             'due' => self::dueRules(),
             'assignee' => ['nullable', 'integer', 'min:1'],
-            'list' => [$this->route('group') instanceof Group ? 'required' : 'nullable', 'integer', 'min:1'],
+            'list' => [$this->route('group') instanceof Group && $this->route('message') === null ? 'required' : 'nullable', 'integer', 'min:1'],
         ];
     }
 

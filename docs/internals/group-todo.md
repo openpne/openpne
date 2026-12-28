@@ -52,6 +52,20 @@ Ticked, a row stays where it was until the page is opened again, so that a slip 
 to-dos alone are sent what was done within twelve hours for it, and leave out what was done before they were opened.
 The two presses that work this way are asynchronous visits, so `use-todo.ts` loads the page anew itself when the site has been updated.
 
+## From a talk message
+
+Most of what has to be done is said in talk, so a message can be made into a to-do from its bar or its sheet. Under a message that names
+one day still ahead which something must be done by ("1/9までに", "by 1/9"), this is offered on a button
+([`from-message.ts`](../../resources/js/pages/group/todo/from-message.ts)), in place of the calendar's
+([group-calendar.md](group-calendar.md#from-a-talk-message)). "1/5まで" alone is not: it says as often how long something lasts. Where one
+line says what to do, the name is filled in from it for the member to change; another day in it, as of the party to be answered for, stays there.
+
+**A message makes one to-do** (`group_message_id`, unique), under talk's write lock, so two members pressing at once make one and both see
+it ([`AddMessageToTodos`](../../app/Features/GroupTodo/Actions/AddMessageToTodos.php)). It goes on the list picked, or on the first that is not plain; a group with none is given one.
+
+The message then names the to-do, and open screens hear of it as of an edit ([group-talk.md](group-talk.md#the-version-is-the-second-watermark)).
+**Only members see that**, though others may read the talk. A later tick, change or deletion shows there on the next load. The to-do leads back to the message, and stays when that is deleted.
+
 ## From another app
 
 "Bring from another app" takes pasted lines, or the table an app exports as CSV, and puts them on one list

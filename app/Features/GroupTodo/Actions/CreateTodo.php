@@ -7,6 +7,7 @@ namespace App\Features\GroupTodo\Actions;
 use App\Features\GroupTodo\Data\TodoData;
 use App\Features\GroupTodo\GroupTodoAccess;
 use App\Features\GroupTodo\TodoRules;
+use App\Models\GroupMessage;
 use App\Models\Member;
 use App\Models\Todo;
 use App\Models\TodoList;
@@ -18,16 +19,17 @@ class CreateTodo
 {
     /**
      * @param  TodoList|null  $list  null for one that is the author's own
+     * @param  GroupMessage|null  $from  the talk message it is made from (AddMessageToTodos, which holds it)
      *
      * @throws ValidationException
      */
-    public function __invoke(Member $author, ?TodoList $list, TodoData $data): Todo
+    public function __invoke(Member $author, ?TodoList $list, TodoData $data, ?GroupMessage $from = null): Todo
     {
         if (! ($list === null ? GroupTodoAccess::canKeepOwn($author) : GroupTodoAccess::canUse($list->group, $author))) {
             throw new AuthorizationException;
         }
 
-        return DB::transaction(function () use ($author, $list, $data): Todo {
+        return DB::transaction(function () use ($author, $list, $data, $from): Todo {
             TodoRules::holdList($list);
             $shared = $list !== null && ! $list->is_plain;
             if ($shared && $data->assigneeId !== null) {
@@ -43,6 +45,7 @@ class CreateTodo
                 'note' => $data->note,
                 'due_date' => $list === null || $shared ? $data->due : null,
                 'assignee_id' => $shared ? $data->assigneeId : null,
+                'group_message_id' => $from?->getKey(),
             ]);
         }, attempts: 3);
     }

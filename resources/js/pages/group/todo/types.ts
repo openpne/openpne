@@ -15,6 +15,8 @@ export interface Todo {
     /** null while it is not done, or once they have withdrawn. */
     doneBy: MemberRef | null;
     author: MemberRef | null;
+    /** The talk message it was made from. */
+    messageId: number | null;
 }
 
 export interface TodoList {

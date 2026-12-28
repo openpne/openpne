@@ -24,11 +24,12 @@ interface Props {
 
 export function ListCard({ list, groupId, onOpen, onEdit }: Props) {
     const t = useT();
-    const [showsDone, setShowsDone] = useState(false);
     const standing = useStanding(list.todos);
     const here = list.todos.filter(standing);
     const lines = list.plain ? [...here].sort((a, b) => a.id - b.id) : [...here].sort(byDue);
     const past = list.todos.filter((one) => !standing(one));
+    // A message in the talk leads to what was made of it, done or not.
+    const [showsDone, setShowsDone] = useState(() => past.some(({ id }) => window.location.hash === `#todo-${id}`));
     const pastCount = list.doneCount - here.filter(({ done }) => done).length;
     const left = list.todos.filter(({ done }) => !done).length;
 

@@ -6,6 +6,11 @@ namespace App\Features\GroupTodo;
 
 use App\Features\Group\GroupPlace;
 use App\Features\Group\Serializers\GroupSerializer;
+use App\Features\GroupTalk\GroupTalkPermissions;
+use App\Features\GroupTalk\Queries\GroupTalkMessages;
+use App\Features\GroupTalk\Queries\ReplyReferences;
+use App\Features\GroupTalk\Serializers\GroupMessageSerializer;
+use App\Features\GroupTodo\Actions\AddMessageToTodos;
 use App\Features\GroupTodo\Actions\CreateTodo;
 use App\Features\GroupTodo\Actions\DeleteTodo;
 use App\Features\GroupTodo\Actions\DeleteTodoList;
@@ -22,8 +27,10 @@ use App\Http\Requests\GroupTodo\ImportTodosRequest;
 use App\Http\Requests\GroupTodo\TodoListRequest;
 use App\Http\Requests\GroupTodo\TodoRequest;
 use App\Models\Group;
+use App\Models\GroupMessage;
 use App\Models\Member;
 use App\Models\Todo;
+use App\Models\TodoList;
 use App\Support\SameOriginReferer;
 use App\Support\SurfaceResolver;
 use Illuminate\Http\JsonResponse;
@@ -91,6 +98,23 @@ class GroupTodoController extends Controller
         $create($this->viewer(), $list->setRelation('group', $group), $data);
 
         return $this->toWhereItWasSentFrom($request, $group);
+    }
+
+    /** Answered as an edit of the message is, for the talk to draw it again where it stands. */
+    public function storeFromMessage(TodoRequest $request, Group $group, int $message, AddMessageToTodos $add, ReplyReferences $replies): JsonResponse
+    {
+        $viewer = $this->viewer();
+        abort_unless(GroupPlace::openSections($group, $viewer)['talk'], 404);
+        $found = GroupMessage::query()->whereBelongsTo($group)->find($message);
+        $found = ($found === null ? null : $add($viewer, $found->setRelation('group', $group), $request->todo()))
+            ?? throw ValidationException::withMessages(['title' => __('Someone has deleted this message.')]);
+        $found->load(GroupTalkMessages::WITH);
+
+        return response()->json([
+            // The row keeps the chips it was drawn with.
+            'message' => GroupMessageSerializer::message($found, GroupTalkPermissions::for($group, $viewer), [], $replies->of($group, $found)),
+            'version' => (int) $found->reactions_version,
+        ])->header('Cache-Control', 'private, no-store');
     }
 
     public function storeOwn(TodoRequest $request, CreateTodo $create): RedirectResponse
@@ -171,6 +195,16 @@ class GroupTodoController extends Controller
         }
 
         return $this->toWhereItWasSentFrom($request);
+    }
+
+    /** For the talk, which asks once somebody makes a to-do there. */
+    public function lists(Group $group): JsonResponse
+    {
+        abort_unless(GroupTodoAccess::canUse($group, $this->viewer()), 404);
+
+        return response()->json([
+            'lists' => $group->todoLists()->orderBy('id')->get()->map(static fn (TodoList $list): array => ['id' => $list->getKey(), 'name' => $list->name, 'plain' => $list->is_plain]),
+        ])->header('Cache-Control', 'private, no-store');
     }
 
     public function storeList(TodoListRequest $request, Group $group, SaveTodoList $save): RedirectResponse

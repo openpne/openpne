@@ -1,5 +1,5 @@
 import { Link } from '@inertiajs/react';
-import { CalendarCheck, CalendarPlus, Check, Link as LinkIcon, NotebookPen, Pencil, Reply, Trash2, X } from 'lucide-react';
+import { CalendarCheck, CalendarPlus, Check, Link as LinkIcon, ListTodo, NotebookPen, Pencil, Reply, Trash2, X } from 'lucide-react';
 import { type ReactNode, useRef } from 'react';
 import { AiChip } from '@/components/ai-chip';
 import { speakerName } from '@/components/speaker-name';
@@ -101,6 +101,12 @@ export interface TalkRowCalendar {
     onAdd: () => void;
 }
 
+export interface TalkRowTodo {
+    /** The day read out of the message, offered under it as a calendar's is. */
+    due: string | null;
+    onAdd: () => void;
+}
+
 /** While messages are chosen to be kept, a press anywhere on the row chooses it. */
 export interface TalkRowChoice {
     chosen: boolean;
@@ -156,6 +162,7 @@ export function TalkMessageRow({
     onOpenActions,
     onReply,
     calendar,
+    todo,
     keep = null,
     choice = null,
     onJumpToReply,
@@ -173,6 +180,7 @@ export function TalkMessageRow({
     onReply: () => void;
     /** Null where the viewer may not write in the group's calendar. */
     calendar: TalkRowCalendar | null;
+    todo: TalkRowTodo | null;
     /** Null where the viewer has neither a topic nor a diary to make of it. */
     keep?: { label: string; onKeep: () => void } | null;
     choice?: TalkRowChoice | null;
@@ -242,6 +250,22 @@ export function TalkMessageRow({
                     </Button>
                 )
             )}
+            {message.todo !== null ? (
+                <p className="mt-1 text-xs">
+                    <Link href={`/groups/${groupId}/todo#todo-${message.todo.id}`} className="inline-flex min-h-6 max-w-full items-center gap-1 text-link hover:underline">
+                        <ListTodo className="size-3.5 shrink-0" aria-hidden />
+                        <span className="truncate">{t(message.todo.done ? 'To-do, done: :title' : 'To-do: :title', { title: message.todo.title })}</span>
+                    </Link>
+                </p>
+            ) : (
+                todo !== null &&
+                todo.due !== null && (
+                    <Button variant="outline" size="sm" className="mt-1.5 max-w-full" onClick={todo.onAdd}>
+                        <ListTodo className="size-4 shrink-0" aria-hidden />
+                        <span className="truncate">{t('Add to the to-dos, by :day', { day: todo.due })}</span>
+                    </Button>
+                )
+            )}
             {message.keptTopics.map((topic) => (
                 <p key={topic.id} className="mt-1 text-xs">
                     <Link href={`/topics/${topic.id}`} className="inline-flex min-h-6 max-w-full items-center gap-1 text-link hover:underline">
@@ -293,6 +317,13 @@ export function TalkMessageRow({
                 <Tip label={t('Add to the calendar')}>
                     <button type="button" onClick={calendar.onAdd} className={ICON_BUTTON}>
                         <CalendarPlus className="size-4" aria-hidden />
+                    </button>
+                </Tip>
+            )}
+            {todo !== null && message.todo === null && (
+                <Tip label={t('Add to the to-dos')}>
+                    <button type="button" onClick={todo.onAdd} className={ICON_BUTTON}>
+                        <ListTodo className="size-4" aria-hidden />
                     </button>
                 </Tip>
             )}

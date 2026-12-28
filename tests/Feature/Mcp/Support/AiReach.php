@@ -145,12 +145,14 @@ final class AiReach
         'group.todo.show' => 'the to-dos of a group, list by list',
         'group.todo.people' => 'whom a to-do of a group can be given to',
         'group.todo.store' => 'a to-do put on a list of a group',
+        'group.todo.store_from_message' => 'a to-do made from a talk message',
         'group.todo.import' => 'to-dos from another app put on a list at once',
         'group.todo.own.import' => 'to-dos from another app put among the caller\'s own at once',
         'group.todo.update' => 'a to-do changed, or given to another member',
         'group.todo.done' => 'a to-do marked as done, or as still to be done',
         'group.todo.take' => 'a to-do nobody had taken on until now',
         'group.todo.delete' => 'a to-do deleted',
+        'group.todo.lists' => 'the names of a group\'s lists',
         'group.todo.lists.store' => 'a list of to-dos added to a group',
         'group.todo.lists.update' => 'a list of to-dos renamed',
         'group.todo.lists.delete' => 'a list of to-dos deleted with what is on it',
@@ -386,7 +388,9 @@ final class AiReach
      *
      * @var array<string, string> kind and key with a colon between => what is missing
      */
-    public const MISSING_SHOWN = [];
+    public const MISSING_SHOWN = [
+        'talk message:todo' => 'the to-do made from it',
+    ];
 
     /**
      * The tool that opens what a notification leads to, by its id. list-notifications gives every kind in words, so a new kind that
