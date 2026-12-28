@@ -11,7 +11,7 @@ use App\Features\GroupTodo\Data\ImportedTodo;
 use App\Features\GroupTodo\Data\TodoData;
 use App\Features\GroupTodo\GroupTodoAccess;
 use App\Features\GroupTodo\Serializers\McpTodoSerializer;
-use App\Http\Requests\GroupTodo\TodoRequest;
+use App\Features\GroupTodo\TodoInput;
 use App\Mcp\Attributes\AsMember;
 use App\Mcp\Attributes\Spends;
 use App\Mcp\Attributes\Writes;
@@ -107,13 +107,14 @@ class AddTodosTool extends TodoTool
         foreach (is_array($request->get('todos')) ? $request->get('todos') : [] as $one) {
             self::refuseUnknown(is_array($one) ? $one : [], self::OF_ONE, ' of a to-do');
         }
+        $rules = TodoInput::rules();
         $sent = $request->validate([
             'todos' => ['required', 'array', 'list', 'max:'.self::MOST],
             'todos.*' => ['array'],
-            'todos.*.title' => TodoRequest::titleRules(),
-            'todos.*.note' => TodoRequest::noteRules(),
-            'todos.*.due' => TodoRequest::dueRules(),
-            'todos.*.assignee_id' => ['nullable', 'integer', 'min:1'],
+            'todos.*.title' => $rules['title'],
+            'todos.*.note' => $rules['note'],
+            'todos.*.due' => $rules['due'],
+            'todos.*.assignee_id' => $rules['assignee'],
         ])['todos'];
 
         return array_map(static fn (array $one): ImportedTodo => new ImportedTodo($one['title'], $one['note'] ?? null, $one['due'] ?? null, assigneeId: isset($one['assignee_id']) ? (int) $one['assignee_id'] : null), $sent);

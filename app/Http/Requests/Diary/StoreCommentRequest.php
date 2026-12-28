@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Diary;
 
 use App\Features\Polls\PollDraft;
+use App\Features\Polls\PollInput;
 use App\Http\Requests\Concerns\PollRules;
 use App\Http\Requests\Concerns\PostImageRules;
 use App\Http\Requests\Concerns\SendsSticker;
@@ -12,9 +13,6 @@ use Illuminate\Foundation\Http\FormRequest;
 class StoreCommentRequest extends FormRequest
 {
     use SendsSticker;
-
-    // Bytes, not characters, equal to the TEXT column MySQL enforces at insert.
-    private const BODY_MAX_BYTES = 65535;
 
     /**
      * OpenPNE 3 right-trims the comment body (opValidatorString rtrim) before validating,
@@ -33,20 +31,20 @@ class StoreCommentRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'body' => ['required', 'string', new MaxBytes(self::BODY_MAX_BYTES)],
+            'body' => ['required', 'string', MaxBytes::ofText()],
             ...PostImageRules::rules(),
-            ...PollRules::rules(),
+            ...PollInput::rules(),
         ];
     }
 
     /** @return array<string, string> */
     public function attributes(): array
     {
-        return [...PostImageRules::attributes(), ...PollRules::attributes()];
+        return [...PostImageRules::attributes(), ...PollInput::labels()];
     }
 
     public function pollDraft(): ?PollDraft
     {
-        return PollRules::draft($this->validated());
+        return PollInput::draft($this->validated());
     }
 }

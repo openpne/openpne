@@ -6,7 +6,7 @@ namespace App\Features\Polls;
 
 use Carbon\CarbonImmutable;
 
-/** A poll as its author wrote it, checked by {@see PollRules}. */
+/** A poll as its author wrote it, checked by {@see PollInput}. */
 final readonly class PollDraft
 {
     public const MAX_QUESTION = 100;

@@ -15,11 +15,9 @@ use Illuminate\Http\Request;
 class PreviewController extends Controller
 {
     // The same raw-input cap the markdown-capable body rules apply (the TEXT column's 65,535 bytes).
-    private const BODY_MAX_BYTES = 65535;
-
     public function preview(Request $request): JsonResponse
     {
-        $request->validate(['body' => ['required', 'string', new MaxBytes(self::BODY_MAX_BYTES)]]);
+        $request->validate(['body' => ['required', 'string', MaxBytes::ofText()]]);
 
         return response()->json(['html' => MarkdownText::render($request->string('body')->value())->toHtml()]);
     }

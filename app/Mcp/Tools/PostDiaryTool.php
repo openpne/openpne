@@ -11,6 +11,7 @@ use App\Features\Diary\Serializers\McpDiarySerializer;
 use App\Mcp\Attributes\Spends;
 use App\Mcp\Attributes\Writes;
 use App\Mcp\Attributes\WritesOnce;
+use App\Rules\MaxBytes;
 use App\Support\BodyFormat;
 use App\Support\MemberBudget;
 use App\Support\Visibility;
@@ -94,7 +95,7 @@ class PostDiaryTool extends DiaryTool
     /** @return array<string, int> */
     public function limits(): array
     {
-        return ['Bytes in the title' => DiaryInput::MAX_BYTES, 'Bytes in the body' => DiaryInput::MAX_BYTES];
+        return ['Bytes in the title' => MaxBytes::TEXT_COLUMN, 'Bytes in the body' => MaxBytes::TEXT_COLUMN];
     }
 
     /**
@@ -105,12 +106,12 @@ class PostDiaryTool extends DiaryTool
     {
         return [
             'title' => $schema->string()
-                ->description('The entry\'s title, at most '.DiaryInput::MAX_BYTES.' bytes. Give one.'),
+                ->description('The entry\'s title, at most '.MaxBytes::TEXT_COLUMN.' bytes. Give one.'),
             'body' => $schema->string()->required()
-                ->description('The entry\'s text, at most '.DiaryInput::MAX_BYTES.' bytes.'),
+                ->description('The entry\'s text, at most '.MaxBytes::TEXT_COLUMN.' bytes.'),
             'visibility' => $schema->string()->enum($audiences)
                 ->description('Who may read it. Omitted, your account\'s own default is used (all members unless you have set another); a default of friends on a site without friends is written as private. open: anyone on the web. members: everyone signed in. friends: your friends. private: only you.'),
-            'format' => $schema->string()->enum(DiaryInput::FORMATS)->default(BodyFormat::Plain->value)
+            'format' => $schema->string()->enum(BodyFormat::AUTHORABLE)->default(BodyFormat::Plain->value)
                 ->description('How the text is read: plain leaves it as typed, markdown renders it.'),
         ];
     }

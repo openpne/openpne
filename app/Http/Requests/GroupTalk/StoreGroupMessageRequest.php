@@ -4,6 +4,7 @@ namespace App\Http\Requests\GroupTalk;
 
 use App\Features\GroupTalk\TalkBody;
 use App\Features\Polls\PollDraft;
+use App\Features\Polls\PollInput;
 use App\Features\Stickers\StickerLook;
 use App\Features\Stickers\WordSticker;
 use App\Http\Requests\Concerns\MentionRules;
@@ -42,7 +43,7 @@ class StoreGroupMessageRequest extends FormRequest
             // is implicit, so `nullable` does not stop it being asked.
             'body' => ['nullable', 'string', 'max:'.TalkBody::MAX, 'required_without_all:images,image'],
             ...PostImageRules::rules(),
-            ...PollRules::rules(),
+            ...PollInput::rules(),
             // A talk tab open across a deploy still sends the lone `image` wire, and ignoring it would
             // 201 the body and silently drop the file.
             'image' => ['prohibits:images', ...PostImageRules::single()],
@@ -64,7 +65,7 @@ class StoreGroupMessageRequest extends FormRequest
     /** @return array<string, string> */
     public function attributes(): array
     {
-        return [...PostImageRules::attributes(), ...PollRules::attributes(), 'image' => __('Images')];
+        return [...PostImageRules::attributes(), ...PollInput::labels(), 'image' => __('Images')];
     }
 
     /**
@@ -119,6 +120,6 @@ class StoreGroupMessageRequest extends FormRequest
 
     public function pollDraft(): ?PollDraft
     {
-        return PollRules::draft($this->validated());
+        return PollInput::draft($this->validated());
     }
 }

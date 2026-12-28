@@ -6,7 +6,7 @@ namespace App\Mcp\Tools;
 
 use App\Features\GroupTalk\Actions\AddMessageReaction;
 use App\Features\Reactions\Queries\ReactionAggregates;
-use App\Http\Requests\Reactions\StoreReactionRequest;
+use App\Features\Reactions\ReactionInput;
 use App\Mcp\Attributes\Spends;
 use App\Mcp\Attributes\Writes;
 use App\Mcp\Tools\Concerns\OffersEmoji;
@@ -33,6 +33,6 @@ class AddTalkReactionTool extends TalkReactionTool
 
     public function handle(Request $request, AddMessageReaction $add, ReactionAggregates $reactions): Response|ResponseFactory
     {
-        return $this->react($request, $reactions, $add(...), (new StoreReactionRequest)->rules()['emoji']);
+        return $this->react($request, $reactions, $add(...), ReactionInput::rules()['emoji']);
     }
 }

@@ -12,9 +12,6 @@ use Illuminate\Foundation\Http\FormRequest;
 /** Only the shape of `to` is validated here: the action re-checks the recipient and the send gate. */
 class ComposeDirectMessageRequest extends FormRequest
 {
-    // Bytes, not characters, equal to the TEXT column MySQL enforces at insert.
-    private const TEXT_MAX_BYTES = 65535;
-
     public function authorize(): bool
     {
         return true;
@@ -35,8 +32,8 @@ class ComposeDirectMessageRequest extends FormRequest
     {
         return [
             'to' => ['required', 'integer', 'exists:members,id'],
-            'subject' => ['required', 'string', new MaxBytes(self::TEXT_MAX_BYTES)],
-            'body' => ['required', 'string', new MaxBytes(self::TEXT_MAX_BYTES)],
+            'subject' => ['required', 'string', MaxBytes::ofText()],
+            'body' => ['required', 'string', MaxBytes::ofText()],
             // A reply link must point at a message the viewer is a party to, not just any message id,
             // so a crafted parent_id/thread_id can never reference a stranger's message.
             'parent_id' => ['nullable', 'integer', $this->partyToMessage()],

@@ -7,9 +7,9 @@ use App\Features\Reactions\Actions\RemoveReaction;
 use App\Features\Reactions\Exceptions\ReactionRefused;
 use App\Features\Reactions\Queries\ReactionAggregates;
 use App\Features\Reactions\Queries\Reactors;
+use App\Features\Reactions\ReactionInput;
 use App\Features\Reactions\ReactionResponse;
 use App\Http\Controllers\Controller;
-use App\Http\Requests\Reactions\StoreReactionRequest;
 use App\Models\TimelinePost;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -25,7 +25,7 @@ class TimelineReactionController extends Controller
     public function store(Request $request, TimelinePost $timelinePost, AddReaction $action, ReactionAggregates $reactions): JsonResponse|RedirectResponse
     {
         $this->authorizeThread($timelinePost);
-        $emoji = ReactionResponse::emoji($request, (new StoreReactionRequest)->rules(), $timelinePost, $this->screen($timelinePost));
+        $emoji = ReactionResponse::emoji($request, ReactionInput::rules(), $timelinePost, $this->screen($timelinePost));
 
         try {
             $action($this->viewer(), $timelinePost, $emoji, new TimelineReactionSurface);
@@ -39,7 +39,7 @@ class TimelineReactionController extends Controller
     public function delete(Request $request, TimelinePost $timelinePost, RemoveReaction $action, ReactionAggregates $reactions): JsonResponse|RedirectResponse
     {
         $this->authorizeThread($timelinePost);
-        $emoji = ReactionResponse::emoji($request, StoreReactionRequest::removeRules(), $timelinePost, $this->screen($timelinePost));
+        $emoji = ReactionResponse::emoji($request, ReactionInput::removeRules(), $timelinePost, $this->screen($timelinePost));
 
         try {
             $action($this->viewer(), $timelinePost, $emoji, new TimelineReactionSurface);

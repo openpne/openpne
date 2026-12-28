@@ -6,6 +6,7 @@ namespace App\Http\Requests\GroupTodo;
 
 use App\Features\GroupTodo\Data\ImportedTodo;
 use App\Features\GroupTodo\GroupTodoAccess;
+use App\Features\GroupTodo\TodoInput;
 use App\Features\GroupTodo\TodoRules;
 use App\Models\Group;
 use App\Models\Member;
@@ -26,6 +27,7 @@ class ImportTodosRequest extends FormRequest
     /** @return array<string, mixed> */
     public function rules(): array
     {
+        $rules = TodoInput::rules();
         $ofGroup = $this->route('group') instanceof Group;
 
         return [
@@ -34,9 +36,9 @@ class ImportTodosRequest extends FormRequest
             'name' => $ofGroup ? ['nullable', 'required_without:list', 'string', 'max:60'] : ['nullable'],
             'todos' => ['required', 'array', 'list', 'max:'.TodoRules::MOST_OPEN],
             'todos.*' => ['array'],
-            'todos.*.title' => TodoRequest::titleRules(),
-            'todos.*.note' => TodoRequest::noteRules(),
-            'todos.*.due' => TodoRequest::dueRules(),
+            'todos.*.title' => $rules['title'],
+            'todos.*.note' => $rules['note'],
+            'todos.*.due' => $rules['due'],
             'todos.*.done' => ['boolean'],
         ];
     }

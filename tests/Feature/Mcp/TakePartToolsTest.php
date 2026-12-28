@@ -108,6 +108,20 @@ class TakePartToolsTest extends McpTestCase
         $this->assertSame(1, $this->other->notifications()->count());
     }
 
+    /**
+     * An AI may send "" for what it does not use.
+     *
+     * @param  class-string<PostTopicTool|PostEventTool>  $tool
+     */
+    #[TestWith([PostTopicTool::class, GroupTopic::class])]
+    #[TestWith([PostEventTool::class, GroupEvent::class])]
+    public function test_a_blank_format_is_one_left_out(string $tool, string $model): void
+    {
+        OpenPneServer::tool($tool, $this->event(['format' => '']))->assertOk();
+
+        $this->assertSame(BodyFormat::Plain, $model::query()->sole()->format);
+    }
+
     public function test_new_posts_share_one_budget_of_the_member(): void
     {
         config(['openpne.throttle.posting' => 2]);
