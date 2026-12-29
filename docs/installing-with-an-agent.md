@@ -6,7 +6,7 @@ in: read them from the same place as this file, and install that release.
 
 To hand the job over, a person gives the agent this, in any language:
 
-> Read https://www.openpne.jp/agents.md and install OpenPNE on this server.
+> Read https://www.openpne.jp/agents.md and install OpenPNE on my server.
 
 Talk to the person in their language. An agent that cannot run commands on the server gives them the
 commands a step at a time, and asks what each printed.
@@ -24,12 +24,17 @@ start: explain the steps, and let the person run them.
 
 ## 2. Look at the server
 
+You may be running on the person's own computer rather than on the server. Then work over SSH, and do
+not install on that computer in its place. If you were not told how to sign in, such as
+`ssh taro@sns.example.com`, ask for it together with the questions in the next section.
+
 Change nothing yet. Find out whether the server has what the guide asks for, and whether it holds
 another site or other people's data. Do not open such files: their names are enough.
 
-What an agent reads goes to the company that runs it, and one that runs commands on a server can read
-what is there. Where there is such data, ask the person whether you may work on this server, and tell
-them of [the other way](ai-help-without-members-data.md#installing): you explain, they type.
+What an agent reads goes to the company that runs its model, unless that is the person's own machine,
+and one that runs commands on a server can read what is there. Where there is such data, ask the
+person whether you may work on this server, and tell them of
+[the other way](ai-help-without-members-data.md#installing): you explain, they type.
 
 ## 3. Ask once
 
