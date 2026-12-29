@@ -20,7 +20,7 @@ commands a step at a time, and asks what each printed.
 
 Read the guide to its end before you start. A site moved from OpenPNE 3 follows
 [upgrading-from-openpne3.md](upgrading-from-openpne3.md) instead, and holds members' data from the
-start: explain the steps, and let the person run them.
+start, so the choice in the next section comes first.
 
 ## 2. Look at the server
 
@@ -32,9 +32,9 @@ Change nothing yet. Find out whether the server has what the guide asks for, and
 another site or other people's data. Do not open such files: their names are enough.
 
 What an agent reads goes to the company that runs its model, unless that is the person's own machine,
-and one that runs commands on a server can read what is there. Where there is such data, ask the
-person whether you may work on this server, and tell them of
-[the other way](ai-help-without-members-data.md#installing): you explain, they type.
+and one that runs commands on a server can read what is there. Where there is such data, tell the
+person so before you go on, and let them choose: you work on the server, or
+[you explain and they type](ai-help-steps.md#installing). We recommend the second, but it is theirs to decide.
 
 ## 3. Ask once
 
@@ -75,6 +75,7 @@ Follow the guide.
    - how to take your access away, and which passwords you saw, to be changed;
    - **one block to paste after that**, with this server's paths and users in it. It makes the site's
      keys again and restarts what holds the old ones, as
-     [Installing](ai-help-without-members-data.md#installing) says, then prints the registration link
+     [Installing](ai-help-steps.md#installing) says, then prints the registration link
      with `php artisan openpne:admin:invite <email>`. Setup writes `OPENPNE_VAPID_` keys into `.env`:
-     where they are there, the block replaces them too. The person does this before inviting anyone.
+     where they are there, the block replaces them too. Say why it is best done before anyone is
+     invited, and leave it to them.
