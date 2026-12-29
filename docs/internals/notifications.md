@@ -476,6 +476,14 @@ Three switches, at three scopes:
   [`LogWebPushFailure`](../../app/Listeners/Notifications/LogWebPushFailure.php) logs it with the
   endpoint's host — never the endpoint, which is the device's capability, nor a response body.
 
+A device is offered push in three places. The settings page always has the button. The notifications page has a
+panel over the feed until it is dismissed. The installed app asks in a dialog
+([`push-ask.tsx`](../../resources/js/components/push-ask.tsx)) on the first page after sign-in that is not a form or a
+conversation, once per device; an ordinary tab does not, since many who open one never want its notifications.
+The browser's own permission dialog comes only after a press on ours. Once refused there it can be undone only in the
+device's settings, and WebKit shows it only in answer to a press, so `subscribeThisDevice` has to be called inside the click.
+Whoever answers "Not now" still has the panel. Nobody who paused push is offered it.
+
 The subscribe UI is Modern-only (so under `surface_mode=classic_only` no one subscribes), but
 **ownership reconciliation runs on every authenticated surface**: the Modern shell (`UnreadSync`,
 [`push.ts`](../../resources/js/lib/push.ts)) and the Classic header

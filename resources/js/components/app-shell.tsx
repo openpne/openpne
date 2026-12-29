@@ -5,6 +5,7 @@ import { BottomNav } from '@/components/bottom-nav';
 import { ComposeSheetProvider, useComposeExitState } from '@/components/compose/compose-sheet-action';
 import { ConfirmDialogHost } from '@/components/confirm-dialog';
 import { LeftNav } from '@/components/left-nav';
+import { PushAsk } from '@/components/push-ask';
 import { SkipLink } from '@/components/skip-link';
 import { TopNav } from '@/components/top-nav';
 import { UnreadSync } from '@/components/unread-sync';
@@ -152,6 +153,7 @@ export function AppShell({ chrome, children }: { chrome: Chrome; children: React
                     </div>
                     <ConfirmDialogHost />
                     <UnreadSync />
+                    <PushAsk chrome={chrome} />
                     <ActionFab chrome={chrome} extended={!hidden} />
                     {(bottomNav || conversationBar) && <BottomNav hidden={hidden || engaged} />}
                     {/* Desk width only: the phone's copy of the line lives inside the phone header,

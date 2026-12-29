@@ -30,6 +30,7 @@ vi.mock('@/components/left-nav', () => ({ LeftNav: () => null }));
 vi.mock('@/components/unread-sync', () => ({ UnreadSync: () => null }));
 vi.mock('@/components/confirm-dialog', () => ({ ConfirmDialogHost: () => null }));
 vi.mock('@/components/action-fab', () => ({ ActionFab: () => null }));
+vi.mock('@/components/push-ask', () => ({ PushAsk: () => null }));
 
 afterEach(cleanup);
 

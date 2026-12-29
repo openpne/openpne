@@ -17,6 +17,8 @@ export type ConfirmOptions = {
     whole?: boolean;
     /** Where focus returns when what asked is gone by then, as a sheet's item is. */
     opener?: HTMLElement | null;
+    /** Runs inside the click that agrees, for what a browser allows only in answer to one. */
+    onConfirm?: () => void;
     /** Aborted, it takes the question down unanswered, which resolves false. */
     signal?: AbortSignal;
 };
@@ -76,6 +78,7 @@ export function ConfirmDialogHost() {
     const settle = (ok: boolean) => {
         if (ok) {
             setConfirmedFrom(opener.current);
+            opts?.onConfirm?.();
         }
         opts?.resolve(ok);
         setOpts(null);

@@ -6,7 +6,7 @@ import { renderWithProviders } from '@/lib/test-render';
 
 vi.mock('@/lib/i18n', () => ({ useT: () => fakeT }));
 
-const inertia = vi.hoisted(() => ({ page: { props: { push: null as { vapidPublicKey: string; login: string } | null } } }));
+const inertia = vi.hoisted(() => ({ page: { props: { push: null as { vapidPublicKey: string; login: string; paused?: boolean } | null } } }));
 vi.mock('@inertiajs/react', () => ({ usePage: () => inertia.page }));
 
 const pushLib = vi.hoisted(() => ({
@@ -56,6 +56,13 @@ test('the prompt stands only while push is configured, permission is still to be
 test.each([['granted'], ['denied'], ['unsupported']] as const)('once permission is %s there is nothing to ask', (state) => {
     pushLib.permission = state;
     configured();
+    renderWithProviders(<PushPrompt />);
+
+    expect(enable()).toBeNull();
+});
+
+test('a member who paused push is not offered it, since nothing would arrive', () => {
+    inertia.page.props.push = { vapidPublicKey: 'vapid-key', login: 'l', paused: true };
     renderWithProviders(<PushPrompt />);
 
     expect(enable()).toBeNull();
