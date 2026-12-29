@@ -66,6 +66,17 @@ class Op3PolicyMarkdownTest extends TestCase
         $this->assertStringContainsString('本文', $html);
     }
 
+    public function test_code_the_library_would_keep_as_html_shows_no_tag(): void
+    {
+        $html = $this->render('<p>参加費*500円*は<code>2*3</code>、<b><code> a_b*c </code></b>、~<code>x`y~~</code>、https://example.com/<code>`z</code></p>');
+
+        $this->assertStringNotContainsString('&lt;code', $html);
+        $this->assertStringNotContainsString('&amp;#', $html);
+        foreach (['2*3', ' a_b*c ', 'x`y~~', '`z'] as $code) {
+            $this->assertStringContainsString("<code>{$code}</code>", html_entity_decode($html, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+        }
+    }
+
     public function test_html_markup_survives_as_markdown(): void
     {
         $html = $this->render("<h2>第1条</h2>\n<p>本規約は…</p>\n<ul><li>ひとつめ</li><li>ふたつめ</li></ul>\n<a href=\"https://example.test\">サイト</a>");
