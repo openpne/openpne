@@ -1,7 +1,9 @@
+import { router } from '@inertiajs/react';
 import { Search, X } from 'lucide-react';
-import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import type { NavigationGroup } from '@/admin/admin-layout';
 import { ScreenLink } from '@/admin/components/screen-link';
+import { markPlace } from '@/admin/found-place';
 import { find, type FinderIndex } from '@/admin/find';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -16,31 +18,60 @@ export function Finder({ rows, onNavigate, children }: { rows: NavigationGroup[]
     const t = useT();
     const [text, setText] = useState('');
     const [index, setIndex] = useState<FinderIndex | null>(null);
+    const [failed, setFailed] = useState(false);
     const box = useRef<HTMLInputElement>(null);
     const results = useRef<HTMLDivElement>(null);
     const typed = text.trim();
     const hits = find(typed, rows, index);
+    /** Why the settings inside the screens are not among them. */
+    const missing = index !== null ? null : failed ? t('The settings inside the screens could not be looked through. Reload the page and try again.') : t('Loading…');
 
     // Anew each time: a save may have opened or closed a screen. The names of the screens are at hand without it.
     const loading = useRef<Promise<void>>(undefined);
     const load = async () => {
-        try {
-            const response = await fetch('/admin/finder', { headers: { Accept: 'application/json' } });
-            if (response.ok) {
-                setIndex((await response.json()) as FinderIndex);
-            }
-        } catch {
-            // Offline, or the panel asks for the password again: the next visit says so.
+        const answer = await fetch('/admin/finder', { headers: { Accept: 'application/json' } })
+            .then((response) => (response.ok ? (response.json() as Promise<FinderIndex>) : null))
+            .catch(() => null);
+        setFailed(answer === null);
+        if (answer !== null) {
+            setIndex(answer);
         }
     };
     const clear = () => {
         setText('');
         box.current?.focus();
     };
-    const opened = () => {
-        setText('');
-        // The link goes with the results.
-        focusMain();
+    /** What is typed stays until the visit is made: a form with unsaved writing may keep the reader where they are. */
+    const opening = useRef(false);
+    useEffect(
+        () =>
+            router.on('navigate', () => {
+                if (!opening.current) {
+                    return;
+                }
+                opening.current = false;
+                // The link goes with the results.
+                if (results.current?.contains(document.activeElement) || box.current === document.activeElement) {
+                    focusMain();
+                }
+                setText('');
+            }),
+        [],
+    );
+    const opened = (event: MouseEvent, url: string) => {
+        // To a tab or a window of its own.
+        if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
+            return;
+        }
+        const { pathname, hash } = new URL(url, window.location.origin);
+        if (hash !== '' && pathname === window.location.pathname) {
+            // No visit, which would ask about what is unsaved on this very page.
+            event.preventDefault();
+            setText('');
+            markPlace(hash)?.scrollIntoView({ block: 'center' });
+        } else {
+            opening.current = true;
+        }
         onNavigate?.();
     };
     const openFirst = async () => {
@@ -56,9 +87,6 @@ export function Finder({ rows, onNavigate, children }: { rows: NavigationGroup[]
         if (event.key === 'Enter') {
             void openFirst();
         } else if (event.key === 'Escape' && text !== '') {
-            // Not the menu of a phone with it.
-            event.stopPropagation();
-            event.nativeEvent.stopImmediatePropagation();
             clear();
         }
     };
@@ -92,17 +120,19 @@ export function Finder({ rows, onNavigate, children }: { rows: NavigationGroup[]
                 </div>
             </div>
             <p role="status" className="sr-only">
-                {typed !== '' && foundPhrase(t, hits.length)}
+                {typed !== '' && (missing ?? foundPhrase(t, hits.length))}
             </p>
             {typed === '' ? (
                 children
             ) : (
                 <div ref={results} className="text-sm">
-                    {hits.length === 0 && <p className="px-3 py-2 text-muted-foreground">{t('Nothing in the panel goes by that name.')}</p>}
+                    {(missing || hits.length === 0) && (
+                        <p className="px-3 py-2 text-muted-foreground">{missing ?? t('Nothing in the panel goes by that name.')}</p>
+                    )}
                     <ul>
                         {hits.map(({ row, within }, position) => (
                             <li key={`${position} ${row.url}`}>
-                                <ScreenLink screen={row} className={rowClass} onClick={opened}>
+                                <ScreenLink screen={row} className={rowClass} onClick={(event) => opened(event, row.url)}>
                                     <span className="block wrap-anywhere">{row.label}</span>
                                     {within && <span className="block text-xs wrap-anywhere text-muted-foreground">{within}</span>}
                                 </ScreenLink>
@@ -113,7 +143,7 @@ export function Finder({ rows, onNavigate, children }: { rows: NavigationGroup[]
                         <ul className="mt-2 border-t border-border pt-2">
                             {index.records.map((screen) => (
                                 <li key={screen.url}>
-                                    <ScreenLink screen={{ ...screen, url: `${screen.url}?q=${encodeURIComponent(typed)}` }} className={rowClass} onClick={opened}>
+                                    <ScreenLink screen={{ ...screen, url: `${screen.url}?q=${encodeURIComponent(typed)}` }} className={rowClass} onClick={(event) => opened(event, screen.url)}>
                                         <span className="wrap-anywhere">{t('Look for “:text” in :screen', { text: typed, screen: screen.label })}</span>
                                     </ScreenLink>
                                 </li>

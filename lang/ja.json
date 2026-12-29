@@ -2818,6 +2818,7 @@
     "The setting no longer takes this value.": "この設定では、この値を使えなくなりました。",
     "The setting was changed after the proposal, so this proposal cannot be approved. To change it as it is now, use its own screen.": "提案のあとに設定が変えられたため、この提案は承認できません。変えたいときは、設定の画面を使ってください。",
     "The setting was changed.": "設定を変えました。",
+    "The settings inside the screens could not be looked through. Reload the page and try again.": "画面の中の設定を探せませんでした。ページを再読み込みして、もう一度お試しください。",
     "the shade of a marked row (:color, reckoned from card and text)": "選んだ行などの薄い影（:color、cardとtextから計算した色）",
     "The side banner set on the Banner page.": "「バナー」ページで設定したサイドバナー。",
     "The site is a remote MCP server at :url (Streamable HTTP). It uses OAuth and lets a client register itself, so there is no client ID, secret or key to enter. A page of the site opens on the way: there I log in and choose who you act as and what you may do.": "このサイトは、リモートMCPサーバーです（Streamable HTTP）。アドレスは「:url」です。認証はOAuthで、クライアントは自動で登録されるので、クライアントIDやシークレット、キーの入力は要りません。途中でサイトの画面が開くので、私がそこでログインし、あなたが誰として動くかと、何をしてよいかを選びます。",

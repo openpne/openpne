@@ -4,6 +4,7 @@ import { type CSSProperties, type ReactNode, useCallback, useEffect, useId, useL
 import { IconLooks } from '@/admin/components/icon-looks';
 import { MenuFields, type MenuRules } from '@/admin/components/menu-fields';
 import type { ScreenProps } from '@/admin/components/screen-head';
+import { hashOf } from '@/admin/found-place';
 import { ScreenLink, type ScreenRow } from '@/admin/components/screen-link';
 import { SortableList } from '@/admin/components/sortable-list';
 import { Toggle } from '@/admin/components/toggle';
@@ -88,7 +89,7 @@ export default function LookPage({ title, url, note, links, modern, defaultColor
     // A refused save and the browser's Back bring the settings as they are stored by then.
     const stored = JSON.stringify(savedProps);
     useEffect(() => dispatch({ type: 'fresh', saved: fromSaved(JSON.parse(stored) as Saved) }), [stored]);
-    const [tab, setTab] = useState<Tab>(() => TABS.find((each) => modern && address.endsWith(`#${each}`)) ?? 'brand');
+    const [tab, setTab] = useState<Tab>(() => TABS.find((each) => modern && hashOf(address) === `#${each}`) ?? 'brand');
     const [active, setActive] = useState<string | null>(null);
     const [phone, setPhone] = useState(true);
     /** A phone has the wide logo in the menu alone, which the preview does not open, so choosing one shows the computer for as long as the tab. */

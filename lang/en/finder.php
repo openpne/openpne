@@ -31,7 +31,7 @@ return [
     'posts' => 'moderation, delete a post, diary, comment, topic, event, timeline',
     'profiles' => 'self-introduction, birthday, gender, question asked at registration',
     'proposals' => 'AI, approve, suggestion',
-    'registration-settings' => 'sign up, invitation only, spam, bot, member without email',
+    'registration-settings' => 'sign up, sign-up, signup, invitation only, spam, bot, member without email',
     'site-policy-settings' => 'terms of service, privacy policy, rules',
     'site-reactions' => 'like, emoji',
     'site-report' => 'trouble, diagnosis, support',

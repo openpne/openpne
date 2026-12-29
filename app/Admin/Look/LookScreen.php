@@ -73,7 +73,7 @@ final class LookScreen extends Screen
             'menu' => [SnsSettingKey::ModernMenu],
             'home' => [SnsSettingKey::ModernHome, SnsSettingKey::HomeNotice, SnsSettingKey::HomeBlocks],
             'login' => [SnsSettingKey::LoginMessage],
-        ] : ['brand' => [SnsSettingKey::BrandFaviconFile]];
+        ] : ['brand' => [SnsSettingKey::BrandColor, SnsSettingKey::BrandFaviconFile]];
 
         $places = [];
         foreach ($tabs as $tab => $keys) {

@@ -66,6 +66,12 @@ export function AdminLayout({ children }: { children?: ReactNode }) {
                         closeLabel={t('Close')}
                         aria-describedby={undefined}
                         className="scroll-pt-20 overflow-y-auto"
+                        // It empties the box first. The phone's own Back is an Escape too, but not one of the box.
+                        onEscapeKeyDown={(event) => {
+                            if (event.target instanceof HTMLInputElement && event.target.value !== '') {
+                                event.preventDefault();
+                            }
+                        }}
                         // Not the box over the menu, which would raise the keyboard of a phone.
                         onOpenAutoFocus={(event) => {
                             event.preventDefault();

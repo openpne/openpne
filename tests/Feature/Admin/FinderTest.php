@@ -51,6 +51,15 @@ class FinderTest extends TestCase
         $this->assertSame([], array_filter(array_column($answer->json('places'), 'url'), static fn (string $url): bool => str_contains($url, 'theme-settings')));
     }
 
+    public function test_it_names_what_the_look_screen_holds_on_a_classic_site(): void
+    {
+        $this->setSnsSetting(SnsSettingKey::SurfaceMode, SurfaceMode::ClassicOnly->value);
+
+        $places = array_filter($this->actingAsAdmin()->getJson('/admin/finder')->assertOk()->json('places'), static fn (array $place): bool => str_contains($place['url'], '/admin/look'));
+
+        $this->assertSame([SnsSettingKey::BrandColor->label(), SnsSettingKey::BrandFaviconFile->label()], array_column($places, 'label'));
+    }
+
     public function test_it_is_for_administrators(): void
     {
         $this->actingAs(Member::factory()->create(), 'member')->getJson('/admin/finder')->assertForbidden();
