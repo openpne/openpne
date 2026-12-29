@@ -15,7 +15,7 @@ const pushLib = vi.hoisted(() => ({
     subscribeThisDevice: vi.fn<(key: string) => Promise<'subscribed' | 'denied' | 'error'>>(),
 }));
 vi.mock('@/lib/push', () => ({
-    permissionState: () => pushLib.permission,
+    pushToOffer: () => pushLib.permission === 'default',
     isIosNotInstalled: () => pushLib.iosNotInstalled,
     subscribeThisDevice: pushLib.subscribeThisDevice,
 }));

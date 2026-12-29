@@ -17,7 +17,7 @@ const device = vi.hoisted(() => ({
     subscribeThisDevice: vi.fn<(key: string) => Promise<'subscribed' | 'denied' | 'error'>>(),
 }));
 vi.mock('@/lib/push', () => ({
-    permissionState: () => device.permission,
+    pushToOffer: () => device.permission === 'default',
     isIosNotInstalled: () => false,
     subscribeThisDevice: device.subscribeThisDevice,
 }));
@@ -88,14 +88,36 @@ test('a question taken down by a move to another page is asked again', async () 
     expect(question()).toBeTruthy();
 });
 
-test('a failure says so and offers another try', async () => {
-    device.subscribeThisDevice.mockResolvedValueOnce('error').mockResolvedValueOnce('subscribed');
+test('the question stands until the device is subscribed, and a failure is said in it with another try', async () => {
+    let settle: (result: 'subscribed' | 'error') => void = () => {};
+    device.subscribeThisDevice.mockImplementation(() => new Promise((resolve) => (settle = resolve)));
     await open();
     await press('Get notifications');
-    expect(screen.getByRole('alertdialog', { name: 'Something went wrong. Please try again.' })).toBeTruthy();
+    await press('Get notifications');
+    expect(question()).toBeTruthy();
+    expect(device.subscribeThisDevice).toHaveBeenCalledTimes(1);
+
+    settle('error');
+    await settled();
+    expect(question()).toBeTruthy();
+    expect(screen.getByText('Something went wrong. Please try again.')).toBeTruthy();
 
     await press('Get notifications');
-    expect(device.subscribeThisDevice).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText('Something went wrong. Please try again.')).toBeNull();
+    settle('subscribed');
+    await settled();
+    expect(question()).toBeNull();
+});
+
+test('a failure that comes after "Not now" opens nothing', async () => {
+    let settle: (result: 'error') => void = () => {};
+    device.subscribeThisDevice.mockImplementation(() => new Promise((resolve) => (settle = resolve)));
+    await open();
+    await press('Get notifications');
+    await press('Not now');
+    settle('error');
+    await settled();
+
     expect(screen.queryByRole('alertdialog')).toBeNull();
 });
 

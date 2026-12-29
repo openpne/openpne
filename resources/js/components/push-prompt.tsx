@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Tip } from '@/components/ui/tooltip';
 import { useT } from '@/lib/i18n';
-import { isIosNotInstalled, permissionState, subscribeThisDevice } from '@/lib/push';
+import { isIosNotInstalled, pushToOffer, subscribeThisDevice } from '@/lib/push';
 import type { PageProps } from '@/types';
 
 // Guarded reads and writes: a privacy-locked localStorage throws on access.
@@ -31,7 +31,7 @@ export function PushPrompt() {
     // Asked before the permission: an ordinary iOS tab has no Notification API, so there it reads 'unsupported'.
     const iosGuidance = isIosNotInstalled();
 
-    if (!push || push.paused || hidden || (!iosGuidance && permissionState() !== 'default')) {
+    if (!push || push.paused || hidden || (!iosGuidance && !pushToOffer())) {
         return null;
     }
 
