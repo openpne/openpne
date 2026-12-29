@@ -8,7 +8,8 @@ use League\CommonMark\Event\DocumentParsedEvent;
 use League\CommonMark\Extension\CommonMark\CommonMarkCoreExtension;
 use League\CommonMark\Extension\CommonMark\Node\Inline\Image;
 use League\CommonMark\Extension\CommonMark\Node\Inline\Link;
-use League\CommonMark\Extension\Strikethrough\StrikethroughExtension;
+use League\CommonMark\Extension\Strikethrough\Strikethrough;
+use League\CommonMark\Extension\Strikethrough\StrikethroughRenderer;
 use League\CommonMark\Extension\Table\TableExtension;
 use League\CommonMark\MarkdownConverter;
 use League\CommonMark\Node\Inline\Newline;
@@ -193,7 +194,8 @@ final class MarkdownText
         $environment->addInlineParser(new CjkEmphasisParser, 50);
         // Before league's EntityParser (70), which would keep the character.
         $environment->addInlineParser(new MarkSeparatorParser, 90);
-        $environment->addExtension(new StrikethroughExtension);
+        $environment->addDelimiterProcessor(new StrikethroughDelimiters);
+        $environment->addRenderer(Strikethrough::class, new StrikethroughRenderer);
         $environment->addExtension(new TableExtension);
 
         if ($operator) {

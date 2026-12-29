@@ -131,7 +131,7 @@ class PasswordResetTest extends TestCase
     {
         $this->withoutMiddleware(ThrottleRequests::class);
 
-        foreach (['a..b', 'a,b@example.test', '', ['a..b@example.test']] as $email) {
+        foreach (['taro. yamada@example.com', 'a..b', 'a,b@example.test', '', ['a..b@example.test']] as $email) {
             $this->post('/forgot-password', ['email' => $email])->assertSessionHasErrors('email');
             $this->post('/reset-password', ['token' => 'x', 'email' => $email, 'password' => 'x'])->assertSessionHasErrors('email');
         }

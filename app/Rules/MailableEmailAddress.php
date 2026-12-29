@@ -19,7 +19,7 @@ class MailableEmailAddress implements ValidationRule
     {
         $address = is_string($value) ? MisplacedDots::quoted($value) : $value;
 
-        if (Validator::make(['email' => $address], ['email' => 'email'])->fails()) {
+        if (Validator::make(['email' => $address], ['email' => ['email', 'not_regex:/\s/']])->fails()) {
             $fail('validation.email')->translate();
         }
     }

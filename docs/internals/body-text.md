@@ -154,7 +154,9 @@ open before punctuation, or close after it, when a Japanese, Chinese or Korean c
 either side. It departs from CommonMark no further than that:
 
 - Only `**`. A single `*`, a `~` and a `~~` are common as signs in prose (`価格*（税込）`, `3日~（金）`,
-  `楽しかった~~！`), and pairing two of them would remove both from the page.
+  `楽しかった~~！`), and pairing two of them would remove both from the page. For the same reason a `~`
+  beside a `*` counts as the punctuation it is, not as league's strikethrough extension reads it
+  ([`StrikethroughDelimiters`](../../app/Support/StrikethroughDelimiters.php)).
 - A run does not open before a closing bracket, comma or full stop, nor close after an opening
   bracket or quotation mark, so `価格**、送料**、` stays text.
 - A `**` written as a sign right before an opening bracket (`価格**（税込）は**重要**です`) does open, and
