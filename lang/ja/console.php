@@ -405,7 +405,10 @@ return [
         'look_invitation' => '- 管理者が送った招待: :address。心当たりが無ければ、管理画面にある未使用のリンクの一覧で取り消してください。',
         'look_invitations_more' => '- ほかに :count 件の招待が、同じ一覧にあります。',
         'look_html' => '- 全ページに入る HTML: :item。中身は openpne:clear-html :item で表示して消せます。',
-        'look_notice' => '- モダンのホームのお知らせに書かれた HTML。管理画面の「サイトの見た目設定」の「ホーム」で確かめて直せます。',
+        'look_home_notice' => '- モダンのホームのお知らせに書かれた HTML。管理画面の「サイトの見た目設定」の「ホーム」で確かめて直せます。',
+        'look_login_message' => '- モダンのログイン画面のメッセージに書かれた HTML。管理画面の「サイトの見た目設定」の「ログイン画面」で確かめて直せます。',
+        'look_user_agreement' => '- 利用規約に書かれた HTML。管理画面の「サイトポリシー設定」で確かめて直せます。',
+        'look_privacy_policy' => '- プライバシーポリシーに書かれた HTML。管理画面の「サイトポリシー設定」で確かめて直せます。',
         'look_server' => '- サーバーに入れた人や、バックアップを持っている人なら、鍵も換えてください: openpne:replace-keys',
     ],
 

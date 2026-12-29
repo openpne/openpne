@@ -12,9 +12,10 @@ export function sameValue(a: FormValue, b: FormValue): boolean {
 
 /**
  * The form of a settings screen (App\Admin\Settings\FormScreen). It holds and sends only what was changed
- * on the page, so a save leaves the rest as another tab or administrator has set it since.
+ * on the page, so a save leaves the rest as another tab or administrator has set it since. Each of `pairs` is one setting under two
+ * names, and goes whole.
  */
-export function useSettingsForm(url: string, stored: Record<string, FormValue>) {
+export function useSettingsForm(url: string, stored: Record<string, FormValue>, pairs: [string, string][] = []) {
     const form = useForm<Record<string, FormValue>>({});
     const formRef = useRef<HTMLFormElement>(null);
     const unsaved = Object.keys(form.data).length > 0;
@@ -25,7 +26,13 @@ export function useSettingsForm(url: string, stored: Record<string, FormValue>) 
         if (form.processing) {
             return;
         }
-        const sent = form.data;
+        const sent = { ...form.data };
+        for (const [one, other] of pairs) {
+            if (one in sent !== other in sent) {
+                const missing = one in sent ? other : one;
+                sent[missing] = stored[missing] ?? null;
+            }
+        }
         const options = {
             // A saved page starts from its top again, where it says so.
             preserveScroll: 'errors' as const,
@@ -37,10 +44,10 @@ export function useSettingsForm(url: string, stored: Record<string, FormValue>) 
         };
         if (Object.values(sent).some((value) => value instanceof File)) {
             // PHP reads a file from a POST alone.
-            form.transform((data) => ({ ...data, _method: 'put' }));
+            form.transform(() => ({ ...sent, _method: 'put' }));
             form.post(url, options);
         } else {
-            form.transform((data) => data);
+            form.transform(() => sent);
             form.put(url, options);
         }
     };

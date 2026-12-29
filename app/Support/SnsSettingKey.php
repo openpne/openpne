@@ -199,16 +199,19 @@ enum SnsSettingKey: string
 
     case BrandFaviconFallback = 'brand_favicon_fallback';
 
-    /** Markdown rendered through the member-body sanitizer, never emitted as operator HTML. */
+    /** The text on the Modern login screen, Markdown or HTML as its formatKey() says (App\Support\OperatorText). */
     case LoginMessage = 'login_message';
 
-    /**
-     * Markdown rendered through the member-body sanitizer; the upgrade rewrites OpenPNE 3's raw HTML
-     * into Markdown first.
-     */
+    case LoginMessageFormat = 'login_message_format';
+
+    /** As LoginMessage; the upgrade rewrites OpenPNE 3's raw HTML into Markdown. */
     case UserAgreement = 'user_agreement';
 
+    case UserAgreementFormat = 'user_agreement_format';
+
     case PrivacyPolicy = 'privacy_policy';
+
+    case PrivacyPolicyFormat = 'privacy_policy_format';
 
     /** The page Modern serves at `/` (App\Support\ModernHome). */
     case ModernHome = 'modern_home';
@@ -216,7 +219,7 @@ enum SnsSettingKey: string
     /** What a row of the joined list opens under Modern (App\Support\ModernGroupList). */
     case ModernGroupList = 'modern_group_list';
 
-    /** The text on top of the Modern home, Markdown or HTML as HomeNoticeFormat says (App\Support\HomeNotice). */
+    /** The text on top of the Modern home, as LoginMessage. */
     case HomeNotice = 'home_notice';
 
     case HomeNoticeFormat = 'home_notice_format';
@@ -280,8 +283,8 @@ enum SnsSettingKey: string
             self::AiAccountsEnabled, self::AiAccountLimit => SettingGroup::Ai,
             self::BrandColor, self::BrandLogoFile, self::BrandLogoDarkFile, self::BrandLogoWideFile, self::BrandLogoWideDarkFile,
             self::ClassicLogoFile, self::BrandFaviconFile, self::BrandFaviconFallback => SettingGroup::Branding,
-            self::LoginMessage => SettingGroup::LoginScreen,
-            self::UserAgreement, self::PrivacyPolicy => SettingGroup::SitePolicy,
+            self::LoginMessage, self::LoginMessageFormat => SettingGroup::LoginScreen,
+            self::UserAgreement, self::UserAgreementFormat, self::PrivacyPolicy, self::PrivacyPolicyFormat => SettingGroup::SitePolicy,
             self::ModernHome, self::HomeNotice, self::HomeNoticeFormat, self::HomeBlocks, self::ModernMenu, self::SiteLook => SettingGroup::LandingPage,
             self::GroupTalkNotifyDefault, self::ModernGroupList => SettingGroup::GroupTalk,
             self::GroupTopicCommentReply, self::GroupEventCommentReply => SettingGroup::GroupBoard,
@@ -352,7 +355,7 @@ enum SnsSettingKey: string
             self::BrandFaviconFallback => null,
             // No OpenPNE 3 counterpart: OpenPNE 3 put this kind of copy on the login page through the login
             // gadgets (freeArea), which upgrade as gadgets — there is no sns_config column behind it.
-            self::LoginMessage => null,
+            self::LoginMessage, self::LoginMessageFormat, self::UserAgreementFormat, self::PrivacyPolicyFormat => null,
             // The policy bodies keep the OpenPNE 3 sns_config name verbatim; only their markup is
             // rewritten, by the post-walk pass (the walk copies the value as-is).
             self::UserAgreement, self::PrivacyPolicy => $this->value,
@@ -508,7 +511,7 @@ enum SnsSettingKey: string
             self::ModernHome => ModernHome::Issue,
             self::ModernGroupList => ModernGroupList::Talk,
             self::HomeNotice, self::HomeBlocks, self::ModernMenu, self::SiteLook => '',
-            self::HomeNoticeFormat => HomeNoticeFormat::Markdown,
+            self::LoginMessageFormat, self::UserAgreementFormat, self::PrivacyPolicyFormat, self::HomeNoticeFormat => OperatorTextFormat::Markdown,
             // The quiet end, for the sites that were running before; a new site stores the other
             // (NewSiteSettingsSeeder).
             self::GroupTalkNotifyDefault => GroupTalkNotifyMode::Mentions->value,
@@ -524,7 +527,7 @@ enum SnsSettingKey: string
     {
         // Stored verbatim, no trim: a stylesheet's @charset is only honored at the very start, and a
         // Markdown body may open with an indented code block.
-        if (in_array($this, [self::HomeNotice, self::SiteLook], true) || in_array($this->group(), [SettingGroup::Design, SettingGroup::ModernInsert, SettingGroup::LoginScreen, SettingGroup::SitePolicy], true)) {
+        if (! $this->isFormat() && (in_array($this, [self::HomeNotice, self::SiteLook], true) || in_array($this->group(), [SettingGroup::Design, SettingGroup::ModernInsert, SettingGroup::LoginScreen, SettingGroup::SitePolicy], true))) {
             return is_string($value) ? $value : (string) $value;
         }
 
@@ -548,7 +551,7 @@ enum SnsSettingKey: string
             self::SurfaceMode => $value instanceof SurfaceMode ? $value : (SurfaceMode::tryFrom(is_string($value) ? trim($value) : (string) $value) ?? $this->default()),
             self::ProfileVisibilityPolicy => $value instanceof ProfileVisibilityPolicy ? $value : (ProfileVisibilityPolicy::tryFrom(is_string($value) ? trim($value) : (string) $value) ?? $this->default()),
             self::ModernHome => $value instanceof ModernHome ? $value : (ModernHome::tryFrom(trim((string) $value)) ?? $this->default()),
-            self::HomeNoticeFormat => $value instanceof HomeNoticeFormat ? $value : (HomeNoticeFormat::tryFrom(trim((string) $value)) ?? $this->default()),
+            self::LoginMessageFormat, self::UserAgreementFormat, self::PrivacyPolicyFormat, self::HomeNoticeFormat => $value instanceof OperatorTextFormat ? $value : (OperatorTextFormat::tryFrom(trim((string) $value)) ?? $this->default()),
             self::ModernGroupList => $value instanceof ModernGroupList ? $value : (ModernGroupList::tryFrom(trim((string) $value)) ?? $this->default()),
             self::BrandFaviconFallback => $value instanceof FaviconFallback ? $value : (FaviconFallback::tryFrom(trim((string) $value)) ?? $this->default()),
             default => is_string($value) ? trim($value) : (string) $value,
@@ -577,7 +580,7 @@ enum SnsSettingKey: string
             self::SurfaceMode => $value instanceof SurfaceMode ? $value->value : (string) $value,
             self::ProfileVisibilityPolicy => $value instanceof ProfileVisibilityPolicy ? $value->value : (string) $value,
             self::ModernHome => $value instanceof ModernHome ? $value->value : (string) $value,
-            self::HomeNoticeFormat => $value instanceof HomeNoticeFormat ? $value->value : (string) $value,
+            self::LoginMessageFormat, self::UserAgreementFormat, self::PrivacyPolicyFormat, self::HomeNoticeFormat => $value instanceof OperatorTextFormat ? $value->value : (string) $value,
             self::ModernGroupList => $value instanceof ModernGroupList ? $value->value : (string) $value,
             self::BrandFaviconFallback => $value instanceof FaviconFallback ? $value->value : (string) $value,
             default => (string) $value,
@@ -598,7 +601,7 @@ enum SnsSettingKey: string
             self::ProfileVisibilityPolicy => ProfileVisibilityPolicy::tryFrom($value) ?? $this->default(),
             self::ModernHome => ModernHome::tryFrom($value) ?? $this->default(),
             // An unknown value is the format that is sanitized.
-            self::HomeNoticeFormat => HomeNoticeFormat::tryFrom($value) ?? $this->default(),
+            self::LoginMessageFormat, self::UserAgreementFormat, self::PrivacyPolicyFormat, self::HomeNoticeFormat => OperatorTextFormat::tryFrom($value) ?? $this->default(),
             self::ModernGroupList => ModernGroupList::tryFrom($value) ?? $this->default(),
             self::BrandFaviconFallback => FaviconFallback::tryFrom($value) ?? $this->default(),
             // Fail-closed: only an explicit '0' disables the challenge; any other stored value keeps
@@ -707,8 +710,11 @@ enum SnsSettingKey: string
             self::BrandFaviconFile => __('Site icon'),
             self::BrandFaviconFallback => __('Browser-tab icon when no favicon is uploaded'),
             self::LoginMessage => __('Login screen message'),
+            self::LoginMessageFormat => __('Format of the login screen message'),
             self::UserAgreement => __('Terms of service'),
+            self::UserAgreementFormat => __('Format of the terms of service'),
             self::PrivacyPolicy => __('Privacy policy'),
+            self::PrivacyPolicyFormat => __('Format of the privacy policy'),
             self::GroupTalkNotifyDefault => __('Talk notification default'),
             self::GroupTopicCommentReply => __('Reply link on %topic% comments'),
             self::GroupEventCommentReply => __('Reply link on event comments'),
@@ -748,7 +754,7 @@ enum SnsSettingKey: string
             self::FeatureReactionsEnabled, self::FeatureBlockEnabled, self::FeatureStickersEnabled, self::FeaturePollsEnabled, self::FeatureGroupCalendarEnabled, self::FeatureGroupTodoEnabled, self::FeatureUploadFileEnabled,
             self::BrandColor, self::BrandLogoFile, self::BrandLogoDarkFile, self::BrandLogoWideFile, self::BrandLogoWideDarkFile,
             self::ClassicLogoFile, self::BrandFaviconFile, self::BrandFaviconFallback,
-            self::LoginMessage, self::UserAgreement, self::PrivacyPolicy, self::HomeNotice, self::HomeNoticeFormat, self::HomeBlocks, self::ModernMenu, self::SiteLook,
+            self::LoginMessage, self::LoginMessageFormat, self::UserAgreement, self::UserAgreementFormat, self::PrivacyPolicy, self::PrivacyPolicyFormat, self::HomeNotice, self::HomeNoticeFormat, self::HomeBlocks, self::ModernMenu, self::SiteLook,
             self::GroupTalkNotifyDefault, self::GroupTopicCommentReply, self::GroupEventCommentReply,
             self::ImageUploadBrowserShrink, self::ClassicTheme, self::StickerWords, self::StickerLooks,
             self::MemberCapacity, self::AiAccountCapacity => false,
@@ -784,6 +790,23 @@ enum SnsSettingKey: string
             SettingGroup::Design, SettingGroup::ModernInsert, SettingGroup::LoginScreen, SettingGroup::SitePolicy => 65535,
             default => $this->maxLength(),
         };
+    }
+
+    /** Where the format of this text is kept (App\Support\OperatorText), or null for one without a choice. */
+    public function formatKey(): ?self
+    {
+        return match ($this) {
+            self::HomeNotice => self::HomeNoticeFormat,
+            self::LoginMessage => self::LoginMessageFormat,
+            self::UserAgreement => self::UserAgreementFormat,
+            self::PrivacyPolicy => self::PrivacyPolicyFormat,
+            default => null,
+        };
+    }
+
+    private function isFormat(): bool
+    {
+        return in_array($this, [self::HomeNoticeFormat, self::LoginMessageFormat, self::UserAgreementFormat, self::PrivacyPolicyFormat], true);
     }
 
     /** The Markdown key that stands in for this operator-HTML key, or null: `<head>` content has no Markdown form. */

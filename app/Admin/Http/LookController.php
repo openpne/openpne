@@ -20,12 +20,11 @@ use App\Http\Requests\Concerns\PostImageRules;
 use App\Models\Member;
 use App\Services\SnsSettingService;
 use App\Support\FaviconFallback;
-use App\Support\HomeNotice;
-use App\Support\HomeNoticeFormat;
-use App\Support\MarkdownText;
 use App\Support\ModernHome;
 use App\Support\ModernMenu;
 use App\Support\NavigationHidden;
+use App\Support\OperatorText;
+use App\Support\OperatorTextFormat;
 use App\Support\ShellInsertions;
 use App\Support\SiteLook;
 use App\Support\SnsSettingKey;
@@ -35,9 +34,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\Rules\Enum;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -67,7 +64,7 @@ final class LookController extends Controller
             return Inertia::render('auth/login', [
                 ...LoginFormData::for($request),
                 'captchaRequired' => false,
-                'loginMessage' => self::loginMessage((string) app(SnsSettingService::class)->get(SnsSettingKey::LoginMessage)),
+                'loginMessage' => OperatorText::stored(app(SnsSettingService::class), SnsSettingKey::LoginMessage)->printed(),
             ]);
         }
 
@@ -83,9 +80,10 @@ final class LookController extends Controller
     /** The two texts as the pages print them, so the preview shows what the sanitizer leaves. */
     public function render(Request $request): JsonResponse
     {
+        $printed = static fn (string $name): ?array => (new OperatorText($request->string($name)->value(), $request->enum("{$name}Format", OperatorTextFormat::class) ?? OperatorTextFormat::Markdown))->printed();
+
         return response()->json([
-            'notice' => (new HomeNotice($request->string('notice')->value(), $request->enum('noticeFormat', HomeNoticeFormat::class) ?? HomeNoticeFormat::Markdown))->printed(),
-            'loginMessage' => self::loginMessage($request->string('loginMessage')->value()),
+            ...array_map($printed, array_combine($names = array_keys(LookScreen::TEXTS), $names)),
             // By address: the links of the menu that members would not get.
             'hiddenLinks' => (object) array_filter(array_map(
                 static fn (?NavigationHidden $why): ?string => $why?->name,
@@ -105,11 +103,11 @@ final class LookController extends Controller
             'color.regex' => __('Enter a color as a 6-digit hex code, for example #2563eb.'),
             'logos.icon.mimetypes' => __('Choose a square PNG for the site icon.'),
             'logos.icon.dimensions' => __('Choose a square PNG for the site icon.'),
-        ], ['noticeFormat' => SnsSettingKey::HomeNoticeFormat->label(), ...array_combine(
+        ], ['noticeFormat' => SnsSettingKey::HomeNoticeFormat->label(), 'loginMessageFormat' => SnsSettingKey::LoginMessageFormat->label(), ...array_combine(
             array_map(static fn (string $name): string => "logos.{$name}", array_keys($pictures)),
             array_map(static fn (SnsSettingKey $key): string => $key->label(), $pictures),
         )]);
-        foreach (['notice', 'loginMessage'] as $name) {
+        foreach (array_keys(LookScreen::TEXTS) as $name) {
             if (isset($values[$name])) {
                 // A form with files goes out as multipart, which ends lines in CRLF.
                 $values[$name] = str_replace("\r\n", "\n", $values[$name]);
@@ -117,7 +115,7 @@ final class LookController extends Controller
         }
         $before = SettingsSnapshot::ofSettings([
             SnsSettingKey::BrandColor, ...array_values($pictures), SnsSettingKey::BrandFaviconFallback,
-            SnsSettingKey::ModernHome, SnsSettingKey::HomeNotice, SnsSettingKey::HomeNoticeFormat, SnsSettingKey::HomeBlocks, SnsSettingKey::ModernMenu, SnsSettingKey::LoginMessage, SnsSettingKey::SiteLook,
+            SnsSettingKey::ModernHome, SnsSettingKey::HomeNotice, SnsSettingKey::HomeNoticeFormat, SnsSettingKey::HomeBlocks, SnsSettingKey::ModernMenu, SnsSettingKey::LoginMessage, SnsSettingKey::LoginMessageFormat, SnsSettingKey::SiteLook,
         ]);
 
         $files = [];
@@ -131,13 +129,13 @@ final class LookController extends Controller
                 $files,
                 isset($values['makeIcon']) ? ((bool) $values['makeIcon'] ? FaviconFallback::Generated : FaviconFallback::None) : null,
                 static function () use ($values, $settings): void {
-                    if (isset($values['notice'])) {
-                        // Before the text, as ProposableSetting::change() locks them. A page opened before there was a choice
-                        // sends the text alone, and that is Markdown.
-                        $settings->put(SnsSettingKey::HomeNoticeFormat, SnsSettingKey::HomeNoticeFormat->coerce($values['noticeFormat'] ?? HomeNoticeFormat::Markdown));
-                    }
-                    foreach (['home' => SnsSettingKey::ModernHome, 'notice' => SnsSettingKey::HomeNotice, 'loginMessage' => SnsSettingKey::LoginMessage, 'look' => SnsSettingKey::SiteLook] as $name => $key) {
+                    foreach (['home' => SnsSettingKey::ModernHome, ...LookScreen::TEXTS, 'look' => SnsSettingKey::SiteLook] as $name => $key) {
                         if (isset($values[$name])) {
+                            if (($format = $key->formatKey()) !== null) {
+                                // Before the text, as ProposableSetting::change() locks them. A page opened before there was a choice
+                                // sends the text alone, and that is Markdown.
+                                $settings->put($format, $format->coerce($values["{$name}Format"] ?? OperatorTextFormat::Markdown));
+                            }
                             $settings->put($key, $key->coerce($values[$name]));
                         }
                     }
@@ -184,9 +182,9 @@ final class LookController extends Controller
             ...$shared,
             ...array_fill_keys(array_map(static fn (string $name): string => "logos.{$name}", array_keys(LookScreen::LOGOS)), PostImageRules::single()),
             'home' => ['sometimes', Rule::enum(ModernHome::class)],
-            'notice' => $text(SnsSettingKey::HomeNotice),
-            'noticeFormat' => ['sometimes', Rule::enum(HomeNoticeFormat::class)->when(! HomeNotice::takesHtml(app(SnsSettingService::class)), static fn (Enum $rule): Enum => $rule->only(HomeNoticeFormat::Markdown))],
-            'loginMessage' => $text(SnsSettingKey::LoginMessage),
+            ...array_map($text, LookScreen::TEXTS),
+            'noticeFormat' => ['sometimes', OperatorText::formatRule(app(SnsSettingService::class), SnsSettingKey::HomeNotice)],
+            'loginMessageFormat' => ['sometimes', OperatorText::formatRule(app(SnsSettingService::class), SnsSettingKey::LoginMessage)],
             'look' => ['bail', ...$text(SnsSettingKey::SiteLook), static function (string $attribute, mixed $value, Closure $fail): void {
                 if (is_string($value) && $value !== '' && SiteLook::read($value)['problems'] !== []) {
                     $fail(__('The look made by an AI has problems. Paste a corrected one, or take it away.'));
@@ -226,16 +224,5 @@ final class LookController extends Controller
                 return;
             }
         }
-    }
-
-    /** @return array{body: string, bodyHtml: string}|null */
-    private static function loginMessage(string $body): ?array
-    {
-        if (Str::trim($body) === '') {
-            return null;
-        }
-        $html = MarkdownText::render($body)->toHtml();
-
-        return Str::trim($html) === '' ? null : ['body' => $body, 'bodyHtml' => $html];
     }
 }

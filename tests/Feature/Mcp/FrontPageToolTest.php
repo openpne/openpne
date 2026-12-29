@@ -11,7 +11,7 @@ use App\Models\Group;
 use App\Models\HomeIssue;
 use App\Models\HomeIssueItem;
 use App\Models\Member;
-use App\Support\HomeNoticeFormat;
+use App\Support\OperatorTextFormat;
 use App\Support\SnsSettingKey;
 use App\Support\Visibility;
 use Carbon\CarbonImmutable;
@@ -49,7 +49,7 @@ class FrontPageToolTest extends McpTestCase
     public function test_a_notice_written_as_html_reads_as_its_text(): void
     {
         $this->setSnsSetting(SnsSettingKey::HomeNotice, "<style>p{}</style><div>Closed on\n  <b>Monday</b></div><table><tr><td>Tel</td><td><a href=\"https://example.com/\">Desk</a></td></tr></table><script>x()</script>");
-        $this->setSnsSetting(SnsSettingKey::HomeNoticeFormat, HomeNoticeFormat::Html);
+        $this->setSnsSetting(SnsSettingKey::HomeNoticeFormat, OperatorTextFormat::Html);
 
         $this->assertSame("Closed on Monday\nTel Desk (https://example.com/)", $this->read(Member::factory()->create())['notice']);
     }

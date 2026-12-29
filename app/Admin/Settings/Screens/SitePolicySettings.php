@@ -10,7 +10,7 @@ use App\Admin\Settings\SettingsScreen;
 use App\Support\SettingGroup;
 use App\Support\SnsSettingKey;
 
-/** The terms of service and the privacy policy: Markdown that the public pages render as a member's body, never as operator HTML. */
+/** The terms of service and the privacy policy: drawn on public pages, Classic's among them, where a script in HTML runs (App\Support\OperatorText). */
 final class SitePolicySettings extends SettingsScreen
 {
     protected static int $navigationSort = 3;
@@ -34,9 +34,9 @@ final class SitePolicySettings extends SettingsScreen
     {
         return [
             SettingSection::of(
-                SettingField::textarea(SnsSettingKey::UserAgreement, rows: 15),
-                SettingField::textarea(SnsSettingKey::PrivacyPolicy, rows: 15),
-            )->described(__('Markdown is available. Both pages are public — a signed-out visitor can read them.')),
+                SettingField::operatorText(SnsSettingKey::UserAgreement, rows: 15),
+                SettingField::operatorText(SnsSettingKey::PrivacyPolicy, rows: 15),
+            )->described(__('Both pages are public — a signed-out visitor can read them.')),
         ];
     }
 }

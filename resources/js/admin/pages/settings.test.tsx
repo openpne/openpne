@@ -14,8 +14,9 @@ vi.mock('@inertiajs/react', () => ({
     useForm: () => {
         const [data, setData] = useState<Record<string, unknown>>({});
         const [processing, setProcessing] = useState(false);
+        let transformed: unknown = data;
         const put = (_url: string, { onSuccess }: { onSuccess: () => void }) => {
-            sent.data.push(data);
+            sent.data.push(transformed);
             setProcessing(true);
             sent.arrive = () => {
                 onSuccess();
@@ -23,7 +24,7 @@ vi.mock('@inertiajs/react', () => ({
             };
         };
 
-        return { data, setData, processing, errors: {}, put, transform: () => {} };
+        return { data, setData, processing, errors: {}, put, transform: (change: (data: unknown) => unknown) => (transformed = change(data)) };
     },
 }));
 
@@ -97,4 +98,17 @@ test('Ctrl+S saves, but not from a dialog over the form', () => {
     rerender(<SettingsPage {...page(true)} />);
     fireEvent.keyDown(window, { key: 's', ctrlKey: true });
     expect(sent.data).toEqual([{ group: false }]);
+});
+
+test('a text and its format are sent together, whichever was changed', () => {
+    const terms = { kind: 'textarea' as const, name: 'terms', label: 'Terms', help: null, partOf: null, link: null, value: '<b>a</b>', rows: 5 };
+    const format = { name: 'terms_format', label: 'Format', value: 'markdown' as const, offered: true, help: 'As written' };
+    render(<SettingsPage {...page(true)} sections={[{ title: null, description: null, fields: [{ ...terms, format }] }]} />);
+    expect(screen.queryByText('As written')).toBeNull();
+    fireEvent.click(screen.getByRole('radio', { name: 'HTML' }));
+    expect(screen.getByLabelText('Terms').getAttribute('aria-describedby')).toBe(screen.getByText('As written').id);
+    save();
+    expect(sent.data).toEqual([{ terms: '<b>a</b>', terms_format: 'html' }]);
+    act(() => sent.arrive());
+    expect(sent.dirty).toBe(false);
 });

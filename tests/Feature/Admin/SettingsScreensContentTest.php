@@ -15,6 +15,7 @@ use App\Admin\Settings\Screens\HtmlInsertionSettings;
 use App\Admin\Settings\Screens\ThemeSettings;
 use App\Features\Stickers\StickerLook;
 use App\Http\Middleware\SetLocale;
+use App\Models\AdminOperation;
 use App\Services\SnsSettingService;
 use App\SiteCheck\SettingsCheck;
 use App\SiteCheck\Verdict;
@@ -61,6 +62,28 @@ class SettingsScreensContentTest extends TestCase
             $this->assertSame($text, app(SnsSettingService::class)->get($key));
             $this->assertSame($text, $this->field($slug, $key)['value']);
         }
+    }
+
+    public function test_a_policy_is_written_as_html_only_where_the_host_allows_it(): void
+    {
+        $sent = ['user_agreement' => '<b>a</b>', 'user_agreement_format' => 'html'];
+        $field = fn (): array => $this->field('site-policy-settings', SnsSettingKey::UserAgreement);
+
+        config(['openpne.security.operator_raw_html' => false]);
+        $this->assertFalse($field()['format']['offered']);
+        $this->put('/admin/site-policy-settings', $sent)->assertSessionHasErrors('user_agreement_format');
+        $this->assertDatabaseMissing('sns_settings', ['key' => 'user_agreement']);
+
+        config(['openpne.security.operator_raw_html' => true]);
+        $this->put('/admin/site-policy-settings', $sent)->assertSessionHasNoErrors();
+        $this->assertSame(['<b>a</b>', 'html', true], [$field()['value'], $field()['format']['value'], $field()['format']['offered']]);
+        $this->assertSame(['user_agreement', 'user_agreement_format'], AdminOperation::query()->sole()->details['items']);
+
+        // A format alone would have a text read as its writer did not mean it, and a page that knows no format sends Markdown.
+        $this->put('/admin/site-policy-settings', ['user_agreement_format' => 'markdown'])->assertSessionHasNoErrors();
+        $this->assertSame('html', $field()['format']['value']);
+        $this->put('/admin/site-policy-settings', ['user_agreement' => '**a**'])->assertSessionHasNoErrors();
+        $this->assertSame('markdown', $field()['format']['value']);
     }
 
     /** The dashboard's step about the initial name goes once an administrator has saved the screen that shows it. */

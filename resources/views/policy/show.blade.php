@@ -7,10 +7,11 @@
          CSS hook) and no heading. The heading is an addition — the page had no h1 at all. --}}
     <x-classic.parts :id="$boxId" name="box" :title="$title">
         <div class="body">
-            @if ($body === '')
+            @if ($body === null)
                 <p>{{ __('This page is not written yet.') }}</p>
             @else
-                <x-user-text :value="$body" :format="\App\Support\BodyFormat::Markdown" />
+                {{-- App\Support\OperatorText::classic(): sanitized, or an administrator's own HTML where the host allows it. --}}
+                {!! $body !!}
             @endif
         </div>
     </x-classic.parts>

@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Support;
 
-/** How the text of the home notice is written (App\Support\HomeNotice). */
-enum HomeNoticeFormat: string
+/** How a text of an administrator is written (App\Support\OperatorText). */
+enum OperatorTextFormat: string
 {
     case Markdown = 'markdown';
 

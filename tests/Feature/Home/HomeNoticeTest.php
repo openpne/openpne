@@ -7,8 +7,8 @@ namespace Tests\Feature\Home;
 use App\Features\Home\Data\HomeIssueDay;
 use App\Models\HomeIssue;
 use App\Models\Member;
-use App\Support\HomeNoticeFormat;
 use App\Support\ModernHome;
+use App\Support\OperatorTextFormat;
 use App\Support\SnsSettingKey;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -104,7 +104,7 @@ class HomeNoticeTest extends TestCase
         $html = "<div style=\"color:red\" onclick=\"x()\">\n\n    <a href=\"/rules\" target=\"_top\">rules</a> **not bold**</div>";
         config(['openpne.security.operator_raw_html' => true]);
         $this->setSnsSetting(SnsSettingKey::HomeNotice, $html);
-        $this->setSnsSetting(SnsSettingKey::HomeNoticeFormat, HomeNoticeFormat::Html);
+        $this->setSnsSetting(SnsSettingKey::HomeNoticeFormat, OperatorTextFormat::Html);
 
         $this->actingAs(Member::factory()->create())->get('/')->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page->where('notice.bodyHtml', $html));
@@ -114,7 +114,7 @@ class HomeNoticeTest extends TestCase
     {
         config(['openpne.security.operator_raw_html' => true]);
         $this->setSnsSetting(SnsSettingKey::HomeNotice, "<!-- <p>next month</p> -->\n<script>x()</script>");
-        $this->setSnsSetting(SnsSettingKey::HomeNoticeFormat, HomeNoticeFormat::Html);
+        $this->setSnsSetting(SnsSettingKey::HomeNoticeFormat, OperatorTextFormat::Html);
 
         $this->actingAs(Member::factory()->create())->get('/')->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page->where('notice', null));
@@ -123,7 +123,7 @@ class HomeNoticeTest extends TestCase
     public function test_an_html_notice_keeps_its_shape_and_loses_what_acts_once_the_host_allows_html_no_more(): void
     {
         $this->setSnsSetting(SnsSettingKey::HomeNotice, '<script>x()</script><p onclick="x()">See the <a href="/rules" onclick="x()">rules</a><img src="/a.png" onerror="x()"></p><style>p{}</style><form action="/x"><button onclick="x()">Go</button><input name="a"></form><iframe src="/x">x()</iframe><svg><script>x()</script></svg><a href="javascript:x()">bad</a><table><tr><td colspan="2" style="color:red"><h2>Spring</h2><ul><li>one</li></ul></td></tr></table>');
-        $this->setSnsSetting(SnsSettingKey::HomeNoticeFormat, HomeNoticeFormat::Html);
+        $this->setSnsSetting(SnsSettingKey::HomeNoticeFormat, OperatorTextFormat::Html);
 
         $this->actingAs(Member::factory()->create())->get('/')->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page->where('notice.bodyHtml', function (string $html): bool {

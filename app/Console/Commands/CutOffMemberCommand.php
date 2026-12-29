@@ -13,8 +13,8 @@ use App\Models\AdminRoleInvite;
 use App\Models\Member;
 use App\Models\RegistrationToken;
 use App\Services\SnsSettingService;
-use App\Support\HomeNoticeFormat;
 use App\Support\OperatorContent;
+use App\Support\OperatorTextFormat;
 use App\Support\SnsSettingKey;
 use Illuminate\Console\Command;
 
@@ -101,8 +101,11 @@ class CutOffMemberCommand extends Command
                     $this->say('look_html', ['item' => $key->value]);
                 }
             }
-            if (SnsSettingKey::HomeNoticeFormat->decode($settings->stored(SnsSettingKey::HomeNoticeFormat)) === HomeNoticeFormat::Html && (string) $settings->stored(SnsSettingKey::HomeNotice) !== '') {
-                $this->say('look_notice');
+            foreach ([SnsSettingKey::HomeNotice, SnsSettingKey::LoginMessage, SnsSettingKey::UserAgreement, SnsSettingKey::PrivacyPolicy] as $key) {
+                $format = $key->formatKey();
+                if ($format?->decode($settings->stored($format)) === OperatorTextFormat::Html && (string) $settings->stored($key) !== '') {
+                    $this->say("look_{$key->value}");
+                }
             }
         }
         $this->say('look_server');

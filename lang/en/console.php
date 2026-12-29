@@ -405,7 +405,10 @@ return [
         'look_invitation' => '- Invitation an administrator sent: :address. If you do not know it, revoke it in the admin panel, in the list of links not used yet.',
         'look_invitations_more' => '- And :count invitations more, in the same list.',
         'look_html' => '- HTML inserted into every page: :item. openpne:clear-html :item prints and empties it.',
-        'look_notice' => '- HTML written into the home notice of the Modern look. Read and change it in the admin panel, under Site look settings > Home.',
+        'look_home_notice' => '- HTML written into the home notice of the Modern look. Read and change it in the admin panel, under Site look settings > Home.',
+        'look_login_message' => '- HTML written into the login screen message of the Modern look. Read and change it in the admin panel, under Site look settings > Login screen.',
+        'look_user_agreement' => '- HTML written into the terms of service. Read and change it in the admin panel, under Site policy settings.',
+        'look_privacy_policy' => '- HTML written into the privacy policy. Read and change it in the admin panel, under Site policy settings.',
         'look_server' => '- If they had access to the server or have a backup, replace the keys as well: openpne:replace-keys',
     ],
 
