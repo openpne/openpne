@@ -20,7 +20,7 @@ use App\Admin\Settings\Screens\TimelineSettings;
 use App\Admin\Settings\SettingField;
 use App\Admin\Settings\SettingsScreen;
 use App\Services\SnsSettingService;
-use App\Support\HomeNoticeFormat;
+use App\Support\OperatorTextFormat;
 use App\Support\SnsSettingKey;
 use App\Support\SurfaceResolver;
 use Illuminate\Database\Query\Builder;
@@ -83,7 +83,7 @@ final readonly class ProposableSetting
             SnsSettingKey::InsertTop2Markdown, SnsSettingKey::InsertTopMarkdown, SnsSettingKey::InsertBottom2Markdown,
             SnsSettingKey::InsertBottomMarkdown, SnsSettingKey::FooterBeforeMarkdown, SnsSettingKey::FooterAfterMarkdown,
             SnsSettingKey::ModernHtmlHead, SnsSettingKey::ModernHtmlBodyEnd,
-            SnsSettingKey::SurfaceMode, SnsSettingKey::ClassicTheme, SnsSettingKey::ModernHome, SnsSettingKey::HomeNoticeFormat, SnsSettingKey::HomeBlocks, SnsSettingKey::ModernMenu, SnsSettingKey::SiteLook,
+            SnsSettingKey::SurfaceMode, SnsSettingKey::ClassicTheme, SnsSettingKey::ModernHome, SnsSettingKey::HomeNoticeFormat, SnsSettingKey::LoginMessageFormat, SnsSettingKey::UserAgreementFormat, SnsSettingKey::PrivacyPolicyFormat, SnsSettingKey::HomeBlocks, SnsSettingKey::ModernMenu, SnsSettingKey::SiteLook,
             SnsSettingKey::GadgetHomeLayout, SnsSettingKey::GadgetProfileLayout, SnsSettingKey::GadgetLoginLayout,
             SnsSettingKey::BrandColor, SnsSettingKey::BrandLogoFile, SnsSettingKey::BrandLogoDarkFile, SnsSettingKey::BrandLogoWideFile,
             SnsSettingKey::BrandLogoWideDarkFile, SnsSettingKey::ClassicLogoFile, SnsSettingKey::BrandFaviconFile,
@@ -124,12 +124,9 @@ final readonly class ProposableSetting
     /** Whether a text of an AI put here would be printed as HTML. Under a transaction, $lock holds the answer until its end. */
     public function holdsHtml(bool $lock = false): bool
     {
-        if ($this->key !== SnsSettingKey::HomeNotice) {
-            return false;
-        }
-        $format = SnsSettingKey::HomeNoticeFormat;
+        $format = $this->key->formatKey();
 
-        return $format->decode(DB::table('sns_settings')->where('key', $format->value)->when($lock, static fn (Builder $row): Builder => $row->lockForUpdate())->value('value')) === HomeNoticeFormat::Html;
+        return $format !== null && $format->decode(DB::table('sns_settings')->where('key', $format->value)->when($lock, static fn (Builder $row): Builder => $row->lockForUpdate())->value('value')) === OperatorTextFormat::Html;
     }
 
     /** The value in effect as it would be stored, past every cache. */

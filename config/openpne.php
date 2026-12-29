@@ -318,8 +318,9 @@ return [
     | see docs/internals/runtime.md).
     |
     | 'operator_raw_html' lets administrators publish raw HTML (page inserts,
-    | footer, banners, information and free-area gadgets, the Modern home's
-    | notice where its format says HTML) instead of Markdown.
+    | footer, banners, information and free-area gadgets, and where their
+    | format says HTML the Modern home's notice, the login message and the
+    | policies) instead of Markdown.
     | It is the host's decision, so it is not a setting an administrator can
     | change. See docs/internals/security.md.
     |

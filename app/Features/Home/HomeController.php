@@ -29,8 +29,8 @@ use App\Models\Member;
 use App\Services\GadgetService;
 use App\Services\SnsSettingService;
 use App\Support\Feature;
-use App\Support\HomeNotice;
 use App\Support\ModernHome;
+use App\Support\OperatorText;
 use App\Support\SnsSettingKey;
 use App\Support\SurfaceResolver;
 use Carbon\CarbonImmutable;
@@ -189,7 +189,7 @@ class HomeController extends Controller
             return null;
         }
 
-        return HomeNotice::stored($settings)->printed();
+        return OperatorText::stored($settings, SnsSettingKey::HomeNotice)->printed();
     }
 
     /** Rows shown on the community activity page — the dashboard digest's full "View all" target. */

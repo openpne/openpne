@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react';
+import type { TextFormat } from '@/admin/components/format-choice';
 import { SaveBar } from '@/admin/components/save-bar';
 import { ScreenHead, type ScreenProps } from '@/admin/components/screen-head';
 import { SettingControl, type SettingField, type SettingValue } from '@/admin/components/setting-control';
-import { useSettingsForm } from '@/admin/use-settings-form';
+import { type FormValue, useSettingsForm } from '@/admin/use-settings-form';
 import { Heading } from '@/components/ui/heading';
 import { Panel } from '@/components/ui/surface';
 
@@ -21,7 +22,13 @@ export default function SettingsPage(props: SettingsProps & { children?: ReactNo
 }
 
 function SettingsForm({ title, url, back, note, links, sections, children }: SettingsProps & { children?: ReactNode }) {
-    const form = useSettingsForm(url, Object.fromEntries(sections.flatMap((section) => section.fields).map((field) => [field.name, field.value])));
+    const fields = sections.flatMap((section) => section.fields);
+    const formats = fields.flatMap((field) => (field.kind === 'textarea' && field.format ? [[field.name, field.format] as const] : []));
+    const form = useSettingsForm(
+        url,
+        Object.fromEntries<FormValue>([...fields.map((field) => [field.name, field.value] as const), ...formats.map(([, format]) => [format.name, format.value] as const)]),
+        formats.map(([name, format]) => [name, format.name]),
+    );
 
     return (
         <div className="max-w-3xl space-y-4">
@@ -40,16 +47,21 @@ function SettingsForm({ title, url, back, note, links, sections, children }: Set
                                     {section.description && <p className="text-sm text-muted-foreground">{section.description}</p>}
                                 </div>
                             )}
-                            {section.fields.map((field) => (
-                                <SettingControl
-                                    key={field.name}
-                                    field={field}
-                                    value={form.valueOf(field.name) as SettingValue}
-                                    error={form.errors[field.name]}
-                                    disabled={field.partOf !== null && form.valueOf(field.partOf) === false}
-                                    onChange={(value) => form.change(field.name, value)}
-                                />
-                            ))}
+                            {section.fields.map((field) => {
+                                const format = field.kind === 'textarea' ? field.format?.name : undefined;
+
+                                return (
+                                    <SettingControl
+                                        key={field.name}
+                                        field={field}
+                                        value={form.valueOf(field.name) as SettingValue}
+                                        error={form.errors[field.name] ?? (format && form.errors[format])}
+                                        {...(format && { format: form.valueOf(format) as TextFormat, onFormat: (chosen: TextFormat) => form.change(format, chosen) })}
+                                        disabled={field.partOf !== null && form.valueOf(field.partOf) === false}
+                                        onChange={(value) => form.change(field.name, value)}
+                                    />
+                                );
+                            })}
                         </div>
                     </Panel>
                 ))}

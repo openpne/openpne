@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Policy;
 
 use App\Models\Member;
+use App\Support\OperatorTextFormat;
 use App\Support\SnsSettingKey;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia;
@@ -94,12 +95,44 @@ class PolicyPageTest extends TestCase
 
     public function test_operator_markup_is_sanitized(): void
     {
-        // Admin-authored, but it takes the member-body sanitizer rather than the operator-HTML path
-        // the Classic design slots use.
+        // Markdown whatever the host allows, until an administrator chooses HTML for it.
+        config(['openpne.security.operator_raw_html' => true]);
         $this->classic();
         $this->setSnsSetting(SnsSettingKey::UserAgreement, "本文\n<script>alert(1)</script>");
 
         $this->get('/terms')->assertOk()->assertDontSee('<script>alert(1)</script>', false);
+    }
+
+    public function test_a_policy_written_as_html_acts_only_while_the_host_allows_it(): void
+    {
+        $html = '<table style="color:red"><tr><td><a href="/privacy" onclick="x()">privacy</a></td></tr></table>';
+        $this->setSnsSetting(SnsSettingKey::UserAgreement, $html);
+        $this->setSnsSetting(SnsSettingKey::UserAgreementFormat, OperatorTextFormat::Html);
+
+        $this->classic();
+        $this->get('/terms')->assertOk()->assertSee('<td><a href="/privacy">privacy</a></td>', false)->assertDontSee('x()', false);
+        config(['openpne.security.operator_raw_html' => true]);
+        $this->get('/terms')->assertOk()->assertSee($html, false);
+
+        $this->modern();
+        $this->get('/terms')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->where('bodyHtml', $html));
+    }
+
+    /** Where a policy service gives a tag to paste. */
+    public function test_a_policy_of_a_script_alone_is_printed_on_classic_where_it_runs(): void
+    {
+        config(['openpne.security.operator_raw_html' => true]);
+        $this->setSnsSetting(SnsSettingKey::UserAgreement, '<script src="https://policies.example/terms.js"></script>');
+        $this->setSnsSetting(SnsSettingKey::UserAgreementFormat, OperatorTextFormat::Html);
+
+        $this->classic();
+        $this->get('/terms')->assertOk()->assertSee('src="https://policies.example/terms.js"', false);
+        $this->modern();
+        $this->get('/terms')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->where('bodyHtml', null));
+
+        $this->classic();
+        $this->setSnsSetting(SnsSettingKey::UserAgreement, '<!-- to be written -->');
+        $this->get('/terms')->assertOk()->assertSee(__('This page is not written yet.'));
     }
 
     public function test_the_classic_footer_links_to_both_pages(): void

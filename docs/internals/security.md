@@ -1110,18 +1110,26 @@ loses nothing.
 An unclosed `<script>`, `<style>` or comment in the Modern `<head>` insert, or an unclosed `<script>`
 in Classic's, swallows the rest of the page, the login screen's included. `openpne:clear-html` lists the inserts,
 the footer and the custom CSS, and `openpne:clear-html <name>` empties one, printing what it held so that it can be corrected and
-saved again. A gadget or a banner is not among them. A host without a shell, or with the mistake in one of those, turns
+saved again. The login screen message is among them, for a reason below; a gadget or a banner is not. A host without a shell, or with the mistake in one of those, turns
 `OPENPNE_OPERATOR_RAW_HTML` off, which stops printing it, while an administrator signs in through to the panel (its entry screen
 prints the inserts too), then turns it back on to correct it from there.
 
-The Modern home notice ([`HomeNotice`](../../app/Support/HomeNotice.php)) is one text with a format of its own
-(`home_notice_format`), Markdown until an administrator chooses HTML, which the look editor offers in raw mode alone. So turning raw mode
-on makes no HTML of a notice written as Markdown, by an AI whose proposal was approved among others, and a notice written as HTML is out of
-an AI's reach ([ai-proposals.md](ai-proposals.md#settings)). HTML is printed as stored on the member's home, where a `<script>` in it does not
-run, since React puts it in through `innerHTML`; `onclick` and the like do. For the same reason an unclosed tag ends with the notice, and the
-login screen never draws it, so `openpne:clear-html` leaves it out; `openpne:member:cut-off` names it all the same. With raw mode off, an HTML notice is sanitized as it is
-printed (`MarkdownText::sanitizeOperatorHtml()`), which leaves its text, links, images, lists and tables. The editor's preview draws it under a script policy
-([Scripts of a page](#scripts-of-a-page)), so nothing in it runs beside the panel.
+The Modern home notice, the message on the Modern login screen, the terms of service and the privacy policy
+([`OperatorText`](../../app/Support/OperatorText.php)) are each one text with a format of its own (`SnsSettingKey::formatKey()`),
+Markdown until an administrator chooses HTML, which the editors offer in raw mode alone. So turning raw mode on makes no HTML of a text
+written as Markdown, by an AI whose proposal was approved among others, and a text written as HTML is out of an AI's reach
+([ai-proposals.md](ai-proposals.md#settings)). Text and format are saved and cached together, the format locked first, so that neither is
+read with an older other.
+
+HTML is printed as stored. A `<script>` in it does not run on a Modern page, since React puts it in through `innerHTML`; `onclick` and the
+like do. For the same reason an unclosed tag ends with the text. A Classic policy page prints it into the document, where a script runs and an
+unclosed tag swallows the rest of that page alone. A `<style>` in the login message can hide the form, and a `<meta>` refresh lead away from
+it, so `openpne:clear-html login_message` empties it; the others are on no page an administrator signs in through. `openpne:member:cut-off`
+names all four. With raw mode off, an HTML text is sanitized as it is printed (`MarkdownText::sanitizeOperatorHtml()`), which leaves its text,
+links, images, lists and tables. The look editor's preview draws the notice and the login message under a script policy
+([Scripts of a page](#scripts-of-a-page)), so nothing in them runs beside the panel.
+
+What members write, the bodies of diaries, topics and events, is never HTML, whatever the switch says: it would run in every reader's session.
 
 Custom CSS is stored as written in both modes. In Markdown mode
 [`OperatorCss`](../../app/Support/OperatorCss.php) empties every reference to another host as the

@@ -26,7 +26,7 @@ use App\Rules\NewLoginId;
 use App\Services\GadgetService;
 use App\Services\SnsSettingService;
 use App\Support\Database\IdentifierCollation;
-use App\Support\MarkdownText;
+use App\Support\OperatorText;
 use App\Support\SecurityLog;
 use App\Support\SiteMail;
 use App\Support\SnsSettingKey;
@@ -126,7 +126,7 @@ class FortifyServiceProvider extends ServiceProvider
                     // Whoever signed in here before, however that ended, leaves the browser's history unreadable.
                     Inertia::clearHistory();
 
-                    return Inertia::render('auth/login', $props + ['loginMessage' => $this->loginMessage()]);
+                    return Inertia::render('auth/login', $props + ['loginMessage' => OperatorText::stored(app(SnsSettingService::class), SnsSettingKey::LoginMessage)->printed()]);
                 },
                 $props + [
                     'zones' => $gadgets->zones('login', viewer: $request->user()),
@@ -318,24 +318,6 @@ class FortifyServiceProvider extends ServiceProvider
                 ? Limit::perMinute(5)->by('password-reset|'.ThrottleAddress::of($request))
                 : Limit::none();
         });
-    }
-
-    /**
-     * The administrator's login screen message, as the stored Markdown plus its sanitized HTML, or
-     * null when unset. Rendering goes through App\Support\MarkdownText — the same allowlist pipeline
-     * a member body takes — so the operator's text reaches the client as safe HTML, never raw.
-     *
-     * @return array{body: string, bodyHtml: string}|null
-     */
-    private function loginMessage(): ?array
-    {
-        $body = (string) app(SnsSettingService::class)->get(SnsSettingKey::LoginMessage);
-
-        if (Str::trim($body) === '') {
-            return null;
-        }
-
-        return ['body' => $body, 'bodyHtml' => MarkdownText::render($body)->toHtml()];
     }
 
     /** Whether this IP has failed enough logins that the form must now carry a CAPTCHA. */

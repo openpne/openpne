@@ -20,8 +20,8 @@ use App\Models\File;
 use App\Models\Member;
 use App\Services\SnsSettingService;
 use App\Support\FaviconFallback;
-use App\Support\HomeNoticeFormat;
 use App\Support\ModernMenu;
+use App\Support\OperatorTextFormat;
 use App\Support\SiteLook;
 use App\Support\SnsSettingKey;
 use App\Support\SurfaceMode;
@@ -89,7 +89,7 @@ class LookScreenTest extends TestCase
         $this->assertFalse($saved['makeIcon']);
         $this->assertSame('whats_new', $saved['home']);
         $this->assertSame(['text' => "  Hello\n\n**all**\n", 'format' => 'markdown'], $saved['notice']);
-        $this->assertSame('Welcome', $saved['loginMessage']);
+        $this->assertSame(['text' => 'Welcome', 'format' => 'markdown'], $saved['loginMessage']);
         $this->assertSame($blocks, $saved['blocks']['issue']);
 
         $operation = AdminOperation::query()->sole();
@@ -199,40 +199,49 @@ class LookScreenTest extends TestCase
         $this->assertSame("a\nb", $this->saved()['notice']['text']);
     }
 
-    public function test_the_notice_is_written_as_html_only_where_the_host_allows_it(): void
+    /** @return array<string, array{string, string}> */
+    public static function texts(): array
     {
-        $this->assertFalse($this->props()['noticeHtml']['offered']);
-        $this->save(['notice' => '<b>a</b>', 'noticeFormat' => 'html'])->assertSessionHasErrors('noticeFormat');
-        $this->assertDatabaseMissing('sns_settings', ['key' => 'home_notice']);
+        return ['notice' => ['notice', 'home_notice'], 'login screen message' => ['loginMessage', 'login_message']];
+    }
+
+    #[DataProvider('texts')]
+    public function test_a_text_is_written_as_html_only_where_the_host_allows_it(string $name, string $key): void
+    {
+        $this->assertFalse($this->props()['html'][$name]['offered']);
+        $this->save([$name => '<b>a</b>', "{$name}Format" => 'html'])->assertSessionHasErrors("{$name}Format");
+        $this->assertDatabaseMissing('sns_settings', ['key' => $key]);
 
         config(['openpne.security.operator_raw_html' => true]);
-        $this->assertTrue($this->props()['noticeHtml']['offered']);
-        $this->save(['notice' => '<b>a</b>', 'noticeFormat' => 'html'])->assertSessionHasNoErrors();
-        $this->assertSame(['text' => '<b>a</b>', 'format' => 'html'], $this->saved()['notice']);
-        $this->save(['notice' => '', 'noticeFormat' => 'html'])->assertSessionHasNoErrors();
-        $this->assertSame(['text' => '', 'format' => 'html'], $this->saved()['notice']);
-        $this->assertSame(['home_notice', 'home_notice_format'], AdminOperation::query()->oldest('id')->first()->details['items']);
+        $this->assertTrue($this->props()['html'][$name]['offered']);
+        $this->save([$name => '<b>a</b>', "{$name}Format" => 'html'])->assertSessionHasNoErrors();
+        $this->assertSame(['text' => '<b>a</b>', 'format' => 'html'], $this->saved()[$name]);
+        $this->save([$name => '', "{$name}Format" => 'html'])->assertSessionHasNoErrors();
+        $this->assertSame(['text' => '', 'format' => 'html'], $this->saved()[$name]);
+        $this->assertSame([$key, "{$key}_format"], AdminOperation::query()->oldest('id')->first()->details['items']);
 
         // No longer allowed: what is in use can be corrected or left.
         config(['openpne.security.operator_raw_html' => false]);
-        $this->assertSame(['offered' => true, 'allowed' => false], $this->props()['noticeHtml']);
-        $this->save(['notice' => '<i>a</i>', 'noticeFormat' => 'html'])->assertSessionHasNoErrors();
-        $this->save(['notice' => 'a', 'noticeFormat' => 'markdown'])->assertSessionHasNoErrors();
-        $this->assertFalse($this->props()['noticeHtml']['offered']);
+        $this->assertTrue($this->props()['html'][$name]['offered']);
+        $this->assertStringContainsString('no longer allows HTML', $this->props()['html'][$name]['help']);
+        $this->save([$name => '<i>a</i>', "{$name}Format" => 'html'])->assertSessionHasNoErrors();
+        $this->save([$name => 'a', "{$name}Format" => 'markdown'])->assertSessionHasNoErrors();
+        $this->assertFalse($this->props()['html'][$name]['offered']);
     }
 
     /** Its administrator saw a field that takes Markdown. */
-    public function test_a_text_from_a_page_that_knows_no_format_is_markdown(): void
+    #[DataProvider('texts')]
+    public function test_a_text_from_a_page_that_knows_no_format_is_markdown(string $name, string $key): void
     {
         config(['openpne.security.operator_raw_html' => true]);
-        $this->setSnsSetting(SnsSettingKey::HomeNotice, '<b>a</b>');
-        $this->setSnsSetting(SnsSettingKey::HomeNoticeFormat, HomeNoticeFormat::Html);
+        $this->setSnsSetting(SnsSettingKey::from($key), '<b>a</b>');
+        $this->setSnsSetting(SnsSettingKey::from("{$key}_format"), OperatorTextFormat::Html);
 
-        $this->save(['noticeFormat' => 'markdown', 'color' => ''])->assertSessionHasNoErrors();
-        $this->assertSame('html', $this->saved()['notice']['format']);
+        $this->save(["{$name}Format" => 'markdown', 'color' => ''])->assertSessionHasNoErrors();
+        $this->assertSame('html', $this->saved()[$name]['format']);
 
-        $this->save(['notice' => '**a** <script>'])->assertSessionHasNoErrors();
-        $this->assertSame(['text' => '**a** <script>', 'format' => 'markdown'], $this->saved()['notice']);
+        $this->save([$name => '**a** <script>'])->assertSessionHasNoErrors();
+        $this->assertSame(['text' => '**a** <script>', 'format' => 'markdown'], $this->saved()[$name]);
     }
 
     /** @return array<string, array{array<string, mixed>, string}> */
@@ -472,10 +481,13 @@ class LookScreenTest extends TestCase
             ->assertJsonPath('loginMessage', null)
             ->assertJsonPath('notice.bodyHtml', fn (string $html): bool => str_contains($html, '<strong>a</strong>') && ! str_contains($html, '<script'));
 
-        $html = ['notice' => '<b onclick="x()">a</b>', 'noticeFormat' => 'html'];
-        $this->postJson('/admin/look/render', $html)->assertJsonPath('notice.bodyHtml', fn (string $html): bool => ! str_contains($html, 'onclick'));
-        config(['openpne.security.operator_raw_html' => true]);
-        $this->postJson('/admin/look/render', $html)->assertJsonPath('notice.bodyHtml', $html['notice']);
+        foreach (['notice', 'loginMessage'] as $name) {
+            config(['openpne.security.operator_raw_html' => false]);
+            $html = [$name => '<b onclick="x()">a</b>', "{$name}Format" => 'html'];
+            $this->postJson('/admin/look/render', $html)->assertJsonPath("{$name}.bodyHtml", fn (string $html): bool => ! str_contains($html, 'onclick'));
+            config(['openpne.security.operator_raw_html' => true]);
+            $this->postJson('/admin/look/render', $html)->assertJsonPath("{$name}.bodyHtml", $html[$name]);
+        }
     }
 
     public function test_none_of_it_answers_a_member_or_a_guest(): void

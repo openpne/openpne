@@ -1029,7 +1029,7 @@ Go through [Keep the site safe](#keep-the-site-safe) before the first members co
   as well and has nobody who helps: once you are sure who is asking, `php artisan openpne:member:password-page <ID, login ID or address>` prints a page where
   they set a new password. Whoever opens it can take the account, so give it to nobody else.
 - **When inserted HTML or CSS breaks every page**, the login screen included, `php artisan openpne:clear-html` lists the
-  texts that administrators insert, and `php artisan openpne:clear-html <name>` empties one. It prints what the text held, to be
+  texts that administrators insert and the login screen message, and `php artisan openpne:clear-html <name>` empties one. It prints what the text held, to be
   corrected and saved again.
 - **Back up** the database, `.env` (it holds `APP_KEY`), `storage/oauth-private.key` and
   `storage/oauth-public.key`, which step 3 made. The stored files are in the database. For SQLite,

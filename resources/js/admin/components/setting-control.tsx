@@ -1,3 +1,5 @@
+import type { ComponentProps } from 'react';
+import { FormatChoice, type HtmlOffer, type TextFormat } from '@/admin/components/format-choice';
 import { LayoutChoice } from '@/admin/components/layout-choice';
 import { ScreenLink, type ScreenRow } from '@/admin/components/screen-link';
 import { foundPlace } from '@/admin/found-place';
@@ -6,6 +8,7 @@ import { CheckboxField, Field, RadioCardGroup } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { RadioCard } from '@/components/ui/radio-card';
 import { Textarea } from '@/components/ui/textarea';
+import { useT } from '@/lib/i18n';
 
 export type SettingValue = string | number | boolean | string[];
 
@@ -25,7 +28,7 @@ export type SettingField =
     | (Common & { kind: 'choice' | 'layout'; value: string; options: { value: string; label: string; description?: string }[] })
     | (Common & { kind: 'checks'; value: string[]; options: { value: string; label: string }[] })
     | (Common & { kind: 'text'; value: string; required: boolean; email: boolean; placeholder: string; maxLength: number })
-    | (Common & { kind: 'textarea'; value: string; rows: number });
+    | (Common & { kind: 'textarea'; value: string; rows: number; format?: HtmlOffer & { name: string; label: string; value: TextFormat } });
 
 interface Props {
     field: SettingField;
@@ -33,6 +36,9 @@ interface Props {
     error?: string;
     disabled?: boolean;
     onChange: (value: SettingValue) => void;
+    /** Of a text with a choice of format: the one chosen. */
+    format?: TextFormat;
+    onFormat?: (format: TextFormat) => void;
 }
 
 export function SettingControl(props: Props) {
@@ -53,7 +59,9 @@ export function SettingControl(props: Props) {
     );
 }
 
-function Control({ field, value, error, disabled, onChange }: Props) {
+function Control({ field, value, error, disabled, onChange, format, onFormat }: Props) {
+    const t = useT();
+
     switch (field.kind) {
         case 'toggle':
             return <Toggle label={field.label} help={field.help} on={value === true} error={error} disabled={disabled} onChange={onChange} />;
@@ -138,9 +146,27 @@ function Control({ field, value, error, disabled, onChange }: Props) {
             );
         case 'textarea':
             return (
-                <Field label={field.label} help={field.help} error={error}>
-                    <Textarea rows={field.rows} value={String(value)} onChange={(event) => onChange(event.target.value)} />
+                <Field
+                    label={field.label}
+                    help={field.format ? (format === 'html' ? field.format.help : t('Markdown is available.')) : field.help}
+                    error={error}
+                >
+                    <TextareaBelow rows={field.rows} value={String(value)} onChange={(event) => onChange(event.target.value)}>
+                        {field.format && format && onFormat && (
+                            <FormatChoice name={field.format.name} legend={field.format.label} html={field.format} value={format} onChange={onFormat} />
+                        )}
+                    </TextareaBelow>
                 </Field>
             );
     }
+}
+
+/** The one control <Field> names, with `children` between its label and itself. */
+function TextareaBelow({ children, ...textarea }: ComponentProps<typeof Textarea>) {
+    return (
+        <>
+            {children}
+            <Textarea {...textarea} />
+        </>
+    );
 }
