@@ -7,7 +7,7 @@ OpenPNE is a community site built with Laravel. Members' pages come in two looks
 https://www.openpne.jp/agents.md leads to this file as it is in the newest release. The links are
 relative to where it leads.
 
-If you were asked to work on a site and do not run on its server, ask how to sign in to it over SSH.
+If you were asked to work on a site and do not run on its server, ask how you can reach it.
 
 - **Updating a site to a newer release**: follow
   [.agents/skills/updating-openpne/SKILL.md](.agents/skills/updating-openpne/SKILL.md).

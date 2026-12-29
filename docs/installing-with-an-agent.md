@@ -24,9 +24,9 @@ start: explain the steps, and let the person run them.
 
 ## 2. Look at the server
 
-You may be running on the person's own computer rather than on the server. Then work over SSH, and do
-not install on that computer in its place. If you were not told how to sign in, such as
-`ssh taro@sns.example.com`, ask for it together with the questions in the next section.
+You may be running somewhere else than on the server, such as on the person's own computer. Do not
+install there in its place. If you were not told how you can reach the server, ask for it together
+with the questions in the next section.
 
 Change nothing yet. Find out whether the server has what the guide asks for, and whether it holds
 another site or other people's data. Do not open such files: their names are enough.
@@ -52,7 +52,7 @@ the time being has to be replaced in several places later.
 | The SMTP server that sends the site's mail | Leave mail for later |
 
 Passwords do not go into the conversation: the person types them, into `.env` or where
-`openpne:setup` asks. Setup needs a terminal (`ssh -t`); without one, the person runs it.
+`openpne:setup` asks. Setup needs a terminal; without one, the person runs it.
 
 ## 4. Install
 
