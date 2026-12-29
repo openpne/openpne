@@ -39,6 +39,8 @@ final class KeyGenerateCommandTest extends TestCase
     #[TestWith(['APP_KEY=%s', ''])]
     #[TestWith(["APP_KEY='%s'", ''])]
     #[TestWith(['APP_KEY="%s" # keep', ' # keep'])]
+    #[TestWith(['APP_KEY=%s#keep', '#keep'])]
+    #[TestWith(['APP_KEY="%s"#keep', '#keep'])]
     public function test_the_key_is_replaced_however_it_is_quoted(string $line, string $rest): void
     {
         $old = (string) config('app.key');
@@ -66,6 +68,34 @@ final class KeyGenerateCommandTest extends TestCase
         $this->artisan('key:generate', ['--force' => true])->expectsOutputToContain('Unable to set application key');
 
         $this->assertStringEqualsFile($this->env(), "APP_KEY=\"base64:other\"\n");
+    }
+
+    /** Outside production too: an older Docker image runs it without --force at each start where the key is quoted. */
+    public function test_a_key_in_use_is_kept_unless_the_operator_says_yes(): void
+    {
+        $line = 'APP_KEY="'.config('app.key')."\"\n";
+        file_put_contents($this->env(), $line);
+
+        $this->artisan('key:generate')
+            ->expectsConfirmation('Are you sure you want to run this command?', 'no')
+            ->expectsOutputToContain('Command cancelled');
+
+        $this->assertStringEqualsFile($this->env(), $line);
+    }
+
+    #[TestWith(['APP_KEY=base64:abc=', true])]
+    #[TestWith(['APP_KEY="base64:abc="', true])]
+    #[TestWith(["APP_KEY='base64:abc='", true])]
+    #[TestWith(['APP_KEY=', false])]
+    #[TestWith(['APP_KEY=""', false])]
+    public function test_the_docker_stack_makes_a_key_only_where_there_is_none(string $line, bool $kept): void
+    {
+        file_put_contents($this->env(), $line."\n");
+        preg_match('/^if ! (grep .*APP_KEY.*) \.env; then$/m', (string) file_get_contents(base_path('docker/entrypoint.sh')), $condition);
+
+        exec($condition[1].' '.escapeshellarg($this->env()), result_code: $status);
+
+        $this->assertSame($kept, $status === 0);
     }
 
     private function assertReplaced(string $old, string $rest): void
