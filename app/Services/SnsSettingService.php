@@ -37,7 +37,7 @@ class SnsSettingService
     private const LOGIN_SCREEN_CACHE_KEY = 'sns_settings:login_screen';
 
     /** The Modern home notice body; read only while rendering the Modern home. */
-    private const HOME_NOTICE_CACHE_KEY = 'sns_settings:home_notice';
+    private const HOME_NOTICE_CACHE_KEY = 'sns_settings:home_notice_rows';
 
     private const CACHE_TTL = 3600;
 
@@ -47,8 +47,8 @@ class SnsSettingService
         if ($key === SnsSettingKey::CustomCss) {
             return $key->decode($this->customCss());
         }
-        if ($key === SnsSettingKey::HomeNotice) {
-            return $key->decode($this->homeNotice());
+        if ($key === SnsSettingKey::HomeNotice || $key === SnsSettingKey::HomeNoticeFormat) {
+            return $key->decode($this->homeNotice()[$key->value] ?? null);
         }
 
         $map = match ($key->group()) {
@@ -198,16 +198,22 @@ class SnsSettingService
         return Schema::hasTable('sns_settings') ? (string) $this->stored(SnsSettingKey::CustomCss) : '';
     }
 
-    private function homeNotice(): string
+    /**
+     * The text and its format in one entry, so that neither is read with an older other.
+     *
+     * @return array<string, string>
+     */
+    private function homeNotice(): array
     {
-        return StoredRows::remember(self::HOME_NOTICE_CACHE_KEY, self::CACHE_TTL, function (): string {
+        return StoredRows::remember(self::HOME_NOTICE_CACHE_KEY, self::CACHE_TTL, function (): array {
             if (! Schema::hasTable('sns_settings')) {
-                return '';
+                return [];
             }
 
-            return (string) DB::table('sns_settings')
-                ->where('key', SnsSettingKey::HomeNotice->value)
-                ->value('value');
+            return DB::table('sns_settings')
+                ->whereIn('key', [SnsSettingKey::HomeNotice->value, SnsSettingKey::HomeNoticeFormat->value])
+                ->pluck('value', 'key')
+                ->all();
         });
     }
 
@@ -219,6 +225,7 @@ class SnsSettingService
             ...self::keyValues(SettingGroup::LoginScreen),
             ...self::keyValues(SettingGroup::ModernInsert),
             SnsSettingKey::HomeNotice->value,
+            SnsSettingKey::HomeNoticeFormat->value,
         ];
     }
 

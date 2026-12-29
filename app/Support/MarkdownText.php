@@ -21,6 +21,7 @@ use League\CommonMark\Renderer\ChildNodeRendererInterface;
 use League\CommonMark\Renderer\NodeRendererInterface;
 use League\CommonMark\Util\Xml;
 use Symfony\Component\HtmlSanitizer\HtmlSanitizer;
+use Symfony\Component\HtmlSanitizer\HtmlSanitizerAction;
 use Symfony\Component\HtmlSanitizer\HtmlSanitizerConfig;
 
 /**
@@ -35,6 +36,8 @@ final class MarkdownText
 
     /** @var array<int, HtmlSanitizer> */
     private static array $sanitizers = [];
+
+    private static ?HtmlSanitizer $htmlSanitizer = null;
 
     /**
      * The anchor the sanitizer emits for every link, hardened for another site; retarget() reads this
@@ -60,6 +63,12 @@ final class MarkdownText
     public static function renderOperator(?string $text): HtmlString
     {
         return new HtmlString(self::retarget(self::sanitized($text, operator: true), operator: true));
+    }
+
+    /** An administrator's HTML where the host does not allow it: its text and the shape of it, links and pictures, and no script, style or form. */
+    public static function sanitizeOperatorHtml(string $html): HtmlString
+    {
+        return new HtmlString(self::retarget(self::htmlSanitizer()->sanitize($html), operator: true));
     }
 
     /** Before retarget(), so text drawn from it carries no notice. */
@@ -129,7 +138,19 @@ final class MarkdownText
      */
     public static function plainText(?string $text): string
     {
-        $html = self::sanitized($text);
+        return self::flatten(self::sanitized($text));
+    }
+
+    /** The same of an administrator's HTML, where a line break in the source is a space and cells stand apart by their tags alone. */
+    public static function plainTextOfHtml(string $html): string
+    {
+        $html = (string) preg_replace(['/\s+/u', '~(</t[dh]>)~'], [' ', '$1 '], self::htmlSanitizer()->sanitize($html));
+
+        return trim((string) preg_replace('/ *\n */', "\n", self::flatten((string) preg_replace('~</?div>|</(?:center|dt|dd|caption)>~', '<br>', $html))));
+    }
+
+    private static function flatten(string $html): string
+    {
         // Keep link targets, which strip_tags would drop: a label that is the URL itself stays a single
         // URL, and an unsafe-scheme link has no href after the sanitizer so it keeps its label only.
         $html = (string) preg_replace_callback(
@@ -228,10 +249,32 @@ final class MarkdownText
 
     private static function sanitizer(bool $operator = false): HtmlSanitizer
     {
-        if (isset(self::$sanitizers[(int) $operator])) {
-            return self::$sanitizers[(int) $operator];
+        return self::$sanitizers[(int) $operator] ??= new HtmlSanitizer(self::sanitizerConfig($operator));
+    }
+
+    private static function htmlSanitizer(): HtmlSanitizer
+    {
+        if (self::$htmlSanitizer !== null) {
+            return self::$htmlSanitizer;
         }
 
+        // An element not named keeps what it holds, such as the words of a form or a button.
+        $config = self::sanitizerConfig(operator: true)->defaultAction(HtmlSanitizerAction::Block);
+        foreach (['div', 'center', 'b', 'i', 'u', 's', 'small', 'big', 'sub', 'sup', 'dl', 'dt', 'dd', 'caption', 'tfoot'] as $element) {
+            $config = $config->allowElement($element);
+        }
+        foreach (['td', 'th'] as $element) {
+            $config = $config->allowElement($element, ['colspan', 'rowspan']);
+        }
+        foreach (['script', 'style', 'iframe', 'noscript', 'noembed', 'noframes', 'object', 'embed', 'applet', 'template', 'svg', 'math', 'title', 'textarea', 'select', 'xmp', 'plaintext'] as $element) {
+            $config = $config->dropElement($element);
+        }
+
+        return self::$htmlSanitizer = new HtmlSanitizer($config);
+    }
+
+    private static function sanitizerConfig(bool $operator): HtmlSanitizerConfig
+    {
         $config = (new HtmlSanitizerConfig)
             // -1 disables the length cap; the default (20_000 bytes) silently truncates a long body.
             ->withMaxInputLength(-1)
@@ -255,6 +298,6 @@ final class MarkdownText
                 ->allowRelativeMedias();
         }
 
-        return self::$sanitizers[(int) $operator] = new HtmlSanitizer($config);
+        return $config;
     }
 }

@@ -8,7 +8,7 @@ import { hashOf } from '@/admin/found-place';
 import { ScreenLink, type ScreenRow } from '@/admin/components/screen-link';
 import { SortableList } from '@/admin/components/sortable-list';
 import { Toggle } from '@/admin/components/toggle';
-import { changesOf, type Draft, fromSaved, type Logo, type LogoName, type Saved, step, withLogos, withLook } from '@/admin/look-history';
+import { changesOf, type Draft, fromSaved, type Logo, type LogoName, type Notice, type Saved, step, withLogos, withLook } from '@/admin/look-history';
 import { lightLogo, siteIcon } from '@/admin/look-pictures';
 import { useSaveKey } from '@/admin/use-save-key';
 import { ConfirmDialogHost } from '@/components/confirm-dialog';
@@ -41,6 +41,8 @@ interface Props extends ScreenProps {
     menuRules: MenuRules;
     /** For the administrator to hand to their AI. */
     lookBrief: string;
+    /** Whether the notice may be written as HTML: offered where it is in use, too, though no longer allowed. */
+    noticeHtml: { offered: boolean; allowed: boolean };
     saved: Saved;
 }
 
@@ -75,7 +77,7 @@ const BLOCK_NAMES: Record<string, string> = {
 /** What stands after the # of an address that leads to one of them (App\Admin\Look\LookScreen::places()). */
 const TABS: Tab[] = ['brand', 'menu', 'home', 'login'];
 
-export default function LookPage({ title, url, note, links, modern, defaultColor, elsewhere, classicMenu, menuRules, lookBrief, saved: savedProps }: Props) {
+export default function LookPage({ title, url, note, links, modern, defaultColor, elsewhere, classicMenu, menuRules, lookBrief, noticeHtml, saved: savedProps }: Props) {
     const t = useT();
     const {
         props: { flash, imageUpload },
@@ -350,12 +352,34 @@ export default function LookPage({ title, url, note, links, modern, defaultColor
                             <>
                                 <TextField
                                     label={t('Home notice')}
-                                    value={draft.notice}
+                                    help={
+                                        draft.notice.format === 'markdown'
+                                            ? undefined
+                                            : noticeHtml.allowed
+                                              ? t('Shown as written. A <script> does not run here: put it in HTML insertion settings.')
+                                              : t('This site no longer allows HTML, so only its text, links, pictures, lists and tables are shown.')
+                                    }
+                                    value={draft.notice.text}
                                     invalid={'notice' in form.errors}
                                     focused={active === 'notice'}
                                     onFocus={() => setActive('notice')}
-                                    onChange={(notice) => change({ notice }, 'notice')}
-                                />
+                                    onChange={(text) => change((now) => ({ notice: { ...now.notice, text } }), 'notice')}
+                                >
+                                    {(noticeHtml.offered || draft.notice.format === 'html') && (
+                                        <fieldset className="grid grid-cols-2 gap-2">
+                                            <legend className="sr-only">{t('Format of the home notice')}</legend>
+                                            {(['markdown', 'html'] as const).map((format) => (
+                                                <RadioCard
+                                                    key={format}
+                                                    name="noticeFormat"
+                                                    label={format === 'html' ? t('HTML') : t('Markdown')}
+                                                    checked={draft.notice.format === format}
+                                                    onChange={() => change((now) => ({ notice: { ...now.notice, format } }))}
+                                                />
+                                            ))}
+                                        </fieldset>
+                                    )}
+                                </TextField>
                                 <fieldset className="space-y-2">
                                     <legend className="mb-2 text-sm">{t('Page shown as home')}</legend>
                                     {(['issue', 'whats_new'] as const).map((home) => (
@@ -470,7 +494,7 @@ interface Rendered {
 }
 
 /** The two texts as the server prints them, and the links as it finds them, a moment after the last key. */
-function useRendered(notice: string, loginMessage: string, look: string, links: string) {
+function useRendered({ text: notice, format: noticeFormat }: Notice, loginMessage: string, look: string, links: string) {
     const [html, setHtml] = useState<Partial<Rendered> & { look?: { /** The text it was read from. */ of: string } }>({});
 
     useEffect(() => {
@@ -483,7 +507,7 @@ function useRendered(notice: string, loginMessage: string, look: string, links: 
                     Accept: 'application/json',
                     ...xsrfHeader(),
                 },
-                body: JSON.stringify({ notice, loginMessage, look, links: links === '' ? [] : links.split('\n') }),
+                body: JSON.stringify({ notice, noticeFormat, loginMessage, look, links: links === '' ? [] : links.split('\n') }),
                 signal: stop.signal,
             })
                 .then((response) => (response.ok ? (response.json() as Promise<Rendered>) : Promise.reject(new Error(String(response.status)))))
@@ -495,7 +519,7 @@ function useRendered(notice: string, loginMessage: string, look: string, links: 
             window.clearTimeout(timer);
             stop.abort();
         };
-    }, [notice, loginMessage, look, links]);
+    }, [notice, noticeFormat, loginMessage, look, links]);
 
     return html;
 }
@@ -950,18 +974,22 @@ function LogoPick({
 
 function TextField({
     label,
+    help,
     value,
     invalid,
     focused,
     onFocus,
     onChange,
+    children,
 }: {
     label: string;
+    help?: string;
     value: string;
     invalid: boolean;
     focused: boolean;
     onFocus: () => void;
     onChange: (value: string) => void;
+    children?: ReactNode;
 }) {
     const t = useT();
     const id = useId();
@@ -975,7 +1003,8 @@ function TextField({
     }, [focused]);
 
     return (
-        <Named label={label} htmlFor={id} help={t('Markdown is available.')}>
+        <Named label={label} htmlFor={id} help={help ?? t('Markdown is available.')}>
+            {children}
             <Textarea ref={field} id={id} rows={6} value={value} aria-invalid={invalid || undefined} onFocus={onFocus} onChange={(event) => onChange(event.target.value)} />
         </Named>
     );

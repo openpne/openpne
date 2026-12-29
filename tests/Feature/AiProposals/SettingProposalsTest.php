@@ -12,6 +12,7 @@ use App\Features\AiProposals\ProposalState;
 use App\Models\AiProposal;
 use App\Models\Member;
 use App\Services\SnsSettingService;
+use App\Support\HomeNoticeFormat;
 use App\Support\SnsSettingKey;
 use App\Support\SurfaceMode;
 use Illuminate\Database\Events\TransactionCommitted;
@@ -183,6 +184,24 @@ class SettingProposalsTest extends McpTestCase
         }
         $this->assertDatabaseCount('ai_proposals', 0);
         $this->assertArrayHasKey('proposalId', $this->propose(SnsSettingKey::LoginMessage, "Family 👨‍👩‍👧\n\t❤️ 1️⃣ 👩🏽‍💻 ↔️"));
+    }
+
+    /** What an AI wrote would otherwise run on every member's home, from a proposal made while it was only text too. */
+    public function test_a_notice_written_as_html_is_out_of_reach(): void
+    {
+        $this->assertArrayHasKey('proposalId', $this->propose(SnsSettingKey::HomeNotice, '<img src="x" onerror="x()">'));
+        $shown = $this->page()['proposals'][0]['shown'];
+        $this->setSnsSetting(SnsSettingKey::HomeNoticeFormat, HomeNoticeFormat::Html);
+
+        // The administrator still sees which setting it is about.
+        $this->assertStringContainsString('written as HTML', (string) json_encode($this->page()['proposals'][0]));
+        $this->assertSame('', $this->page()['proposals'][0]['change']['now']['value']);
+        $this->approve(AiProposal::sole(), $shown)->assertSessionHas('error');
+        // The format may change once the proposal was found to stand.
+        $this->assertFalse(DB::transaction(static fn (): bool => ProposableSetting::find('home_notice')->change('', 'x')));
+        $this->assertSame('', app(SnsSettingService::class)->get(SnsSettingKey::HomeNotice));
+        $this->assertArrayHasKey('refused', $this->propose(SnsSettingKey::HomeNotice, 'Closed on Monday'));
+        $this->assertArrayHasKey('refused', $this->propose(SnsSettingKey::HomeNoticeFormat, 'markdown'));
     }
 
     public function test_a_text_of_the_modern_pages_is_out_of_reach_where_there_are_none(): void

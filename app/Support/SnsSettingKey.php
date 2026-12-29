@@ -216,8 +216,10 @@ enum SnsSettingKey: string
     /** What a row of the joined list opens under Modern (App\Support\ModernGroupList). */
     case ModernGroupList = 'modern_group_list';
 
-    /** Markdown rendered through the operator sanitizer on the Modern home, never as raw HTML whatever OPENPNE_OPERATOR_RAW_HTML says. */
+    /** The text on top of the Modern home, Markdown or HTML as HomeNoticeFormat says (App\Support\HomeNotice). */
     case HomeNotice = 'home_notice';
+
+    case HomeNoticeFormat = 'home_notice_format';
 
     /** The order of the Modern home's blocks, and those left out (App\Features\Home\HomeBlocks). */
     case HomeBlocks = 'home_blocks';
@@ -280,7 +282,7 @@ enum SnsSettingKey: string
             self::ClassicLogoFile, self::BrandFaviconFile, self::BrandFaviconFallback => SettingGroup::Branding,
             self::LoginMessage => SettingGroup::LoginScreen,
             self::UserAgreement, self::PrivacyPolicy => SettingGroup::SitePolicy,
-            self::ModernHome, self::HomeNotice, self::HomeBlocks, self::ModernMenu, self::SiteLook => SettingGroup::LandingPage,
+            self::ModernHome, self::HomeNotice, self::HomeNoticeFormat, self::HomeBlocks, self::ModernMenu, self::SiteLook => SettingGroup::LandingPage,
             self::GroupTalkNotifyDefault, self::ModernGroupList => SettingGroup::GroupTalk,
             self::GroupTopicCommentReply, self::GroupEventCommentReply => SettingGroup::GroupBoard,
             self::ImageUploadBrowserShrink => SettingGroup::Images,
@@ -356,7 +358,7 @@ enum SnsSettingKey: string
             self::UserAgreement, self::PrivacyPolicy => $this->value,
             self::ModernHome, self::ModernGroupList => null,
             // Filled once by the upgrade from the OpenPNE 3 home's gadgets (HomeNoticeStamp), not from sns_config.
-            self::HomeNotice, self::HomeBlocks, self::ModernMenu, self::SiteLook => null,
+            self::HomeNotice, self::HomeNoticeFormat, self::HomeBlocks, self::ModernMenu, self::SiteLook => null,
             self::GroupTalkNotifyDefault => null,
             self::GroupTopicCommentReply => 'op_community_topic_plugin_community_topic_comment_reply',
             self::GroupEventCommentReply => 'op_community_topic_plugin_community_event_comment_reply',
@@ -506,6 +508,7 @@ enum SnsSettingKey: string
             self::ModernHome => ModernHome::Issue,
             self::ModernGroupList => ModernGroupList::Talk,
             self::HomeNotice, self::HomeBlocks, self::ModernMenu, self::SiteLook => '',
+            self::HomeNoticeFormat => HomeNoticeFormat::Markdown,
             // The quiet end, for the sites that were running before; a new site stores the other
             // (NewSiteSettingsSeeder).
             self::GroupTalkNotifyDefault => GroupTalkNotifyMode::Mentions->value,
@@ -545,6 +548,7 @@ enum SnsSettingKey: string
             self::SurfaceMode => $value instanceof SurfaceMode ? $value : (SurfaceMode::tryFrom(is_string($value) ? trim($value) : (string) $value) ?? $this->default()),
             self::ProfileVisibilityPolicy => $value instanceof ProfileVisibilityPolicy ? $value : (ProfileVisibilityPolicy::tryFrom(is_string($value) ? trim($value) : (string) $value) ?? $this->default()),
             self::ModernHome => $value instanceof ModernHome ? $value : (ModernHome::tryFrom(trim((string) $value)) ?? $this->default()),
+            self::HomeNoticeFormat => $value instanceof HomeNoticeFormat ? $value : (HomeNoticeFormat::tryFrom(trim((string) $value)) ?? $this->default()),
             self::ModernGroupList => $value instanceof ModernGroupList ? $value : (ModernGroupList::tryFrom(trim((string) $value)) ?? $this->default()),
             self::BrandFaviconFallback => $value instanceof FaviconFallback ? $value : (FaviconFallback::tryFrom(trim((string) $value)) ?? $this->default()),
             default => is_string($value) ? trim($value) : (string) $value,
@@ -573,6 +577,7 @@ enum SnsSettingKey: string
             self::SurfaceMode => $value instanceof SurfaceMode ? $value->value : (string) $value,
             self::ProfileVisibilityPolicy => $value instanceof ProfileVisibilityPolicy ? $value->value : (string) $value,
             self::ModernHome => $value instanceof ModernHome ? $value->value : (string) $value,
+            self::HomeNoticeFormat => $value instanceof HomeNoticeFormat ? $value->value : (string) $value,
             self::ModernGroupList => $value instanceof ModernGroupList ? $value->value : (string) $value,
             self::BrandFaviconFallback => $value instanceof FaviconFallback ? $value->value : (string) $value,
             default => (string) $value,
@@ -592,6 +597,8 @@ enum SnsSettingKey: string
             // An unknown value is the members-only default: never the web, never a member's own choice.
             self::ProfileVisibilityPolicy => ProfileVisibilityPolicy::tryFrom($value) ?? $this->default(),
             self::ModernHome => ModernHome::tryFrom($value) ?? $this->default(),
+            // An unknown value is the format that is sanitized.
+            self::HomeNoticeFormat => HomeNoticeFormat::tryFrom($value) ?? $this->default(),
             self::ModernGroupList => ModernGroupList::tryFrom($value) ?? $this->default(),
             self::BrandFaviconFallback => FaviconFallback::tryFrom($value) ?? $this->default(),
             // Fail-closed: only an explicit '0' disables the challenge; any other stored value keeps
@@ -709,6 +716,7 @@ enum SnsSettingKey: string
             self::ModernHome => __('Page shown as home'),
             self::ModernGroupList => __('Page a joined %community% opens'),
             self::HomeNotice => __('Home notice'),
+            self::HomeNoticeFormat => __('Format of the home notice'),
             self::HomeBlocks => __('Order of the home page'),
             self::ModernMenu => __('Menu'),
             self::SiteLook => __('Look made by an AI'),
@@ -740,7 +748,7 @@ enum SnsSettingKey: string
             self::FeatureReactionsEnabled, self::FeatureBlockEnabled, self::FeatureStickersEnabled, self::FeaturePollsEnabled, self::FeatureGroupCalendarEnabled, self::FeatureGroupTodoEnabled, self::FeatureUploadFileEnabled,
             self::BrandColor, self::BrandLogoFile, self::BrandLogoDarkFile, self::BrandLogoWideFile, self::BrandLogoWideDarkFile,
             self::ClassicLogoFile, self::BrandFaviconFile, self::BrandFaviconFallback,
-            self::LoginMessage, self::UserAgreement, self::PrivacyPolicy, self::HomeNotice, self::HomeBlocks, self::ModernMenu, self::SiteLook,
+            self::LoginMessage, self::UserAgreement, self::PrivacyPolicy, self::HomeNotice, self::HomeNoticeFormat, self::HomeBlocks, self::ModernMenu, self::SiteLook,
             self::GroupTalkNotifyDefault, self::GroupTopicCommentReply, self::GroupEventCommentReply,
             self::ImageUploadBrowserShrink, self::ClassicTheme, self::StickerWords, self::StickerLooks,
             self::MemberCapacity, self::AiAccountCapacity => false,

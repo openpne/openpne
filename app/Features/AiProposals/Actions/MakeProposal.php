@@ -77,7 +77,7 @@ class MakeProposal
      */
     public function forSetting(Member $proposer, string $name, string $value, string $explanation): AiProposal
     {
-        $setting = ProposableSetting::find($name)
+        $setting = ProposableSetting::withinReach($name)
             ?? throw new ProposalRefused("No such setting, or not one an AI may read or propose to change: {$name}. list-settings has those you may.");
         $before = $setting->current();
         $after = $setting->accept($value);

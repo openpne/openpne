@@ -245,5 +245,5 @@ they made. The account and its posts stay, and the member list can allow the log
 - **The last administrator is refused**, before anything changes.
 - **Member 1 can be cut off**, and have login rejected in the panel, once they hold no role: it is most often who set the site up. As in OpenPNE 3, they cannot be withdrawn.
 - **What nothing ties to the member is shown, not touched**: the other administrators, pending administrator invites and invitations sent from the panel (which record no maker), and
-  inserted HTML.
+  inserted HTML, a home notice written as HTML included.
 - **It does not reach what they know.** Whoever had the server or a backup has the keys: [security.md](security.md#replacing-the-sites-keys).

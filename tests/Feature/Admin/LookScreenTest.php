@@ -20,6 +20,7 @@ use App\Models\File;
 use App\Models\Member;
 use App\Services\SnsSettingService;
 use App\Support\FaviconFallback;
+use App\Support\HomeNoticeFormat;
 use App\Support\ModernMenu;
 use App\Support\SiteLook;
 use App\Support\SnsSettingKey;
@@ -87,7 +88,7 @@ class LookScreenTest extends TestCase
         $this->assertSame('#0088AA', $saved['color']);
         $this->assertFalse($saved['makeIcon']);
         $this->assertSame('whats_new', $saved['home']);
-        $this->assertSame("  Hello\n\n**all**\n", $saved['notice']);
+        $this->assertSame(['text' => "  Hello\n\n**all**\n", 'format' => 'markdown'], $saved['notice']);
         $this->assertSame('Welcome', $saved['loginMessage']);
         $this->assertSame($blocks, $saved['blocks']['issue']);
 
@@ -107,7 +108,7 @@ class LookScreenTest extends TestCase
 
         $this->save(['loginMessage' => 'Mine', 'blocks' => ['issue' => HomeBlocks::parse('issue:-talk')['issue']]])->assertSessionHasNoErrors();
 
-        $this->assertSame('Theirs', $this->saved()['notice']);
+        $this->assertSame('Theirs', $this->saved()['notice']['text']);
         $this->assertSame($theirs, $this->saved()['blocks']['whats_new']);
         $this->assertDatabaseMissing('sns_settings', ['key' => 'brand_color']);
         $this->assertDatabaseMissing('sns_settings', ['key' => 'modern_home']);
@@ -195,7 +196,43 @@ class LookScreenTest extends TestCase
     {
         $this->save(['notice' => "a\r\nb"])->assertSessionHasNoErrors();
 
-        $this->assertSame("a\nb", $this->saved()['notice']);
+        $this->assertSame("a\nb", $this->saved()['notice']['text']);
+    }
+
+    public function test_the_notice_is_written_as_html_only_where_the_host_allows_it(): void
+    {
+        $this->assertFalse($this->props()['noticeHtml']['offered']);
+        $this->save(['notice' => '<b>a</b>', 'noticeFormat' => 'html'])->assertSessionHasErrors('noticeFormat');
+        $this->assertDatabaseMissing('sns_settings', ['key' => 'home_notice']);
+
+        config(['openpne.security.operator_raw_html' => true]);
+        $this->assertTrue($this->props()['noticeHtml']['offered']);
+        $this->save(['notice' => '<b>a</b>', 'noticeFormat' => 'html'])->assertSessionHasNoErrors();
+        $this->assertSame(['text' => '<b>a</b>', 'format' => 'html'], $this->saved()['notice']);
+        $this->save(['notice' => '', 'noticeFormat' => 'html'])->assertSessionHasNoErrors();
+        $this->assertSame(['text' => '', 'format' => 'html'], $this->saved()['notice']);
+        $this->assertSame(['home_notice', 'home_notice_format'], AdminOperation::query()->oldest('id')->first()->details['items']);
+
+        // No longer allowed: what is in use can be corrected or left.
+        config(['openpne.security.operator_raw_html' => false]);
+        $this->assertSame(['offered' => true, 'allowed' => false], $this->props()['noticeHtml']);
+        $this->save(['notice' => '<i>a</i>', 'noticeFormat' => 'html'])->assertSessionHasNoErrors();
+        $this->save(['notice' => 'a', 'noticeFormat' => 'markdown'])->assertSessionHasNoErrors();
+        $this->assertFalse($this->props()['noticeHtml']['offered']);
+    }
+
+    /** Its administrator saw a field that takes Markdown. */
+    public function test_a_text_from_a_page_that_knows_no_format_is_markdown(): void
+    {
+        config(['openpne.security.operator_raw_html' => true]);
+        $this->setSnsSetting(SnsSettingKey::HomeNotice, '<b>a</b>');
+        $this->setSnsSetting(SnsSettingKey::HomeNoticeFormat, HomeNoticeFormat::Html);
+
+        $this->save(['noticeFormat' => 'markdown', 'color' => ''])->assertSessionHasNoErrors();
+        $this->assertSame('html', $this->saved()['notice']['format']);
+
+        $this->save(['notice' => '**a** <script>'])->assertSessionHasNoErrors();
+        $this->assertSame(['text' => '**a** <script>', 'format' => 'markdown'], $this->saved()['notice']);
     }
 
     /** @return array<string, array{array<string, mixed>, string}> */
@@ -419,6 +456,8 @@ class LookScreenTest extends TestCase
 
         $preview = $this->get('/admin/look/preview')->assertHeader('X-Frame-Options', 'SAMEORIGIN')->assertDontSee('inserted()', false);
         $this->assertStringContainsString("frame-ancestors 'self'", (string) $preview->headers->get('Content-Security-Policy'));
+        // The notice is drawn there as written, so its handlers are held by the policy the member's page goes without.
+        $this->assertStringContainsString("script-src 'nonce-", (string) $preview->headers->get('Content-Security-Policy'));
 
         foreach (['/admin/look', '/admin/look/', '/admin/diary-settings'] as $url) {
             $page = $this->get($url)->assertHeader('X-Frame-Options', 'DENY');
@@ -432,6 +471,11 @@ class LookScreenTest extends TestCase
             ->assertOk()
             ->assertJsonPath('loginMessage', null)
             ->assertJsonPath('notice.bodyHtml', fn (string $html): bool => str_contains($html, '<strong>a</strong>') && ! str_contains($html, '<script'));
+
+        $html = ['notice' => '<b onclick="x()">a</b>', 'noticeFormat' => 'html'];
+        $this->postJson('/admin/look/render', $html)->assertJsonPath('notice.bodyHtml', fn (string $html): bool => ! str_contains($html, 'onclick'));
+        config(['openpne.security.operator_raw_html' => true]);
+        $this->postJson('/admin/look/render', $html)->assertJsonPath('notice.bodyHtml', $html['notice']);
     }
 
     public function test_none_of_it_answers_a_member_or_a_guest(): void

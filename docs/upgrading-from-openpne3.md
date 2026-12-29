@@ -788,7 +788,7 @@ counterpart; put one that signed-in phone visitors need in the home notice, and 
 the login message. A script or other HTML the OpenPNE 3 smartphone layout carried in a free area can
 go in *Settings → HTML insertion settings*, which prints it at the end of `<head>` or of `<body>` on
 every Modern screen; the page is there only while the site prints administrators' HTML as written
-(`OPENPNE_OPERATOR_RAW_HTML`).
+(`OPENPNE_OPERATOR_RAW_HTML`). On such a site the home notice can be written as HTML too: choose *HTML* above its text.
 
 Tell the members, on OpenPNE 3 while they still read it, what they will meet on the first day:
 

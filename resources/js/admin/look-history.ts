@@ -4,6 +4,12 @@ import type { SiteMenu } from '@/types';
 export type HomePage = 'issue' | 'whats_new';
 export type LogoName = 'square' | 'squareDark' | 'wide' | 'wideDark' | 'icon';
 
+/** One setting: a text read in the other format would show its marks, or run. */
+export interface Notice {
+    text: string;
+    format: 'markdown' | 'html';
+}
+
 export interface Logo {
     url: string;
     /** One chosen here and not saved yet. */
@@ -16,7 +22,7 @@ export interface Draft {
     /** Whether a browser tab gets a generated icon while none is chosen. */
     makeIcon: boolean;
     home: HomePage;
-    notice: string;
+    notice: Notice;
     blocks: Record<HomePage, HomeBlock[]>;
     loginMessage: string;
     /** One setting: of two administrators who arrange it at once, the later save stands. */
@@ -33,7 +39,7 @@ export type Saved = Omit<Draft, 'logos' | 'lookColor'> & { logos: Record<LogoNam
 export const fromSaved = (saved: Saved): Draft => ({
     ...saved,
     // As the textarea has them.
-    notice: saved.notice.replaceAll('\r\n', '\n'),
+    notice: { ...saved.notice, text: saved.notice.text.replaceAll('\r\n', '\n') },
     loginMessage: saved.loginMessage.replaceAll('\r\n', '\n'),
     look: saved.look.replaceAll('\r\n', '\n'),
     lookColor: siteColorOf(saved.look),
@@ -43,10 +49,14 @@ export const fromSaved = (saved: Saved): Draft => ({
 /** Only what was changed, so a save leaves the rest as another administrator has set it since. */
 export function changesOf(draft: Draft, saved: Draft): Record<string, unknown> {
     const changes: Record<string, unknown> = {};
-    for (const name of ['color', 'makeIcon', 'home', 'notice', 'loginMessage', 'look'] as const) {
+    for (const name of ['color', 'makeIcon', 'home', 'loginMessage', 'look'] as const) {
         if (draft[name] !== saved[name]) {
             changes[name] = draft[name];
         }
+    }
+    if (!same(draft.notice, saved.notice)) {
+        changes.notice = draft.notice.text;
+        changes.noticeFormat = draft.notice.format;
     }
     const pages = Object.entries(draft.blocks).filter(([page, blocks]) => JSON.stringify(blocks) !== JSON.stringify(saved.blocks[page as HomePage]));
     if (pages.length > 0) {

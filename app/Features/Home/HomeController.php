@@ -29,7 +29,7 @@ use App\Models\Member;
 use App\Services\GadgetService;
 use App\Services\SnsSettingService;
 use App\Support\Feature;
-use App\Support\MarkdownText;
+use App\Support\HomeNotice;
 use App\Support\ModernHome;
 use App\Support\SnsSettingKey;
 use App\Support\SurfaceResolver;
@@ -37,7 +37,6 @@ use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -190,13 +189,7 @@ class HomeController extends Controller
             return null;
         }
 
-        $body = (string) $settings->get(SnsSettingKey::HomeNotice);
-        if (Str::trim($body) === '') {
-            return null;
-        }
-        $html = MarkdownText::renderOperator($body)->toHtml();
-
-        return Str::trim($html) === '' ? null : ['body' => $body, 'bodyHtml' => $html];
+        return HomeNotice::stored($settings)->printed();
     }
 
     /** Rows shown on the community activity page — the dashboard digest's full "View all" target. */

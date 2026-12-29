@@ -14,8 +14,7 @@ use App\Features\Home\Serializers\McpHomeSerializer;
 use App\Features\Profile\Queries\BirthdaysOn;
 use App\Mcp\Attributes\AsMember;
 use App\Services\SnsSettingService;
-use App\Support\MarkdownText;
-use App\Support\SnsSettingKey;
+use App\Support\HomeNotice;
 use App\Support\SurfaceResolver;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
@@ -71,7 +70,7 @@ class ReadFrontPageTool extends McpTool
         }
 
         // Read before publishing, as the page does: a failed publication may take the cache store with it.
-        $notice = Str::trim(MarkdownText::plainText((string) $settings->get(SnsSettingKey::HomeNotice)));
+        $notice = HomeNotice::stored($settings)->plainText();
         $issue = $latest($now);
 
         return Response::structured(McpHomeSerializer::page(
