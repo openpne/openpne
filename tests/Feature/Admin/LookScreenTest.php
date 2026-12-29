@@ -209,7 +209,9 @@ class LookScreenTest extends TestCase
         $this->assertTrue($this->props()['noticeHtml']['offered']);
         $this->save(['notice' => '<b>a</b>', 'noticeFormat' => 'html'])->assertSessionHasNoErrors();
         $this->assertSame(['text' => '<b>a</b>', 'format' => 'html'], $this->saved()['notice']);
-        $this->assertSame(['home_notice', 'home_notice_format'], AdminOperation::query()->sole()->details['items']);
+        $this->save(['notice' => '', 'noticeFormat' => 'html'])->assertSessionHasNoErrors();
+        $this->assertSame(['text' => '', 'format' => 'html'], $this->saved()['notice']);
+        $this->assertSame(['home_notice', 'home_notice_format'], AdminOperation::query()->oldest('id')->first()->details['items']);
 
         // No longer allowed: what is in use can be corrected or left.
         config(['openpne.security.operator_raw_html' => false]);

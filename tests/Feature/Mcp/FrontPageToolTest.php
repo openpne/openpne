@@ -48,10 +48,10 @@ class FrontPageToolTest extends McpTestCase
 
     public function test_a_notice_written_as_html_reads_as_its_text(): void
     {
-        $this->setSnsSetting(SnsSettingKey::HomeNotice, '<style>p{}</style><p>Closed on <b>Monday</b></p><script>x()</script>');
+        $this->setSnsSetting(SnsSettingKey::HomeNotice, "<style>p{}</style><div>Closed on\n  <b>Monday</b></div><table><tr><td>Tel</td><td><a href=\"https://example.com/\">Desk</a></td></tr></table><script>x()</script>");
         $this->setSnsSetting(SnsSettingKey::HomeNoticeFormat, HomeNoticeFormat::Html);
 
-        $this->assertSame('Closed on Monday', $this->read(Member::factory()->create())['notice']);
+        $this->assertSame("Closed on Monday\nTel Desk (https://example.com/)", $this->read(Member::factory()->create())['notice']);
     }
 
     public function test_an_older_issue_reads_by_its_day_and_a_day_without_one_says_so(): void

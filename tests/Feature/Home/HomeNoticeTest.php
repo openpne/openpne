@@ -110,9 +110,19 @@ class HomeNoticeTest extends TestCase
             ->assertInertia(fn (AssertableInertia $page) => $page->where('notice.bodyHtml', $html));
     }
 
-    public function test_an_html_notice_keeps_what_markdown_can_say_once_the_host_allows_html_no_more(): void
+    public function test_html_of_nothing_but_a_comment_or_a_script_is_no_notice(): void
     {
-        $this->setSnsSetting(SnsSettingKey::HomeNotice, '<script>x()</script><p onclick="x()">See the <a href="/rules" onclick="x()">rules</a><img src="/a.png" onerror="x()"></p>');
+        config(['openpne.security.operator_raw_html' => true]);
+        $this->setSnsSetting(SnsSettingKey::HomeNotice, "<!-- <p>next month</p> -->\n<script>x()</script>");
+        $this->setSnsSetting(SnsSettingKey::HomeNoticeFormat, HomeNoticeFormat::Html);
+
+        $this->actingAs(Member::factory()->create())->get('/')->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('notice', null));
+    }
+
+    public function test_an_html_notice_keeps_its_shape_and_loses_what_acts_once_the_host_allows_html_no_more(): void
+    {
+        $this->setSnsSetting(SnsSettingKey::HomeNotice, '<script>x()</script><p onclick="x()">See the <a href="/rules" onclick="x()">rules</a><img src="/a.png" onerror="x()"></p><style>p{}</style><form action="/x"><button onclick="x()">Go</button><input name="a"></form><iframe src="/x">x()</iframe><svg><script>x()</script></svg><a href="javascript:x()">bad</a><table><tr><td colspan="2" style="color:red"><h2>Spring</h2><ul><li>one</li></ul></td></tr></table>');
         $this->setSnsSetting(SnsSettingKey::HomeNoticeFormat, HomeNoticeFormat::Html);
 
         $this->actingAs(Member::factory()->create())->get('/')->assertOk()
@@ -121,6 +131,9 @@ class HomeNoticeTest extends TestCase
                 $this->assertStringContainsString('<img src="/a.png"', $html);
                 $this->assertStringNotContainsString('x()', $html);
                 $this->assertStringNotContainsString('&lt;', $html);
+                $this->assertDoesNotMatchRegularExpression('/<(form|button|input|iframe|svg|style|script)|style=/', $html);
+                $this->assertStringContainsString('Go', $html);
+                $this->assertStringContainsString('<td colspan="2"><h2>Spring</h2><ul><li>one</li></ul></td>', $html);
 
                 return true;
             }));

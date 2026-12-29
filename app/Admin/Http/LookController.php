@@ -105,10 +105,10 @@ final class LookController extends Controller
             'color.regex' => __('Enter a color as a 6-digit hex code, for example #2563eb.'),
             'logos.icon.mimetypes' => __('Choose a square PNG for the site icon.'),
             'logos.icon.dimensions' => __('Choose a square PNG for the site icon.'),
-        ], array_combine(
+        ], ['noticeFormat' => SnsSettingKey::HomeNoticeFormat->label(), ...array_combine(
             array_map(static fn (string $name): string => "logos.{$name}", array_keys($pictures)),
             array_map(static fn (SnsSettingKey $key): string => $key->label(), $pictures),
-        ));
+        )]);
         foreach (['notice', 'loginMessage'] as $name) {
             if (isset($values[$name])) {
                 // A form with files goes out as multipart, which ends lines in CRLF.
@@ -131,14 +131,15 @@ final class LookController extends Controller
                 $files,
                 isset($values['makeIcon']) ? ((bool) $values['makeIcon'] ? FaviconFallback::Generated : FaviconFallback::None) : null,
                 static function () use ($values, $settings): void {
+                    if (isset($values['notice'])) {
+                        // Before the text, as ProposableSetting::change() locks them. A page opened before there was a choice
+                        // sends the text alone, and that is Markdown.
+                        $settings->put(SnsSettingKey::HomeNoticeFormat, SnsSettingKey::HomeNoticeFormat->coerce($values['noticeFormat'] ?? HomeNoticeFormat::Markdown));
+                    }
                     foreach (['home' => SnsSettingKey::ModernHome, 'notice' => SnsSettingKey::HomeNotice, 'loginMessage' => SnsSettingKey::LoginMessage, 'look' => SnsSettingKey::SiteLook] as $name => $key) {
                         if (isset($values[$name])) {
                             $settings->put($key, $key->coerce($values[$name]));
                         }
-                    }
-                    if (isset($values['notice'])) {
-                        // A page opened before there was a choice sends the text alone, and that is Markdown.
-                        $settings->put(SnsSettingKey::HomeNoticeFormat, SnsSettingKey::HomeNoticeFormat->coerce($values['noticeFormat'] ?? HomeNoticeFormat::Markdown));
                     }
                     if (isset($values['menu'])) {
                         $settings->put(SnsSettingKey::ModernMenu, ModernMenu::encode(ModernMenu::completed(json_decode($values['menu'], true))));
@@ -184,7 +185,7 @@ final class LookController extends Controller
             ...array_fill_keys(array_map(static fn (string $name): string => "logos.{$name}", array_keys(LookScreen::LOGOS)), PostImageRules::single()),
             'home' => ['sometimes', Rule::enum(ModernHome::class)],
             'notice' => $text(SnsSettingKey::HomeNotice),
-            'noticeFormat' => ['exclude_without:notice', 'sometimes', Rule::enum(HomeNoticeFormat::class)->when(! HomeNotice::takesHtml(app(SnsSettingService::class)), static fn (Enum $rule): Enum => $rule->only(HomeNoticeFormat::Markdown))],
+            'noticeFormat' => ['sometimes', Rule::enum(HomeNoticeFormat::class)->when(! HomeNotice::takesHtml(app(SnsSettingService::class)), static fn (Enum $rule): Enum => $rule->only(HomeNoticeFormat::Markdown))],
             'loginMessage' => $text(SnsSettingKey::LoginMessage),
             'look' => ['bail', ...$text(SnsSettingKey::SiteLook), static function (string $attribute, mixed $value, Closure $fail): void {
                 if (is_string($value) && $value !== '' && SiteLook::read($value)['problems'] !== []) {

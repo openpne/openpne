@@ -1119,8 +1119,8 @@ The Modern home notice ([`HomeNotice`](../../app/Support/HomeNotice.php)) is one
 on makes no HTML of a notice written as Markdown, by an AI whose proposal was approved among others, and a notice written as HTML is out of
 an AI's reach ([ai-proposals.md](ai-proposals.md#settings)). HTML is printed as stored on the member's home, where a `<script>` in it does not
 run, since React puts it in through `innerHTML`; `onclick` and the like do. For the same reason an unclosed tag ends with the notice, and the
-login screen never draws it, so `openpne:clear-html` leaves it out. With raw mode off, an HTML notice is converted to Markdown as it is
-printed (`OperatorHtmlMarkdown`), which leaves its text, links and images. The editor's preview draws it under a script policy
+login screen never draws it, so `openpne:clear-html` leaves it out; `openpne:member:cut-off` names it all the same. With raw mode off, an HTML notice is sanitized as it is
+printed (`MarkdownText::sanitizeOperatorHtml()`), which leaves its text, links, images, lists and tables. The editor's preview draws it under a script policy
 ([Scripts of a page](#scripts-of-a-page)), so nothing in it runs beside the panel.
 
 Custom CSS is stored as written in both modes. In Markdown mode

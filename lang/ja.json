@@ -2768,6 +2768,7 @@
     "The new password can be set now.": "今、新しいパスワードを設定できる状態です。",
     "The newest %activity% posts of every member. A short list, without replies.": "メンバー全員の新着%activity%投稿。返信の付かない短い一覧。",
     "The newest %activity% posts of you and your %friends%, or of the member on a profile. A short list, without replies.": "自分と%friends%（プロフィールではそのメンバー）の新着%activity%投稿。返信の付かない短い一覧。",
+    "The notice is written as HTML now, so this proposal cannot be approved. To change it, use its own screen.": "お知らせが今はHTMLで書かれているため、この提案は承認できません。変えるときは、設定の画面で直してください。",
     "The number is not right, or its time has run out. Ask them to read you the number on their screen again.": "数字が違うか、時間切れです。相手の画面の数字をもう一度確かめてください。",
     "The number of participants now.": "現在の参加人数。",
     "The number on their screen": "相手の画面の数字",

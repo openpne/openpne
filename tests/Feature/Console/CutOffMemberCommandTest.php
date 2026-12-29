@@ -15,8 +15,11 @@ use App\Models\Diary;
 use App\Models\InviteLink;
 use App\Models\Member;
 use App\Models\RegistrationToken;
+use App\Support\HomeNoticeFormat;
+use App\Support\SnsSettingKey;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Testing\PendingCommand;
 use Tests\Concerns\CapturesSecurityLog;
 use Tests\TestCase;
 
@@ -66,6 +69,19 @@ final class CutOffMemberCommandTest extends TestCase
         $this->assertModelExists($diary);
         $this->assertOneSecurityEvent('member.cut_off');
         $this->assertDatabaseHas('admin_operations', ['operation' => AdminOperationType::InviteLinkStopped->value, 'member_id' => 1]);
+    }
+
+    public function test_a_home_notice_they_may_have_written_as_html_is_named_while_the_site_prints_it(): void
+    {
+        Member::factory()->administrator()->create();
+        $this->setSnsSetting(SnsSettingKey::HomeNotice, '<img src="x" onerror="x()">');
+        config(['openpne.security.operator_raw_html' => true]);
+        $run = fn (): PendingCommand => $this->artisan('openpne:member:cut-off', ['member' => '1', '--force' => true]);
+
+        $run()->doesntExpectOutputToContain('HTML written into the home notice')->assertSuccessful();
+
+        $this->setSnsSetting(SnsSettingKey::HomeNoticeFormat, HomeNoticeFormat::Html);
+        $run()->expectsOutputToContain('HTML written into the home notice')->assertSuccessful();
     }
 
     public function test_the_last_administrator_is_refused_and_unchanged(): void

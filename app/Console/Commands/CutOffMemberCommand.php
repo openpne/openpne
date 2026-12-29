@@ -13,7 +13,9 @@ use App\Models\AdminRoleInvite;
 use App\Models\Member;
 use App\Models\RegistrationToken;
 use App\Services\SnsSettingService;
+use App\Support\HomeNoticeFormat;
 use App\Support\OperatorContent;
+use App\Support\SnsSettingKey;
 use Illuminate\Console\Command;
 
 /** See docs/internals/administrators.md, "When someone leaves". */
@@ -98,6 +100,9 @@ class CutOffMemberCommand extends Command
                 if ((string) $settings->stored($key) !== '') {
                     $this->say('look_html', ['item' => $key->value]);
                 }
+            }
+            if (SnsSettingKey::HomeNoticeFormat->decode($settings->stored(SnsSettingKey::HomeNoticeFormat)) === HomeNoticeFormat::Html && (string) $settings->stored(SnsSettingKey::HomeNotice) !== '') {
+                $this->say('look_notice');
             }
         }
         $this->say('look_server');

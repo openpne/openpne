@@ -8,8 +8,8 @@ use App\Services\SnsSettingService;
 use Illuminate\Support\Str;
 
 /**
- * The notice on top of the Modern home. One written as HTML is printed as stored while the host allows it, and as the
- * Markdown it converts to once it does not (docs/internals/security.md, "Administrator content").
+ * The notice on top of the Modern home. One written as HTML is printed as stored while the host allows it, and
+ * sanitized once it does not (docs/internals/security.md, "Administrator content").
  */
 final readonly class HomeNotice
 {
@@ -32,20 +32,18 @@ final readonly class HomeNotice
         if (Str::trim($this->text) === '') {
             return null;
         }
-        $html = $this->format === HomeNoticeFormat::Html && OperatorContent::rawHtml()
-            ? $this->text
-            : MarkdownText::renderOperator($this->markdown())->toHtml();
+        $html = match (true) {
+            $this->format === HomeNoticeFormat::Markdown => MarkdownText::renderOperator($this->text)->toHtml(),
+            OperatorContent::rawHtml() => $this->text,
+            default => MarkdownText::sanitizeOperatorHtml($this->text)->toHtml(),
+        };
 
-        return Str::trim($html) === '' ? null : ['body' => $this->text, 'bodyHtml' => $html];
+        // Neither a comment nor a script does anything here, and alone they would leave an empty box.
+        return Str::trim((string) preg_replace('~<!--.*?-->|<script\b.*?</script\s*>~is', '', $html)) === '' ? null : ['body' => $this->text, 'bodyHtml' => $html];
     }
 
     public function plainText(): string
     {
-        return Str::trim(MarkdownText::plainText($this->markdown()));
-    }
-
-    private function markdown(): string
-    {
-        return $this->format === HomeNoticeFormat::Html ? OperatorHtmlMarkdown::convert($this->text)->markdown : $this->text;
+        return Str::trim($this->format === HomeNoticeFormat::Html ? MarkdownText::plainTextOfHtml($this->text) : MarkdownText::plainText($this->text));
     }
 }

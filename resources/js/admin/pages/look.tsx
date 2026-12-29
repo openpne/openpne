@@ -365,7 +365,7 @@ export default function LookPage({ title, url, note, links, modern, defaultColor
                                     onFocus={() => setActive('notice')}
                                     onChange={(text) => change((now) => ({ notice: { ...now.notice, text } }), 'notice')}
                                 >
-                                    {noticeHtml.offered && (
+                                    {(noticeHtml.offered || draft.notice.format === 'html') && (
                                         <fieldset className="grid grid-cols-2 gap-2">
                                             <legend className="sr-only">{t('Format of the home notice')}</legend>
                                             {(['markdown', 'html'] as const).map((format) => (

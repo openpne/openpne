@@ -69,6 +69,7 @@ final readonly class Standing
         $change = ['setting' => $setting, 'now' => $setting->read($now), 'after' => $setting->read($after)];
 
         return new self([], match (true) {
+            $setting->holdsHtml() => __('The notice is written as HTML now, so this proposal cannot be approved. To change it, use its own screen.'),
             $change['now'] === $change['after'] => __('The setting has this value already.'),
             $now !== $before => __('The setting was changed after the proposal, so this proposal cannot be approved. To change it as it is now, use its own screen.'),
             ! $setting->takes($change['after']) => __('The setting no longer takes this value.'),

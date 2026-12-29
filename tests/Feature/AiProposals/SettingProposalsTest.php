@@ -190,9 +190,15 @@ class SettingProposalsTest extends McpTestCase
     public function test_a_notice_written_as_html_is_out_of_reach(): void
     {
         $this->assertArrayHasKey('proposalId', $this->propose(SnsSettingKey::HomeNotice, '<img src="x" onerror="x()">'));
+        $shown = $this->page()['proposals'][0]['shown'];
         $this->setSnsSetting(SnsSettingKey::HomeNoticeFormat, HomeNoticeFormat::Html);
 
-        $this->approve(AiProposal::sole())->assertSessionHas('error');
+        // The administrator still sees which setting it is about.
+        $this->assertStringContainsString('written as HTML', (string) json_encode($this->page()['proposals'][0]));
+        $this->assertSame('', $this->page()['proposals'][0]['change']['now']['value']);
+        $this->approve(AiProposal::sole(), $shown)->assertSessionHas('error');
+        // The format may change once the proposal was found to stand.
+        $this->assertFalse(DB::transaction(static fn (): bool => ProposableSetting::find('home_notice')->change('', 'x')));
         $this->assertSame('', app(SnsSettingService::class)->get(SnsSettingKey::HomeNotice));
         $this->assertArrayHasKey('refused', $this->propose(SnsSettingKey::HomeNotice, 'Closed on Monday'));
         $this->assertArrayHasKey('refused', $this->propose(SnsSettingKey::HomeNoticeFormat, 'markdown'));
