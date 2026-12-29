@@ -24,6 +24,7 @@ use App\Support\ClassicOnlyHandoff;
 use App\Support\Feature;
 use App\Support\LayoutHooks;
 use App\Support\ModernMenu;
+use App\Support\PushDelivery;
 use App\Support\ReadOnlySite;
 use App\Support\SnsSettingKey;
 use Closure;
@@ -186,7 +187,7 @@ class HandleInertiaRequests extends Middleware
             // Null for a guest or a site without a VAPID keypair; the UI hides push on null, so nothing
             // else re-derives availability.
             'push' => fn () => $user !== null && WebPushConfig::configured()
-                ? ['vapidPublicKey' => (string) config('webpush.vapid.public_key'), 'login' => MemberSessions::currentKey($request->session())]
+                ? ['vapidPublicKey' => (string) config('webpush.vapid.public_key'), 'login' => MemberSessions::currentKey($request->session()), 'paused' => $user->pushDelivery() === PushDelivery::Disabled]
                 : null,
             // Without a square logo the mark is a color badge with the site's initial; without a wide one, the mark and the site name.
             'snsLogo' => fn () => [

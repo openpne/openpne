@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { madeWithOtherKey, reconcileOutcome, shouldReconcile, urlBase64ToUint8Array } from './push.ts';
+import { madeWithOtherKey, pushToOffer, reconcileOutcome, shouldReconcile, subscribeThisDevice, urlBase64ToUint8Array } from './push.ts';
 
 // A real base64url VAPID public key — an uncompressed P-256 point — carrying both `-` and `_` and
 // one `=` of padding.
@@ -98,5 +98,51 @@ test('keep: a page drawn for another member than the one signed in now leaves th
 test('unsubscribe: a known-foreign subscription is shed on any other non-2xx, transient included', () => {
     for (const status of [408, 425, 429, 500, 503, 400, 401, 403, 404, 419, 422]) {
         assert.equal(reconcileOutcome(status, true), 'unsubscribe');
+    }
+});
+
+test('a device that was allowed push but failed to subscribe is offered it again until it succeeds', async () => {
+    const stored = new Map<string, string>();
+    let failing = true;
+    let permission = 'default';
+    const registration = {
+        pushManager: {
+            getSubscription: async () => null,
+            subscribe: async () => {
+                if (failing) {
+                    throw new Error('no connection');
+                }
+                return { toJSON: () => ({ endpoint: 'https://push.example/1', keys: {} }), unsubscribe: async () => true };
+            },
+        },
+    };
+    const requestPermission = async () => (permission = 'granted');
+    const fakes: Record<string, unknown> = {
+        window: { localStorage: { getItem: (key: string) => stored.get(key) ?? null, setItem: (key: string, value: string) => stored.set(key, value), removeItem: (key: string) => stored.delete(key) }, PushManager: {}, Notification: {} },
+        navigator: { serviceWorker: { register: async () => registration, ready: Promise.resolve(registration) } },
+        Notification: { get permission() { return permission; }, requestPermission },
+        document: { cookie: '', querySelector: () => null },
+        fetch: async () => ({ ok: true, status: 201 }),
+    };
+    const kept = Object.keys(fakes).map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)] as const);
+    for (const [name, value] of Object.entries(fakes)) {
+        Object.defineProperty(globalThis, name, { value, configurable: true });
+    }
+    try {
+        assert.equal(pushToOffer(), true);
+        assert.equal(await subscribeThisDevice(VAPID), 'error');
+        assert.equal(pushToOffer(), true);
+
+        failing = false;
+        assert.equal(await subscribeThisDevice(VAPID), 'subscribed');
+        assert.equal(pushToOffer(), false);
+    } finally {
+        for (const [name, descriptor] of kept) {
+            if (descriptor) {
+                Object.defineProperty(globalThis, name, descriptor);
+            } else {
+                Reflect.deleteProperty(globalThis, name);
+            }
+        }
     }
 });
