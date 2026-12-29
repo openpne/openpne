@@ -18,6 +18,7 @@ final class EncryptedRows
     public const COLUMNS = [
         'members' => ['two_factor_secret', 'two_factor_recovery_codes'],
         'ai_call_destinations' => ['url', 'secret'],
+        'external_accounts' => ['refresh_token'],
     ];
 
     /** Queued work, in whose JSON a job that ShouldBeEncrypted has its command encrypted. */

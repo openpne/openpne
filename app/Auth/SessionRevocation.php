@@ -29,6 +29,17 @@ final class SessionRevocation
     }
 
     /**
+     * For an account stopped at the provider that signed the member in. Their browsers stay known, as nobody else
+     * was in them: one who may go on after all signs in again without a mail about it.
+     */
+    public static function revokeStopped(Member $locked): void
+    {
+        self::raiseGeneration($locked);
+        self::purgeMemberSessions((int) $locked->getKey());
+        self::dropPushDevices($locked, keepLogin: null);
+    }
+
+    /**
      * For a withdrawal's start: every device signs out as in revokeMember(), but the stored sessions stay until
      * the member is gone, so a second press of the button still passes the CSRF check and can be told why it is signed out.
      */

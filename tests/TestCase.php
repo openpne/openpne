@@ -224,6 +224,7 @@ abstract class TestCase extends BaseTestCase
                     && preg_match('/^delete from ["`]oauth_(auth_codes|refresh_tokens|access_tokens)["`] where \(["`]revoked["`] = \? or ["`]expires_at["`] < \?\)/', $query['query']) !== 1
                     && preg_match('/^delete from ["`]oauth_clients["`] where ["`]used_at["`] is null/', $query['query']) !== 1
                     && preg_match('/^select ["`]id["`], ["`]read_at["`], ["`]created_at["`] from ["`]notifications["`] where ["`]id["`] > \?/', $query['query']) !== 1
+                    && preg_match('/^update ["`]external_accounts["`] set ["`]refresh_token["`] = \?, ["`]asked_at["`] = \?, ["`]stopped_at["`] = \?/', $query['query']) !== 1
                     // WaitForTimesInUtc asks in every request.
                     && preg_match('/^select exists\(select \* from ["`]migrations["`] where ["`]migration["`] = \?\)/', $query['query']) !== 1,
             ));

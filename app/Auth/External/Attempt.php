@@ -30,6 +30,8 @@ final readonly class Attempt
         /** The page a person registers on, which they left to do it with the account. */
         public ?string $registering = null,
         public int $at = 0,
+        /** Whether the person is asked there to let the site ask after their account later. */
+        public bool $consenting = false,
     ) {}
 
     public static function make(?string $registering = null): self
@@ -47,6 +49,12 @@ final readonly class Attempt
         return self::fresh($login, $purpose, $subject);
     }
 
+    /** The same trip once more, for what the provider hands out only then. */
+    public function consenting(): self
+    {
+        return clone($this, ['state' => Str::random(40), 'nonce' => Str::random(40), 'verifier' => Str::random(64), 'at' => now()->getTimestamp(), 'consenting' => true]);
+    }
+
     private static function fresh(?string $login = null, ?ReauthPurpose $purpose = null, ?string $subject = null, ?string $registering = null): self
     {
         return new self(Str::random(40), Str::random(40), Str::random(64), $login, $purpose, $subject, $registering, now()->getTimestamp());
@@ -56,7 +64,7 @@ final readonly class Attempt
     {
         $session->put(self::SLOT, array_slice([...self::live($session), [
             'state' => $this->state, 'nonce' => $this->nonce, 'verifier' => $this->verifier, 'login' => $this->login,
-            'purpose' => $this->purpose?->value, 'subject' => $this->subject, 'registering' => $this->registering, 'provider' => $provider->key, 'at' => $this->at,
+            'purpose' => $this->purpose?->value, 'subject' => $this->subject, 'registering' => $this->registering, 'provider' => $provider->key, 'at' => $this->at, 'consenting' => $this->consenting,
         ]], -self::AT_ONCE));
     }
 
@@ -71,10 +79,10 @@ final readonly class Attempt
         $session->put(self::SLOT, array_values(array_filter($live, static fn (array $one): bool => $one['state'] !== $found['state'])));
 
         return new self($found['state'], $found['nonce'], $found['verifier'], $found['login'], ReauthPurpose::tryFrom((string) ($found['purpose'] ?? '')),
-            $found['subject'] ?? null, $found['registering'] ?? null, $found['at']);
+            $found['subject'] ?? null, $found['registering'] ?? null, $found['at'], $found['consenting'] ?? false);
     }
 
-    /** @return list<array{state: string, nonce: string, verifier: string, login: string|null, purpose?: string|null, subject?: string|null, registering?: string|null, provider: string, at: int}> */
+    /** @return list<array{state: string, nonce: string, verifier: string, login: string|null, purpose?: string|null, subject?: string|null, registering?: string|null, provider: string, at: int, consenting?: bool}> */
     private static function live(Session $session): array
     {
         $kept = $session->get(self::SLOT);

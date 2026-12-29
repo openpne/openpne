@@ -485,7 +485,8 @@ confidential client with PKCE.
   confirmed with), as does taking back a registration:
   the notices about a sign-in that was not the member's tell them to change the password, and that has to be enough.
 - **Disconnecting one** ends the member's other sessions, since it may have been what they were begun with.
-- Signing out here does not sign out at the provider, and an account stopped there keeps the sessions it has here.
+- Signing out here does not sign out at the provider, and an account stopped there keeps the sessions it has here, except as in
+  [Accounts stopped at the provider](#accounts-stopped-at-the-provider).
 
 ### Without a password
 
@@ -549,6 +550,30 @@ as the only way in. It is not in force while none of them can be used.
   member with an address, and takes only the accounts of providers that own theirs, as nothing else would let the member in again.
 - **The texts** in the mails, notices and guides leave out the password, and tell a member who sees a sign-in that was not theirs to secure
   the account at the provider and to log out the other devices.
+
+### Accounts stopped at the provider
+
+With `signs_out_stopped` the site asks a provider again after each account it signed in
+([`AccountWatch`](../../app/Auth/External/AccountWatch.php)), by renewing the refresh token of the last sign-in.
+
+- **Asked, not told.** OpenID Connect's Back-Channel Logout tells a site when a session ends there, which is another matter: Keycloak
+  sends nothing when an account is disabled or deleted. It also has to reach the site from the provider.
+- **When.** A member's own request asks when the last answer is ten minutes old, before it is served, web or MCP. Those who are away
+  are asked after by other people's requests, once those are answered, each about hourly; that also keeps a token
+  alive that the provider lets lapse unused. A site of many thousands takes longer to come round to everyone.
+- **What counts as stopped** is the provider's own word: `invalid_grant` and the errors by which it asks for the person themselves. No
+  answer, a server's error or a refused client (`external_account.unasked` in the log) ends nothing, and the provider is left alone for a minute.
+- **What ends** is every login of the member, by whichever way it began, and the pushes. The AI connections wait
+  (`TokenActorEligibility`) until the member signs in again, by any way that is open to them. It is no ban: the provider may give
+  the same answer to someone who only has to sign in there again, and then nothing here has to be undone.
+- **One request asks at a time**, as a provider may take each token once. An answer changes the account only while it holds the token
+  that was sent, so one that comes after a new sign-in ends nothing.
+- **An account from before the setting** has no token. Its member is logged out once, or a login of up to 400 days would never be asked after.
+- **Where a sign-in brings no token**, the person is sent to the provider once more, to agree to it (`prompt=consent`); Google gives one only then. One that
+  runs out within a day belongs to the session there and is not kept: it would end while the member is away. A member it brings none for even so is
+  signed in and not asked after, and `openpne:check` counts them.
+- **The token is encrypted** under `APP_KEY` and never leaves for the browser. Its use needs the client's secret, and it
+  is good for what was asked: who the person is. It goes with the account, or once the setting is gone.
 
 ## Sign-in notices
 

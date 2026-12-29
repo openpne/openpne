@@ -36,6 +36,8 @@ final readonly class Provider
         public array $freshParameters,
         /** @var list<string> the domains of its addresses whose people become members by signing in, or `*` alone for any */
         public array $registers,
+        /** Whether it is asked again and again after the accounts it signed in (AccountWatch). */
+        public bool $signsOutStopped,
     ) {}
 
     /** @return array<string, self> those that can be used, by key */
@@ -76,6 +78,8 @@ final readonly class Provider
             ownsAddresses: filter_var($setting('owns_addresses'), FILTER_VALIDATE_BOOL),
             freshParameters: $preset['freshParameters'] ?? [],
             registers: $registers,
+            // LINE's accounts are people's own, which nobody stops for an organization.
+            signsOutStopped: filter_var($setting('signs_out_stopped'), FILTER_VALIDATE_BOOL) && rtrim($issuer, '/') !== self::PRESETS['line']['issuer'],
         );
     }
 
@@ -129,6 +133,18 @@ final readonly class Provider
             $this->registers !== ['*'] && array_any($this->registers, static fn (string $domain): bool => preg_match('/\A[a-z0-9-]+(\.[a-z0-9-]+)+\z/', $domain) !== 1) => 'domain',
             default => null,
         };
+    }
+
+    /** What has it give a token to ask after the account with later: a scope, except at Google, which refuses that one. */
+    public function lastingScope(): string
+    {
+        return $this->scope.($this->signsOutStopped && ! $this->isGoogle() ? ' offline_access' : '');
+    }
+
+    /** @return array<string, string> */
+    public function lastingParameters(): array
+    {
+        return $this->signsOutStopped && $this->isGoogle() ? ['access_type' => 'offline'] : [];
     }
 
     private function isGoogle(): bool
