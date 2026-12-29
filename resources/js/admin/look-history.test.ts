@@ -7,7 +7,7 @@ const stored = (part: Partial<Saved> = {}): Saved => ({
     logos: { square: null, squareDark: null, wide: null, wideDark: null, icon: null },
     makeIcon: true,
     home: 'issue',
-    notice: '',
+    notice: { text: '', format: 'markdown' },
     blocks: { issue: [{ id: 'talk', shown: true }], whats_new: [{ id: 'timeline', shown: true }] },
     loginMessage: '',
     menu: { entries: [{ id: 'diary', shown: true }], bar: ['diary'] },
@@ -17,17 +17,24 @@ const stored = (part: Partial<Saved> = {}): Saved => ({
 const opened = (saved: Saved = stored()): History => ({ saved: fromSaved(saved), past: [], draft: fromSaved(saved), future: [], last: null });
 const change = (history: History, draft: Partial<Draft>) => step(history, { type: 'change', draft, what: null });
 const changes = (history: History) => changesOf(history.draft, history.saved);
-const theirs = stored({ notice: 'Theirs', logos: { ...stored().logos, wide: '/theirs' }, blocks: { ...stored().blocks, issue: [{ id: 'talk', shown: false }] } });
+const theirs = stored({ notice: { text: 'Theirs', format: 'html' }, logos: { ...stored().logos, wide: '/theirs' }, blocks: { ...stored().blocks, issue: [{ id: 'talk', shown: false }] } });
 
 test('what another administrator saved meanwhile is no change made here', () => {
     const mine = change(opened(), { color: '#112233' });
     const fresh = step(mine, { type: 'fresh', saved: fromSaved(theirs) });
 
     assert.deepEqual(changes(fresh), { color: '#112233' });
-    assert.deepEqual(fresh.draft.notice, 'Theirs');
+    assert.deepEqual(fresh.draft.notice, { text: 'Theirs', format: 'html' });
     // Undo goes back over the change made here, not over theirs.
     assert.deepEqual(changes(step(fresh, { type: 'undo' })), {});
     assert.deepEqual(changes(step(step(fresh, { type: 'undo' }), { type: 'redo' })), { color: '#112233' });
+});
+
+test('the notice goes with its format, and is not read in the one another administrator chose meanwhile', () => {
+    const mine = change(opened(), { notice: { text: '**Mine**', format: 'markdown' } });
+    const fresh = step(mine, { type: 'fresh', saved: fromSaved(theirs) });
+
+    assert.deepEqual(changes(fresh), { notice: '**Mine**', noticeFormat: 'markdown' });
 });
 
 test('a picture chosen during a save stays, and the others are taken as the save found them', () => {
@@ -52,7 +59,7 @@ test('a picture that was saved is replaced by the stored one', () => {
 });
 
 test('line ends the browser changes are no change', () => {
-    const history = change(opened(stored({ notice: 'a\r\nb' })), { notice: 'a\nb' });
+    const history = change(opened(stored({ notice: { text: 'a\r\nb', format: 'markdown' } })), { notice: { text: 'a\nb', format: 'markdown' } });
 
     assert.deepEqual(changes(history), {});
 });

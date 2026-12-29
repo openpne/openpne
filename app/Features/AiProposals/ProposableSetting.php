@@ -20,6 +20,7 @@ use App\Admin\Settings\Screens\TimelineSettings;
 use App\Admin\Settings\SettingField;
 use App\Admin\Settings\SettingsScreen;
 use App\Services\SnsSettingService;
+use App\Support\HomeNoticeFormat;
 use App\Support\SnsSettingKey;
 use App\Support\SurfaceResolver;
 use Illuminate\Support\Facades\Validator;
@@ -80,7 +81,7 @@ final readonly class ProposableSetting
             SnsSettingKey::InsertTop2Markdown, SnsSettingKey::InsertTopMarkdown, SnsSettingKey::InsertBottom2Markdown,
             SnsSettingKey::InsertBottomMarkdown, SnsSettingKey::FooterBeforeMarkdown, SnsSettingKey::FooterAfterMarkdown,
             SnsSettingKey::ModernHtmlHead, SnsSettingKey::ModernHtmlBodyEnd,
-            SnsSettingKey::SurfaceMode, SnsSettingKey::ClassicTheme, SnsSettingKey::ModernHome, SnsSettingKey::HomeBlocks, SnsSettingKey::ModernMenu, SnsSettingKey::SiteLook,
+            SnsSettingKey::SurfaceMode, SnsSettingKey::ClassicTheme, SnsSettingKey::ModernHome, SnsSettingKey::HomeNoticeFormat, SnsSettingKey::HomeBlocks, SnsSettingKey::ModernMenu, SnsSettingKey::SiteLook,
             SnsSettingKey::GadgetHomeLayout, SnsSettingKey::GadgetProfileLayout, SnsSettingKey::GadgetLoginLayout,
             SnsSettingKey::BrandColor, SnsSettingKey::BrandLogoFile, SnsSettingKey::BrandLogoDarkFile, SnsSettingKey::BrandLogoWideFile,
             SnsSettingKey::BrandLogoWideDarkFile, SnsSettingKey::ClassicLogoFile, SnsSettingKey::BrandFaviconFile,
@@ -95,6 +96,10 @@ final readonly class ProposableSetting
         $screen = $key === null ? null : self::screenOf($key);
         // Of the design screen, the two texts are for the Modern pages.
         if ($screen === null || ! $screen::canAccess() || ($screen === LookScreen::class && ! SurfaceResolver::modernAvailable())) {
+            return null;
+        }
+        // Written as HTML, it is HTML as any other.
+        if ($key === SnsSettingKey::HomeNotice && SnsSettingKey::HomeNoticeFormat->decode(app(SnsSettingService::class)->stored(SnsSettingKey::HomeNoticeFormat)) === HomeNoticeFormat::Html) {
             return null;
         }
         $field = is_subclass_of($screen, SettingsScreen::class)

@@ -963,6 +963,7 @@ its way into a page runs nothing: no inline script, no `onclick`, no `javascript
 
 - The root views (`admin.blade.php`, `app.blade.php`) open the policy, and `SecurityHeaders` names the nonce in the
   header only where the answer holds it. A page of another layout, Classic's and the error pages among them, has none.
+  The look editor's preview has it in raw mode too.
 - `'self'` is not in it: any file of the site could then be loaded as a script.
 - A script in one of the root views, or printed by a package at `ModernHead` or `ModernBodyEnd`, needs
   `{!! \App\Support\ScriptPolicy::attribute() !!}` in its tag ([layout-hooks.md](layout-hooks.md#modern)).
@@ -974,7 +975,7 @@ its way into a page runs nothing: no inline script, no `onclick`, no `javascript
 
 Deliberately not set:
 
-- **A `script-src` on Classic pages, and on Modern ones in raw mode**: Classic's templates and themes hold inline
+- **A `script-src` on Classic pages, and on Modern ones in raw mode**, the look editor's preview aside: Classic's templates and themes hold inline
   scripts and `onclick`, and in raw mode an administrator's HTML may run any script.
 - **`style-src`**: the components add `<style>` elements as they run, and a style does far less harm than a script.
 - **`frame-src`**: a pressed YouTube frame loads `https://www.youtube-nocookie.com`, and operators'
@@ -1113,7 +1114,14 @@ saved again. A gadget or a banner is not among them. A host without a shell, or 
 `OPENPNE_OPERATOR_RAW_HTML` off, which stops printing it, while an administrator signs in through to the panel (its entry screen
 prints the inserts too), then turns it back on to correct it from there.
 
-The Modern home notice is Markdown in both modes and never passes through `OperatorContent`.
+The Modern home notice ([`HomeNotice`](../../app/Support/HomeNotice.php)) is one text with a format of its own
+(`home_notice_format`), Markdown until an administrator chooses HTML, which the look editor offers in raw mode alone. So turning raw mode
+on makes no HTML of a notice written as Markdown, by an AI whose proposal was approved among others, and a notice written as HTML is out of
+an AI's reach ([ai-proposals.md](ai-proposals.md#settings)). HTML is printed as stored on the member's home, where a `<script>` in it does not
+run, since React puts it in through `innerHTML`; `onclick` and the like do. For the same reason an unclosed tag ends with the notice, and the
+login screen never draws it, so `openpne:clear-html` leaves it out. With raw mode off, an HTML notice is converted to Markdown as it is
+printed (`OperatorHtmlMarkdown`), which leaves its text, links and images. The editor's preview draws it under a script policy
+([Scripts of a page](#scripts-of-a-page)), so nothing in it runs beside the panel.
 
 Custom CSS is stored as written in both modes. In Markdown mode
 [`OperatorCss`](../../app/Support/OperatorCss.php) empties every reference to another host as the

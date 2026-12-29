@@ -267,7 +267,7 @@ Modern does not apply the same CSS/HTML. It offers its own settings: the logos (
 the Theme page), the header image,
 the login-screen message, which Classic instead carries in its login gadgets, and the home notice,
 which Classic carries in the home's `informationBox` gadgets; the Gadgets list names where the Modern
-two are edited. In raw mode it also takes its own `<head>` and body-end HTML
+two are edited. In raw mode the notice can be HTML, and Modern also takes its own `<head>` and body-end HTML
 ([security.md](security.md), "Administrator content"), apart from Classic's because Modern runs it
 once per full page load, not on every page. The login message is Markdown through the member-body sanitizer
 ([`MarkdownText`](../../app/Support/MarkdownText.php)), not an operator-HTML seam. Some settings
