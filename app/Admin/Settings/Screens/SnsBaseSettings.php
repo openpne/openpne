@@ -55,6 +55,15 @@ final class SnsBaseSettings extends SettingsScreen
         return 'base-settings';
     }
 
+    public function places(): array
+    {
+        return [...parent::places(), [
+            'label' => SnsSettingKey::SurfaceMode->label(),
+            'url' => self::getUrl().'#'.SnsSettingKey::SurfaceMode->value,
+            'words' => implode(' ', array_map(static fn (SurfaceMode $mode): string => __($mode->label()), SurfaceMode::cases())),
+        ]];
+    }
+
     protected function extraProps(): array
     {
         // Past every cache tier: the switch goes through only while this is what is stored.
@@ -63,6 +72,7 @@ final class SnsBaseSettings extends SettingsScreen
 
         return [
             'surfaceMode' => [
+                'name' => SnsSettingKey::SurfaceMode->value,
                 'label' => SnsSettingKey::SurfaceMode->label(),
                 'url' => route('admin.surface_mode'),
                 'stored' => $stored,

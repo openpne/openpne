@@ -16,6 +16,16 @@ abstract class Screen
     /** The title of the page as well. */
     abstract public static function getNavigationLabel(): string;
 
+    /**
+     * What this screen holds that is looked for by a name of its own.
+     *
+     * @return list<array{label: string, within?: string, url: string, words: string}> `within` is the part of the screen, where that tells two apart
+     */
+    public function places(): array
+    {
+        return [];
+    }
+
     /** Null for a row above the groups. */
     abstract public static function getNavigationGroup(): ?string;
 

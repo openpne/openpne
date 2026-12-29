@@ -1,5 +1,7 @@
 import { router } from '@inertiajs/react';
 import { useState } from 'react';
+import { foundPlace } from '@/admin/found-place';
+import { cn } from '@/lib/utils';
 import SettingsPage, { type SettingsProps } from '@/admin/pages/settings';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
@@ -11,6 +13,7 @@ import { useT } from '@/lib/i18n';
 
 /** App\Admin\Settings\Screens\SnsBaseSettings::extraProps(). */
 interface SurfaceMode {
+    name: string;
     label: string;
     url: string;
     stored: string | null;
@@ -34,7 +37,7 @@ function SurfaceModePanel(props: SurfaceMode) {
 
     return (
         <Panel>
-            <div className="space-y-4">
+            <div id={props.name} className={cn('space-y-4', foundPlace)}>
                 <div className="space-y-1">
                     <Heading as="h2" variant="section">
                         {props.label}

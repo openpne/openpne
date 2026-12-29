@@ -71,9 +71,15 @@ const BLOCK_NAMES: Record<string, string> = {
     timeline: '%Activity%',
 };
 
+/** What stands after the # of an address that leads to one of them (App\Admin\Look\LookScreen::places()). */
+const TABS: Tab[] = ['brand', 'menu', 'home', 'login'];
+
 export default function LookPage({ title, url, note, links, modern, defaultColor, elsewhere, classicMenu, menuRules, lookBrief, saved: savedProps }: Props) {
     const t = useT();
-    const { flash, imageUpload } = usePage<PageProps>().props;
+    const {
+        props: { flash, imageUpload },
+        url: address,
+    } = usePage<PageProps>();
     const [{ saved, past, draft, future }, dispatch] = useReducer(step, savedProps, (props) => {
         const start = fromSaved(props);
 
@@ -82,7 +88,7 @@ export default function LookPage({ title, url, note, links, modern, defaultColor
     // A refused save and the browser's Back bring the settings as they are stored by then.
     const stored = JSON.stringify(savedProps);
     useEffect(() => dispatch({ type: 'fresh', saved: fromSaved(JSON.parse(stored) as Saved) }), [stored]);
-    const [tab, setTab] = useState<Tab>('brand');
+    const [tab, setTab] = useState<Tab>(() => TABS.find((each) => modern && address.endsWith(`#${each}`)) ?? 'brand');
     const [active, setActive] = useState<string | null>(null);
     const [phone, setPhone] = useState(true);
     /** A phone has the wide logo in the menu alone, which the preview does not open, so choosing one shows the computer for as long as the tab. */

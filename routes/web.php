@@ -5,6 +5,7 @@ use App\Admin\Http\CacheToolsController;
 use App\Admin\Http\ContentController;
 use App\Admin\Http\DashboardController;
 use App\Admin\Http\FilesController;
+use App\Admin\Http\FinderController;
 use App\Admin\Http\FreshProof;
 use App\Admin\Http\GroupsController;
 use App\Admin\Http\InvitesController;
@@ -242,6 +243,7 @@ Route::middleware(NoStore::class.':recorded')->group(function () {
         Route::post('/{proposal}/approve', [ProposalsController::class, 'approve'])->whereNumber('proposal')->name('.approve');
         Route::post('/{proposal}/decline', [ProposalsController::class, 'decline'])->whereNumber('proposal')->name('.decline');
     });
+    Route::get('/admin/finder', FinderController::class)->name('admin.finder');
     Route::get('/admin/operations', OperationHistoryController::class)->name('admin.operations');
     // The addresses of the lists that the posts screen took the place of.
     foreach (['diaries' => 'diaries', 'diary-comments' => 'diary-comments', 'group-topics' => 'topics', 'group-events' => 'events'] as $old => $kind) {

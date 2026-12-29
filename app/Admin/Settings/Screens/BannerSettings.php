@@ -46,6 +46,15 @@ final class BannerSettings extends FormScreen
         return [BannerImages::class];
     }
 
+    public function places(): array
+    {
+        return array_map(static fn (string $name): array => [
+            'label' => self::placementLabel($name),
+            'url' => self::getUrl().'#'.$name,
+            'words' => '',
+        ], self::PLACEMENTS);
+    }
+
     public function component(): string
     {
         return 'banner-settings';

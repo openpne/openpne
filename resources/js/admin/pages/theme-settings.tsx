@@ -1,5 +1,7 @@
 import { useState, type CSSProperties } from 'react';
 import { SaveBar } from '@/admin/components/save-bar';
+import { foundPlace } from '@/admin/found-place';
+import { cn } from '@/lib/utils';
 import { ScreenHead } from '@/admin/components/screen-head';
 import { SettingControl, type SettingValue } from '@/admin/components/setting-control';
 import { Toggle } from '@/admin/components/toggle';
@@ -44,7 +46,7 @@ export default function ThemeSettingsPage({ title, url, note, links, sections, l
                     />
                 </Panel>
                 <Panel>
-                    <div className="space-y-6">
+                    <div id={LOGO} className={cn('space-y-6', foundPlace)}>
                         <div className="space-y-1">
                             <Heading as="h2" variant="section">
                                 {logo.label}
