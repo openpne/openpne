@@ -40,6 +40,15 @@ final class ThemeSettings extends FormScreen
         return 'theme-settings';
     }
 
+    public function places(): array
+    {
+        return [...parent::places(), [
+            'label' => SnsSettingKey::ClassicLogoFile->label(),
+            'url' => self::getUrl().'#'.SnsSettingKey::ClassicLogoFile->value,
+            'words' => '',
+        ]];
+    }
+
     public function toProps(): array
     {
         $theme = app(SnsSettingService::class)->get(SnsSettingKey::ClassicTheme);

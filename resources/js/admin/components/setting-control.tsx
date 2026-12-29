@@ -1,5 +1,6 @@
 import { LayoutChoice } from '@/admin/components/layout-choice';
 import { ScreenLink, type ScreenRow } from '@/admin/components/screen-link';
+import { foundPlace } from '@/admin/found-place';
 import { Toggle } from '@/admin/components/toggle';
 import { CheckboxField, Field, RadioCardGroup } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
@@ -38,7 +39,7 @@ export function SettingControl(props: Props) {
     const { link } = props.field;
 
     return (
-        <div>
+        <div id={props.field.name} className={foundPlace}>
             <Control {...props} />
             {link && (
                 <ScreenLink

@@ -145,8 +145,10 @@ pins the order, so a new settings screen fails it until it is given a place.
 - **No section heading repeats the page title.** A single-section page leaves the section unheaded;
   a heading earns its place only by naming a subgroup within the page (`Custom CSS`, `Footer`).
 - **No breadcrumbs.** The sidebar marks where the reader is, and a form has a link back to its list.
-- **No search over the whole panel.** A box above every page reads as searching all of it, settings
-  included. Each list has its own search.
+- **The box over the sidebar finds screens and the settings inside them**, by their names, by the texts under them
+  and by other words for them ([`Finder`](../../app/Admin/Finder.php)). What members made is not in it: it leads to the lists that search that.
+  A screen says what it holds in `places()`, which a form of settings has from its fields, and its other words stand in
+  `lang/*/finder.php`. A place's address ends in `#` and the `id` of its part of the page, which takes the class `foundPlace`.
 - **A page asks before unsaved changes are lost**, through `useUnsavedGuard`, as the member pages do.
 - **A form of settings ends in a [`SaveBar`](../../resources/js/admin/components/save-bar.tsx)**, which stays in view and
   says so while something is unsaved. A switch looks as though it had taken effect, and the save may be screens below it.

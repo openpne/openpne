@@ -99,3 +99,28 @@ test('the panel is made dark for this browser, and stays so on the next screen',
     await page.getByRole('button', { name: 'Appearance' }).click();
     await expect(page.getByRole('menuitemradio', { name: 'Dark' })).toBeChecked();
 });
+
+test('the box over the menu leads to a setting by its name, and to the list that searches what members made', async ({ newAdministrator }) => {
+    const { page } = await newAdministrator('Ines');
+
+    await page.goto('/admin');
+    const box = page.getByRole('textbox', { name: 'Find a setting or a screen' });
+    await box.fill('access block');
+    await page.getByRole('link', { name: 'Access block Feature settings' }).click();
+    await expect(page.getByRole('heading', { name: 'Feature settings', level: 1 })).toBeVisible();
+    await expect(page.locator('#feature_block_enabled')).toBeFocused();
+    await expect(page.getByRole('switch', { name: 'Access block' })).toBeInViewport();
+    await expect(page.getByRole('navigation', { name: 'Menu' }).getByRole('link', { name: 'Feature settings' })).toHaveAttribute('aria-current', 'page');
+
+    // On the page it is already on there is no visit, so nothing unsaved is asked about.
+    await page.locator('#feature_polls_enabled label').first().click();
+    await box.fill('access block');
+    await page.getByRole('link', { name: 'Access block Feature settings' }).click();
+    await expect(page.locator('#feature_block_enabled')).toBeFocused();
+    await page.locator('#feature_polls_enabled label').first().click();
+
+    // Enter opens the first, here before the answer with the lists may have come.
+    await box.fill('Ines');
+    await box.press('Enter');
+    await expect(page).toHaveURL(/\/admin\/members\?q=Ines$/);
+});

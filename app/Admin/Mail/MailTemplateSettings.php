@@ -52,6 +52,15 @@ final class MailTemplateSettings extends Screen
         return parent::serves($path) || preg_match('#\A'.self::slug().'/[^/]+/edit\z#', $path) === 1;
     }
 
+    public function places(): array
+    {
+        return array_map(static fn (MailTemplate $template): array => [
+            'label' => $template->caption(),
+            'url' => self::editUrl($template),
+            'words' => '',
+        ], MailTemplate::cases());
+    }
+
     /** @return array<string, mixed> */
     public function listProps(Member $reader): array
     {

@@ -66,6 +66,25 @@ final class LookScreen extends Screen
         return [ThemeSettings::class];
     }
 
+    public function places(): array
+    {
+        $tabs = SurfaceResolver::modernAvailable() ? [
+            'brand' => [SnsSettingKey::SiteLook, SnsSettingKey::BrandColor, SnsSettingKey::BrandLogoFile, SnsSettingKey::BrandLogoWideFile, SnsSettingKey::BrandFaviconFile],
+            'menu' => [SnsSettingKey::ModernMenu],
+            'home' => [SnsSettingKey::ModernHome, SnsSettingKey::HomeNotice, SnsSettingKey::HomeBlocks],
+            'login' => [SnsSettingKey::LoginMessage],
+        ] : ['brand' => [SnsSettingKey::BrandColor, SnsSettingKey::BrandFaviconFile]];
+
+        $places = [];
+        foreach ($tabs as $tab => $keys) {
+            foreach ($keys as $key) {
+                $places[] = ['label' => $key->label(), 'url' => self::getUrl().'#'.$tab, 'words' => ''];
+            }
+        }
+
+        return $places;
+    }
+
     /** @return array<string, mixed> */
     public function toProps(): array
     {

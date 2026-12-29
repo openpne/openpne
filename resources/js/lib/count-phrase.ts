@@ -27,6 +27,10 @@ export function jumpToUnreadPhrase(t: Translate, count: number): string {
     return count === 1 ? t('Jump to 1 unread message') : t('Jump to :count unread messages', { count });
 }
 
+export function foundPhrase(t: Translate, count: number): string {
+    return count === 1 ? t('1 found') : t(':count found', { count });
+}
+
 export function membersPhrase(t: Translate, count: number): string {
     return count === 1 ? t('1 member') : t(':count members', { count });
 }

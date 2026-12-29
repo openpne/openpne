@@ -1,4 +1,6 @@
 import { SaveBar } from '@/admin/components/save-bar';
+import { foundPlace } from '@/admin/found-place';
+import { cn } from '@/lib/utils';
 import { ScreenHead, type ScreenProps } from '@/admin/components/screen-head';
 import { useSettingsForm, type FormValue } from '@/admin/use-settings-form';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -56,7 +58,7 @@ export default function BannerSettingsPage({ title, url, note, links, raw, image
 
                     return (
                         <Panel key={name}>
-                            <div className="space-y-6">
+                            <div id={name} className={cn('space-y-6', foundPlace)}>
                                 <Heading as="h2" variant="section">
                                     {label}
                                 </Heading>
