@@ -4,13 +4,16 @@ OpenPNE is a community site built with Laravel. Members' pages come in two looks
 `resources/js`) and Classic (Blade, `resources/views`). The admin panel is React as well
 (`app/Admin`, `resources/js/admin`).
 
+https://www.openpne.jp/agents.md leads to this file as it is in the newest release. The links are
+relative to where it leads.
+
 - **Updating a site to a newer release**: follow
   [.agents/skills/updating-openpne/SKILL.md](.agents/skills/updating-openpne/SKILL.md).
 - **Changing the source of a site**: read [docs/changing-the-source.md](docs/changing-the-source.md)
   first, and record the change as it says. The next update depends on that record.
-- **Helping someone who does not want an AI to see members' data**: follow
+- **On a server that holds members' data**, or other people's: what you read there goes to the
+  company that runs you. Ask the person before you start. For someone who does not want that, follow
   [docs/ai-help-without-members-data.md](docs/ai-help-without-members-data.md).
-- **Installing**: [docs/installing.md](docs/installing.md), or
-  [docs/installing-on-a-shared-host.md](docs/installing-on-a-shared-host.md) on a rental server.
+- **Installing**: follow [docs/installing-with-an-agent.md](docs/installing-with-an-agent.md).
 - **Developing**: [docs/developing.md](docs/developing.md). How each part works is in
   `docs/internals/`; read the one for the part you change.
