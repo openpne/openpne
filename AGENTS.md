@@ -14,9 +14,8 @@ If you were asked to work on a site and do not run on its server, ask how you ca
 - **Changing the source of a site**: read [docs/changing-the-source.md](docs/changing-the-source.md)
   first, and record the change as it says. The next update depends on that record.
 - **On a server that holds members' data**, or other people's: what you read there goes to the
-  company that runs your model, if one does. Ask the person before you start. For someone who does
-  not want that, follow
-  [docs/ai-help-without-members-data.md](docs/ai-help-without-members-data.md).
+  company that runs your model, if one does. Tell the person before you start, and let them choose
+  whether you work there or [without seeing the data](docs/ai-help-steps.md).
 - **Installing**: follow [docs/installing-with-an-agent.md](docs/installing-with-an-agent.md).
 - **Developing**: [docs/developing.md](docs/developing.md). How each part works is in
   `docs/internals/`; read the one for the part you change.

@@ -14,7 +14,7 @@ To hand the job over, a person gives the agent this:
 The newest release may be marked as a pre-release on GitHub, whose "latest" then names an older one or none: take the one at the top of the list.
 
 Before handing it over, know that an agent that runs commands on the server can read the site's database, and what it reads goes to the
-company that runs it. [Another way](ai-help-without-members-data.md#updating-or-changing-the-source) keeps it off the server.
+company that runs it. [Another way](ai-help-steps.md#updating-or-changing-the-source) keeps it off the server.
 
 `OLD` is the version the site runs. Everything up to step 6 leaves the site running and unchanged.
 
@@ -22,7 +22,7 @@ company that runs it. [Another way](ai-help-without-members-data.md#updating-or-
 of the release cannot both be kept, and when a release asks for a choice that is theirs. Never print
 `.env`, copy it off the server or commit it, and do the same for the database and `storage/`: they
 hold the site's keys and its members' data. An agent that is not to reach that data at all works off the server
-([ai-help-without-members-data.md](ai-help-without-members-data.md#updating-or-changing-the-source)).
+([ai-help-steps.md](ai-help-steps.md#updating-or-changing-the-source)).
 
 ## 1. Learn what you are updating
 
