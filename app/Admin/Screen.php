@@ -61,7 +61,7 @@ abstract class Screen
         return true;
     }
 
-    /** How many things wait here for an administrator, beside the row in the sidebar. */
+    /** How many things wait here for an administrator, beside its row in the sidebar or on the page of the settings. */
     public static function badge(): int
     {
         return 0;

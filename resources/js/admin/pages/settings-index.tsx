@@ -1,6 +1,6 @@
 import { usePage } from '@inertiajs/react';
 import { ScreenHead, type ScreenProps } from '@/admin/components/screen-head';
-import { ScreenLink, type ScreenRow } from '@/admin/components/screen-link';
+import { RowBadge, ScreenLink, type ScreenRow } from '@/admin/components/screen-link';
 import { Heading } from '@/components/ui/heading';
 import { Panel, stretchedLink } from '@/components/ui/surface';
 import { cn } from '@/lib/utils';
@@ -25,11 +25,12 @@ export default function SettingsIndexPage({ title, note, links, topics }: Props)
                     <Panel flush>
                         <ul className="grid sm:grid-cols-2 xl:grid-cols-3">
                             {topic.screens.map(({ holds, ...screen }) => (
-                                <li key={screen.url} className="relative px-4 py-3 hover:bg-muted">
+                                <li key={screen.url} className="relative min-w-0 px-4 py-3 hover:bg-muted">
                                     <ScreenLink screen={screen} className={cn('text-sm wrap-anywhere text-primary', stretchedLink)}>
                                         {screen.label}
                                     </ScreenLink>
-                                    {holds.length > 0 && <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">{holds.join(locale === 'ja' ? '、' : ', ')}</p>}
+                                    <RowBadge screen={screen} />
+                                    {holds.length > 0 && <p className="mt-0.5 line-clamp-2 text-xs wrap-anywhere text-muted-foreground">{holds.join(locale === 'ja' ? '、' : ', ')}</p>}
                                 </li>
                             ))}
                         </ul>

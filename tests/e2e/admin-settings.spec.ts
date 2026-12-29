@@ -30,7 +30,7 @@ test('an administrator changes a setting, is asked before leaving it unsaved, an
     await page.getByRole('main').getByRole('link', { name: 'Settings', exact: true }).click();
     await page.getByRole('link', { name: 'Site look settings' }).click();
     await expect(page).toHaveURL(/\/admin\/look$/);
-    await page.getByRole('link', { name: 'Back to the admin panel' }).click();
+    await page.getByRole('link', { name: 'Back to the settings' }).click();
     await page.getByRole('link', { name: 'Link preview settings' }).click();
     await expect(preview).toBeChecked({ checked: !before });
 

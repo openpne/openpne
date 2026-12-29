@@ -24,13 +24,19 @@ final class SettingsIndex extends Screen
         return __('Site administration');
     }
 
+    /** Its row is the only one the screens of settings have in the sidebar. */
+    public static function badge(): int
+    {
+        return array_sum(array_map(static fn (string $screen): int => $screen::badge(), array_merge(...array_values(AdminApp::byTopic()))));
+    }
+
     /** @return array<string, mixed> */
     public function toProps(): array
     {
         $topics = [];
         foreach (AdminApp::byTopic() as $label => $screens) {
             $topics[] = ['label' => $label, 'screens' => array_map(static fn (string $screen): array => [
-                ...AdminApp::link($screen),
+                ...AdminApp::row($screen),
                 'holds' => app($screen)->holds(),
             ], $screens)];
         }

@@ -202,7 +202,7 @@ final class AdminApp
      * @param  class-string<Screen>  $screen
      * @return array{label: string, url: string, inApp: bool, badge?: int, current?: true}
      */
-    private static function row(string $screen): array
+    public static function row(string $screen): array
     {
         $badge = $screen::badge();
 

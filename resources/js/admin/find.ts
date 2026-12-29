@@ -46,9 +46,9 @@ export function find(text: string, rows: NavigationGroup[], index: FinderIndex |
     };
     const ranked: Record<0 | 1 | 2 | 3, Hit[]> = { 0: [], 1: [], 2: [], 3: [] };
     const screens = index?.screens ?? [];
-    const known = new Set(screens.map((screen) => screen.url));
+    const known = new Set(screens.map((screen) => `${screen.url} ${screen.label}`));
     // Of the sidebar's rows, what the index does not name: the way back to the site and the rows of packages.
-    const others = rows.flatMap((group) => group.items.filter((row) => !known.has(row.url)).map((row) => ({ ...row, within: group.label, words: '' })));
+    const others = rows.flatMap((group) => group.items.filter((row) => !known.has(`${row.url} ${row.label}`)).map((row) => ({ ...row, within: group.label, words: '' })));
     for (const { within, words: other, ...row } of [...screens, ...others]) {
         const rank = holds(row.label) ? 0 : holds(row.label, within, other) ? 1 : null;
         if (rank !== null) {
