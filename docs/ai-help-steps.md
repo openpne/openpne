@@ -3,6 +3,9 @@
 For an AI whose person chose this way, and for anyone who wants the details. "You" is the person, who may read this through the
 AI. What there is to weigh first is in [ai-help-without-members-data.md](ai-help-without-members-data.md): working on the server is a choice too.
 
+The guides go with a release. Read them, and this page where it is there, at the tag of the release the site runs, which `cat RELEASE` in the
+site's directory names.
+
 The report and the connection to the settings came after 4.0.0-alpha.5: an earlier release has neither.
 
 Screens are named here in English. The site shows them in the reader's language: `lang/ja.json` holds the Japanese names, and
@@ -17,7 +20,7 @@ Screens are named here in English. The site shows them in the reader's language:
 
 ## What holds members' data or the site's keys
 
-Handed over, any of these can show an AI more than you meant to:
+An AI that works this way does not ask for any of these, as each can show it more than you meant to:
 
 - The database, and any backup or dump of it
 - `.env`, which holds the keys and passwords
