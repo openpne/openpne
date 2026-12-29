@@ -24,7 +24,7 @@ final class OperationHistoryScreen extends Screen
 
     public static function getNavigationGroup(): string
     {
-        return __('System');
+        return __('Site administration');
     }
 
     public function note(): string

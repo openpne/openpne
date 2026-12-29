@@ -4,7 +4,7 @@ import { Check, Globe, LogOut, Menu, Moon, Sun, SunMoon, X, type LucideIcon } fr
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Finder } from '@/admin/components/finder';
 import { useFoundPlace } from '@/admin/found-place';
-import { ScreenLink, type ScreenRow } from '@/admin/components/screen-link';
+import { RowBadge, ScreenLink, type ScreenRow } from '@/admin/components/screen-link';
 import { useScrollPadding } from '@/admin/use-scroll-padding';
 import { ConfirmDialogHost } from '@/components/confirm-dialog';
 import { FlashMessage } from '@/components/flash-message';
@@ -195,12 +195,10 @@ const pathOf = (row: ScreenRow): string | null => {
 const isCurrent = (row: ScreenRow, here: string): boolean => {
     const path = pathOf(row);
 
-    return path === here || (path !== null && path !== '/admin' && here.startsWith(`${path}/`));
+    return row.current === true || path === here || (path !== null && path !== '/admin' && here.startsWith(`${path}/`));
 };
 
 function Rows({ rows, here, onNavigate }: { rows: ScreenRow[]; here: string; onNavigate?: () => void }) {
-    const t = useT();
-
     return (
         <ul>
             {rows.map((row) => {
@@ -218,12 +216,7 @@ function Rows({ rows, here, onNavigate }: { rows: ScreenRow[]; here: string; onN
                             onClick={onNavigate}
                         >
                             <span className="min-w-0 flex-1 wrap-anywhere">{row.label}</span>
-                            {row.badge !== undefined && (
-                                <span className="ml-2 shrink-0 rounded-full bg-primary/15 px-2 text-xs text-foreground">
-                                    {row.badge}
-                                    <span className="sr-only"> {t('waiting')}</span>
-                                </span>
-                            )}
+                            <RowBadge screen={row} />
                         </ScreenLink>
                     </li>
                 );

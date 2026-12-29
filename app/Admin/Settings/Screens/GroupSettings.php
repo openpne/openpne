@@ -17,7 +17,12 @@ use App\Support\SurfaceResolver;
 /** The talk default is a default, not a policy: a member's own choice overrides it (docs/internals/notifications.md). */
 final class GroupSettings extends SettingsScreen
 {
-    protected static int $navigationSort = 15;
+    protected static int $navigationSort = 4;
+
+    public static function getNavigationGroup(): string
+    {
+        return __('Features');
+    }
 
     public static function getNavigationLabel(): string
     {

@@ -23,10 +23,10 @@ export function Finder({ rows, onNavigate, children }: { rows: NavigationGroup[]
     const results = useRef<HTMLDivElement>(null);
     const typed = text.trim();
     const hits = find(typed, rows, index);
-    /** Why the settings inside the screens are not among them. */
-    const missing = index !== null ? null : failed ? t('The settings inside the screens could not be looked through. Reload the page and try again.') : t('Loading…');
+    /** Why the settings are not among them. */
+    const missing = index !== null ? null : failed ? t('The settings could not be looked through. Reload the page and try again.') : t('Loading…');
 
-    // Anew each time: a save may have opened or closed a screen. The names of the screens are at hand without it.
+    // Anew each time: a save may have opened or closed a screen. The names in the sidebar are at hand without it.
     const loading = useRef<Promise<void>>(undefined);
     const load = async () => {
         const answer = await fetch('/admin/finder', { headers: { Accept: 'application/json' } })

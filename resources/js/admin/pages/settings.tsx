@@ -20,12 +20,12 @@ export default function SettingsPage(props: SettingsProps & { children?: ReactNo
     return <SettingsForm key={props.url} {...props} />;
 }
 
-function SettingsForm({ title, url, note, links, sections, children }: SettingsProps & { children?: ReactNode }) {
+function SettingsForm({ title, url, back, note, links, sections, children }: SettingsProps & { children?: ReactNode }) {
     const form = useSettingsForm(url, Object.fromEntries(sections.flatMap((section) => section.fields).map((field) => [field.name, field.value])));
 
     return (
         <div className="max-w-3xl space-y-4">
-            <ScreenHead title={title} note={note} links={links} />
+            <ScreenHead title={title} back={back} note={note} links={links} />
             <form className="space-y-4" {...form.props}>
                 {sections.map((section, index) => (
                     <Panel key={section.title ?? index}>

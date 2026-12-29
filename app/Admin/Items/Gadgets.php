@@ -37,11 +37,16 @@ final class Gadgets extends ItemsScreen
 
     protected const bool UNPLACED_LAST = true;
 
-    protected static int $navigationSort = 2;
+    protected static int $navigationSort = 3;
 
     public static function getNavigationLabel(): string
     {
         return __('Gadgets');
+    }
+
+    public function holds(): array
+    {
+        return [__('The parts shown on the home page and other pages')];
     }
 
     public static function itemLabel(): string

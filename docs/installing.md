@@ -1241,7 +1241,7 @@ update and after a change to the server.
   [restored](#restoring-a-backup). A copy on the server goes with the server. It holds what the database
   does, so keep it as closely ([After the install](#after-the-install)).
 - **Know where to look.** `storage/logs/security-<date>.log` holds sign-ins, failed ones included, and
-  changes to accounts, for 90 days (`LOG_SECURITY_DAYS`). *System → Operation history* in the admin panel
+  changes to accounts, for 90 days (`LOG_SECURITY_DAYS`). *Site administration → Operation history* in the admin panel
   holds what administrators did.
 - **When an administrator's account may be in someone else's hands**, take the role from it with
   `php artisan openpne:admin:revoke <address>` first. That works whoever holds the password, but not on

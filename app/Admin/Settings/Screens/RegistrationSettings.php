@@ -17,7 +17,12 @@ final class RegistrationSettings extends SettingsScreen
     /** A registration share-locks the mode row while holding the capacity gap, which the first save's inserts can deadlock with. */
     protected const int SAVE_ATTEMPTS = 3;
 
-    protected static int $navigationSort = 2;
+    protected static int $navigationSort = 1;
+
+    public static function getNavigationGroup(): string
+    {
+        return __('Registration and members');
+    }
 
     public static function getNavigationLabel(): string
     {

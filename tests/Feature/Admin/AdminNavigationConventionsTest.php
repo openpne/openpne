@@ -6,7 +6,10 @@ namespace Tests\Feature\Admin;
 
 use App\Admin\AdminApp;
 use App\Admin\Dashboard\Dashboard;
+use App\Admin\Items\BannerImages;
+use App\Admin\Items\Gadgets;
 use App\Admin\Items\GroupCategories;
+use App\Admin\Items\Navigations;
 use App\Admin\Items\Profiles;
 use App\Admin\Items\SiteReactions;
 use App\Admin\Items\SiteStickers;
@@ -14,8 +17,11 @@ use App\Admin\Look\LookScreen;
 use App\Admin\Mail\MailTemplateSettings;
 use App\Admin\Screen;
 use App\Admin\Settings\Screens\AiSettings;
+use App\Admin\Settings\Screens\BannerSettings;
+use App\Admin\Settings\Screens\DesignSettings;
 use App\Admin\Settings\Screens\DiarySettings;
 use App\Admin\Settings\Screens\FeatureSettings;
+use App\Admin\Settings\Screens\GadgetLayoutSettings;
 use App\Admin\Settings\Screens\GroupSettings;
 use App\Admin\Settings\Screens\HtmlInsertionSettings;
 use App\Admin\Settings\Screens\ImageSettings;
@@ -26,13 +32,14 @@ use App\Admin\Settings\Screens\SitePolicySettings;
 use App\Admin\Settings\Screens\SnsBaseSettings;
 use App\Admin\Settings\Screens\StickerSettings;
 use App\Admin\Settings\Screens\TermSettings;
+use App\Admin\Settings\Screens\ThemeSettings;
 use App\Admin\Settings\Screens\TimelineSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 /**
- * The sidebar conventions from docs/internals/admin-navigation.md: five groups, every entry placed
- * and sorted explicitly, no two entries reading alike. A row a package adds is the
+ * The sidebar conventions from docs/internals/admin-navigation.md: the groups of the sidebar and the topics of the
+ * settings, every entry placed and sorted explicitly, no two entries reading alike. A row a package adds is the
  * package's to place.
  */
 class AdminNavigationConventionsTest extends TestCase
@@ -50,9 +57,15 @@ class AdminNavigationConventionsTest extends TestCase
         return array_values(array_filter(AdminApp::SCREENS, fn (string $screen): bool => $screen !== Dashboard::class && str_starts_with($screen, 'App\\Admin\\')));
     }
 
+    /** @return list<string> `Settings` is for a site's own that name no topic */
+    private function headings(): array
+    {
+        return [...AdminApp::GROUPS, ...array_diff(AdminApp::TOPICS, ['Settings'])];
+    }
+
     public function test_every_screen_sits_in_a_registered_group(): void
     {
-        $groups = array_map(fn (string $key): string => __($key), AdminApp::GROUPS);
+        $groups = array_map(fn (string $key): string => __($key), $this->headings());
 
         foreach ($this->navigableScreens() as $screen) {
             $this->assertContains(
@@ -67,7 +80,7 @@ class AdminNavigationConventionsTest extends TestCase
     {
         $held = array_map(fn (string $screen): ?string => $screen::getNavigationGroup(), $this->navigableScreens());
 
-        foreach (AdminApp::GROUPS as $key) {
+        foreach ($this->headings() as $key) {
             $this->assertContains(__($key), $held, "The {$key} group lost its last screen; drop the group or give it one.");
         }
     }
@@ -131,15 +144,13 @@ class AdminNavigationConventionsTest extends TestCase
         }
     }
 
-    public function test_settings_group_labels_name_their_subject(): void
+    public function test_settings_labels_name_their_subject(): void
     {
         foreach (['en' => ' settings', 'ja' => '設定'] as $locale => $suffix) {
             app()->setLocale($locale);
 
-            $settings = __('Settings');
-
             foreach ($this->navigableScreens() as $screen) {
-                if ($screen::getNavigationGroup() !== $settings) {
+                if (! AdminApp::isSetting($screen) || $screen::getNavigationGroup() === __('Appearance (Classic)')) {
                     continue;
                 }
 
@@ -153,37 +164,51 @@ class AdminNavigationConventionsTest extends TestCase
     }
 
     /** A new settings screen fails here until it is given its place in this list (docs/internals/admin-navigation.md, "Settings order"). */
-    public function test_settings_group_keeps_its_order(): void
+    public function test_settings_keep_their_order(): void
     {
-        $settings = __('Settings');
+        $order = [];
+        foreach ($this->navigableScreens() as $screen) {
+            $order[$screen::getNavigationGroup()][$screen::getNavigationSort()] = $screen;
+        }
+        array_walk($order, static fn (array &$screens): bool => ksort($screens));
 
-        $screens = array_values(array_filter(
-            $this->navigableScreens(),
-            fn (string $screen): bool => $screen::getNavigationGroup() === $settings,
-        ));
-        usort($screens, fn (string $a, string $b): int => $a::getNavigationSort() <=> $b::getNavigationSort());
-
+        $topics = array_diff(AdminApp::TOPICS, ['Settings']);
         $this->assertSame([
-            SnsBaseSettings::class,
-            RegistrationSettings::class,
-            MemberPrivacySettings::class,
-            Profiles::class,
-            SitePolicySettings::class,
-            MailTemplateSettings::class,
-            TermSettings::class,
-            LookScreen::class,
-            HtmlInsertionSettings::class,
-            FeatureSettings::class,
-            TimelineSettings::class,
-            DiarySettings::class,
-            GroupSettings::class,
-            GroupCategories::class,
-            SiteReactions::class,
-            StickerSettings::class,
-            SiteStickers::class,
-            ImageSettings::class,
-            LinkCardSettings::class,
-            AiSettings::class,
-        ], $screens);
+            'Registration and members' => [
+                RegistrationSettings::class,
+                MemberPrivacySettings::class,
+                Profiles::class,
+            ],
+            'Whole site' => [
+                SnsBaseSettings::class,
+                LookScreen::class,
+                SitePolicySettings::class,
+                TermSettings::class,
+                MailTemplateSettings::class,
+                HtmlInsertionSettings::class,
+            ],
+            'Features' => [
+                FeatureSettings::class,
+                TimelineSettings::class,
+                DiarySettings::class,
+                GroupSettings::class,
+                GroupCategories::class,
+                SiteReactions::class,
+                StickerSettings::class,
+                SiteStickers::class,
+                ImageSettings::class,
+                LinkCardSettings::class,
+                AiSettings::class,
+            ],
+            'Appearance (Classic)' => [
+                ThemeSettings::class,
+                GadgetLayoutSettings::class,
+                Gadgets::class,
+                Navigations::class,
+                BannerSettings::class,
+                BannerImages::class,
+                DesignSettings::class,
+            ],
+        ], array_map(static fn (string $topic): array => array_values($order[__($topic)]), array_combine($topics, $topics)));
     }
 }

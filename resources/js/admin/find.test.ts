@@ -5,10 +5,14 @@ import { find } from './find.ts';
 const row = (label: string, url: string) => ({ label, url, inApp: true });
 const rows = [
     { label: null, items: [row('ダッシュボード', '/admin')] },
-    { label: '設定', items: [row('登録設定', '/admin/registration'), row('リンクプレビュー設定', '/admin/links')] },
+    { label: 'サイトの管理', items: [row('設定', '/admin/settings'), row('配送の状況', 'https://example.com/delivery'), row('当番', '/admin/registration')] },
 ];
 const index = {
-    screens: { '/admin/registration': '入会 招待制 スパム' },
+    screens: [
+        { ...row('ダッシュボード', '/admin'), within: null, words: '' },
+        { ...row('設定', '/admin/settings'), within: 'サイトの管理', words: '' },
+        { ...row('登録設定', '/admin/registration'), within: '設定 › 登録とメンバー', words: '入会 招待制 スパム' },
+    ],
     places: [
         { label: 'CAPTCHAを必須にする', screen: '登録設定', url: '/admin/registration#captcha', words: 'ボットよけの確認です。' },
         { label: '登録の受け付け方', screen: '登録設定', url: '/admin/registration#mode', words: '招待制' },
@@ -33,8 +37,12 @@ test('asks for every word, wherever each stands', () => {
     assert.deepEqual(urls('  '), []);
 });
 
-test('knows the names of the screens before the rest has arrived', () => {
-    assert.deepEqual(urls('プレビュー', null), ['/admin/links']);
+test('knows the rows of the sidebar before the rest has arrived, and those of packages after it', () => {
+    assert.deepEqual(urls('設定', null), ['/admin/settings']);
+    assert.deepEqual(urls('配送', null), ['https://example.com/delivery']);
+    assert.deepEqual(urls('配送'), ['https://example.com/delivery']);
+    assert.deepEqual(urls('当番'), ['/admin/registration']);
+    assert.deepEqual(urls('設定'), ['/admin/settings', '/admin/registration']);
 });
 
 test('reads a word in Latin letters from its start', () => {

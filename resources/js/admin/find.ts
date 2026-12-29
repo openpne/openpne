@@ -3,8 +3,8 @@ import type { ScreenRow } from '@/admin/components/screen-link';
 
 /** App\Admin\Finder::index() */
 export interface FinderIndex {
-    /** Other words for a screen, by its address. */
-    screens: Record<string, string>;
+    /** Every screen of the panel, those of settings too, which the sidebar does not list. `words` are what else it is called. */
+    screens: (ScreenRow & { within: string | null; words: string })[];
     places: { label: string; screen: string; within?: string; url: string; words: string }[];
     records: ScreenRow[];
 }
@@ -45,12 +45,14 @@ export function find(text: string, rows: NavigationGroup[], index: FinderIndex |
         return words.every((word) => includes(folded, word));
     };
     const ranked: Record<0 | 1 | 2 | 3, Hit[]> = { 0: [], 1: [], 2: [], 3: [] };
-    for (const group of rows) {
-        for (const row of group.items) {
-            const rank = holds(row.label) ? 0 : holds(row.label, group.label, index?.screens[row.url]) ? 1 : null;
-            if (rank !== null) {
-                ranked[rank].push({ row, within: group.label });
-            }
+    const screens = index?.screens ?? [];
+    const known = new Set(screens.map((screen) => `${screen.url} ${screen.label}`));
+    // Of the sidebar's rows, what the index does not name: the way back to the site and the rows of packages.
+    const others = rows.flatMap((group) => group.items.filter((row) => !known.has(`${row.url} ${row.label}`)).map((row) => ({ ...row, within: group.label, words: '' })));
+    for (const { within, words: other, ...row } of [...screens, ...others]) {
+        const rank = holds(row.label) ? 0 : holds(row.label, within, other) ? 1 : null;
+        if (rank !== null) {
+            ranked[rank].push({ row, within });
         }
     }
     for (const { label, screen, within, url, words: help } of index?.places ?? []) {

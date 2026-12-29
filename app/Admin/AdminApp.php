@@ -19,6 +19,7 @@ use App\Admin\Settings\FormScreen;
 use App\Admin\Settings\Screens;
 use App\Admin\System\CacheTools;
 use App\Admin\System\SiteReportScreen;
+use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 
@@ -28,11 +29,20 @@ use Illuminate\Support\Str;
 final class AdminApp
 {
     /** The sidebar's groups in their order, by translation key (docs/internals/admin-navigation.md). */
-    public const GROUPS = ['Members', 'Content', 'Settings', 'Appearance (Classic)', 'System'];
+    public const GROUPS = ['Members', 'Content', self::ADMINISTRATION];
+
+    /** What the page of the settings sorts them by, in its order. `Settings` holds a site's own that name no other. */
+    public const TOPICS = ['Registration and members', 'Whole site', 'Features', 'Appearance (Classic)', 'Settings'];
+
+    private const string ADMINISTRATION = 'Site administration';
+
+    /** Groups the sidebar had: a row that a package or a site puts there stands in the last one. */
+    private const array FORMER_GROUPS = ['Settings', 'Appearance (Classic)', 'System'];
 
     /** @var list<class-string<Screen>> */
     public const SCREENS = [
         Dashboard::class,
+        SettingsIndex::class,
         MemberListScreen::class,
         InviteMembers::class,
         ContentScreen::class,
@@ -122,15 +132,19 @@ final class AdminApp
     /**
      * The sidebar: the way back to the site, the screens above the groups, and the groups in their order, a package's own among them.
      *
-     * @return list<array{label: string|null, items: list<array{label: string, url: string, inApp: bool, badge?: int}>}>
+     * @return list<array{label: string|null, items: list<array{label: string, url: string, inApp: bool, badge?: int, current?: true}>}>
      */
     public static function navigation(): array
     {
-        $screens = collect(self::SCREENS)
-            ->filter(static fn (string $screen): bool => $screen::canAccess())
-            ->sortBy(static fn (string $screen): int => $screen::getNavigationSort())
-            ->groupBy(static fn (string $screen): string => (string) $screen::getNavigationGroup());
-        $added = app(AdminRows::class)->byGroup();
+        $screens = self::byGroup();
+        $added = [];
+        foreach (app(AdminRows::class)->byGroup() as $label => $group) {
+            $label = self::groupNow((string) $label);
+            $added[$label] = [
+                'ahead' => $group['ahead'] || ($added[$label]['ahead'] ?? false),
+                'items' => [...($added[$label]['items'] ?? []), ...$group['items']],
+            ];
+        }
         $own = array_map(__(...), self::GROUPS);
         $ahead = array_diff(array_keys(array_filter($added, static fn (array $group): bool => $group['ahead'])), $own);
 
@@ -138,11 +152,41 @@ final class AdminApp
         foreach (array_unique(['', ...$ahead, ...$own, ...array_keys($added)]) as $label) {
             $groups[] = [
                 'label' => $label === '' ? null : $label,
-                'items' => [...$screens->get($label, collect())->map(self::row(...))->values()->all(), ...($added[$label]['items'] ?? [])],
+                'items' => [...array_map(self::row(...), $screens[$label] ?? []), ...($added[$label]['items'] ?? [])],
             ];
         }
 
         return array_values(array_filter($groups, static fn (array $group): bool => $group['items'] !== []));
+    }
+
+    /** @return array<string, non-empty-list<class-string<Screen>>> the screens the sidebar lists, by the heading over them, '' for none */
+    public static function byGroup(): array
+    {
+        return self::open(static fn (string $screen): ?string => self::isSetting($screen) ? null : self::groupNow((string) $screen::getNavigationGroup()));
+    }
+
+    /** @return array<string, non-empty-list<class-string<Screen>>> the screens of settings by the heading over them, in the order of the page that lists them */
+    public static function byTopic(): array
+    {
+        $screens = self::open(static fn (string $screen): ?string => self::isSetting($screen) ? $screen::getNavigationGroup() : null);
+        $topics = [];
+        foreach (self::TOPICS as $topic) {
+            if (isset($screens[__($topic)])) {
+                $topics[$topic === 'Settings' ? __('Other settings') : __($topic)] = $screens[__($topic)];
+            }
+        }
+
+        return $topics;
+    }
+
+    /**
+     * Whether the page of the settings lists it, and not the sidebar.
+     *
+     * @param  class-string<Screen>  $screen
+     */
+    public static function isSetting(string $screen): bool
+    {
+        return in_array($screen::getNavigationGroup(), array_map(__(...), self::TOPICS), true);
     }
 
     /**
@@ -156,13 +200,50 @@ final class AdminApp
 
     /**
      * @param  class-string<Screen>  $screen
-     * @return array{label: string, url: string, inApp: bool, badge?: int}
+     * @return array{label: string, url: string, inApp: bool, badge?: int, current?: true}
      */
-    private static function row(string $screen): array
+    public static function row(string $screen): array
     {
         $badge = $screen::badge();
 
-        return [...self::link($screen), ...($badge === 0 ? [] : ['badge' => $badge])];
+        return [
+            ...self::link($screen),
+            ...($badge === 0 ? [] : ['badge' => $badge]),
+            ...($screen === SettingsIndex::class && self::onSetting() ? ['current' => true] : []),
+        ];
+    }
+
+    /** Whether the page asked for is a screen of settings, which has no row of its own. */
+    private static function onSetting(): bool
+    {
+        $path = Str::after(request()->path(), 'admin/');
+
+        return array_any(self::SCREENS, static fn (string $screen): bool => self::isSetting($screen) && $screen::serves($path));
+    }
+
+    private static function groupNow(string $label): string
+    {
+        return in_array($label, array_map(__(...), self::FORMER_GROUPS), true) ? __(self::ADMINISTRATION) : $label;
+    }
+
+    /**
+     * @param  Closure(class-string<Screen>): ?string  $heading  null leaves the screen out
+     * @return array<string, non-empty-list<class-string<Screen>>> those that open, each heading's in their order
+     */
+    private static function open(Closure $heading): array
+    {
+        $screens = array_filter(self::SCREENS, static fn (string $screen): bool => $screen::canAccess());
+        usort($screens, static fn (string $a, string $b): int => $a::getNavigationSort() <=> $b::getNavigationSort());
+
+        $groups = [];
+        foreach ($screens as $screen) {
+            $label = $heading($screen);
+            if ($label !== null) {
+                $groups[$label][] = $screen;
+            }
+        }
+
+        return $groups;
     }
 
     /** @param  string  $path  what follows /admin */

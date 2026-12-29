@@ -28,7 +28,7 @@ final class ThemeSettings extends FormScreen
 
     private const string REMOVE_LOGO = 'remove_classic_logo';
 
-    protected static int $navigationSort = 0;
+    protected static int $navigationSort = 1;
 
     public static function getNavigationLabel(): string
     {

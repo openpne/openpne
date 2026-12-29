@@ -1,10 +1,17 @@
+import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
+
+const toSettings = (page: Page) => page.getByRole('navigation', { name: 'Menu' }).getByRole('link', { name: 'Settings', exact: true }).click();
+const openSettings = async (page: Page, name: string) => {
+    await toSettings(page);
+    await page.getByRole('main').getByRole('link', { name, exact: true }).click();
+};
 
 test('an administrator changes a setting, is asked before leaving it unsaved, and comes back from the look editor', async ({ newAdministrator }) => {
     const { page } = await newAdministrator('Rosa');
 
     await page.goto('/admin');
-    await page.getByRole('link', { name: 'Link preview settings' }).click();
+    await openSettings(page, 'Link preview settings');
     await expect(page.getByRole('heading', { name: 'Link preview settings', level: 1 })).toBeVisible();
     // Not the previews themselves, which link-card.spec.ts needs on at any moment.
     const preview = page.getByRole('switch', { name: 'Play YouTube videos on the page' });
@@ -12,18 +19,19 @@ test('an administrator changes a setting, is asked before leaving it unsaved, an
     const before = await preview.isChecked();
     await label.click();
 
-    const menu = page.getByRole('navigation', { name: 'Menu' });
-    await menu.getByRole('link', { name: 'AI account settings' }).click();
+    await toSettings(page);
     await page.getByRole('button', { name: 'Keep writing' }).click();
     await page.getByRole('button', { name: 'Save' }).click();
     await expect(page.getByText('Saved', { exact: true })).toBeVisible();
 
-    await menu.getByRole('link', { name: 'AI account settings' }).click();
+    await openSettings(page, 'AI account settings');
     await expect(page.getByRole('heading', { name: 'AI account settings', level: 1 })).toBeVisible();
-    await menu.getByRole('link', { name: 'Site look settings' }).click();
+    // The link over the title leads back to the list.
+    await page.getByRole('main').getByRole('link', { name: 'Settings', exact: true }).click();
+    await page.getByRole('link', { name: 'Site look settings' }).click();
     await expect(page).toHaveURL(/\/admin\/look$/);
-    await page.goBack();
-    await menu.getByRole('link', { name: 'Link preview settings' }).click();
+    await page.getByRole('link', { name: 'Back to the settings' }).click();
+    await page.getByRole('link', { name: 'Link preview settings' }).click();
     await expect(preview).toBeChecked({ checked: !before });
 
     // The other tests of this site find the setting as it was.
@@ -34,9 +42,8 @@ test('an administrator changes a setting, is asked before leaving it unsaved, an
 
 test('a settings screen reached with Back shows what is stored, and a save there leaves the rest alone', async ({ newAdministrator }) => {
     const { page } = await newAdministrator('Vera');
-    const menu = page.getByRole('navigation', { name: 'Menu' });
     const open = async (name: string) => {
-        await menu.getByRole('link', { name }).click();
+        await openSettings(page, name);
         await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
     };
     const age = page.getByRole('switch', { name: /their age public/ });
@@ -52,8 +59,11 @@ test('a settings screen reached with Back shows what is stored, and a save there
     // Until the visit has finished the form still counts as unsaved, and Back would be asked about.
     await expect(page.getByRole('button', { name: 'Save' })).toBeEnabled();
 
+    // Past the list of the settings each time.
+    await page.goBack();
     await page.goBack();
     await expect(page.getByRole('heading', { name: 'AI account settings', level: 1 })).toBeVisible();
+    await page.goBack();
     await page.goBack();
     await expect(page.getByRole('heading', { name: 'Member privacy settings', level: 1 })).toBeVisible();
     await expect(age).toBeChecked();
@@ -110,7 +120,7 @@ test('the box over the menu leads to a setting by its name, and to the list that
     await expect(page.getByRole('heading', { name: 'Feature settings', level: 1 })).toBeVisible();
     await expect(page.locator('#feature_block_enabled')).toBeFocused();
     await expect(page.getByRole('switch', { name: 'Access block' })).toBeInViewport();
-    await expect(page.getByRole('navigation', { name: 'Menu' }).getByRole('link', { name: 'Feature settings' })).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByRole('navigation', { name: 'Menu' }).getByRole('link', { name: 'Settings', exact: true })).toHaveAttribute('aria-current', 'true');
 
     // On the page it is already on there is no visit, so nothing unsaved is asked about.
     await page.locator('#feature_polls_enabled label').first().click();

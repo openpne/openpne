@@ -49,10 +49,10 @@ interface Props extends ScreenProps {
     groups: Group[];
 }
 
-export default function ItemsPage({ title, note, links, url, tabs, createLabel, createUrl, deleteNote, ordered, groups }: Props) {
+export default function ItemsPage({ title, back, note, links, url, tabs, createLabel, createUrl, deleteNote, ordered, groups }: Props) {
     return (
         <div className="max-w-4xl space-y-4">
-            <ScreenHead title={title} note={note} links={links}>
+            <ScreenHead title={title} back={back} note={note} links={links}>
                 <Link href={createUrl} className={buttonVariants({ size: 'sm' })}>
                     <Plus className="size-4" aria-hidden />
                     {createLabel}

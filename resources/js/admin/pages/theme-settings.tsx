@@ -26,7 +26,7 @@ interface Props extends SettingsProps {
     };
 }
 
-export default function ThemeSettingsPage({ title, url, note, links, sections, logo }: Props) {
+export default function ThemeSettingsPage({ title, url, back, note, links, sections, logo }: Props) {
     const t = useT();
     const field = sections[0]!.fields[0]!;
     const form = useSettingsForm(url, { [field.name]: field.value, [LOGO]: null, [REMOVE]: false });
@@ -35,7 +35,7 @@ export default function ThemeSettingsPage({ title, url, note, links, sections, l
 
     return (
         <div className="max-w-3xl space-y-4">
-            <ScreenHead title={title} note={note} links={links} />
+            <ScreenHead title={title} back={back} note={note} links={links} />
             <form className="space-y-4" {...form.props}>
                 <Panel>
                     <SettingControl

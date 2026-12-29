@@ -33,12 +33,12 @@ final class ClassicThemeSelection implements Phase
 
     public static function unknownPackageMessage(): string
     {
-        return 'OpenPNE 3 dressed this site in the first theme package on its disk, which this run cannot see; the default skin is set until you copy that package under public/opSkinThemePlugin and choose it on Appearance (Classic) > Theme.';
+        return 'OpenPNE 3 dressed this site in the first theme package on its disk, which this run cannot see; the default skin is set until you copy that package under public/opSkinThemePlugin and choose it on Settings > Theme.';
     }
 
     public static function missingPackageMessage(string $theme): string
     {
-        return "Theme_used '{$theme}' is not under public/opSkinThemePlugin, so the default skin shows until the package is copied there (verify-upgrade fails until then); or choose another on Appearance (Classic) > Theme.";
+        return "Theme_used '{$theme}' is not under public/opSkinThemePlugin, so the default skin shows until the package is copied there (verify-upgrade fails until then); or choose another on Settings > Theme.";
     }
 
     public function plan(RunReport $report): void

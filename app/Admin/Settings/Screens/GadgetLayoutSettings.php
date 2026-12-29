@@ -21,7 +21,7 @@ final class GadgetLayoutSettings extends SettingsScreen
     /** The side banner's layoutD is fixed. */
     private const array SELECTABLE = ['layoutA', 'layoutB', 'layoutC'];
 
-    protected static int $navigationSort = 1;
+    protected static int $navigationSort = 2;
 
     public static function getNavigationLabel(): string
     {

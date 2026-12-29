@@ -15,7 +15,7 @@ interface Props extends ScreenProps {
     templates: { key: string; url: string; name: string; kind: string; stopped: boolean; customized: boolean }[];
 }
 
-export default function MailTemplatesPage({ title, url, note, links, testAddress, templates }: Props) {
+export default function MailTemplatesPage({ title, url, back, note, links, testAddress, templates }: Props) {
     const t = useT();
     const confirm = useConfirm();
     const [sending, setSending] = useState(false);
@@ -28,7 +28,7 @@ export default function MailTemplatesPage({ title, url, note, links, testAddress
 
     return (
         <div className="max-w-4xl space-y-4">
-            <ScreenHead title={title} note={note} links={links}>
+            <ScreenHead title={title} back={back} note={note} links={links}>
                 {testAddress !== '' && (
                     <Button variant="outline" size="sm" loading={sending} onClick={() => void sendTest()}>
                         <Send className="size-4" aria-hidden />

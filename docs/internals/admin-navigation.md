@@ -1,6 +1,6 @@
 # Admin navigation
 
-The admin sidebar is the way back to the site, the Dashboard and five groups, put together by
+The admin sidebar is the way back to the site, the Dashboard and three groups, put together by
 [`AdminApp`](../../app/Admin/AdminApp.php).
 
 | Group | Holds |
@@ -9,9 +9,19 @@ The admin sidebar is the way back to the site, the Dashboard and five groups, pu
 | *(ungrouped)* | [`Dashboard`](../../app/Admin/Dashboard/Dashboard.php), at the panel's own address |
 | Members | The people on the site, and how they get in |
 | Content | What members posted, for moderation |
-| Settings | What an operator configures |
+| Site administration | Running the site: the way to its settings, the operation history, the caches, the report for an AI |
+
+What an operator configures is not in the sidebar, whose rows would double: the one row *Settings* leads to the page of the settings
+([`SettingsIndex`](../../app/Admin/SettingsIndex.php)), which lists their screens by topic and says under each what it holds. The row is
+marked on every one of those screens, and each has a link back to that page.
+
+| Topic | Holds |
+|-------|-------|
+| Registration and members | Who joins, what they are asked and what they show |
+| Whole site | The site itself, its look, its texts, words and mails |
+| Features | The feature switches, then each feature's own settings |
 | Appearance (Classic) | Classic-surface look and layout |
-| System | Running the install itself |
+| Other settings | A site's own screens that name no topic (`__('Settings')`); not there without one |
 
 The screens are listed in `AdminApp::SCREENS` and drawn by an Inertia app of their own
 ([`admin.tsx`](../../resources/js/admin.tsx)), apart from the member pages'. A link from the panel to
@@ -29,7 +39,10 @@ Each is an [`App\Admin\Screen`](../../app/Admin/Screen.php) of one of three kind
 - **Members / Content** entries are plain entity nouns — what the screen lists (`Diaries`,
   `Files`). Term-configurable nouns go through `%term%` placeholders (see [i18n](i18n.md)).
 - **Settings** entries read `<Subject> settings` (`Site look settings`, `%Diary% settings`; ending in
-  `設定` in Japanese), so an entry says what it configures without needing its group for context.
+  `設定` in Japanese), so an entry says what it configures without needing its topic for context. Those of Appearance (Classic)
+  are named as OpenPNE 3 names them.
+- **What the page of the settings says under an entry** are the names of the settings inside, from `places()`. A screen whose
+  names say little by themselves gives a few words in `holds()` instead, as a list of items does.
 - **No two entries may render the same label**, in either locale. This follows from the two rules
   above rather than standing on its own: one subject named twice means two screens claim one job.
 - **What a button or a form calls one of the things** ("Create Gadget") is the plain name of the thing, a
@@ -37,8 +50,8 @@ Each is an [`App\Admin\Screen`](../../app/Admin/Screen.php) of one of three kind
 
 ## Placement
 
-Every screen but the dashboard declares its group and an explicit `$navigationSort`, unique within its
-group, and each of the five groups holds at least one entry.
+Every screen but the dashboard declares its group, or for one of settings its topic, and an explicit `$navigationSort`, unique within
+it, and each of them holds at least one entry of the release's own (Other settings aside).
 
 [`AdminNavigationConventionsTest`](../../tests/Feature/Admin/AdminNavigationConventionsTest.php)
 enforces the group, sort and label rules over those screens. It builds its set from
@@ -48,7 +61,7 @@ and the Appearance screens hide themselves on `modern_only` (the Modern-only scr
 
 A composer package, or a site with screens of its own, may add screens
 and rows ([below](#a-screen-of-the-sites-own)). Those are
-theirs to place and label; the five groups keep their relative order around them.
+theirs to place and label; the three groups keep their relative order around them.
 
 ## Adding to the navigation
 
@@ -57,12 +70,12 @@ theirs to place and label; the five groups keep their relative order around them
   [`SettingGroup`](../../app/Support/SettingGroup.php), rendered by the page that already owns that
   group. On a [`SettingsScreen`](../../app/Admin/Settings/SettingsScreen.php) that is one
   `SettingField` in its `sections()`; the save, the check of the value and the operation history
-  follow from it. A save sends only the settings changed on the page, and text is stored as it was typed. A new sidebar entry is the second choice — a sidebar that grows a row per feature stops
+  follow from it. A save sends only the settings changed on the page, and text is stored as it was typed. A new screen is the second choice — a list that grows an entry per feature stops
   being scannable, and the cost lands on every operator, not just the one using the new feature.
-- **One home per screen.** A screen appears in the sidebar exactly once. Other ways to reach it are
+- **One home per screen.** A screen appears once, in the sidebar or on the page of the settings. Other ways to reach it are
   links inside the pages that need them, never a second entry. A new link of this
   kind goes in the screen's `links()`, which name each one
-  as the sidebar does and hide the link while the screen does not open (a registration mode
+  as its home does and hide the link while the screen does not open (a registration mode
   without invites, a surface mode that hides it).
 
 ## A screen of the site's own
@@ -101,14 +114,15 @@ package's service provider:
 
 ```php
 app(AdminRows::class)->add(fn (): array => [
-    'group' => __('System'),
+    'group' => __('Site administration'),
     'label' => 'My report',
     'url' => url('/admin/my-report'),
 ]);
 ```
 
-The group is the heading as it reads. One that is not among the five stands after them, or, with
-`'ahead' => true` on any of its rows, between the Dashboard and the five. `'group' => null` puts the row right
+The group is the heading as it reads. One that is not among the three stands after them, or, with
+`'ahead' => true` on any of its rows, between the Dashboard and the three. A row for `__('Settings')`, `__('Appearance (Classic)')`
+or `__('System')`, groups the sidebar had up to 4.0.0-alpha.6, stands in Site administration. `'group' => null` puts the row right
 under the Dashboard, with no heading. `'badge' => 3` shows how many things wait on that page, as the panel's
 own rows do; 0 shows nothing. A closure that returns null leaves the row out. It is read again for every page
 of the panel, so a count in it has to be a quick one.
@@ -130,9 +144,8 @@ Rows are added and placed with `AdminRows` alone.
 
 ## Settings order
 
-The Settings group runs from the site as a whole to single features: the site itself, who joins and
-what members show, the texts and words it speaks in, how it looks and opens, then the feature
-switches and each feature's own settings.
+The topics run from who joins to single features and then to Classic, and the entries of each from the
+general to the particular.
 [`AdminNavigationConventionsTest`](../../tests/Feature/Admin/AdminNavigationConventionsTest.php)
 pins the order, so a new settings screen fails it until it is given a place.
 
@@ -144,7 +157,7 @@ pins the order, so a new settings screen fails it until it is given a place.
 
 - **No section heading repeats the page title.** A single-section page leaves the section unheaded;
   a heading earns its place only by naming a subgroup within the page (`Custom CSS`, `Footer`).
-- **No breadcrumbs.** The sidebar marks where the reader is, and a form has a link back to its list.
+- **No breadcrumbs.** The sidebar marks where the reader is, a screen of settings has a link back to the page of them, and a form one back to its list.
 - **The box over the sidebar finds screens and the settings inside them**, by their names, by the texts under them
   and by other words for them ([`Finder`](../../app/Admin/Finder.php)). What members made is not in it: it leads to the lists that search that.
   A screen says what it holds in `places()`, which a form of settings has from its fields, and its other words stand in

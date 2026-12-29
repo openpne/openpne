@@ -114,9 +114,9 @@ class SettingsScreensContentTest extends TestCase
         $this->assertSame($modern && $raw, DB::table('sns_settings')->where('key', 'modern_html_head')->exists());
 
         $props = $this->props('group-settings');
-        $sidebar = array_column(array_merge(...array_column($props['navigation'], 'items')), 'url');
+        $listed = array_column(array_merge(...array_column($this->props('settings')['topics'], 'screens')), 'url');
         foreach (AdminApp::SETTINGS as $screen) {
-            $this->assertSame(! in_array($screen, $closed, true), in_array($screen::getUrl(), $sidebar, true), $screen);
+            $this->assertSame(! in_array($screen, $closed, true), in_array($screen::getUrl(), $listed, true), $screen);
         }
         $this->assertSame([GroupCategories::getUrl()], array_column($props['links'], 'url'));
         if ($modern && $raw) {

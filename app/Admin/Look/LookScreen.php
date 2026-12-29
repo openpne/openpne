@@ -35,7 +35,7 @@ final class LookScreen extends Screen
         'wideDark' => SnsSettingKey::BrandLogoWideDarkFile,
     ];
 
-    protected static int $navigationSort = 8;
+    protected static int $navigationSort = 2;
 
     public static function slug(): string
     {
@@ -49,7 +49,7 @@ final class LookScreen extends Screen
 
     public static function getNavigationGroup(): string
     {
-        return __('Settings');
+        return __('Whole site');
     }
 
     public function note(): ?string

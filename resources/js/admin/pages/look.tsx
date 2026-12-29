@@ -214,7 +214,7 @@ export default function LookPage({ title, url, note, links, modern, defaultColor
         <div data-fills-window className="flex h-dvh flex-col">
             <Head title={title} />
             <header className="flex min-h-14 items-center gap-1 border-b border-border bg-card px-2 pt-safe sm:gap-2 sm:px-4">
-                <Link href="/admin" aria-label={t('Back to the admin panel')} className="flex size-11 items-center justify-center rounded-full hover:bg-muted">
+                <Link href="/admin/settings" aria-label={t('Back to the settings')} className="flex size-11 items-center justify-center rounded-full hover:bg-muted">
                     <ArrowLeft className="size-5" aria-hidden />
                 </Link>
                 <Heading variant="bar" className="min-w-0 flex-1 truncate">

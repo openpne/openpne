@@ -13,7 +13,12 @@ use App\Support\SnsSettingKey;
 /** The terms of service and the privacy policy: Markdown that the public pages render as a member's body, never as operator HTML. */
 final class SitePolicySettings extends SettingsScreen
 {
-    protected static int $navigationSort = 5;
+    protected static int $navigationSort = 3;
+
+    public static function getNavigationGroup(): string
+    {
+        return __('Whole site');
+    }
 
     public static function getNavigationLabel(): string
     {
