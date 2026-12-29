@@ -224,6 +224,24 @@ final class SettingsCheck
         }, Provider::all())));
     }
 
+    /** @return list<Finding> one for each provider that is to be asked after its accounts */
+    public function watchedProviders(): array
+    {
+        return array_values(array_filter(array_map(static function (Provider $provider): ?Finding {
+            if (! filter_var(config("openpne.sign_in_providers.{$provider->key}.signs_out_stopped"), FILTER_VALIDATE_BOOL)) {
+                return null;
+            }
+            $about = ['provider' => $provider->name];
+            if (($why = Provider::cannotBeAsked($provider->key)) !== null) {
+                return Finding::warn('sign_in_stopped', 'sign_in_stopped_'.$why, $about + ['setting' => 'OPENPNE_SIGN_IN_'.strtoupper($provider->key).'_SIGNS_OUT_STOPPED']);
+            }
+            // One found stopped is not counted: its member is logged out.
+            $unasked = ExternalAccount::where('issuer_hash', hash('sha256', $provider->issuer))->whereNotNull('asked_at')->whereNull('refresh_token')->whereNull('stopped_at')->count();
+
+            return $unasked === 0 ? Finding::ok('sign_in_stopped', 'sign_in_stopped', $about) : Finding::warn('sign_in_stopped', 'sign_in_stopped_unasked', $about + ['count' => $unasked]);
+        }, Provider::all())));
+    }
+
     /** The members whom neither an account nor their address tells the provider's from a newcomer, and who would register again. */
     private static function unknownTo(Provider $provider): int
     {

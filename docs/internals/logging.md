@@ -37,6 +37,8 @@ What a visitor was refused is logged where it says something about an attack:
 - `external_sign_in.registered`: whoever signed in at a provider became a member by it
   ([security.md](security.md#members-by-signing-in)).
 - `external_account.disconnected`: an administrator disconnected a member's accounts.
+- `external_account.stopped`: a member was logged out, as the provider no longer stands for their account; `reason` is its answer,
+  `not_asked_before` for an account from before the setting, or `unreadable` for a token under another key. `external_account.unasked`: the provider could not be asked.
 - `external_account.unconfirmed`: an identity check at a provider that did not count; `reason` says why.
 - `admin.refused`: a signed-in member without the role at an address of the admin panel.
 - `csrf.refused`: a form post the CSRF check refused. Over HTTPS a current browser on the site's own

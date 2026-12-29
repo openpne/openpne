@@ -12,7 +12,7 @@ site uses it, and restart the queue worker.
 
 | Secret | Kept in | Protects | Replacing it |
 |---|---|---|---|
-| `APP_KEY` | `.env` | The cookies, the authenticator secrets and recovery codes, the mailed links waiting in the queue, the addresses and keys of the programs told when an AI account is called, OAuth authorization codes and refresh tokens; signs image addresses | [Below](#replacing-app_key) |
+| `APP_KEY` | `.env` | The cookies, the authenticator secrets and recovery codes, the mailed links waiting in the queue, the addresses and keys of the programs told when an AI account is called, OAuth authorization codes and refresh tokens, the refresh tokens of identity providers; signs image addresses | [Below](#replacing-app_key) |
 | OAuth key pair | `storage/oauth-*.key`, or `PASSPORT_*_KEY` | Signs the access tokens of AI clients | `php artisan passport:keys --force`. Every access token ends; clients refresh ([runtime.md](runtime.md#oauth-signing-keys)) |
 | `OPENPNE_VAPID_PRIVATE_KEY` | `.env` | Names the site to push services | `php artisan webpush:vapid --show`, both keys into `.env`. A device is subscribed again when its member next opens the site on it |
 | `OPENPNE_CAPTCHA_HMAC_KEY` | `.env`; derived from `APP_KEY` when unset | Signs CAPTCHA questions | Any new value. A question already on a screen has to be answered again |
@@ -38,7 +38,8 @@ It does give what members wrote, their addresses and the password hashes, so it 
 
 What is stored under the old key is not encrypted again by itself, so taking the old key out of
 `APP_PREVIOUS_KEYS` makes the authenticator apps and recovery codes set up before the change unusable, and an owner has to set
-up again how their AI account is told of a call. When the old key has leaked, that is what ends its use: members then need an
+up again how their AI account is told of a call. A member whose account at an identity provider is
+asked after under the old key is logged out and signs in again. When the old key has leaked, that is what ends its use: members then need an
 administrator to remove their second factor, so keep it only as long as that takes to arrange.
 
 ## Algorithms in use

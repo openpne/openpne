@@ -594,15 +594,16 @@ could be read, and which redirect URI to register, which goes by `APP_URL`.
 - **Members with a password** go on using it for identity checks. A new password disconnects their accounts, and
   they connect them again. Two-factor authentication is asked for either way.
 - **An account stopped at the service** cannot sign in any more, but devices signed in already stay so until
-  they are logged out. To put a member out at once, stop their sign-in in the admin panel.
+  they are logged out, unless you [have the site ask](#log-out-who-is-stopped-there). To put a member out at once,
+  stop their sign-in in the admin panel.
 - **Before you take a service out of `.env`**, have the members without a password set one: it is their way in.
 
 How it works: [security.md](internals/security.md#signing-in-through-an-identity-provider).
 
 #### For an organization
 
-Two more settings make the site one that people enter with your organization's account and nothing else.
-Each works without the other.
+Three more settings make the site one that people enter with your organization's account and nothing else,
+and leave with it. Each works without the others.
 
 **Members by signing in.** Whoever signs in at the service for the first time becomes a member, without an
 invitation:
@@ -650,6 +651,34 @@ OPENPNE_SIGN_IN_EXTERNAL_ONLY=true
 - **Mail templates you have edited** may still tell members to change their password: look through those of the
   sign-in notices.
 - **Do not set it on a site behind an access proxy** that signs members in: that needs no login page.
+
+##### Log out who is stopped there
+
+Once someone's account at the service is stopped or deleted, their devices are logged out here as well:
+
+```ini
+OPENPNE_SIGN_IN_COMPANY_SIGNS_OUT_STOPPED=true
+```
+
+- **How soon:** a member using the site is asked after every 10 minutes. One who is away is asked after about once an hour, as long
+  as anyone uses the site, and gets no push notifications from then on. No cron job is needed.
+- **What the service has to allow:** the scope `offline_access`, with which it gives the site a refresh token. In
+  Keycloak whoever signs in needs the role `offline_access`, which accounts made there have but imported ones may not; in Entra ID you add it to the app registration's delegated permissions. Google needs nothing, but has each person agree once.
+  Some services refuse the sign-in of anyone they do not allow it for: sign in yourself before you rely on it.
+- **Everyone who has connected an account there is logged out once** when you set it, since the site can ask only
+  after those who signed in since. After that `php artisan openpne:check` counts those it cannot ask after.
+- **Their AI connections stop too**, and those of their AI accounts, until they sign in again; some AI apps then have to be connected anew.
+- **Someone who can sign in another way** can come back by it: with a password, or a passkey. Set `EXTERNAL_ONLY` as well to leave them none.
+- **Their membership and posts stay.** When the account is let in again there, they sign in as before.
+- **When the service does not answer**, nobody is logged out, and the site asks again later. The exception is a service that takes
+  each refresh token once ("Revoke Refresh Token" in Keycloak): a member whose answer was lost on the way signs in once more.
+- **A copy of the site**, such as a backup restored to try it, asks with the same tokens. Take the line out of the copy's `.env`
+  before it is opened, or at a service that takes each token once the members of the real site are logged out.
+- **Behind an access proxy** that signs members in, the proxy brings a stopped member straight back. Stop them there.
+- **Where the service lets people in by place or device** (Conditional Access in Entra ID, for example), the site asks from its own
+  server, not from the person's device. Exempt it, or everyone is logged out every 10 minutes.
+- **LINE** has no accounts that an organization stops, so the setting does nothing there.
+- This was tried with Keycloak, not yet with the real Google or Entra ID: try it by stopping a test account.
 
 ## 6. Background work
 
@@ -1078,7 +1107,8 @@ encrypted cannot be read again. The release is the one the site ran, or a later 
    ```
 
    Change what is different on this server, such as the `DB_` lines, and `APP_URL` if the site gets another
-   address. Then install the database's packages and put the copy in place. For SQLite, at the path
+   address. While the old site still runs, take out lines ending in `_SIGNS_OUT_STOPPED`
+   ([why](#log-out-who-is-stopped-there)). Then install the database's packages and put the copy in place. For SQLite, at the path
    `DB_DATABASE` names, with no worker running; the first line removes what belongs to a database that was
    there before, which would damage this one:
 

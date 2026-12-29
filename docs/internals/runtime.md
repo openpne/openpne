@@ -369,7 +369,8 @@ response (`TickHousekeeping`, one cache lock per day), and the first of each hou
 notifications for at most five seconds, until it has reached the end of the table that day. Nor does
 the daily home issue ([home-issues.md](home-issues.md#publish-on-read)).
 
-One sweep has no scheduled task and runs on that first request of the day alone, with cron or without: the rows
+Two sweeps have no scheduled task and run on that first request of the day alone, with cron or without. One takes what is left of an
+identity provider that is asked no more (`AccountWatch::forgetUnasked()`). The other takes the rows
 of the database cache store, where it is the site's default store, that expired more than a day ago ([`PruneExpiredCache`](../../app/Support/PruneExpiredCache.php)).
 The store itself drops one only when its key is asked for again, which never happens to a rate limit counted
 for an address that does not return.

@@ -21,6 +21,9 @@ trait FakesSignInProvider
 
     private static ?OpenSSLAsymmetricKey $key = null;
 
+    /** @var array<string, mixed> what the provider answers beside the id_token */
+    private array $answer = [];
+
     private function setUpProvider(): void
     {
         self::$key ??= openssl_pkey_new(['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA]) ?: null;
@@ -66,7 +69,7 @@ trait FakesSignInProvider
         $claims = array_filter($claims + [
             'iss' => self::ISSUER, 'aud' => 'site', 'sub' => 'sub-of-hanako', 'nonce' => $sent['nonce'], 'exp' => time() + 300, 'email' => 'hanako@example.com', 'email_verified' => true,
         ], static fn (mixed $claim): bool => $claim !== null);
-        $this->queueJson(['id_token' => $secret === null ? JWT::encode($claims, self::$key, 'RS256', 'k1') : JWT::encode($claims, $secret, 'HS256')]);
+        $this->queueJson(['id_token' => $secret === null ? JWT::encode($claims, self::$key, 'RS256', 'k1') : JWT::encode($claims, $secret, 'HS256')] + $this->answer);
         if ($secret === null && ! Cache::has('signing-keys.keys.'.hash('sha256', self::ISSUER.'/certs'))) {
             $this->queueKeys();
         }

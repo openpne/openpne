@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace App\Auth\External;
 
+use Illuminate\Contracts\Encryption\DecryptException;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Str;
+use SensitiveParameter;
 use stdClass;
 
 /** Who a provider says has signed in. */
@@ -25,9 +28,12 @@ final readonly class Identity
         public bool $registers = false,
         /** What the provider calls them, asked for only where it registers people. */
         public ?string $name = null,
+        /** What the provider is asked after the account with later (AccountWatch). */
+        #[SensitiveParameter]
+        public ?string $refreshToken = null,
     ) {}
 
-    public static function of(Provider $provider, stdClass $claims): self
+    public static function of(Provider $provider, stdClass $claims, #[SensitiveParameter] ?string $refreshToken = null): self
     {
         $email = $claims->email ?? null;
         // Not Str::lower(), which turns some letters that are not ASCII into ones that are.
@@ -50,6 +56,7 @@ final readonly class Identity
             is_int($signedInAt) ? $signedInAt : null,
             $registers,
             $name === '' ? null : $name,
+            $refreshToken,
         );
     }
 
@@ -59,18 +66,26 @@ final readonly class Identity
         return $this->signedInAt !== null && $this->signedInAt >= $since - 60;
     }
 
-    /** @return array{provider: string, subject: string, label: string|null, name: string|null} for a session to keep until the person has registered */
+    /** @return array{provider: string, subject: string, label: string|null, name: string|null, refresh: string|null} for a session to keep until the person has registered */
     public function toKeep(): array
     {
-        return ['provider' => $this->provider->key, 'subject' => $this->subject, 'label' => $this->label, 'name' => $this->name];
+        return ['provider' => $this->provider->key, 'subject' => $this->subject, 'label' => $this->label, 'name' => $this->name,
+            // A cookie does not hold it beside the rest.
+            'refresh' => $this->refreshToken === null || config('session.driver') === 'cookie' ? null : Crypt::encryptString($this->refreshToken)];
     }
 
-    /** @param  array{provider: string, subject: string, label: string|null, name?: string|null}  $kept */
+    /** @param  array{provider: string, subject: string, label: string|null, name?: string|null, refresh?: string|null}  $kept */
     public static function kept(array $kept): ?self
     {
         $provider = Provider::find($kept['provider']);
 
-        return $provider === null ? null : new self($provider, $kept['subject'], $kept['label'], null, null, null, name: $kept['name'] ?? null);
+        try {
+            $refreshToken = is_string($kept['refresh'] ?? null) ? Crypt::decryptString($kept['refresh']) : null;
+        } catch (DecryptException) {
+            $refreshToken = null;
+        }
+
+        return $provider === null ? null : new self($provider, $kept['subject'], $kept['label'], null, null, null, name: $kept['name'] ?? null, refreshToken: $refreshToken);
     }
 
     /** Compared by its bytes, which a column would not do in every database. */

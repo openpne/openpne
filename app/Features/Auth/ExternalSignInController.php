@@ -90,6 +90,19 @@ class ExternalSignInController extends Controller
             return $refuse($this->failed($provider, $e));
         }
 
+        // Some hand it out only when the person agrees to it, Google at the first sign-in alone.
+        if ($provider->signsOutStopped && $identity->refreshToken === null && ! $attempt->consenting && $attempt->purpose === null && ExternalAccount::holding($identity)?->getRawOriginal('refresh_token') === null) {
+            $again = $attempt->consenting();
+            try {
+                $url = $this->client->authorizationUrl($provider, $again, $identity);
+                $again->keep($request->session(), $provider);
+
+                return redirect()->away($url);
+            } catch (SignInFailed $e) {
+                return $refuse($this->failed($provider, $e));
+            }
+        }
+
         if ($attempt->login === null) {
             return match (true) {
                 $member instanceof Member => redirect()->route('home'),
@@ -138,7 +151,7 @@ class ExternalSignInController extends Controller
                 return $enrolled;
             }
             Inertia::clearHistory();
-            ExternalAccount::where('identity_hash', $identity->key())->update(['last_used_at' => now()]);
+            ExternalAccount::signedInWith($identity);
             SecurityLog::event('external_sign_in.registered', ['member_id' => $enrolled->getKey(), 'provider' => $provider->key]);
 
             return RegistrationController::enter($request, $enrolled, byAccount: true);
@@ -168,7 +181,7 @@ class ExternalSignInController extends Controller
         // Whoever signed in here before leaves the browser's history unreadable.
         Inertia::clearHistory();
         SecurityLog::event('external_sign_in.accepted', ['member_id' => $member->getKey(), 'provider' => $provider->key]);
-        ExternalAccount::where('identity_hash', $identity->key())->update(['last_used_at' => now()]);
+        ExternalAccount::signedInWith($identity);
         $next = SecondLoginStep::begin($session, $member, $provider->name);
         if ($next !== null) {
             return $next;

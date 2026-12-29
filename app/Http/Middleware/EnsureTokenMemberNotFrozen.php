@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Middleware;
 
+use App\Auth\External\AccountWatch;
 use App\Features\AiAccount\TokenActorEligibility;
 use App\Models\Member;
 use Closure;
@@ -19,9 +20,15 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class EnsureTokenMemberNotFrozen
 {
+    public function __construct(private readonly AccountWatch $watch) {}
+
     public function handle(Request $request, Closure $next): Response
     {
         $member = $request->user();
+        if ($member instanceof Member) {
+            // Whoever only their AI comes for is asked after as well.
+            $this->watch->ask($member->owner ?? $member);
+        }
 
         if ($member instanceof Member && ! TokenActorEligibility::permits($member)) {
             // No redirect target: this realm answers 401 rather than sending a machine to a login form.

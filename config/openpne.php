@@ -397,6 +397,7 @@ return [
                 'client_secret' => env($named.'CLIENT_SECRET'),
                 'owns_addresses' => env($named.'OWNS_ADDRESSES', false),
                 'registers' => env($named.'REGISTERS'),
+                'signs_out_stopped' => env($named.'SIGNS_OUT_STOPPED', false),
             ];
         }
 
