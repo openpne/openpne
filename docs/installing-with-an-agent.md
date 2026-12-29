@@ -46,7 +46,8 @@ the time being has to be replaced in several places later.
 | The time zone | The person's own, such as `Asia/Tokyo` |
 | The SMTP server that sends the site's mail | Leave mail for later |
 
-Passwords do not go into the conversation: the person writes them into `.env`.
+Passwords do not go into the conversation: the person types them, into `.env` or where
+`openpne:setup` asks. Setup needs a terminal (`ssh -t`); without one, the person runs it.
 
 ## 4. Install
 
@@ -55,6 +56,8 @@ Follow the guide.
 - Do not print passwords, keys or `.env`.
 - Do not delete or overwrite a site, a database or a setting that was there before without asking.
 - Do not register as the administrator, nor open the registration link. That is the person's.
+- Do not pass on the registration link the guide or setup prints. The block below makes a new one,
+  which ends it, after the keys have changed.
 
 ## 5. End it
 
@@ -64,8 +67,9 @@ Follow the guide.
    command.
 3. Tell the person, briefly:
    - the site's address, and what is left to do, such as mail;
-   - how to take your access away;
+   - how to take your access away, and which passwords you saw, to be changed;
    - **one block to paste after that**, with this server's paths and users in it. It makes the site's
-     keys again, as [Installing](ai-help-without-members-data.md#installing) says, then prints the
-     registration link with `php artisan openpne:admin:invite <email>`. They do both before they
-     invite anyone.
+     keys again and restarts what holds the old ones, as
+     [Installing](ai-help-without-members-data.md#installing) says, then prints the registration link
+     with `php artisan openpne:admin:invite <email>`. Setup writes `OPENPNE_VAPID_` keys into `.env`:
+     where they are there, the block replaces them too. The person does this before inviting anyone.
