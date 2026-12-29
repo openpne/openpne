@@ -5,6 +5,7 @@ up to date. A server you administer yourself is [installing.md](installing.md).
 
 What this guide asks of you: to sign in over SSH and paste the commands it shows, and to choose a
 domain's document root and its PHP version in the host's control panel. Installing needs no editor.
+An AI agent can do it: [installing-with-an-agent.md](installing-with-an-agent.md).
 
 ## What the host needs
 

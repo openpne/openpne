@@ -22,6 +22,8 @@ In the examples for PHP-FPM, the web server and the worker, a comment separates 
 needs** from **what is yours** to set for your server. The names `openpne` and `/srv/openpne` are
 this guide's own: others do as well, used throughout.
 
+An AI agent doing the install starts from [installing-with-an-agent.md](installing-with-an-agent.md).
+
 A server you administer is what the steps assume. A host where you cannot is covered by
 [installing-on-a-shared-host.md](installing-on-a-shared-host.md).
 
