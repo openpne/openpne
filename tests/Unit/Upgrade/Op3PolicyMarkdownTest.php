@@ -49,6 +49,14 @@ class Op3PolicyMarkdownTest extends TestCase
         $this->assertStringContainsString('====', html_entity_decode($html, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
     }
 
+    public function test_a_line_of_colons_and_hyphens_does_not_become_a_table(): void
+    {
+        $html = $this->render("第1条\n:-:\n会員は | 規約に従う");
+
+        $this->assertStringNotContainsString('<table>', $html);
+        $this->assertStringContainsString('規約に従う', $html);
+    }
+
     public function test_a_run_of_breaks_inside_bold_text_shows_no_tag(): void
     {
         $html = $this->render('<b>会員の参加<br><br>本文</b>');

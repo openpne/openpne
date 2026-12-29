@@ -255,4 +255,10 @@ class MarkdownTextTest extends TestCase
     {
         $this->assertSame(2500, substr_count($this->render(str_repeat('**a** ', 2501)), '<strong>a</strong>'));
     }
+
+    public function test_asterisks_written_as_signs_beside_a_tilde_stay_on_the_page(): void
+    {
+        $this->assertSame('<p>参加費*~500円*（税込）</p>', trim($this->render('参加費*~500円*（税込）')));
+        $this->assertSame('<p>定価*<del>1000円</del>*税別</p>', trim($this->render('定価*~~1000円~~*税別')));
+    }
 }
