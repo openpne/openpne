@@ -47,6 +47,9 @@ and type them yourself.
    php artisan optimize        # only if you have run it before
    ```
 
+   The first says `Application key set successfully`. Where it says `Unable to set application key` instead, as 4.0.0-alpha.6 and
+   the releases before it do on a site made with `openpne:setup`, take the quotes off the value of `APP_KEY` in `.env` and run it again.
+
    Do this while the site is empty. Later it makes what the site has encrypted unreadable, such as two-factor
    authentication, so set up your own again if you already had. Where `.env` has `OPENPNE_LIVE_SECRET` or the `OPENPNE_VAPID_` keys, make those again
    as [Live updates](installing.md#live-updates-optional) and [Push notifications](installing.md#8-push-notifications-optional) say.

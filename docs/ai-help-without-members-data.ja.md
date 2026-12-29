@@ -40,6 +40,8 @@ AI が読んだものは、その AI を動かしている会社に送られま�
    php artisan optimize        # 前に実行したことがあるときだけ
    ```
 
+   1 行目を実行すると、`Application key set successfully` と表示されます。代わりに `Unable to set application key` と表示されたら、鍵は変わっていません。`.env` の `APP_KEY` の値を囲む引用符を外して、もう一度実行してください。4.0.0-alpha.6 以前では、`openpne:setup` で設置したサイトでこうなります。
+
    サイトが空のうちに実行してください。後で実行すると、2 要素認証など、サイトが暗号化したものが読めなくなります。自分の 2 要素認証を設定してあった場合は、設定し直してください。`.env` に `OPENPNE_LIVE_SECRET` や `OPENPNE_VAPID_` で始まる鍵があれば、[Live updates](installing.md#live-updates-optional) と [Push notifications](installing.md#8-push-notifications-optional)(どちらも英語)の手順で作り直します。
 5. 動き続けているプログラムがあれば、再起動します。古い設定のまま動いているためです。`sudo systemctl restart openpne-worker` を実行し、`openpne-live` を使っていれば同じように再起動します。
 
