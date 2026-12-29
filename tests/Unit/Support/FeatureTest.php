@@ -105,14 +105,4 @@ class FeatureTest extends TestCase
         $this->assertSame('1', $key->encode($key->coerce(true)));
         $this->assertFalse($key->decode($key->encode($key->coerce('0'))));
     }
-
-    public function test_no_unit_upgrades_as_a_plain_sns_config_copy(): void
-    {
-        // OpenPNE 3 held plugin availability in `plugin`, and enable_friend_link upgrades through a
-        // dedicated step that writes only disabled rows — so none of these is a 1:1 column copy.
-        foreach (Feature::cases() as $feature) {
-            $this->assertNull($feature->settingKey()->op3SourceName());
-            $this->assertFalse($feature->settingKey()->isMigratedFromOp3());
-        }
-    }
 }

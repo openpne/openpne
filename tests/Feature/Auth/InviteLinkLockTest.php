@@ -15,7 +15,7 @@ use App\Support\SnsSettingKey;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
-use Tests\Concerns\MigratesUpgradeTargetsOnce;
+use Tests\Concerns\MigratesOncePerWorker;
 use Tests\Concerns\OpensSecondConnection;
 use Tests\TestCase;
 use Throwable;
@@ -23,7 +23,7 @@ use Throwable;
 /** Two connections at once on one invite link: a registration through it holds off a stop and another use. */
 class InviteLinkLockTest extends TestCase
 {
-    use MigratesUpgradeTargetsOnce, OpensSecondConnection;
+    use MigratesOncePerWorker, OpensSecondConnection;
 
     private const LOCK_WAIT = 1205;
 

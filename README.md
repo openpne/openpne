@@ -88,10 +88,11 @@ compatibility path, and a fix is published as a new release: an earlier alpha is
 
 ## Upgrading from OpenPNE 3
 
-[docs/upgrading-from-openpne3.md](docs/upgrading-from-openpne3.md) migrates an OpenPNE 3 site's data
+[docs/upgrading-from-openpne3.md](docs/upgrading-from-openpne3.md) says how to bring an OpenPNE 3 site's data
 into a fresh install: members and their profiles, diaries, groups (OpenPNE 3's
 communities), messages, files, and the site's own settings. It is rehearsed against a dump while the
-old site keeps serving, then repeated as the cutover. The guide says what is not carried.
+old site keeps serving, then repeated as the cutover. OpenPNE 2027.01.01 is the last release that reads an
+OpenPNE 3 database, so a site moves to that release first and is then updated to the newest.
 
 ## Developing
 

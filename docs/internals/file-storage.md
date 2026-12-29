@@ -18,8 +18,8 @@ read only to produce it.
 [`DbBlobFileStorage`](../../app/Files/DbBlobFileStorage.php) keeps the bytes in the database, which
 is the OpenPNE 3 heritage layout and what makes a whole site, images included, one DB dump. Another
 backend, object storage for one, is a `FileStorage` implementation bound in its place by a service
-provider; `openpne:upgrade-from-3` and `openpne:copy-database` read and write `file_bin` directly,
-so such a site moves those bytes itself.
+provider; `openpne:copy-database` reads and writes `file_bin` directly, so such a site
+moves those bytes itself.
 
 ## Memory shape
 

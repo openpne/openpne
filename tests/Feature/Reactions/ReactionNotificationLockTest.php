@@ -14,14 +14,14 @@ use App\Notifications\Timeline\TimelineReactedNotification;
 use App\Support\Feature;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
-use Tests\Concerns\MigratesUpgradeTargetsOnce;
+use Tests\Concerns\MigratesOncePerWorker;
 use Tests\Concerns\OpensSecondConnection;
 use Tests\TestCase;
 
 /** Two members get their first reaction at once: neither delivery may wait for the other, or they deadlock and one is lost. */
 class ReactionNotificationLockTest extends TestCase
 {
-    use MigratesUpgradeTargetsOnce, OpensSecondConnection;
+    use MigratesOncePerWorker, OpensSecondConnection;
 
     protected function setUp(): void
     {

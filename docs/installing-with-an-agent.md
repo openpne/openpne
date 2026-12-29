@@ -19,7 +19,7 @@ commands a step at a time, and asks what each printed.
 | A rental server without it | [installing-on-a-shared-host.md](installing-on-a-shared-host.md) |
 
 Read the guide to its end before you start. A site moved from OpenPNE 3 follows
-[upgrading-from-openpne3.md](upgrading-from-openpne3.md) instead, and holds members' data from the
+[upgrading-from-openpne3.md](upgrading-from-openpne3.md) instead, which installs an earlier release first, and holds members' data from the
 start, so the choice in the next section comes first.
 
 ## 2. Look at the server

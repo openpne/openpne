@@ -1,1 +1,5 @@
 # Released names that are gone on purpose, a line each: <list>: <name> # <why, and what takes its place>
+commands: openpne:upgrade-from-3 # 2027.01.01 is the last release that reads an OpenPNE 3 database; a site moves to it first (docs/upgrading-from-openpne3.md)
+commands: openpne:upgrade-matrix # listed the steps of openpne:upgrade-from-3, gone with it; 2027.01.01 has it
+commands: openpne:upgrade-status # read the state of openpne:upgrade-from-3, gone with it; 2027.01.01 has it
+commands: openpne:verify-upgrade # compares with the OpenPNE 3 tables; run it on 2027.01.01 before the update to a later release

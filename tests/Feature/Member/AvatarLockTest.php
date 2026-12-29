@@ -10,13 +10,13 @@ use App\Models\MemberImage;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
-use Tests\Concerns\MigratesUpgradeTargetsOnce;
+use Tests\Concerns\MigratesOncePerWorker;
 use Tests\Concerns\OpensSecondConnection;
 use Tests\TestCase;
 
 class AvatarLockTest extends TestCase
 {
-    use MigratesUpgradeTargetsOnce, OpensSecondConnection;
+    use MigratesOncePerWorker, OpensSecondConnection;
 
     protected function setUp(): void
     {

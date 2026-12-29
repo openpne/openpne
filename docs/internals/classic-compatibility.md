@@ -243,8 +243,8 @@ possible: active skin/theme, custom CSS, PC HTML insertion slots, footer HTML,
 banners, gadgets, layout and navigation settings.
 
 Custom CSS, the PC HTML insertion slots and the footer are stored in `sns_settings` (the `Design`
-[`SnsSettingKey`](../../app/Support/SnsSettingKey.php) group) and carried over verbatim by
-[`SnsSettingUpgrade`](../../app/Upgrade/Steps/SnsSettingUpgrade.php) — stored without trimming so a
+[`SnsSettingKey`](../../app/Support/SnsSettingKey.php) group) and carried over verbatim from
+OpenPNE 3 — stored without trimming so a
 stylesheet's leading `@charset` survives. The inserts, the footer, a banner's custom content and the
 `informationBox` / `freeArea` bodies are printed as Markdown unless the host allows raw HTML
 ([security.md](security.md#administrator-content)); the imported HTML stays stored beside its

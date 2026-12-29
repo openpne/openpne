@@ -9,14 +9,14 @@ use App\Models\Member;
 use App\Support\SnsSettingKey;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
-use Tests\Concerns\MigratesUpgradeTargetsOnce;
+use Tests\Concerns\MigratesOncePerWorker;
 use Tests\Concerns\OpensSecondConnection;
 use Tests\TestCase;
 
 /** The same message sent by two requests at once: the second has looked for the key before the first wrote it. */
 class TalkSendKeyRaceTest extends TestCase
 {
-    use MigratesUpgradeTargetsOnce, OpensSecondConnection;
+    use MigratesOncePerWorker, OpensSecondConnection;
 
     protected function setUp(): void
     {

@@ -12,7 +12,7 @@
  *   register under the same name=op_preset_region with value_type switching to JP / US, so the
  *   UNIQUE constraint admits only one of them at a time.
  * - default_public_flag is 0 in OpenPNE 3, outside its own 1-4 scale, so registration normalizes it
- *   to Visibility::Members (PresetProfileSeeder, ProfileUpgrade and admin-panel creation alike).
+ *   to Visibility::Members (PresetProfileSeeder and admin-panel creation alike).
  */
 
 return [

@@ -108,19 +108,4 @@ class SnsSettingServiceTest extends TestCase
 
         $this->assertSame('b', $service->get(SnsSettingKey::HomeNotice));
     }
-
-    public function test_from_op3_source_name_resolves_known_keys_only(): void
-    {
-        $this->assertSame(SnsSettingKey::SnsName, SnsSettingKey::fromOp3SourceName('sns_name'));
-        $this->assertSame(SnsSettingKey::AdminMailAddress, SnsSettingKey::fromOp3SourceName('admin_mail_address'));
-        $this->assertNull(SnsSettingKey::fromOp3SourceName('enable_pc'));
-    }
-
-    public function test_registration_mode_has_no_single_op3_source_column(): void
-    {
-        // A post-walk pass composes it from several source rows; a 1:1 copy of one would bypass that mapping.
-        $this->assertNull(SnsSettingKey::RegistrationMode->op3SourceName());
-        $this->assertNull(SnsSettingKey::fromOp3SourceName('enable_registration'));
-        $this->assertNull(SnsSettingKey::fromOp3SourceName('op_auth_MailAddress_plugin_invite_mode'));
-    }
 }

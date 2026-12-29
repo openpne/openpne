@@ -6,61 +6,10 @@ namespace Tests\Unit\Notifications;
 
 use App\Notifications\Settings\NotificationChannel;
 use App\Notifications\Settings\NotificationKind;
-use LogicException;
 use PHPUnit\Framework\TestCase;
 
 class NotificationKindTest extends TestCase
 {
-    public function test_op3_names_are_unique(): void
-    {
-        $names = array_map(
-            static fn (NotificationKind $kind): ?string => $kind->definition()->op3Name,
-            NotificationKind::importableCases(),
-        );
-
-        $this->assertSame($names, array_values(array_unique($names)));
-    }
-
-    public function test_importable_cases_are_exactly_the_kinds_carrying_a_source_name(): void
-    {
-        $importable = NotificationKind::importableCases();
-
-        foreach (NotificationKind::cases() as $kind) {
-            $this->assertSame(
-                $kind->definition()->op3Name !== null,
-                in_array($kind, $importable, true),
-                "{$kind->value} is on the wrong side of the import boundary",
-            );
-        }
-    }
-
-    public function test_a_native_kind_has_no_op3_config_name(): void
-    {
-        $this->expectException(LogicException::class);
-
-        NotificationKind::TimelineMention->op3ConfigName(NotificationChannel::Web);
-    }
-
-    public function test_op3_config_names_follow_the_openpne3_construction(): void
-    {
-        $this->assertSame('is_send_diaryNewPost_web', NotificationKind::DiaryNewPost->op3ConfigName(NotificationChannel::Web));
-        $this->assertSame('is_send_pc_diaryNewPost_mail', NotificationKind::DiaryNewPost->op3ConfigName(NotificationChannel::Mail));
-        $this->assertSame('is_send_messageNewOnlyFriends_web', NotificationKind::DirectMessageNewOnlyFriends->op3ConfigName(NotificationChannel::Web));
-        $this->assertSame('is_send_pc_communityTopicReplyNewPost_mail', NotificationKind::GroupTopicReplyNewPost->op3ConfigName(NotificationChannel::Mail));
-    }
-
-    public function test_config_names_are_unique_across_kinds_and_channels(): void
-    {
-        $names = [];
-        foreach (NotificationKind::importableCases() as $kind) {
-            foreach (NotificationChannel::cases() as $channel) {
-                $names[] = $kind->op3ConfigName($channel);
-            }
-        }
-
-        $this->assertSame($names, array_values(array_unique($names)));
-    }
-
     public function test_depend_on_not_targets_are_broad_kinds_in_the_same_category(): void
     {
         foreach (NotificationKind::cases() as $kind) {

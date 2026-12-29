@@ -9,7 +9,7 @@ mappings are checked against this inventory.
 may store, e.g. `diary/listMember`) to a route name, or to a literal URL for an action OpenPNE 3
 never named, split into id-less / id-bearing variants because symfony resolved the pair to different
 routes by context. It is a separate file, not extra columns on the inventory, so the inventory stays
-an `app:routes` dump plus the hand-kept parts below. `App\Upgrade\Steps\NavigationUpgrade` resolves
+an `app:routes` dump plus the hand-kept parts below. The upgrade from OpenPNE 3 resolved
 a route name to its URL through the inventory, keeping the URL single-sourced there.
 
 ## Regenerating

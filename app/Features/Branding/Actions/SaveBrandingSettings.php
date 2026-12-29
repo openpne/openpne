@@ -170,9 +170,7 @@ class SaveBrandingSettings
     }
 
     /**
-     * Written only when it changes the effective value: the admin form sends the default on every
-     * save, and a row holding the default would stop the upgrade's insert-if-absent stamp
-     * (App\Upgrade\Runner\UpgradeRunner) from marking a migrated site.
+     * Written only when it changes the effective value: the admin form sends the default on every save.
      */
     private function persistFallback(?FaviconFallback $fallback): void
     {

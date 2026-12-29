@@ -147,7 +147,7 @@ OpenPNE 3 the core activity screens and the core API's activity POST read the sw
 replies as well, so replies are gated with posts; opTimelinePlugin's feature-phone screens read it
 too, but its PC and smartphone screens and its API, which takes the core one's place while the
 plugin is enabled, never did. The upgrade therefore leaves the switch out where the source's
-`plugin` table shows the plugin enabled (`SnsSettingUpgrade::unreadUnderPlugin()`). The middleware
+`plugin` table shows the plugin enabled. The middleware
 sits after the auth gate and before the throttle in the middleware priority list, so a refused POST
 consumes no limiter. Every compose and reply affordance on both surfaces reads
 [`TimelinePosting`](../../app/Features/Timeline/TimelinePosting.php) and disappears; what is
@@ -216,8 +216,7 @@ first URL. The line is rendered in the site's own language (`SiteLocale`, the `A
 starts from — `app.locale` itself is whatever `SetLocale` resolved for the current request), never
 the author's, because it is stored once and read by everyone; the template is translated, terms
 included, before the title goes in, so `%Diary%` in a title stays text. OpenPNE 3 emoji codes in a
-title render through the upgrade's `EmojiMap`, the one table for them, which is why runtime code
-reaches into `App\Upgrade` here. Hashtags in the line are parsed like any other body.
+title render through [`CarrierEmoji`](../../app/Support/CarrierEmoji.php), the table the upgrade used too. Hashtags in the line are parsed like any other body.
 
 Audience: a diary's line copies the diary's visibility, except that Open falls to Members. A topic or
 event in a group anyone may read is announced to Members; a members-only group gets no line at

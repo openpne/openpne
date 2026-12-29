@@ -29,18 +29,17 @@ class MemberEmailWritersTest extends TestCase
         ], $this->filesNaming('ForceChangeMemberEmail'));
 
         // The second only names it in what it prints.
-        $this->assertSame(['app/Console/Commands/ChangeMemberEmailCommand.php', 'app/Console/Commands/MemberPasswordPageCommand.php'], $this->filesNaming('openpne:member:change-email', except: 'app/Upgrade/'));
+        $this->assertSame(['app/Console/Commands/ChangeMemberEmailCommand.php', 'app/Console/Commands/MemberPasswordPageCommand.php'], $this->filesNaming('openpne:member:change-email'));
     }
 
     /** @return list<string> */
-    private function filesNaming(string $name, ?string $except = null): array
+    private function filesNaming(string $name): array
     {
         $found = [];
         $root = base_path('app');
         foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS)) as $file) {
             $path = 'app/'.substr($file->getPathname(), strlen($root) + 1);
-            if ($file->getExtension() === 'php' && ($except === null || ! str_starts_with($path, $except))
-                && str_contains((string) file_get_contents($file->getPathname()), $name)) {
+            if ($file->getExtension() === 'php' && str_contains((string) file_get_contents($file->getPathname()), $name)) {
                 $found[] = $path;
             }
         }

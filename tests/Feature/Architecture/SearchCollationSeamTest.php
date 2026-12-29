@@ -36,51 +36,13 @@ class SearchCollationSeamTest extends TestCase
         'app/Console/Commands/PruneOwnerlessFilesCommand.php' => [
             "NOT LIKE 'admin!_%'" => 'a constant prefix of a generated file name',
         ],
-        'app/Upgrade/SourceLocale.php' => [
-            "LIKE 'ja%'" => 'reads an OpenPNE 3 table, which keeps its own collation',
-            "LIKE 'en%'" => 'reads an OpenPNE 3 table, which keeps its own collation',
-        ],
-        'app/Upgrade/Steps/CoreActivity.php' => [
-            "LIKE '%/showActivity%'" => 'reads an OpenPNE 3 table, which keeps its own collation',
-        ],
-        'app/Upgrade/Steps/MemberUpgrade.php' => [
-            "LIKE 'ja%'" => 'reads an OpenPNE 3 table, which keeps its own collation',
-            "LIKE 'en%'" => 'reads an OpenPNE 3 table, which keeps its own collation',
-        ],
-        'app/Upgrade/Steps/MemberProfileUpgrade.php' => [
-            " LIKE 'op_preset_%')))" => 'reads an OpenPNE 3 table, which keeps its own collation',
-            "NOT LIKE 'op_preset_%')" => 'reads an OpenPNE 3 table, which keeps its own collation',
-            "LIKE \\'op_preset_%%\\'" => 'reads an OpenPNE 3 table, which keeps its own collation',
-            " NOT LIKE 'op_preset_%'\"" => 'reads an OpenPNE 3 table, which keeps its own collation',
-        ],
-        'app/Upgrade/Steps/NavigationUpgrade.php' => [
-            "`uri` LIKE '/%'" => 'reads an OpenPNE 3 table, which keeps its own collation',
-            "`uri` LIKE '@%'" => 'reads an OpenPNE 3 table, which keeps its own collation',
-            "`uri` NOT LIKE '%?%'" => 'reads an OpenPNE 3 table, which keeps its own collation',
-            " LIKE '%:id%' THEN REPLACE(" => 'a constant address of this step',
-            " LIKE '%?%' THEN '&'" => 'a constant address of this step',
-        ],
         'app/SiteCheck/SettingsCheck.php' => [
             'lower(email) like ?' => 'the end of a lowered address against a domain of .env, which has no wildcard',
-        ],
-        'app/Upgrade/Runner/ProfileAnswerPreflight.php' => [
-            "`p`.`name` not like 'op_preset_%'" => 'reads an OpenPNE 3 table, which keeps its own collation',
-        ],
-        'app/Upgrade/Runner/ClassicThemeSelection.php' => [
-            '`name` like ?' => 'reads an OpenPNE 3 table, which keeps its own collation',
         ],
     ];
 
     /** @var array<string, array<string, string>> file => a piece of English or a code that says "like" => what it is */
     private const PROSE = [
-        'app/Upgrade/Runner/NicePreflight.php' => [
-            'W-LIKE-' => 'a warning code naming opLikePlugin\'s likes',
-            'like(s)' => 'prose in a warning',
-            'a like lands' => 'prose in a warning',
-        ],
-        'app/Upgrade/Runner/FileBinMigration.php' => [
-            'looks like this' => 'prose in an error',
-        ],
         'app/Compat/Parities/MemberRouteParity.php' => [
             'worded like the' => 'prose in a parity note',
             'and like OpenPNE 3' => 'prose in a parity note',
