@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Auth\External\AccountWatch;
 use App\Auth\External\Identity;
 use App\Auth\External\Provider;
 use App\Models\Concerns\StoresTimesInUtc;
@@ -67,9 +68,10 @@ class ExternalAccount extends Model
 
     public static function signedInWith(Identity $identity): void
     {
-        static::where('identity_hash', $identity->key())->update(['last_used_at' => now()]
+        static::where('identity_hash', $identity->key())->update(['last_used_at' => now()] + ($identity->provider->signsOutStopped
             // Google gives one at the first sign-in alone, and the one from then goes on being good.
-            + array_filter(self::asking($identity)));
+            ? array_filter(self::asking($identity))
+            : AccountWatch::NOTHING));
     }
 
     public static function sealed(#[SensitiveParameter] string $token): string

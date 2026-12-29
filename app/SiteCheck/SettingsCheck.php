@@ -232,8 +232,8 @@ final class SettingsCheck
                 return null;
             }
             $about = ['provider' => $provider->name];
-            if (! $provider->signsOutStopped) {
-                return Finding::warn('sign_in_stopped', 'sign_in_stopped_unable', $about + ['setting' => 'OPENPNE_SIGN_IN_'.strtoupper($provider->key).'_SIGNS_OUT_STOPPED']);
+            if (($why = Provider::cannotBeAsked($provider->key)) !== null) {
+                return Finding::warn('sign_in_stopped', 'sign_in_stopped_'.$why, $about + ['setting' => 'OPENPNE_SIGN_IN_'.strtoupper($provider->key).'_SIGNS_OUT_STOPPED']);
             }
             // One found stopped is not counted: its member is logged out.
             $unasked = ExternalAccount::where('issuer_hash', hash('sha256', $provider->issuer))->whereNotNull('asked_at')->whereNull('refresh_token')->whereNull('stopped_at')->count();

@@ -7,6 +7,8 @@ namespace App\Features\Member\Actions;
 use App\Auth\SessionRevocation;
 use App\Features\AdminOperations\Actions\RecordAdminOperation;
 use App\Features\AdminOperations\AdminOperationType;
+use App\Features\AiAccount\AiAccountTokens;
+use App\Features\AiAccount\MemberTokens;
 use App\Features\Member\AdministratorLock;
 use App\Features\Member\ExternalAccounts;
 use App\Models\Member;
@@ -28,9 +30,15 @@ final class DisconnectAccountsByAdministrator
                 return null;
             }
             $locked = Member::whereKey($member->getKey())->lockForUpdate()->firstOrFail();
+            $stopped = ExternalAccounts::replaceable($locked)->whereNotNull('stopped_at')->exists();
             $count = ExternalAccounts::replaceable($locked)->delete();
             if ($count > 0) {
                 SessionRevocation::revokeMember($locked);
+            }
+            if ($stopped) {
+                // What held their AI connections back goes with the account, and nobody may be left to sign in.
+                MemberTokens::deleteAll($locked);
+                AiAccountTokens::revokeOwnedBy($locked);
             }
 
             return $count;

@@ -78,8 +78,7 @@ final readonly class Provider
             ownsAddresses: filter_var($setting('owns_addresses'), FILTER_VALIDATE_BOOL),
             freshParameters: $preset['freshParameters'] ?? [],
             registers: $registers,
-            // LINE's accounts are people's own, which nobody stops for an organization.
-            signsOutStopped: filter_var($setting('signs_out_stopped'), FILTER_VALIDATE_BOOL) && rtrim($issuer, '/') !== self::PRESETS['line']['issuer'],
+            signsOutStopped: filter_var($setting('signs_out_stopped'), FILTER_VALIDATE_BOOL) && self::cannotBeAsked($key) === null,
         );
     }
 
@@ -131,6 +130,21 @@ final readonly class Provider
             ! $this->ownsAddresses => 'owns',
             $this->isGoogle() && array_intersect($this->registers, ['*', 'gmail.com', 'googlemail.com']) !== [] => 'anyone',
             $this->registers !== ['*'] && array_any($this->registers, static fn (string $domain): bool => preg_match('/\A[a-z0-9-]+(\.[a-z0-9-]+)+\z/', $domain) !== 1) => 'domain',
+            default => null,
+        };
+    }
+
+    /**
+     * Why nobody is logged out by it although the setting asks for that: `line`, whose accounts are people's own and nobody's to
+     * stop, or `shared` where another name has the same issuer, since a token is good only for the client it was given to.
+     */
+    public static function cannotBeAsked(string $key): ?string
+    {
+        $issuers = array_map(static fn (string $one): string => rtrim(trim((string) config("openpne.sign_in_providers.{$one}.issuer")) ?: (self::PRESETS[$one]['issuer'] ?? ''), '/'), array_combine(self::keys(), self::keys()));
+
+        return match (true) {
+            ($issuers[$key] ?? null) === self::PRESETS['line']['issuer'] => 'line',
+            count(array_keys($issuers, $issuers[$key] ?? null, true)) > 1 => 'shared',
             default => null,
         };
     }

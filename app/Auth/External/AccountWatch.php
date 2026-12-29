@@ -10,7 +10,9 @@ use App\Models\Member;
 use App\Support\ReadOnlySite;
 use App\Support\SecurityLog;
 use Illuminate\Contracts\Encryption\DecryptException;
+use Illuminate\Contracts\Session\Session;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
@@ -32,6 +34,9 @@ final class AccountWatch
     private const int SWEEP_SECONDS = 3;
 
     private const int SWEEP_AT_ONCE = 50;
+
+    /** What an account holds while it is not asked after. */
+    public const array NOTHING = ['refresh_token' => null, 'asked_at' => null, 'stopped_at' => null];
 
     public function __construct(private readonly ProviderClient $client) {}
 
@@ -59,13 +64,18 @@ final class AccountWatch
     /** They signed in, by whichever way is open to them. */
     public static function signedIn(Member $member): void
     {
-        if (self::providers() !== []) {
-            ExternalAccount::where('member_id', $member->getKey())->whereNotNull('stopped_at')->update(['stopped_at' => null]);
+        if (Provider::all() === []) {
+            return;
         }
+        $watched = array_keys(self::providers());
+        $stopped = static fn (): Builder => ExternalAccount::where('member_id', $member->getKey())->whereNotNull('stopped_at');
+        $stopped()->whereIn('issuer_hash', $watched)->update(['stopped_at' => null]);
+        // Found stopped before the setting was taken out: as new, for when it is back.
+        $stopped()->whereNotIn('issuer_hash', $watched)->update(self::NOTHING);
     }
 
-    /** For the member who makes this request; true where every login of theirs has just ended. */
-    public function ask(Member $member): bool
+    /** For the member who makes this request, in `$session` where it is a page's; true where every login of theirs has just ended. */
+    public function ask(Member $member, ?Session $session = null): bool
     {
         $providers = self::providers();
         if ($providers === [] || ReadOnlySite::declared()) {
@@ -74,7 +84,7 @@ final class AccountWatch
 
         $ended = false;
         foreach ($this->due(self::MINUTES_IN_USE, $providers)->where('member_id', $member->getKey())->get() as $account) {
-            $ended = $this->askAfter($account, $providers[$account->issuer_hash]) || $ended;
+            $ended = $this->askAfter($account, $providers[$account->issuer_hash], $session) || $ended;
         }
 
         return $ended;
@@ -89,19 +99,24 @@ final class AccountWatch
         }
 
         $until = microtime(true) + self::SWEEP_SECONDS;
-        foreach ($this->due(self::MINUTES_AWAY, $providers)->orderBy('asked_at')->orderBy('id')->limit(self::SWEEP_AT_ONCE)->get() as $account) {
-            if (microtime(true) >= $until) {
-                return;
+        // One that is slow or in trouble does not keep the others from their turn.
+        foreach (Arr::shuffle(array_keys($providers)) as $issuer) {
+            foreach ($this->due(self::MINUTES_AWAY, [$issuer => $providers[$issuer]])->orderBy('asked_at')->orderBy('id')->limit(self::SWEEP_AT_ONCE)->get() as $account) {
+                if (microtime(true) >= $until) {
+                    return;
+                }
+                if (Cache::has(self::resting($issuer))) {
+                    break;
+                }
+                $this->askAfter($account, $providers[$issuer]);
             }
-            $this->askAfter($account, $providers[$account->issuer_hash]);
         }
     }
 
     /** What is left of a provider that is asked no more. */
     public static function forgetUnasked(): int
     {
-        return ExternalAccount::whereNotIn('issuer_hash', array_keys(self::providers()))->whereNotNull('asked_at')
-            ->update(['refresh_token' => null, 'asked_at' => null, 'stopped_at' => null]);
+        return ExternalAccount::whereNotIn('issuer_hash', array_keys(self::providers()))->whereNotNull('asked_at')->update(self::NOTHING);
     }
 
     /**
@@ -115,58 +130,63 @@ final class AccountWatch
             ->orWhere(static fn (Builder $held): Builder => $held->whereNotNull('refresh_token')->where('asked_at', '<=', now()->subMinutes($minutes))));
     }
 
-    private function askAfter(ExternalAccount $account, Provider $provider): bool
+    private static function resting(string $issuer): string
+    {
+        return 'external-accounts.rest.'.$issuer;
+    }
+
+    private function askAfter(ExternalAccount $account, Provider $provider, ?Session $session = null): bool
     {
         // From before the setting, so there is nothing to ask with until they sign in again.
         if ($account->asked_at === null) {
-            return $this->end($account, $provider, 'not_asked_before');
+            return $this->end($account, $provider, 'not_asked_before', $session);
         }
 
-        $resting = 'external-accounts.rest.'.$account->issuer_hash;
+        $resting = self::resting($account->issuer_hash);
         if (Cache::has($resting)) {
             return false;
         }
-        // One request asks: a provider may take each token only once.
-        if ($this->unchanged($account)->where('asked_at', $account->asked_at)->update(['asked_at' => now()]) !== 1) {
+        // One request asks: a provider may take each token only once. None does while the database could not keep the answer.
+        if (ReadOnlySite::skip(fn (): int => $this->unchanged($account)->where('asked_at', $account->asked_at)->update(['asked_at' => now()]), 0) !== 1) {
             return false;
         }
 
         try {
             $token = $account->refresh_token;
         } catch (DecryptException) {
-            return $this->end($account, $provider, 'unreadable');
+            return $this->end($account, $provider, 'unreadable', $session);
         }
 
         try {
             $next = $this->client->renew($provider, (string) $token, microtime(true) + self::WAIT_SECONDS);
         } catch (AccountStopped $e) {
-            return $this->end($account, $provider, $e->getMessage());
+            return $this->end($account, $provider, $e->getMessage(), $session);
         } catch (SignInFailed $e) {
             // Nobody is logged out for the provider's own trouble.
-            Cache::put($resting, true, self::REST_SECONDS);
+            ReadOnlySite::skip(static fn () => Cache::put($resting, true, self::REST_SECONDS));
             SecurityLog::refusal('external_account.unasked', ['provider' => $provider->key, 'reason' => $e->getMessage()]);
 
             return false;
         }
         if ($next !== $token) {
-            $this->unchanged($account)->update(['refresh_token' => ExternalAccount::sealed($next)]);
+            ReadOnlySite::skip(fn () => $this->unchanged($account)->update(['refresh_token' => ExternalAccount::sealed($next)]));
         }
 
         return false;
     }
 
     /** False where they signed in again meanwhile, or another request was first. */
-    private function end(ExternalAccount $account, Provider $provider, string $reason): bool
+    private function end(ExternalAccount $account, Provider $provider, string $reason, ?Session $session = null): bool
     {
-        $ended = DB::transaction(function () use ($account): bool {
+        $ended = ReadOnlySite::skip(fn (): bool => DB::transaction(function () use ($account, $session): bool {
             $locked = Member::whereKey($account->member_id)->lockForUpdate()->first();
             if ($locked === null || $this->unchanged($account)->update(['refresh_token' => null, 'asked_at' => now(), 'stopped_at' => now()]) !== 1) {
                 return false;
             }
-            SessionRevocation::revokeStopped($locked);
+            SessionRevocation::revokeStopped($locked, $session);
 
             return true;
-        }, attempts: 3);
+        }, attempts: 3), false);
         if ($ended) {
             SecurityLog::event('external_account.stopped', ['member_id' => $account->member_id, 'provider' => $provider->key, 'reason' => $reason]);
         }

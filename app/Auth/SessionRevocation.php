@@ -30,12 +30,13 @@ final class SessionRevocation
 
     /**
      * For an account stopped at the provider that signed the member in. Their browsers stay known, as nobody else
-     * was in them: one who may go on after all signs in again without a mail about it.
+     * was in them: one who may go on after all signs in again without a mail about it. The row of `$asking`, the session
+     * that found it out, stays without the login, and keeps the page they are sent back to.
      */
-    public static function revokeStopped(Member $locked): void
+    public static function revokeStopped(Member $locked, ?Session $asking = null): void
     {
         self::raiseGeneration($locked);
-        self::purgeMemberSessions((int) $locked->getKey());
+        self::purgeMemberSessions((int) $locked->getKey(), $asking?->getId());
         self::dropPushDevices($locked, keepLogin: null);
     }
 

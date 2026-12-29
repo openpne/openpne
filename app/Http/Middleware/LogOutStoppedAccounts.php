@@ -23,7 +23,7 @@ final class LogOutStoppedAccounts
             $guard = Auth::guard('member');
             assert($guard instanceof SessionGuard);
             $member = $guard->user();
-            if ($member instanceof Member && $this->watch->ask($member)) {
+            if ($member instanceof Member && $this->watch->ask($member, $request->session())) {
                 // Read again, the login is found ended.
                 $guard->forgetUser();
             }

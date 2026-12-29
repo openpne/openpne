@@ -568,10 +568,15 @@ With `signs_out_stopped` the site asks a provider again after each account it si
   the same answer to someone who only has to sign in there again, and then nothing here has to be undone.
 - **One request asks at a time**, as a provider may take each token once. An answer changes the account only while it holds the token
   that was sent, so one that comes after a new sign-in ends nothing.
+- **Where the provider takes each token once**, an answer that is lost leaves the site with a spent one, and the next asking logs the member
+  out. It cannot be told from a stopped account. A copy of the database spends the tokens of the original in the same way.
+- **While the database takes no write** nobody is asked after, since what the provider answered could not be kept.
+- **An administrator who disconnects** a stopped account ends the AI connections for good, as what held them back is gone.
+- **Two names with one issuer** are not asked, as a token is good only for the client it was given to.
 - **An account from before the setting** has no token. Its member is logged out once, or a login of up to 400 days would never be asked after.
 - **Where a sign-in brings no token**, the person is sent to the provider once more, to agree to it (`prompt=consent`); Google gives one only then. One that
   runs out within a day belongs to the session there and is not kept: it would end while the member is away. A member it brings none for even so is
-  signed in and not asked after, and `openpne:check` counts them.
+  signed in and not asked after, and `openpne:check` counts them, as it does whoever registered by the form where sessions are in cookies, which have no room for one.
 - **The token is encrypted** under `APP_KEY` and never leaves for the browser. Its use needs the client's secret, and it
   is good for what was asked: who the person is. It goes with the account, or once the setting is gone.
 

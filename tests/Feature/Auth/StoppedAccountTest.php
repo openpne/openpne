@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Auth;
 
 use App\Auth\External\AccountWatch;
+use App\Features\Member\Actions\DisconnectAccountsByAdministrator;
 use App\Mcp\McpAbilities;
 use App\Models\ExternalAccount;
 use App\Models\Member;
@@ -16,12 +17,14 @@ use GuzzleHttp\Exception\ConnectException;
 use GuzzleHttp\Psr7\Request as OutboundRequest;
 use GuzzleHttp\Psr7\Response;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
+use ReflectionProperty;
 use Tests\Concerns\CapturesSecurityLog;
 use Tests\Concerns\FakesSignInProvider;
 use Tests\TestCase;
@@ -285,7 +288,7 @@ class StoppedAccountTest extends TestCase
         $this->assertSame(['offline', 'openid email', 'select_account'], [$sent['access_type'], $sent['scope'], $sent['prompt']]);
 
         $this->assertCount(1, AccountWatch::providers());
-        $this->assertSame(['sign_in_stopped', 'sign_in_stopped_unable'], array_column(app(SettingsCheck::class)->watchedProviders(), 'message'));
+        $this->assertSame(['sign_in_stopped', 'sign_in_stopped_line'], array_column(app(SettingsCheck::class)->watchedProviders(), 'message'));
     }
 
     public function test_the_token_goes_once_the_setting_is_gone(): void
@@ -316,5 +319,100 @@ class StoppedAccountTest extends TestCase
         } finally {
             File::deleteDirectory($directory);
         }
+    }
+
+    public function test_taken_out_and_put_back_the_setting_begins_anew(): void
+    {
+        $this->connected();
+        $this->account()->update(['asked_at' => now(), 'stopped_at' => now()]);
+        config(['openpne.sign_in_providers.company.signs_out_stopped' => false]);
+        $this->signIn()->assertRedirect('/');
+        $this->assertNull($this->account()->asked_at);
+
+        config(['openpne.sign_in_providers.company.signs_out_stopped' => 'true']);
+        $this->open()->assertRedirect('/login');
+
+        // The same by password.
+        config(['openpne.sign_in_providers.company.signs_out_stopped' => false]);
+        $this->post('/login', ['email' => 'hanako@example.com', 'password' => 'a-long-secret-of-hers']);
+        $this->assertSame([null, null], [$this->account()->asked_at, $this->account()->stopped_at]);
+    }
+
+    public function test_who_is_logged_out_goes_on_to_the_page_they_asked_for(): void
+    {
+        config(['session.driver' => 'database']);
+        $this->connected();
+        $this->signIn();
+        $cookie = $this->app['session']->getId();
+        $this->account()->update(['asked_at' => now()->subHour()]);
+        $this->refuse();
+        $this->app['session']->flush();
+        $this->app->forgetInstance('session.store');
+        $this->app->forgetInstance('auth.driver');
+        $this->app['auth']->forgetGuards();
+        $this->withCookie((string) config('session.cookie'), $cookie)->get('/member/config')->assertRedirect('/login');
+        $this->assertNotNull($this->account()->stopped_at);
+        $row = DB::table('sessions')->where('id', $cookie)->sole();
+        $this->assertNull($row->user_id);
+        $this->assertStringEndsWith('/member/config', json_decode((string) base64_decode($row->payload), true)['url']['intended']);
+    }
+
+    public function test_a_disconnection_by_an_administrator_does_not_let_the_ai_back_in(): void
+    {
+        config(['openpne.sign_in_providers.company.owns_addresses' => 'true']);
+        $this->connected();
+        $this->account()->update(['asked_at' => now(), 'stopped_at' => now()]);
+        $ai = Member::factory()->create(['owner_member_id' => $this->hanako->getKey(), 'email' => null, 'password' => null]);
+        $this->hanako->createToken('x', McpAbilities::granted(readOnly: false));
+        $ai->createToken('x', McpAbilities::granted(readOnly: false));
+        $admin = Member::factory()->create(['admin_granted_at' => now()]);
+
+        $this->assertSame(1, app(DisconnectAccountsByAdministrator::class)($this->hanako, $admin->refresh()));
+        $this->assertDatabaseCount('personal_access_tokens', 0);
+    }
+
+    public function test_a_provider_in_trouble_does_not_hold_up_another(): void
+    {
+        $partner = 'https://login.example.com/realms/partner';
+        config(['openpne.sign_in_providers.partner' => ['issuer' => $partner, 'client_id' => 'site', 'client_secret' => 's', 'signs_out_stopped' => 'true']]);
+        Member::factory()->count(60)->create()->each(fn (Member $member) => $this->connected('sub-'.$member->getKey(), $member)->update(['refresh_token' => 't', 'asked_at' => now()->subDay()]));
+        $this->connected('at-partner', $this->hanako, $partner)->update(['refresh_token' => 't', 'asked_at' => now()->subHours(2)]);
+        Cache::put('external-accounts.rest.'.hash('sha256', self::ISSUER), true, 60);
+        $this->queueJson(['issuer' => $partner, 'authorization_endpoint' => $partner.'/auth', 'token_endpoint' => $partner.'/token', 'jwks_uri' => $partner.'/certs']);
+        $this->refuse();
+
+        app(AccountWatch::class)->sweep();
+        $this->assertNotNull($this->account()->stopped_at);
+        $this->assertCount(2, $this->outboundRequests);
+    }
+
+    public function test_two_names_of_one_issuer_are_not_asked(): void
+    {
+        config(['openpne.sign_in_providers.partner' => ['issuer' => self::ISSUER.'/', 'client_id' => 'other', 'client_secret' => 's']]);
+        $this->assertSame([], AccountWatch::providers());
+        $this->assertSame(['sign_in_stopped_shared'], array_column(app(SettingsCheck::class)->watchedProviders(), 'message'));
+    }
+
+    public function test_a_database_that_takes_no_write_is_still_read(): void
+    {
+        if (DB::getDriverName() !== 'sqlite') {
+            $this->markTestSkipped('Only SQLite can be made read-only inside the transaction of the test.');
+        }
+        config(['session.driver' => 'database', 'cache.default' => 'database']);
+        $before = $this->connected();
+        $running = new ReflectionProperty($this->app, 'isRunningInConsole');
+        foreach ([['asked_at' => null], ['refresh_token' => 'first', 'asked_at' => now()->subHour()]] as $state) {
+            $before->update($state);
+            DB::statement('pragma query_only = 1');
+            $running->setValue($this->app, false);
+            try {
+                $page = $this->actingAs($this->hanako)->get('/timeline');
+            } finally {
+                $running->setValue($this->app, true);
+                DB::statement('pragma query_only = 0');
+            }
+            $page->assertOk();
+        }
+        $this->assertSame([], $this->outboundRequests);
     }
 }

@@ -670,7 +670,11 @@ OPENPNE_SIGN_IN_COMPANY_SIGNS_OUT_STOPPED=true
 - **Their AI connections stop too**, and those of their AI accounts, until they sign in again; some AI apps then have to be connected anew.
 - **Someone who can sign in another way** can come back by it: with a password, or a passkey. Set `EXTERNAL_ONLY` as well to leave them none.
 - **Their membership and posts stay.** When the account is let in again there, they sign in as before.
-- **When the service does not answer**, nobody is logged out, and the site asks again later.
+- **When the service does not answer**, nobody is logged out, and the site asks again later. The exception is a service that takes
+  each refresh token once ("Revoke Refresh Token" in Keycloak): a member whose answer was lost on the way signs in once more.
+- **A copy of the site**, such as a backup restored to try it, asks with the same tokens. Take the line out of the copy's `.env`
+  before it is opened, or at a service that takes each token once the members of the real site are logged out.
+- **Behind an access proxy** that signs members in, the proxy brings a stopped member straight back. Stop them there.
 - **Where the service lets people in by place or device** (Conditional Access in Entra ID, for example), the site asks from its own
   server, not from the person's device. Exempt it, or everyone is logged out every 10 minutes.
 - **LINE** has no accounts that an organization stops, so the setting does nothing there.
@@ -1103,7 +1107,8 @@ encrypted cannot be read again. The release is the one the site ran, or a later 
    ```
 
    Change what is different on this server, such as the `DB_` lines, and `APP_URL` if the site gets another
-   address. Then install the database's packages and put the copy in place. For SQLite, at the path
+   address. While the old site still runs, take out lines ending in `_SIGNS_OUT_STOPPED`
+   ([why](#log-out-who-is-stopped-there)). Then install the database's packages and put the copy in place. For SQLite, at the path
    `DB_DATABASE` names, with no worker running; the first line removes what belongs to a database that was
    there before, which would damage this one:
 
