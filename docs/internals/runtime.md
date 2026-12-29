@@ -43,8 +43,9 @@ rebuild that is cut off leaves the table as it was.
 
 ### Updating an open site
 
-`docs/updating.md` takes the site down for every update. `php artisan openpne:migrate-before-switch`, run from the
-new release's directory while the last release still serves the site, is the first half of an update that does not:
+`docs/updating.md` takes the site down for every update, and [updating-without-a-stop.md](../updating-without-a-stop.md) does not. `php artisan
+openpne:migrate-before-switch`, run from the new release's directory while the last release still serves the site, is
+the first half of the second way:
 
 1. `openpne:migrate-before-switch` runs every migration without a mark: most add a table, a column or an index.
    `--check` only says whether the update can be made this way. Where the SQLite database is inside the site's
