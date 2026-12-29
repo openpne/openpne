@@ -5,7 +5,7 @@
 An AI can help install, set up, update and change an OpenPNE site without reading what members write or who they are. This
 page says how, and what each way still shows it. The report and the connection to the settings came after 4.0.0-alpha.5: an earlier release has neither.
 
-What an AI reads goes to the company that runs it. An AI that can run commands on the server can read the site's database, whatever
+What an AI reads goes to the company that runs it, unless its model runs on a machine of your own. An AI that can run commands on the server can read the site's database, whatever
 it was told, so telling it not to look is not enough. **Keep it off the server that holds members' data**, and hand it one of these instead:
 
 | To get help with | Give the AI |
