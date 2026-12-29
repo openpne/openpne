@@ -93,8 +93,8 @@ export function Finder({ rows, onNavigate, children }: { rows: NavigationGroup[]
 
     return (
         <>
-            {/* It stays while the menu under it scrolls. */}
-            <div role="search" className="sticky top-0 z-10 -mt-3 bg-background pt-3 pb-3">
+            {/* It stays while the menu under it scrolls. It sticks inside the padding of what scrolls, which -top-3 takes back. */}
+            <div role="search" className="sticky -top-3 z-10 -mt-3 bg-background pt-3 pb-3">
                 <div className="relative">
                     <Input
                         ref={box}
