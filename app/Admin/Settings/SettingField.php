@@ -56,7 +56,8 @@ final class SettingField
             $key->isRequired() ? 'required' : 'present',
             'string',
             'max:'.$key->maxLength(),
-            ...($key->isEmail() ? ['email'] : []),
+            // `email` alone passes a space after a dot, `info. sns@example.com`.
+            ...($key->isEmail() ? ['email', 'not_regex:/\s/'] : []),
         ], [
             'required' => $key->isRequired(),
             'email' => $key->isEmail(),

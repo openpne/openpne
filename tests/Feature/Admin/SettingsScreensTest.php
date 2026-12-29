@@ -126,6 +126,7 @@ class SettingsScreensTest extends TestCase
             'a blank name' => ['sns-base-settings', 'sns_name', '  '],
             'a long name' => ['sns-base-settings', 'sns_name', str_repeat('あ', 256)],
             'no address' => ['sns-base-settings', 'admin_mail_address', 'not-an-email'],
+            'an address with a space' => ['sns-base-settings', 'admin_mail_address', 'info. sns@example.com'],
             // One byte over the TEXT column, which a count of characters would let through.
             'over the column' => ['site-policy-settings', 'user_agreement', str_repeat('あ', 21845).'a'],
             'over the column, on a tier of its own' => ['html-insertion-settings', 'modern_html_head', str_repeat('あ', 21845).'a'],
