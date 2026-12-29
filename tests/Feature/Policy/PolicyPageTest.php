@@ -118,6 +118,23 @@ class PolicyPageTest extends TestCase
         $this->get('/terms')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->where('bodyHtml', $html));
     }
 
+    /** Where a policy service gives a tag to paste. */
+    public function test_a_policy_of_a_script_alone_is_printed_on_classic_where_it_runs(): void
+    {
+        config(['openpne.security.operator_raw_html' => true]);
+        $this->setSnsSetting(SnsSettingKey::UserAgreement, '<script src="https://policies.example/terms.js"></script>');
+        $this->setSnsSetting(SnsSettingKey::UserAgreementFormat, OperatorTextFormat::Html);
+
+        $this->classic();
+        $this->get('/terms')->assertOk()->assertSee('src="https://policies.example/terms.js"', false);
+        $this->modern();
+        $this->get('/terms')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->where('bodyHtml', null));
+
+        $this->classic();
+        $this->setSnsSetting(SnsSettingKey::UserAgreement, '<!-- to be written -->');
+        $this->get('/terms')->assertOk()->assertSee(__('This page is not written yet.'));
+    }
+
     public function test_the_classic_footer_links_to_both_pages(): void
     {
         $this->classic();

@@ -58,21 +58,29 @@ final readonly class OperatorText
             default => MarkdownText::sanitizeOperatorHtml($this->text)->toHtml(),
         };
 
-        // Neither a comment nor a script draws anything, and alone they would leave an empty box.
-        return Str::trim((string) preg_replace('~<!--.*?-->|<script\b.*?</script\s*>~is', '', $html)) === '' ? null : ['body' => $this->text, 'bodyHtml' => $html];
+        // On a Modern page a script does no more than a comment, and alone they would leave an empty box.
+        return self::draws($html, script: false) ? ['body' => $this->text, 'bodyHtml' => $html] : null;
     }
 
     /** For a Classic page, which prints it unescaped; null when nothing would show. */
     public function classic(): ?string
     {
+        if ($this->isRaw()) {
+            return self::draws($this->text, script: true) ? $this->text : null;
+        }
         $html = $this->printed()['bodyHtml'] ?? null;
 
-        return $html === null || $this->isRaw() ? $html : '<div class="markdownBody">'.$html.'</div>';
+        return $html === null ? null : '<div class="markdownBody">'.$html.'</div>';
     }
 
     public function plainText(): string
     {
         return Str::trim($this->format === OperatorTextFormat::Html ? MarkdownText::plainTextOfHtml($this->text) : MarkdownText::plainText($this->text));
+    }
+
+    private static function draws(string $html, bool $script): bool
+    {
+        return Str::trim((string) preg_replace($script ? '~<!--.*?-->~s' : '~<!--.*?-->|<script\b.*?</script\s*>~is', '', $html)) !== '';
     }
 
     private function isRaw(): bool
