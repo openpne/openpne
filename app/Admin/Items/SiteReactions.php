@@ -29,18 +29,23 @@ final class SiteReactions extends ItemsScreen
 
     private const PICTURE_NAME_LENGTH = 20;
 
-    protected static int $navigationSort = 17;
+    protected static int $navigationSort = 6;
 
     public function __construct(private readonly SaveSiteReaction $saveReaction, private readonly DeleteSiteReaction $deleteReaction) {}
 
     public static function getNavigationGroup(): string
     {
-        return __('Settings');
+        return __('Features');
     }
 
     public static function getNavigationLabel(): string
     {
         return __('Reaction settings');
+    }
+
+    public function holds(): array
+    {
+        return [__('The reactions members can put on posts')];
     }
 
     public static function itemLabel(): string

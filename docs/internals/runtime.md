@@ -551,7 +551,7 @@ with the release's top `.htaccess` in it.
 
 `php artisan openpne:report` prints what someone who helps with the site needs, to be pasted to an AI by an operator who does not
 want it to see the members' data: versions, drivers, the settings that differ from the standard, the lines of the check, and the
-errors of the last week. *System → Report for an AI* in the admin panel shows the same without what needs a program, a file's mode or the web.
+errors of the last week. *Site administration → Report for an AI* in the admin panel shows the same without what needs a program, a file's mode or the web.
 [`SiteReport`](../../app/SiteReport/SiteReport.php) builds it. Everything is left out unless something decided to show it:
 
 - **A line of the check** keeps its words, and each of its values is shown as [`Shown::PLACEHOLDERS`](../../app/SiteReport/Shown.php) says:

@@ -8,6 +8,8 @@ export interface ScreenRow {
     inApp: boolean;
     /** How many things wait there; left out for none. */
     badge?: number;
+    /** On a page that this row stands for though its address is another's: a screen of settings. */
+    current?: true;
 }
 
 export function ScreenLink({ screen, ...props }: { screen: ScreenRow } & Omit<ComponentPropsWithRef<'a'>, 'href' | 'onProgress'>) {

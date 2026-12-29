@@ -32,6 +32,7 @@ return [
     'profiles' => 'self-introduction, birthday, gender, question asked at registration',
     'proposals' => 'AI, approve, suggestion',
     'registration-settings' => 'sign up, sign-up, signup, invitation only, spam, bot, member without email',
+    'settings' => 'preferences, options, configuration, customize',
     'site-policy-settings' => 'terms of service, privacy policy, rules',
     'site-reactions' => 'like, emoji',
     'site-report' => 'trouble, diagnosis, support',

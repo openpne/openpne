@@ -13,7 +13,12 @@ use App\Support\SnsSettingKey;
 
 final class ImageSettings extends SettingsScreen
 {
-    protected static int $navigationSort = 20;
+    protected static int $navigationSort = 9;
+
+    public static function getNavigationGroup(): string
+    {
+        return __('Features');
+    }
 
     public static function getNavigationLabel(): string
     {

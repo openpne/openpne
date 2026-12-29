@@ -14,7 +14,12 @@ use App\Support\SnsSettingKey;
 
 final class AiSettings extends SettingsScreen
 {
-    protected static int $navigationSort = 22;
+    protected static int $navigationSort = 11;
+
+    public static function getNavigationGroup(): string
+    {
+        return __('Features');
+    }
 
     public static function getNavigationLabel(): string
     {

@@ -14,7 +14,12 @@ use App\Support\SettingGroup;
 /** A switch for every {@see Feature} (docs/internals/feature-toggles.md). */
 final class FeatureSettings extends SettingsScreen
 {
-    protected static int $navigationSort = 12;
+    protected static int $navigationSort = 1;
+
+    public static function getNavigationGroup(): string
+    {
+        return __('Features');
+    }
 
     public static function getNavigationLabel(): string
     {

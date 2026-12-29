@@ -29,11 +29,16 @@ final class BannerImages extends ItemsScreen
 
     public const bool ORDERED = false;
 
-    protected static int $navigationSort = 5;
+    protected static int $navigationSort = 6;
 
     public static function getNavigationLabel(): string
     {
         return __('Banner images');
+    }
+
+    public function holds(): array
+    {
+        return [__('The pictures that banners show')];
     }
 
     public static function itemLabel(): string

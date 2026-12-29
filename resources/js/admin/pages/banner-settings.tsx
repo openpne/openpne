@@ -34,7 +34,7 @@ interface Props extends ScreenProps {
     placements: Placement[];
 }
 
-export default function BannerSettingsPage({ title, url, note, links, raw, images, placements }: Props) {
+export default function BannerSettingsPage({ title, url, back, note, links, raw, images, placements }: Props) {
     const t = useT();
     const textField = (name: string) => `${name}_${raw ? 'html' : 'markdown'}`;
     const form = useSettingsForm(
@@ -50,7 +50,7 @@ export default function BannerSettingsPage({ title, url, note, links, raw, image
 
     return (
         <div className="max-w-3xl space-y-4">
-            <ScreenHead title={title} note={note} links={links} />
+            <ScreenHead title={title} back={back} note={note} links={links} />
             <form className="space-y-4" {...form.props}>
                 {placements.map(({ name, label, previousHtml }) => {
                     const mode = form.valueOf(`${name}_mode`);

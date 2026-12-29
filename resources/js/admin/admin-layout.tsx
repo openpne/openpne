@@ -195,7 +195,7 @@ const pathOf = (row: ScreenRow): string | null => {
 const isCurrent = (row: ScreenRow, here: string): boolean => {
     const path = pathOf(row);
 
-    return path === here || (path !== null && path !== '/admin' && here.startsWith(`${path}/`));
+    return row.current === true || path === here || (path !== null && path !== '/admin' && here.startsWith(`${path}/`));
 };
 
 function Rows({ rows, here, onNavigate }: { rows: ScreenRow[]; here: string; onNavigate?: () => void }) {

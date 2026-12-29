@@ -38,6 +38,10 @@ class FinderTest extends TestCase
         $this->assertContains(url('/admin/sns-base-settings#'.SnsSettingKey::SurfaceMode->value), $urls);
         $this->assertContains(url('/admin/look#home'), $urls);
         $this->assertSame($urls, array_values(array_filter($urls, AdminApp::serves(...))));
+        $screens = array_column($answer->json('screens'), null, 'url');
+        $this->assertCount(count(AdminApp::SCREENS) - count(array_filter(AdminApp::SCREENS, static fn (string $screen): bool => ! $screen::canAccess())), $screens);
+        $this->assertSame(__('Settings').' › '.__('Registration and members'), $screens[url('/admin/registration-settings')]['within']);
+        $this->assertNull($screens[url('/admin')]['within']);
         $answer->assertJsonPath('records.0.url', url('/admin/members'));
     }
 
@@ -47,7 +51,7 @@ class FinderTest extends TestCase
 
         $answer = $this->actingAsAdmin()->getJson('/admin/finder')->assertOk();
 
-        $this->assertArrayNotHasKey(url('/admin/theme-settings'), $answer->json('screens'));
+        $this->assertNotContains(url('/admin/theme-settings'), array_column($answer->json('screens'), 'url'));
         $this->assertSame([], array_filter(array_column($answer->json('places'), 'url'), static fn (string $url): bool => str_contains($url, 'theme-settings')));
     }
 

@@ -64,7 +64,7 @@ php artisan openpne:report
 Paste what it prints to the AI. On a site that does not start, it says what stops it. Otherwise it holds the versions, the kind of database, queue and mail, the settings that differ from the
 standard, the results of the site's check, and the errors of the last seven days by their kind and place in the code. It leaves out what
 members wrote, who they are, addresses, account names, passwords, keys and the messages of errors. **Read it through before you
-paste it**, all the same. *System → Report for an AI* in the admin panel shows a shorter one, for when you cannot run commands.
+paste it**, all the same. *Site administration → Report for an AI* in the admin panel shows a shorter one, for when you cannot run commands.
 
 Do not paste the output of `openpne:check` or a log in its place. The check names the site's address, its directories and with them
 the account on the server, a log can quote a post, and other commands can print the value of a broken line of `.env`.

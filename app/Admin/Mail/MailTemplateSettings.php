@@ -25,16 +25,21 @@ final class MailTemplateSettings extends Screen
 {
     private const int BODY_MAX_BYTES = 65535;
 
-    protected static int $navigationSort = 6;
+    protected static int $navigationSort = 5;
 
     public static function getNavigationGroup(): string
     {
-        return __('Settings');
+        return __('Whole site');
     }
 
     public static function getNavigationLabel(): string
     {
         return __('Mail template settings');
+    }
+
+    public function holds(): array
+    {
+        return [__('The subject and the text of each mail, and whether it is sent')];
     }
 
     public static function canAccess(): bool

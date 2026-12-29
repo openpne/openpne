@@ -16,6 +16,7 @@ use App\Admin\Http\MembersController;
 use App\Admin\Http\OperationHistoryController;
 use App\Admin\Http\ProposalsController;
 use App\Admin\Http\SettingsController;
+use App\Admin\Http\SettingsIndexController;
 use App\Admin\Http\SiteReportController;
 use App\Admin\Http\SurfaceModeController;
 use App\Admin\Members\MemberOperation;
@@ -243,6 +244,7 @@ Route::middleware(NoStore::class.':recorded')->group(function () {
         Route::post('/{proposal}/approve', [ProposalsController::class, 'approve'])->whereNumber('proposal')->name('.approve');
         Route::post('/{proposal}/decline', [ProposalsController::class, 'decline'])->whereNumber('proposal')->name('.decline');
     });
+    Route::get('/admin/settings', SettingsIndexController::class)->name('admin.settings_index');
     Route::get('/admin/finder', FinderController::class)->name('admin.finder');
     Route::get('/admin/operations', OperationHistoryController::class)->name('admin.operations');
     // The addresses of the lists that the posts screen took the place of.

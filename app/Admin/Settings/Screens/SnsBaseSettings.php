@@ -19,6 +19,11 @@ final class SnsBaseSettings extends SettingsScreen
 {
     protected static int $navigationSort = 1;
 
+    public static function getNavigationGroup(): string
+    {
+        return __('Whole site');
+    }
+
     public static function getNavigationLabel(): string
     {
         return __('Basic SNS settings');

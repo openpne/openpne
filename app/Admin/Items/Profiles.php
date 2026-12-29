@@ -39,7 +39,7 @@ final class Profiles extends ItemsScreen
     /** What a preset takes from its catalog entry, as OpenPNE 3's opPresetProfileForm did. */
     private const STRUCTURE = ['name', 'form_type', 'value_type', 'value_regexp', 'value_min', 'value_max', 'is_unique'];
 
-    protected static int $navigationSort = 4;
+    protected static int $navigationSort = 3;
 
     public function __construct(
         private readonly PresetProfileService $presets,
@@ -50,12 +50,17 @@ final class Profiles extends ItemsScreen
 
     public static function getNavigationGroup(): string
     {
-        return __('Settings');
+        return __('Registration and members');
     }
 
     public static function getNavigationLabel(): string
     {
         return __('Profile item settings');
+    }
+
+    public function holds(): array
+    {
+        return [__('What members fill in when they register and on their profiles')];
     }
 
     public static function itemLabel(): string

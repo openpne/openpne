@@ -32,6 +32,7 @@ return [
     'profiles' => '自己紹介、生年月日、誕生日、性別、登録時の入力項目、質問',
     'proposals' => 'AI、提案、承認',
     'registration-settings' => '入会、新規登録、会員登録、招待制、登録停止、スパム、ボット、メールアドレスなし',
+    'settings' => '設定一覧、環境設定、カスタマイズ',
     'site-policy-settings' => '利用規約、プライバシーポリシー、規則、ルール',
     'site-reactions' => 'いいね、絵文字',
     'site-report' => '不具合、困った、問い合わせ、サポート',

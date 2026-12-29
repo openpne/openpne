@@ -13,7 +13,12 @@ use App\Support\SnsSettingKey;
 
 final class DiarySettings extends SettingsScreen
 {
-    protected static int $navigationSort = 14;
+    protected static int $navigationSort = 3;
+
+    public static function getNavigationGroup(): string
+    {
+        return __('Features');
+    }
 
     public static function getNavigationLabel(): string
     {

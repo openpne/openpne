@@ -18,11 +18,21 @@ use Illuminate\Support\Str;
  */
 final class TermSettings extends FormScreen
 {
-    protected static int $navigationSort = 7;
+    protected static int $navigationSort = 4;
+
+    public static function getNavigationGroup(): string
+    {
+        return __('Whole site');
+    }
 
     public static function getNavigationLabel(): string
     {
         return __('Term settings');
+    }
+
+    public function holds(): array
+    {
+        return [__('What %friends%, %communities%, %diaries% and other things are called')];
     }
 
     public function toProps(): array

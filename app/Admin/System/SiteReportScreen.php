@@ -15,7 +15,7 @@ use App\SiteReport\SiteReport;
  */
 final class SiteReportScreen extends Screen
 {
-    protected static int $navigationSort = 3;
+    protected static int $navigationSort = 4;
 
     public static function getNavigationLabel(): string
     {
@@ -24,7 +24,7 @@ final class SiteReportScreen extends Screen
 
     public static function getNavigationGroup(): string
     {
-        return __('System');
+        return __('Site administration');
     }
 
     public static function slug(): string

@@ -1,7 +1,5 @@
-import { Link } from '@inertiajs/react';
-import { ChevronLeft } from 'lucide-react';
 import { SaveBar } from '@/admin/components/save-bar';
-import { ScreenHead, type ScreenProps } from '@/admin/components/screen-head';
+import { BackLink, ScreenHead, type ScreenProps } from '@/admin/components/screen-head';
 import { Toggle } from '@/admin/components/toggle';
 import { sameValue, useSettingsForm } from '@/admin/use-settings-form';
 import { useConfirm } from '@/components/confirm-dialog';
@@ -51,13 +49,7 @@ export default function MailTemplateFormPage({ title, note, links, list, saveUrl
     return (
         <div className="max-w-3xl space-y-4">
             <div>
-                <Link
-                    href={list.url}
-                    className="-ml-1 inline-flex min-h-10 items-center gap-1 text-sm text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
-                >
-                    <ChevronLeft className="size-4" aria-hidden />
-                    {list.label}
-                </Link>
+                <BackLink screen={list} />
                 <ScreenHead title={title} note={note} links={links} />
             </div>
             <form className="space-y-4" {...form.props}>
