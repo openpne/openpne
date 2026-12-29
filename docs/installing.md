@@ -849,7 +849,7 @@ the role, in the admin panel's member list or with `php artisan openpne:admin:gr
 ## After the install
 
 Go through [Keep the site safe](#keep-the-site-safe) before the first members come. If an AI helped on the server,
-[take its access away](ai-help-without-members-data.md#installing) first: from then on it could read what members write.
+we recommend [taking its access away](ai-help-steps.md#installing) first: from then on it could read what members write.
 
 - **When something does not work**, see [When something goes wrong](#when-something-goes-wrong).
 
