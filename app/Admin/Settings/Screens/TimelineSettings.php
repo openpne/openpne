@@ -13,7 +13,12 @@ use App\Support\SnsSettingKey;
 
 final class TimelineSettings extends SettingsScreen
 {
-    protected static int $navigationSort = 13;
+    protected static int $navigationSort = 2;
+
+    public static function getNavigationGroup(): string
+    {
+        return __('Features');
+    }
 
     public static function getNavigationLabel(): string
     {

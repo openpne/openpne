@@ -22,6 +22,8 @@ In the examples for PHP-FPM, the web server and the worker, a comment separates 
 needs** from **what is yours** to set for your server. The names `openpne` and `/srv/openpne` are
 this guide's own: others do as well, used throughout.
 
+An AI agent doing the install starts from [installing-with-an-agent.md](installing-with-an-agent.md).
+
 A server you administer is what the steps assume. A host where you cannot is covered by
 [installing-on-a-shared-host.md](installing-on-a-shared-host.md).
 
@@ -343,6 +345,8 @@ server {
         fastcgi_pass unix:/run/php/openpne.sock;
         fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
         include fastcgi_params;
+        # Only for a port other than 80 and 443: the name and port of APP_URL. Debian's fastcgi_params leaves the port out.
+        # fastcgi_param HTTP_HOST sns.example.com:8080;
         gzip off;
     }
 
@@ -510,6 +514,173 @@ grep -rh --include='security-*.log' login.success storage/logs | sort | tail -n 
 If its `ip` is the address you connect from (from the same network, the first field of
 `echo $SSH_CLIENT` in your own SSH session), leave the setting empty. If it is the proxy's, every
 member has it: name the proxies, as whoever runs them lists them.
+
+### Sign in through an access proxy (optional)
+
+Where a service in front of the site already asks everyone to sign in, such as Cloudflare Access, the site
+can take its word for who they are, and nobody types a password a second time. In the application's
+settings at Cloudflare, copy the team domain and the **Application Audience (AUD) Tag** into `.env`:
+
+```ini
+OPENPNE_PROXY_SIGN_IN_ISSUER=https://example.cloudflareaccess.com
+OPENPNE_PROXY_SIGN_IN_AUDIENCE=<the AUD tag>
+```
+
+`php artisan openpne:check` then says whether the proxy's keys can be read.
+
+- **The email address decides.** Whoever the proxy lets through is signed in as the member with that
+  address. Where there is none, the login page says so. A member with another address signs in there
+  with the password and changes the address in the settings. A new person can register without a mail
+  where anyone may register, and otherwise needs an invitation.
+- **The password stays.** It is asked for before a sensitive change and at the admin panel's entry, with a
+  link for whoever forgot it, and signs in where the proxy signs nobody in. A second factor is not asked for at a sign-in through the
+  proxy: require it there.
+- **Whom to let in is decided at the proxy.** Signing a member's other devices out does not hold for long,
+  as the proxy signs them in again. To keep a member out, stop their sign-in in the admin panel or remove
+  them at the proxy.
+- **Close the ways around the proxy** all the same (a tunnel, or a firewall that takes only the proxy's
+  addresses). A request that comes past it signs nobody in by itself, but meets the ordinary login page.
+- **AI apps do not get through the proxy's own login page.** To use them, let `/mcp`,
+  `/oauth/token`, `/oauth/register` and `/.well-known/*` past it (at Cloudflare, an application of their
+  own with a Bypass policy). Each checks its own key.
+
+Another proxy works when it sends a signed JWT with an `email` in a header and publishes its keys as a
+JWK set at an `https://` address: name them with `OPENPNE_PROXY_SIGN_IN_HEADER`, `OPENPNE_PROXY_SIGN_IN_KEYS_URL`
+and `OPENPNE_PROXY_SIGN_IN_LOGOUT_URL`. How it works: [security.md](internals/security.md#signing-in-through-an-access-proxy).
+
+### Sign in with Google or another account (optional)
+
+Members can sign in with an account they have elsewhere, beside a password or in its place: Google, LINE, or any
+service that speaks OpenID Connect, such as Microsoft Entra ID, Okta, Auth0 or a Keycloak of your own. At the
+service, register the site as a web application (a confidential client) with this redirect URI, the name
+being the one you give the service below:
+
+```
+https://sns.example.com/login/with/google/callback
+```
+
+Then name each service in `.env`, with the client ID and secret it gave you:
+
+```ini
+OPENPNE_SIGN_IN_PROVIDERS=google,company
+OPENPNE_SIGN_IN_GOOGLE_CLIENT_ID=
+OPENPNE_SIGN_IN_GOOGLE_CLIENT_SECRET=
+OPENPNE_SIGN_IN_COMPANY_NAME="Example Inc."
+OPENPNE_SIGN_IN_COMPANY_ISSUER=https://login.microsoftonline.com/<tenant ID>/v2.0
+OPENPNE_SIGN_IN_COMPANY_CLIENT_ID=
+OPENPNE_SIGN_IN_COMPANY_CLIENT_SECRET=
+```
+
+`google` and `line` need no more than that. Any other name is yours to choose (letters, digits and `_`) and
+needs the issuer, the address under which the service publishes `/.well-known/openid-configuration`; it has to
+begin with `https://` and may be inside your own network. `php artisan openpne:check` says for each whether it
+could be read, and which redirect URI to register, which goes by `APP_URL`.
+
+- **A member connects the account first**, under "External accounts" in the settings, after an identity check.
+  Until then the login page says that the account is not connected. The address on the account decides nothing.
+- **Your own organization's service** can do without that step: with
+  `OPENPNE_SIGN_IN_COMPANY_OWNS_ADDRESSES=true`, whoever signs in there is the member with the same email
+  address, and is connected at the first sign-in. Set it only for a service whose addresses are handed out by
+  you or by someone you trust as much: whoever can put a member's address on an account there can sign in as
+  them, and neither disconnecting the account nor a new password keeps them out. For Google it then covers Gmail addresses and those of organizations on Google Workspace.
+- **Newcomers can register with it**, without choosing a password. Who may register is still the registration
+  mode's to say: where registration is open, anyone with such an account; otherwise whoever was invited. An
+  address the service has confirmed needs no mail of its own; without one the person is asked for theirs first.
+- **A member without a password** proves who they are, before a change to their account or at the admin panel's
+  entry, by signing in at the service again. That needs a service that says when they signed in (the claim
+  `auth_time`); where it does not, they can change nothing until they set a password by "Forgot
+  your password?" on the login page. In Entra ID you add `auth_time` to the app
+  registration as an optional claim of the ID token. All of this was tried with Keycloak, not yet with the real
+  Google, LINE or Entra ID: try it with an account of your own before you invite people.
+- **Their last way to sign in cannot be removed**, and they can set a password at any time.
+- **Members with a password** go on using it for identity checks. A new password disconnects their accounts, and
+  they connect them again. Two-factor authentication is asked for either way.
+- **An account stopped at the service** cannot sign in any more, but devices signed in already stay so until
+  they are logged out, unless you [have the site ask](#log-out-who-is-stopped-there). To put a member out at once,
+  stop their sign-in in the admin panel.
+- **Before you take a service out of `.env`**, have the members without a password set one: it is their way in.
+
+How it works: [security.md](internals/security.md#signing-in-through-an-identity-provider).
+
+#### For an organization
+
+Three more settings make the site one that people enter with your organization's account and nothing else,
+and leave with it. Each works without the others.
+
+**Members by signing in.** Whoever signs in at the service for the first time becomes a member, without an
+invitation:
+
+```ini
+OPENPNE_SIGN_IN_COMPANY_OWNS_ADDRESSES=true
+OPENPNE_SIGN_IN_COMPANY_REGISTERS=example.com,example.co.jp
+```
+
+- **Name the domains** of the addresses that may join, each in full (`example.com` does not cover
+  `sales.example.com`). `*` takes everyone the service signs in: only for a service where nobody but your
+  own people has an account.
+- **For Google** the domain is the one of your organization on Google Workspace, and `*` and `gmail.com` are
+  refused, since anyone can have a Google account.
+- **They are a member at once**, under the name the service gives. Where it gives none, or the site
+  requires a profile item at registration, they fill in the form first.
+- **The registration mode** does not matter, except that nobody joins while registration is closed.
+- **On a site that has members already**, one who registered with another address and has not connected their account
+  is a newcomer to it, and gets a second membership. Have such members connect the account, or change their address,
+  before you set it: `php artisan openpne:check` counts them.
+- **To keep someone out**, stop their account at the service. Stopping their sign-in in the admin panel is enough
+  only for a member with the address they have there, or with the account connected; a member you delete can sign
+  in again as a new one.
+
+**External sign-in only.** The login page has the services alone, and no password is asked for or taken:
+
+```ini
+OPENPNE_SIGN_IN_EXTERNAL_ONLY=true
+```
+
+- **Before you set it**, sign in with the service yourself, and run `php artisan openpne:check` after it: it counts
+  the members who cannot sign in any more, having neither connected an account nor an address by which
+  `OWNS_ADDRESSES` would know them.
+- **When the service is down**, nobody can sign in. Take the line out of `.env` (and run `php artisan optimize`
+  again if the site uses it), and the passwords members had work as before,
+  except for whoever cancelled the registration of a passkey or an app meanwhile, who sets a new one.
+- **A passkey or an authenticator app** is still asked for as the second step of whoever has set one up. A passkey alone
+  signs nobody in.
+- **When someone's account at the service was made anew**, it is another account to the site. With
+  `OWNS_ADDRESSES` set, an administrator disconnects the old one from the member's row in the admin panel, and the
+  new one is connected by its address at the next sign-in.
+- **Identity checks** go by signing in at the service again, so it has to send `auth_time` (above). Where it does not,
+  nobody without a passkey can open the admin panel or change their account: open the panel once by the account, as a
+  member without a password, before you rely on it.
+- **Mail templates you have edited** may still tell members to change their password: look through those of the
+  sign-in notices.
+- **Do not set it on a site behind an access proxy** that signs members in: that needs no login page.
+
+##### Log out who is stopped there
+
+Once someone's account at the service is stopped or deleted, their devices are logged out here as well:
+
+```ini
+OPENPNE_SIGN_IN_COMPANY_SIGNS_OUT_STOPPED=true
+```
+
+- **How soon:** a member using the site is asked after every 10 minutes. One who is away is asked after about once an hour, as long
+  as anyone uses the site, and gets no push notifications from then on. No cron job is needed.
+- **What the service has to allow:** the scope `offline_access`, with which it gives the site a refresh token. In
+  Keycloak whoever signs in needs the role `offline_access`, which accounts made there have but imported ones may not; in Entra ID you add it to the app registration's delegated permissions. Google needs nothing, but has each person agree once.
+  Some services refuse the sign-in of anyone they do not allow it for: sign in yourself before you rely on it.
+- **Everyone who has connected an account there is logged out once** when you set it, since the site can ask only
+  after those who signed in since. After that `php artisan openpne:check` counts those it cannot ask after.
+- **Their AI connections stop too**, and those of their AI accounts, until they sign in again; some AI apps then have to be connected anew.
+- **Someone who can sign in another way** can come back by it: with a password, or a passkey. Set `EXTERNAL_ONLY` as well to leave them none.
+- **Their membership and posts stay.** When the account is let in again there, they sign in as before.
+- **When the service does not answer**, nobody is logged out, and the site asks again later. The exception is a service that takes
+  each refresh token once ("Revoke Refresh Token" in Keycloak): a member whose answer was lost on the way signs in once more.
+- **A copy of the site**, such as a backup restored to try it, asks with the same tokens. Take the line out of the copy's `.env`
+  before it is opened, or at a service that takes each token once the members of the real site are logged out.
+- **Behind an access proxy** that signs members in, the proxy brings a stopped member straight back. Stop them there.
+- **Where the service lets people in by place or device** (Conditional Access in Entra ID, for example), the site asks from its own
+  server, not from the person's device. Exempt it, or everyone is logged out every 10 minutes.
+- **LINE** has no accounts that an organization stops, so the setting does nothing there.
+- This was tried with Keycloak, not yet with the real Google or Entra ID: try it by stopping a test account.
 
 ## 6. Background work
 
@@ -847,7 +1018,7 @@ the role, in the admin panel's member list or with `php artisan openpne:admin:gr
 ## After the install
 
 Go through [Keep the site safe](#keep-the-site-safe) before the first members come. If an AI helped on the server,
-[take its access away](ai-help-without-members-data.md#installing) first: from then on it could read what members write.
+we recommend [taking its access away](ai-help-steps.md#installing) first: from then on it could read what members write.
 
 - **When something does not work**, see [When something goes wrong](#when-something-goes-wrong).
 
@@ -860,7 +1031,7 @@ Go through [Keep the site safe](#keep-the-site-safe) before the first members co
   as well and has nobody who helps: once you are sure who is asking, `php artisan openpne:member:password-page <ID, login ID or address>` prints a page where
   they set a new password. Whoever opens it can take the account, so give it to nobody else.
 - **When inserted HTML or CSS breaks every page**, the login screen included, `php artisan openpne:clear-html` lists the
-  texts that administrators insert, and `php artisan openpne:clear-html <name>` empties one. It prints what the text held, to be
+  texts that administrators insert and the login screen message, and `php artisan openpne:clear-html <name>` empties one. It prints what the text held, to be
   corrected and saved again.
 - **Back up** the database, `.env` (it holds `APP_KEY`), `storage/oauth-private.key` and
   `storage/oauth-public.key`, which step 3 made. The stored files are in the database. For SQLite,
@@ -897,6 +1068,8 @@ members wrote; a log does not. `.env` holds keys and passwords, so do not print 
 - **Every page answers 400**: the address in the browser is not the one in `APP_URL`. When the site moves to another address, change `APP_URL`,
   run `php artisan optimize` again if the site uses it, and restart the queue worker. Passkeys belong to the old address, so members
   sign in with a password and add a new one.
+- **Modern pages stay blank at an address with a port**, such as `http://sns.example.com:8080`: the page asks for its scripts at
+  the address without the port. With nginx, set `HTTP_HOST` as the server block of [step 4](#either-nginx-with-php-fpm) shows.
 - **Only the front page opens, and the others answer 404**: the web server does not hand addresses to `index.php`. With Apache, that takes
   `public/.htaccess` and `AllowOverride All`; with nginx, the `try_files` line of [step 4](#4-serve-it).
 - **502**: PHP-FPM does not run, or listens on another socket than the web server asks (`systemctl status php8.5-fpm`).
@@ -936,7 +1109,8 @@ encrypted cannot be read again. The release is the one the site ran, or a later 
    ```
 
    Change what is different on this server, such as the `DB_` lines, and `APP_URL` if the site gets another
-   address. Then install the database's packages and put the copy in place. For SQLite, at the path
+   address. While the old site still runs, take out lines ending in `_SIGNS_OUT_STOPPED`
+   ([why](#log-out-who-is-stopped-there)). Then install the database's packages and put the copy in place. For SQLite, at the path
    `DB_DATABASE` names, with no worker running; the first line removes what belongs to a database that was
    there before, which would damage this one:
 
@@ -1069,7 +1243,7 @@ update and after a change to the server.
   [restored](#restoring-a-backup). A copy on the server goes with the server. It holds what the database
   does, so keep it as closely ([After the install](#after-the-install)).
 - **Know where to look.** `storage/logs/security-<date>.log` holds sign-ins, failed ones included, and
-  changes to accounts, for 90 days (`LOG_SECURITY_DAYS`). *System → Operation history* in the admin panel
+  changes to accounts, for 90 days (`LOG_SECURITY_DAYS`). *Site administration → Operation history* in the admin panel
   holds what administrators did.
 - **When an administrator's account may be in someone else's hands**, take the role from it with
   `php artisan openpne:admin:revoke <address>` first. That works whoever holds the password, but not on
@@ -1078,6 +1252,12 @@ update and after a change to the server.
   (`openpne:member:change-email`; on a site that sends no mail, `openpne:member:password-page` for the new password), any second factor its owner did not set up
   (`openpne:member:disable-mfa` removes them all and signs the account out), and a new password. Look
   through the operation history before giving the role back.
+- **When an administrator leaves, or cannot be reached any more**, give yourself the role (`openpne:admin:grant`, or
+  `openpne:admin:invite` if you are not a member), then run `php artisan openpne:member:cut-off <ID or address>` for them. It ends
+  every way they have into the site, keeps their posts, and lists what only you can judge.
+- **When `.env`, a backup or the server may be in someone else's hands**, or whoever left had access to them, run
+  `php artisan openpne:replace-keys` as the user the site runs as. It makes the keys anew, signs everyone out, and lists what to change elsewhere and what
+  to ask of the members. Do not use `key:generate` for this: members with two-factor authentication could no longer sign in.
 
 ## Moving from an address under a path
 

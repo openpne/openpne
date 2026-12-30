@@ -1,9 +1,17 @@
 version: 2
+# How often to look and how new a version may be are set apart. `cooldown` keeps out a version less
+# than 7 days old, as a hijacked or broken release is mostly found within days; a security update
+# does not wait for it. `daily` is Monday to Friday. Actions stay weekly: they run the checks and
+# build the release, so a person approves each update of them.
 updates:
   - package-ecosystem: composer
     directory: /
     schedule:
-      interval: weekly
+      interval: daily
+      time: "10:43"
+      timezone: Asia/Tokyo
+    cooldown:
+      default-days: 7
     groups:
       composer-minor-patch:
         patterns:
@@ -14,7 +22,11 @@ updates:
   - package-ecosystem: npm
     directory: /
     schedule:
-      interval: weekly
+      interval: daily
+      time: "10:43"
+      timezone: Asia/Tokyo
+    cooldown:
+      default-days: 7
     groups:
       npm-minor-patch:
         patterns:
@@ -26,6 +38,11 @@ updates:
     directory: /
     schedule:
       interval: weekly
+      day: wednesday
+      time: "10:43"
+      timezone: Asia/Tokyo
+    cooldown:
+      default-days: 7
     groups:
       github-actions:
         patterns:
@@ -33,7 +50,11 @@ updates:
   - package-ecosystem: docker
     directory: /docker
     schedule:
-      interval: weekly
+      interval: daily
+      time: "10:43"
+      timezone: Asia/Tokyo
+    cooldown:
+      default-days: 7
     ignore:
       # A new PHP minor or major is moved to by a person, in a pull request of its own.
       - dependency-name: php
@@ -52,7 +73,11 @@ updates:
   - package-ecosystem: docker-compose
     directory: /
     schedule:
-      interval: weekly
+      interval: daily
+      time: "10:43"
+      timezone: Asia/Tokyo
+    cooldown:
+      default-days: 7
     groups:
       docker-compose-minor-patch:
         patterns:

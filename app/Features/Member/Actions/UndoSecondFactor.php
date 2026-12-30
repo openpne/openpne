@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace App\Features\Member\Actions;
 
+use App\Auth\External\ExternalSignInOnly;
 use App\Auth\SessionRevocation;
 use App\Features\AiAccount\AiAccountTokens;
 use App\Features\AiAccount\MemberTokens;
+use App\Features\Member\ExternalAccounts;
 use App\Features\Member\UndoableRegistration;
 use App\Features\Member\UndoableRegistrations;
 use App\Features\PasswordHelp\PasswordHelpers;
+use App\Models\ExternalAccount;
 use App\Models\Member;
 use App\Models\PasswordCode;
 use App\Models\PasswordHelper;
@@ -65,6 +68,8 @@ class UndoSecondFactor
             // A registration the member does not recognize leaves neither the codes nor the password to be trusted.
             $member->forceFill(['two_factor_recovery_codes' => null, 'password' => $unusable])->save();
             PasswordPage::whereKey($member->getKey())->delete();
+            // Where nothing else signs them in, only what their address connects again: the rest would shut the member out as well.
+            (ExternalSignInOnly::inForce() ? ExternalAccounts::replaceable($member) : ExternalAccount::where('member_id', $member->getKey()))->delete();
             PasswordCode::whereKey($member->getKey())->delete();
             PasswordHelper::where('member_id', $member->getKey())->delete();
             PasswordHelpRequest::where('member_id', $member->getKey())->whereNull('used_at')->update(['stopped_at' => now()]);

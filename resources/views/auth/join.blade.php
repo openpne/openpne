@@ -16,12 +16,19 @@
             @if (\App\Features\Profile\AdministratorEdits::allowed())
                 <p>{{ __('Administrators can change your %nickname% and profile items. You are told in your notifications when they do.') }}</p>
             @endif
+            @php($waits = $external['account'] === null && \App\Auth\External\ExternalSignInOnly::inForce())
+            {{-- Nothing but an account registers there, so the form waits for one. --}}
+            @include('auth._register-with', ['or' => $waits ? null : __('Or choose a password:')])
+            @unless ($waits)
+            @if ($external['account'] !== null)
+                <input type="hidden" name="{{ \App\Features\Auth\ExternalRegistration::FIELD }}" value="1">
+            @endif
             <x-classic.required-notice />
             <table>
                 <tr>
                     <th><label for="register_name">{{ __('%nickname%') }} <x-classic.required-mark /></label></th>
                     <td>
-                        <input type="text" class="input_text" id="register_name" name="name" value="{{ old('name') }}" maxlength="255" autocomplete="nickname" autofocus required>
+                        <input type="text" class="input_text" id="register_name" name="name" value="{{ old('name', $external['nickname']) }}" maxlength="255" autocomplete="nickname" autofocus required>
                         @error('name')<p class="error">{{ $message }}</p>@enderror
                     </td>
                 </tr>
@@ -30,9 +37,10 @@
                     <td>
                         <input type="text" class="input_text" id="register_login_id" name="login_id" value="{{ old('login_id') }}" maxlength="32" autocomplete="username" autocapitalize="none" spellcheck="false" required>
                         @error('login_id')<p class="error">{{ $message }}</p>@enderror
-                        <div class="help">{{ __('You sign in with it. 3 to 32 lowercase letters, digits, and . _ -, beginning with a letter. Other members do not see it.') }}</div>
+                        <div class="help">{{ \App\Auth\External\ExternalSignInOnly::inForce() ? __('3 to 32 lowercase letters, digits, and . _ -, beginning with a letter. Other members do not see it.') : __('You sign in with it. 3 to 32 lowercase letters, digits, and . _ -, beginning with a letter. Other members do not see it.') }}</div>
                     </td>
                 </tr>
+                @if ($external['account'] === null)
                 <tr>
                     <th><label for="register_password">{{ __('Password') }} <x-classic.required-mark /></label></th>
                     <td>
@@ -44,6 +52,7 @@
                     <th><label for="register_password_confirmation">{{ __('Confirm password') }} <x-classic.required-mark /></label></th>
                     <td><input type="password" class="input_text" id="register_password_confirmation" name="password_confirmation" autocomplete="new-password" required></td>
                 </tr>
+                @endif
 
                 @include('profile._fields')
                 @if ($mayAskHelp && $inviter !== null)
@@ -66,6 +75,7 @@
                     <li><input type="submit" class="input_submit" value="{{ __('Register') }}"></li>
                 </ul>
             </div>
+            @endunless
         </form>
     </x-classic.parts>
 @endsection

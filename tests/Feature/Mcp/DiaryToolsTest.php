@@ -462,6 +462,16 @@ class DiaryToolsTest extends McpTestCase
             ->assertStructuredContent(fn ($json) => $json->where('diary.body', 'bold and plain')->etc());
     }
 
+    public function test_a_blank_format_is_one_left_out(): void
+    {
+        Notification::fake();
+        $this->acting(Member::factory()->create());
+
+        OpenPneServer::tool(PostDiaryTool::class, ['title' => 'T', 'body' => 'B', 'format' => '', 'visibility' => 'private'])->assertOk();
+
+        $this->assertSame(BodyFormat::Plain, Diary::query()->sole()->format);
+    }
+
     public function test_the_migrated_format_cannot_be_authored(): void
     {
         $this->acting(Member::factory()->create());

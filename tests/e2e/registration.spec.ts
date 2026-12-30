@@ -14,6 +14,7 @@ test('the first administrator registers from the printed link, writes the terms 
     await page.getByRole('button', { name: 'Create an account' }).click();
     await expect(page).toHaveURL(/\/admin$/);
 
+    await page.getByRole('link', { name: 'Settings', exact: true }).click();
     await page.getByRole('link', { name: 'Site policy settings' }).click();
     await page.getByLabel('Terms of service').fill('Be **kind** to one another.');
     await page.getByRole('button', { name: 'Save' }).click();

@@ -6,6 +6,7 @@ use App\Features\Group\GroupRole;
 use App\Features\Group\Queries\CategoryGroups;
 use App\Features\GroupCalendar\Serializers\CalendarSerializer;
 use App\Features\GroupEvent\Serializers\GroupEventSerializer;
+use App\Features\GroupTodo\Serializers\TodoSerializer;
 use App\Features\GroupTopic\Serializers\GroupTopicSerializer;
 use App\Features\Home\Serializers\PageSections;
 use App\Files\CoverRungs;
@@ -16,6 +17,8 @@ use App\Models\GroupEvent;
 use App\Models\GroupMember;
 use App\Models\GroupTopic;
 use App\Models\Member;
+use App\Models\Todo;
+use App\Models\TodoList;
 use Illuminate\Support\Collection;
 
 /**
@@ -32,7 +35,8 @@ final class GroupPageSerializer
      * @param  Collection<int, GroupEvent>|null  $recentEvents
      * @param  array{body: string, author: array|null, createdAt: string}|null  $talkPreview
      * @param  array{entries: Collection<int, GroupCalendarEntry>, days: array<int, list<string>>, events: Collection<int, GroupEvent>, cut: bool}|null  $upcoming  null = the viewer may not read the calendar
-     * @return array{group: array{id: int, name: string, coverUrl: string|null, coverUrlLarge: string|null, avatarUrl: string|null, avatarUrlLarge: string|null, avatarColor: null, isAi: false, bio: string|null, bioVideos: list<array{id: string, start: int|null, url: string, source: string, card: null}>, memberCount: int, categoryName: string|null, registerPolicy: string}, viewerRole: string|null, isPending: bool, isTransferNominee: bool, transferNote: string|null, canManage: bool, canJoin: bool, canLeave: bool, leavingAiAccounts: list<string>, members: list<array>, categoryGroups: list<array>, recentTopics: list<array>|null, canPostTopic: bool, recentEvents: list<array>|null, canPostEvent: bool, canViewTalk: bool, talkPreview: array|null, talkUnread: int, about: array, upcoming: array{entries: list<array>, events: list<array>}|null, recentPhotos: list<array>}
+     * @param  array{todos: Collection<int, Todo>, plain: Collection<int, TodoList>}|null  $todos  null = they are not the viewer's to see
+     * @return array{group: array{id: int, name: string, coverUrl: string|null, coverUrlLarge: string|null, avatarUrl: string|null, avatarUrlLarge: string|null, avatarColor: null, isAi: false, bio: string|null, bioVideos: list<array{id: string, start: int|null, url: string, source: string, card: null}>, memberCount: int, categoryName: string|null, registerPolicy: string}, viewerRole: string|null, isPending: bool, isTransferNominee: bool, transferNote: string|null, canManage: bool, canJoin: bool, canLeave: bool, leavingAiAccounts: list<string>, members: list<array>, categoryGroups: list<array>, recentTopics: list<array>|null, canPostTopic: bool, recentEvents: list<array>|null, canPostEvent: bool, canViewTalk: bool, talkPreview: array|null, talkUnread: int, about: array, upcoming: array{entries: list<array>, events: list<array>}|null, todos: array{todos: list<array<string, mixed>>, plain: list<array{id: int, name: string, left: int}>}|null, recentPhotos: list<array>}
      */
     public static function page(
         Member $viewer,
@@ -55,6 +59,7 @@ final class GroupPageSerializer
         int $talkUnread,
         array $about,
         ?array $upcoming,
+        ?array $todos,
         array $eventParts,
     ): array {
         return [
@@ -78,6 +83,7 @@ final class GroupPageSerializer
             'talkUnread' => $talkUnread,
             'about' => $about,
             'upcoming' => $upcoming === null ? null : CalendarSerializer::items($upcoming, $eventParts),
+            'todos' => $todos === null ? null : TodoSerializer::ahead($todos),
             // The board collections are null exactly when their read gate refused.
             'recentPhotos' => GroupPhotoSerializer::strip($viewer, $group, ['talk' => $canViewTalk, 'topic' => $recentTopics !== null, 'event' => $recentEvents !== null]),
         ];

@@ -1,12 +1,30 @@
 import { cva, type VariantProps } from 'class-variance-authority';
-import type { ComponentProps } from 'react';
+import type { ComponentProps, KeyboardEvent } from 'react';
 import * as DropdownMenuPrimitive from '@radix-ui/react-dropdown-menu';
 import { headingVariants } from '@/components/ui/heading';
 import { ClosesOnBack } from '@/components/ui/closes-on-back';
 import { cn } from '@/lib/utils';
 
 export const DropdownMenu = DropdownMenuPrimitive.Root;
-export const DropdownMenuTrigger = DropdownMenuPrimitive.Trigger;
+
+/** Held down, the key that opened a menu would go on to choose its first item, and open the menu again. */
+function onlyOnce(event: KeyboardEvent) {
+    if (event.repeat && (event.key === 'Enter' || event.key === ' ')) {
+        event.preventDefault();
+    }
+}
+
+export function DropdownMenuTrigger({ onKeyDown, ...props }: ComponentProps<typeof DropdownMenuPrimitive.Trigger>) {
+    return (
+        <DropdownMenuPrimitive.Trigger
+            onKeyDown={(event) => {
+                onKeyDown?.(event);
+                onlyOnce(event);
+            }}
+            {...props}
+        />
+    );
+}
 
 export function DropdownMenuContent({
     className,
@@ -44,8 +62,17 @@ export const dropdownMenuItemVariants = cva(
     },
 );
 
-export function DropdownMenuItem({ className, variant, ...props }: ComponentProps<typeof DropdownMenuPrimitive.Item> & VariantProps<typeof dropdownMenuItemVariants>) {
-    return <DropdownMenuPrimitive.Item className={cn(dropdownMenuItemVariants({ variant }), className)} {...props} />;
+export function DropdownMenuItem({ className, variant, onKeyDown, ...props }: ComponentProps<typeof DropdownMenuPrimitive.Item> & VariantProps<typeof dropdownMenuItemVariants>) {
+    return (
+        <DropdownMenuPrimitive.Item
+            className={cn(dropdownMenuItemVariants({ variant }), className)}
+            onKeyDown={(event) => {
+                onKeyDown?.(event);
+                onlyOnce(event);
+            }}
+            {...props}
+        />
+    );
 }
 
 export function DropdownMenuSeparator({ className, ...props }: ComponentProps<typeof DropdownMenuPrimitive.Separator>) {

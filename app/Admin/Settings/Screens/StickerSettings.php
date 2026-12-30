@@ -16,7 +16,12 @@ use Closure;
 /** The words and the looks members are offered for a word sticker. */
 final class StickerSettings extends SettingsScreen
 {
-    protected static int $navigationSort = 18;
+    protected static int $navigationSort = 7;
+
+    public static function getNavigationGroup(): string
+    {
+        return __('Features');
+    }
 
     public static function getNavigationLabel(): string
     {

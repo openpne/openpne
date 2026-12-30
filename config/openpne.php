@@ -318,7 +318,9 @@ return [
     | see docs/internals/runtime.md).
     |
     | 'operator_raw_html' lets administrators publish raw HTML (page inserts,
-    | footer, banners, information and free-area gadgets) instead of Markdown.
+    | footer, banners, information and free-area gadgets, and where their
+    | format says HTML the Modern home's notice, the login message and the
+    | policies) instead of Markdown.
     | It is the host's decision, so it is not a setting an administrator can
     | change. See docs/internals/security.md.
     |
@@ -338,6 +340,71 @@ return [
         'operator_jquery' => (bool) env('OPENPNE_OPERATOR_JQUERY', false),
         'admin_two_factor_required' => (bool) env('OPENPNE_ADMIN_REQUIRE_TWO_FACTOR', false),
     ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Signing in through an access proxy
+    |--------------------------------------------------------------------------
+    |
+    | A proxy in front of the site that signs people in, such as Cloudflare
+    | Access, adds a signed header (a JWT) naming who it let through. With
+    | 'issuer' and 'audience' both set, the site signs in the member who has
+    | that address. The host's decision: whoever sets these decides who may be
+    | anyone. See docs/internals/security.md.
+    |
+    | 'header', 'keys_url' and 'logout_url' default to Cloudflare Access's; a
+    | blank 'keys_url' is read as its place under the issuer.
+    |
+    */
+
+    'proxy_sign_in' => [
+        'issuer' => env('OPENPNE_PROXY_SIGN_IN_ISSUER'),
+        'audience' => env('OPENPNE_PROXY_SIGN_IN_AUDIENCE'),
+        'header' => env('OPENPNE_PROXY_SIGN_IN_HEADER', 'Cf-Access-Jwt-Assertion'),
+        'keys_url' => env('OPENPNE_PROXY_SIGN_IN_KEYS_URL'),
+        'logout_url' => env('OPENPNE_PROXY_SIGN_IN_LOGOUT_URL', '/cdn-cgi/access/logout'),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Signing in with an account elsewhere
+    |--------------------------------------------------------------------------
+    |
+    | OpenID Connect providers members may sign in with, named in
+    | OPENPNE_SIGN_IN_PROVIDERS and each set by OPENPNE_SIGN_IN_{NAME}_*. The
+    | host's decision: whoever names a provider decides who may be anyone.
+    | 'google' and 'line' need only the client. See docs/installing.md, "Sign in
+    | with Google or another account".
+    |
+    | 'owns_addresses' lets the address a provider gives say who the member is,
+    | with nothing connected first: only for one that hands its addresses out
+    | itself, such as an organization's own. 'registers' lists the domains of
+    | those addresses whose people become members by signing in, '*' for any.
+    |
+    | 'external_sign_in_only' leaves signing in to these providers alone: no
+    | password, no passkey as the first step.
+    |
+    */
+
+    'external_sign_in_only' => env('OPENPNE_SIGN_IN_EXTERNAL_ONLY', false),
+
+    'sign_in_providers' => (static function (): array {
+        $providers = [];
+        foreach (array_filter(array_map(trim(...), explode(',', strtolower((string) env('OPENPNE_SIGN_IN_PROVIDERS'))))) as $key) {
+            $named = 'OPENPNE_SIGN_IN_'.strtoupper($key).'_';
+            $providers[$key] = [
+                'name' => env($named.'NAME'),
+                'issuer' => env($named.'ISSUER'),
+                'client_id' => env($named.'CLIENT_ID'),
+                'client_secret' => env($named.'CLIENT_SECRET'),
+                'owns_addresses' => env($named.'OWNS_ADDRESSES', false),
+                'registers' => env($named.'REGISTERS'),
+                'signs_out_stopped' => env($named.'SIGNS_OUT_STOPPED', false),
+            ];
+        }
+
+        return $providers;
+    })(),
 
     /*
     |--------------------------------------------------------------------------

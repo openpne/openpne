@@ -6,7 +6,7 @@ OpenPNE 3's `communityTopic` and `communityEvent` modules of `opCommunityTopicPl
 feature modules whose shared shapes are pinned by tests rather than by a common base class.
 
 Talk has its own document ([group-talk.md](group-talk.md)), and so has the calendar, which
-shows events among its entries ([group-calendar.md](group-calendar.md)). All of these share the group's
+shows events among its entries ([group-calendar.md](group-calendar.md)). The to-dos, for members alone, are in [group-todo.md](group-todo.md). The others share the group's
 `topic_read_access`; `topic_post_authority` gates topics, events and the calendar, and not talk.
 
 ## Site-wide recent lists

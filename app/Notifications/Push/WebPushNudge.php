@@ -14,6 +14,7 @@ use App\Features\Notifications\Queries\CountUnreadNotifications;
 use App\Models\Member;
 use App\Notifications\GroupEvent\EventArrangementsChangedNotification;
 use App\Notifications\GroupEvent\EventParticipationNotification;
+use App\Notifications\GroupTodo\PutInChargeNotification;
 use App\Notifications\Member\AdministratorNoticeNotification;
 use App\Notifications\Member\ProfileEditedByAdministratorNotification;
 use App\Support\PushDelivery;
@@ -38,6 +39,7 @@ final class WebPushNudge extends Notification implements ShouldQueue
         EventArrangementsChangedNotification::KIND,
         'group_admin_transfer_requested',
         'group_sub_admin_appointed',
+        PutInChargeNotification::KIND,
     ];
 
     /** At this length two names leave room for any sentence whatever they are written in, at twelve bytes a character. */
@@ -72,7 +74,8 @@ final class WebPushNudge extends Notification implements ShouldQueue
             && ! $notifiable->is_login_rejected
             && ! $this->isAcrossABlock($notifiable)
             // A joining taken back by now has left the row, and the tap would find nothing.
-            && (($this->data['kind'] ?? null) !== EventParticipationNotification::KIND || EventParticipationRow::stillTells($notifiable, $this->data));
+            && (($this->data['kind'] ?? null) !== EventParticipationNotification::KIND || EventParticipationRow::stillTells($notifiable, $this->data))
+            && (($this->data['kind'] ?? null) !== PutInChargeNotification::KIND || PutInChargeNotification::stillTells($notifiable, $this->data));
     }
 
     private function isAcrossABlock(Member $notifiable): bool

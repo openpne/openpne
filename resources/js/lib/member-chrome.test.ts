@@ -24,7 +24,7 @@ const allOn: Record<FeatureKey, boolean> = {
     group: true,
     groupTopic: true,
     groupEvent: true,
-    groupTalk: true, groupCalendar: true,
+    groupTalk: true, groupCalendar: true, groupTodo: true,
     friend: true,
     mcp: true,
     reactions: true,
@@ -177,18 +177,19 @@ test("the owner's diary archive carries the same tab strip", () => {
 });
 
 test('the group hub leads with the joined list on every tab', () => {
-    const joinedFirst = ['/groups/mine', '/groups', '/topics', '/events'];
+    const joinedFirst = ['/groups/mine', '/groups', '/topics', '/events', '/groups/saved'];
 
     assert.deepEqual(tabHrefs('community/list', allOn, { owner, isOwner: true }), joinedFirst);
     assert.deepEqual(tabHrefs('community/search', allOn, {}), joinedFirst);
     assert.deepEqual(tabHrefs('group/topic/recent', allOn, {}), joinedFirst);
     assert.deepEqual(tabHrefs('group/event/recent', allOn, {}), joinedFirst);
+    assert.deepEqual(tabHrefs('group/saved', allOn, {}), joinedFirst);
 });
 
 test('each board tab goes with its own unit while the hub stays', () => {
-    assert.deepEqual(tabHrefs('community/search', { ...allOn, groupTopic: false }, {}), ['/groups/mine', '/groups', '/events']);
-    assert.deepEqual(tabHrefs('community/search', { ...allOn, groupEvent: false }, {}), ['/groups/mine', '/groups', '/topics']);
-    assert.deepEqual(tabHrefs('community/search', { ...allOn, groupTopic: false, groupEvent: false }, {}), ['/groups/mine', '/groups']);
+    assert.deepEqual(tabHrefs('community/search', { ...allOn, groupTopic: false }, {}), ['/groups/mine', '/groups', '/events', '/groups/saved']);
+    assert.deepEqual(tabHrefs('community/search', { ...allOn, groupEvent: false }, {}), ['/groups/mine', '/groups', '/topics', '/groups/saved']);
+    assert.deepEqual(tabHrefs('community/search', { ...allOn, groupTopic: false, groupEvent: false, groupTalk: false }, {}), ['/groups/mine', '/groups']);
 });
 
 test("the mixed activity page is the digest's full list, not a hub tab", () => {
@@ -208,7 +209,7 @@ test('the joined tab carries the unread-talk count', () => {
 
     assert.deepEqual(
         tabs.map((tab) => tab.badge?.count),
-        ['groupTalks', undefined, undefined, undefined],
+        ['groupTalks', undefined, undefined, undefined, undefined],
     );
     // This phrase, with the live count, is the link's only announcement of the number — the digits
     // the pill prints are hidden — so it must exist and must be the nav's own wording.
@@ -277,7 +278,7 @@ test('a month of issues and a past day are titled as a hub alike', () => {
 
 test('a community-scoped page is scoped to the group, in the section it stands in', () => {
     const group = { id: 7, name: 'Cyclists', imageUrl: '/f/7' };
-    const openSections = { talk: true, calendar: true, topic: true, event: false };
+    const openSections = { talk: true, calendar: true, todo: true, topic: true, event: false };
 
     assert.deepEqual(chrome('group/topic/index', { group, canPost: true, openSections }).scope, {
         kind: 'group',
@@ -295,7 +296,7 @@ test('a page that does not say which boards are open offers none of them', () =>
     const scope = chrome('community/members', { group: cyclists }).scope;
 
     assert.equal(scope?.kind, 'group');
-    assert.deepEqual(scope?.kind === 'group' ? scope.open : null, { talk: false, calendar: false, topic: false, event: false });
+    assert.deepEqual(scope?.kind === 'group' ? scope.open : null, { talk: false, calendar: false, todo: false, topic: false, event: false });
 });
 
 test("another member's list is scoped to that member", () => {
@@ -717,7 +718,7 @@ test('the timeline write action follows the posting switch', () => {
 
 test('the menu and the bottom bar stand as the administrator arranged them, without what is off', () => {
     const link = { id: 'link-1', shown: true, label: 'Home', url: 'https://example.com/', icon: 'map' };
-    const left = ['calendar', 'timeline', 'friends', 'messages', 'search', 'files', 'settings'].map((id) => ({ id, shown: false }));
+    const left = ['calendar', 'todo', 'timeline', 'friends', 'messages', 'search', 'files', 'settings'].map((id) => ({ id, shown: false }));
     const menu = {
         entries: [...left, { id: 'groups', shown: true }, link, { id: 'diary', shown: false }, { id: 'otherHome', shown: true }, { id: 'notifications', shown: true }],
         bar: ['diary', 'link-1', 'home', 'groups'],

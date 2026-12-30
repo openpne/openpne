@@ -26,11 +26,16 @@ final class Navigations extends ItemsScreen
 
     protected const bool UNPLACED_LAST = true;
 
-    protected static int $navigationSort = 3;
+    protected static int $navigationSort = 4;
 
     public static function getNavigationLabel(): string
     {
         return __('Navigation');
+    }
+
+    public function holds(): array
+    {
+        return [__('The links in the menus')];
     }
 
     public static function itemLabel(): string

@@ -177,6 +177,7 @@ const SEARCH_SECTION: NavSection = {
 };
 
 const CALENDAR = t('Calendar');
+const TODOS = t('To-dos');
 
 // No unit owns either: with every unit switched off each still renders.
 const WHATS_NEW_SECTION: NavSection = { id: 'otherHome', href: '/dashboard', match: ['/dashboard'], icon: Rss, label: WHATS_NEW };
@@ -189,6 +190,7 @@ const UNIT_SECTIONS: NavSection[] = [
     { id: 'diary', href: '/diary/list', match: ['/diary'], icon: CONTENT_KINDS.diary.icon, label: DIARIES, feature: 'diary' },
     GROUPS_SECTION,
     { id: 'calendar', href: '/calendar', match: ['/calendar'], icon: CONTENT_KINDS.calendar.icon, label: CALENDAR, feature: 'groupCalendar' },
+    { id: 'todo', href: '/todo', match: ['/todo'], icon: CONTENT_KINDS.todo.icon, label: TODOS, feature: 'groupTodo' },
     { id: 'timeline', href: '/timeline', match: ['/timeline'], icon: CONTENT_KINDS.timeline.icon, label: ACTIVITY, feature: 'timeline' },
     {
         id: 'friends',
@@ -319,7 +321,7 @@ const timelineTabs = (active: 'all' | 'friends', friend: boolean): Partial<Chrom
         : {};
 
 // Joined leads because it is where the nav lands; each board tab goes with its unit while the hub stays.
-const communityTabs = (active: 'browse' | 'joined' | 'topics' | 'events', units: { topic: boolean; event: boolean }): ChromeTab[] => [
+const communityTabs = (active: 'browse' | 'joined' | 'topics' | 'events' | 'saved', units: { topic: boolean; event: boolean; talk: boolean }): ChromeTab[] => [
     {
         href: '/groups/mine',
         label: t('Joined'),
@@ -330,9 +332,10 @@ const communityTabs = (active: 'browse' | 'joined' | 'topics' | 'events', units:
     { href: '/groups', label: t('All'), active: active === 'browse' },
     ...(units.topic ? [{ href: '/topics', label: t('%Topics%'), active: active === 'topics' }] : []),
     ...(units.event ? [{ href: '/events', label: t('Events'), active: active === 'events' }] : []),
+    ...(units.talk ? [{ href: '/groups/saved', label: t('Read later'), active: active === 'saved' }] : []),
 ];
 
-const boardUnits = (props: Record<string, unknown>) => ({ topic: enabled(props, 'groupTopic'), event: enabled(props, 'groupEvent') });
+const boardUnits = (props: Record<string, unknown>) => ({ topic: enabled(props, 'groupTopic'), event: enabled(props, 'groupEvent'), talk: enabled(props, 'groupTalk') });
 
 export type SearchKind = 'diary' | 'timeline' | 'topic' | 'event' | 'calendar' | 'group' | 'talk' | 'message';
 
@@ -381,7 +384,7 @@ const communityContext = (group: CommunityRef): Chrome['context'] => [
     { href: `/groups/${group.id}`, label: group.name },
 ];
 
-const CLOSED_BOARDS: GroupOpenSections = { talk: false, calendar: false, topic: false, event: false };
+const CLOSED_BOARDS: GroupOpenSections = { talk: false, calendar: false, todo: false, topic: false, event: false };
 
 /** A page that does not say which boards are open offers none of them. */
 const groupScope = (props: Record<string, unknown>, section: GroupSection): ChromeScope => {
@@ -510,6 +513,13 @@ const HUB_CHROME: Record<string, (props: Record<string, unknown>) => Partial<Chr
         tabs: communityTabs('events', boardUnits(props)),
         action: CREATE_COMMUNITY,
     }),
+    'group/saved': (props) => ({
+        mode: 'section',
+        title: COMMUNITIES,
+        tabsLabel: COMMUNITIES,
+        tabs: communityTabs('saved', boardUnits(props)),
+        action: CREATE_COMMUNITY,
+    }),
     // The dashboard digest's full list, not a hub tab: the set it shows is the digest's, mixed.
     'community/recent': (props) => ({
         mode: 'contextual',
@@ -533,6 +543,8 @@ const HUB_CHROME: Record<string, (props: Record<string, unknown>) => Partial<Chr
         props.group === null
             ? { mode: 'section', title: CALENDAR }
             : { mode: 'contextual', title: CALENDAR, scope: groupScope(props, 'calendar') },
+    'group/todo/index': (props) => ({ mode: 'contextual', title: TODOS, scope: groupScope(props, 'todo') }),
+    'group/todo/mine': () => ({ mode: 'section', title: TODOS }),
     'group/event/index': (props) => {
         const { group, canPost } = props as unknown as { group: CommunityRef; canPost: boolean };
         return {
@@ -662,6 +674,7 @@ const STATIC_CHROME: Record<string, Partial<Chrome>> = {
     'member/config/email': { form: true, context: CONFIG_CONTEXT },
     'member/config/password': { form: true, context: CONFIG_CONTEXT },
     'member/config/mfa': { form: true, context: CONFIG_CONTEXT },
+    'member/config/external-accounts': { form: true, context: CONFIG_CONTEXT },
     'member/config/password-help': { form: true, context: CONFIG_CONTEXT },
     'member/config/passkeys': { form: true, context: CONFIG_CONTEXT },
     'member/config/recovery-codes': { form: true, context: CONFIG_CONTEXT },
@@ -695,7 +708,9 @@ export const NO_CONTEXT_COMPONENTS: readonly string[] = [
     'community/search',
     'group/topic/recent',
     'group/event/recent',
+    'group/saved',
     'group/show',
+    'group/todo/mine',
     'timeline/index',
     'message/conversations/index',
     'search/index',

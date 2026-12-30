@@ -26,6 +26,7 @@ import PostsPage from '@/admin/pages/posts';
 import ProfileFormPage from '@/admin/pages/profile-form';
 import ProposalsPage from '@/admin/pages/proposals';
 import ReactionFormPage from '@/admin/pages/reaction-form';
+import SettingsIndexPage from '@/admin/pages/settings-index';
 import SettingsPage from '@/admin/pages/settings';
 import SiteReportPage from '@/admin/pages/site-report';
 import StickerFormPage from '@/admin/pages/sticker-form';
@@ -65,6 +66,7 @@ const pages = {
     posts: PostsPage,
     proposals: ProposalsPage,
     settings: SettingsPage,
+    'settings-index': SettingsIndexPage,
     'site-report': SiteReportPage,
     items: ItemsPage,
     'navigation-form': NavigationFormPage,

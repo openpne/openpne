@@ -1,7 +1,19 @@
 Hello! This is information from {{ op_config.sns_name }}.
 
+{% if provider %}
+Someone signed in to your account confirmed it with the account you sign in with ({{ provider }}) and then entered too many wrong authenticator app codes.
+{% else %}
 Someone signed in to your account entered your password and then too many wrong authenticator app codes.
+{% endif %}
 Codes from your authenticator app are not accepted for confirming changes to your account for the next 24 hours. Signing in is not affected, and your other methods still work.
 
+{% if external_only %}
+If this was not you, someone else can use the account you sign in with. Please secure it there first, then log out your other devices in the settings, and contact us:
+{{ config_url }}
+
+{% elseif provider %}
+If this was not you, someone else can use that account. Please secure it there first, then set a password here, which logs out all your other devices, and contact us:
+{% else %}
 If this was not you, someone else knows your password. Please change it, and contact us:
+{% endif %}
 {{ op_config.admin_mail_address }}

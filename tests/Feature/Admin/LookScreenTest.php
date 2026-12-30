@@ -21,6 +21,7 @@ use App\Models\Member;
 use App\Services\SnsSettingService;
 use App\Support\FaviconFallback;
 use App\Support\ModernMenu;
+use App\Support\OperatorTextFormat;
 use App\Support\SiteLook;
 use App\Support\SnsSettingKey;
 use App\Support\SurfaceMode;
@@ -87,8 +88,8 @@ class LookScreenTest extends TestCase
         $this->assertSame('#0088AA', $saved['color']);
         $this->assertFalse($saved['makeIcon']);
         $this->assertSame('whats_new', $saved['home']);
-        $this->assertSame("  Hello\n\n**all**\n", $saved['notice']);
-        $this->assertSame('Welcome', $saved['loginMessage']);
+        $this->assertSame(['text' => "  Hello\n\n**all**\n", 'format' => 'markdown'], $saved['notice']);
+        $this->assertSame(['text' => 'Welcome', 'format' => 'markdown'], $saved['loginMessage']);
         $this->assertSame($blocks, $saved['blocks']['issue']);
 
         $operation = AdminOperation::query()->sole();
@@ -107,7 +108,7 @@ class LookScreenTest extends TestCase
 
         $this->save(['loginMessage' => 'Mine', 'blocks' => ['issue' => HomeBlocks::parse('issue:-talk')['issue']]])->assertSessionHasNoErrors();
 
-        $this->assertSame('Theirs', $this->saved()['notice']);
+        $this->assertSame('Theirs', $this->saved()['notice']['text']);
         $this->assertSame($theirs, $this->saved()['blocks']['whats_new']);
         $this->assertDatabaseMissing('sns_settings', ['key' => 'brand_color']);
         $this->assertDatabaseMissing('sns_settings', ['key' => 'modern_home']);
@@ -195,7 +196,52 @@ class LookScreenTest extends TestCase
     {
         $this->save(['notice' => "a\r\nb"])->assertSessionHasNoErrors();
 
-        $this->assertSame("a\nb", $this->saved()['notice']);
+        $this->assertSame("a\nb", $this->saved()['notice']['text']);
+    }
+
+    /** @return array<string, array{string, string}> */
+    public static function texts(): array
+    {
+        return ['notice' => ['notice', 'home_notice'], 'login screen message' => ['loginMessage', 'login_message']];
+    }
+
+    #[DataProvider('texts')]
+    public function test_a_text_is_written_as_html_only_where_the_host_allows_it(string $name, string $key): void
+    {
+        $this->assertFalse($this->props()['html'][$name]['offered']);
+        $this->save([$name => '<b>a</b>', "{$name}Format" => 'html'])->assertSessionHasErrors("{$name}Format");
+        $this->assertDatabaseMissing('sns_settings', ['key' => $key]);
+
+        config(['openpne.security.operator_raw_html' => true]);
+        $this->assertTrue($this->props()['html'][$name]['offered']);
+        $this->save([$name => '<b>a</b>', "{$name}Format" => 'html'])->assertSessionHasNoErrors();
+        $this->assertSame(['text' => '<b>a</b>', 'format' => 'html'], $this->saved()[$name]);
+        $this->save([$name => '', "{$name}Format" => 'html'])->assertSessionHasNoErrors();
+        $this->assertSame(['text' => '', 'format' => 'html'], $this->saved()[$name]);
+        $this->assertSame([$key, "{$key}_format"], AdminOperation::query()->oldest('id')->first()->details['items']);
+
+        // No longer allowed: what is in use can be corrected or left.
+        config(['openpne.security.operator_raw_html' => false]);
+        $this->assertTrue($this->props()['html'][$name]['offered']);
+        $this->assertStringContainsString('no longer allows HTML', $this->props()['html'][$name]['help']);
+        $this->save([$name => '<i>a</i>', "{$name}Format" => 'html'])->assertSessionHasNoErrors();
+        $this->save([$name => 'a', "{$name}Format" => 'markdown'])->assertSessionHasNoErrors();
+        $this->assertFalse($this->props()['html'][$name]['offered']);
+    }
+
+    /** Its administrator saw a field that takes Markdown. */
+    #[DataProvider('texts')]
+    public function test_a_text_from_a_page_that_knows_no_format_is_markdown(string $name, string $key): void
+    {
+        config(['openpne.security.operator_raw_html' => true]);
+        $this->setSnsSetting(SnsSettingKey::from($key), '<b>a</b>');
+        $this->setSnsSetting(SnsSettingKey::from("{$key}_format"), OperatorTextFormat::Html);
+
+        $this->save(["{$name}Format" => 'markdown', 'color' => ''])->assertSessionHasNoErrors();
+        $this->assertSame('html', $this->saved()[$name]['format']);
+
+        $this->save([$name => '**a** <script>'])->assertSessionHasNoErrors();
+        $this->assertSame(['text' => '**a** <script>', 'format' => 'markdown'], $this->saved()[$name]);
     }
 
     /** @return array<string, array{array<string, mixed>, string}> */
@@ -419,6 +465,8 @@ class LookScreenTest extends TestCase
 
         $preview = $this->get('/admin/look/preview')->assertHeader('X-Frame-Options', 'SAMEORIGIN')->assertDontSee('inserted()', false);
         $this->assertStringContainsString("frame-ancestors 'self'", (string) $preview->headers->get('Content-Security-Policy'));
+        // The notice is drawn there as written, so its handlers are held by the policy the member's page goes without.
+        $this->assertStringContainsString("script-src 'nonce-", (string) $preview->headers->get('Content-Security-Policy'));
 
         foreach (['/admin/look', '/admin/look/', '/admin/diary-settings'] as $url) {
             $page = $this->get($url)->assertHeader('X-Frame-Options', 'DENY');
@@ -432,6 +480,14 @@ class LookScreenTest extends TestCase
             ->assertOk()
             ->assertJsonPath('loginMessage', null)
             ->assertJsonPath('notice.bodyHtml', fn (string $html): bool => str_contains($html, '<strong>a</strong>') && ! str_contains($html, '<script'));
+
+        foreach (['notice', 'loginMessage'] as $name) {
+            config(['openpne.security.operator_raw_html' => false]);
+            $html = [$name => '<b onclick="x()">a</b>', "{$name}Format" => 'html'];
+            $this->postJson('/admin/look/render', $html)->assertJsonPath("{$name}.bodyHtml", fn (string $html): bool => ! str_contains($html, 'onclick'));
+            config(['openpne.security.operator_raw_html' => true]);
+            $this->postJson('/admin/look/render', $html)->assertJsonPath("{$name}.bodyHtml", $html[$name]);
+        }
     }
 
     public function test_none_of_it_answers_a_member_or_a_guest(): void

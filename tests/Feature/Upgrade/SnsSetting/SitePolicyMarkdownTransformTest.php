@@ -57,6 +57,19 @@ class SitePolicyMarkdownTransformTest extends TestCase
         $this->assertSame(1, (int) UpgradeState::where('step_key', 'site_policy_markdown')->value('rows_affected'));
     }
 
+    /** Rewritten, it would show its Markdown marks. */
+    public function test_leaves_a_body_an_administrator_set_to_html_after_a_failed_run_alone(): void
+    {
+        $this->seedSetting('user_agreement', '<h2>第1条</h2>');
+        $this->seedSetting('user_agreement_format', 'html');
+        $this->seedSetting('privacy_policy', '<h2>取得する情報</h2>');
+
+        $this->assertTrue($this->runPass());
+
+        $this->assertSame('<h2>第1条</h2>', $this->stored('user_agreement'));
+        $this->assertSame('## 取得する情報', $this->stored('privacy_policy'));
+    }
+
     public function test_skips_when_the_run_does_not_own_sns_settings(): void
     {
         $this->seedSetting('user_agreement', '# 見出しではない');

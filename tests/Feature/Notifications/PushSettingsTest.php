@@ -49,7 +49,18 @@ class PushSettingsTest extends TestCase
         $this->actingAs(Member::factory()->create())
             ->get('/dashboard')
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->where('push.vapidPublicKey', config('webpush.vapid.public_key')));
+                ->where('push.vapidPublicKey', config('webpush.vapid.public_key'))
+                ->where('push.paused', false));
+    }
+
+    public function test_every_page_says_that_the_member_paused_push(): void
+    {
+        $member = Member::factory()->create();
+        $member->setPushDelivery(PushDelivery::Disabled);
+
+        $this->actingAs($member)
+            ->get('/dashboard')
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('push.paused', true));
     }
 
     public function test_a_guest_is_offered_nothing_to_subscribe_with(): void

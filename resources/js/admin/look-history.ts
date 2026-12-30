@@ -1,8 +1,15 @@
+import type { TextFormat } from '@/admin/components/format-choice';
 import type { HomeBlock } from '@/pages/home/home-blocks';
 import type { SiteMenu } from '@/types';
 
 export type HomePage = 'issue' | 'whats_new';
 export type LogoName = 'square' | 'squareDark' | 'wide' | 'wideDark' | 'icon';
+
+/** One setting: a text read in the other format would show its marks, or run. */
+export interface FormattedText {
+    text: string;
+    format: TextFormat;
+}
 
 export interface Logo {
     url: string;
@@ -16,9 +23,9 @@ export interface Draft {
     /** Whether a browser tab gets a generated icon while none is chosen. */
     makeIcon: boolean;
     home: HomePage;
-    notice: string;
+    notice: FormattedText;
     blocks: Record<HomePage, HomeBlock[]>;
-    loginMessage: string;
+    loginMessage: FormattedText;
     /** One setting: of two administrators who arrange it at once, the later save stands. */
     menu: SiteMenu;
     /** The look an AI wrote, as pasted, or ''. */
@@ -33,8 +40,8 @@ export type Saved = Omit<Draft, 'logos' | 'lookColor'> & { logos: Record<LogoNam
 export const fromSaved = (saved: Saved): Draft => ({
     ...saved,
     // As the textarea has them.
-    notice: saved.notice.replaceAll('\r\n', '\n'),
-    loginMessage: saved.loginMessage.replaceAll('\r\n', '\n'),
+    notice: { ...saved.notice, text: saved.notice.text.replaceAll('\r\n', '\n') },
+    loginMessage: { ...saved.loginMessage, text: saved.loginMessage.text.replaceAll('\r\n', '\n') },
     look: saved.look.replaceAll('\r\n', '\n'),
     lookColor: siteColorOf(saved.look),
     logos: Object.fromEntries(Object.entries(saved.logos).map(([name, url]) => [name, url === null ? null : { url }])) as Draft['logos'],
@@ -43,9 +50,15 @@ export const fromSaved = (saved: Saved): Draft => ({
 /** Only what was changed, so a save leaves the rest as another administrator has set it since. */
 export function changesOf(draft: Draft, saved: Draft): Record<string, unknown> {
     const changes: Record<string, unknown> = {};
-    for (const name of ['color', 'makeIcon', 'home', 'notice', 'loginMessage', 'look'] as const) {
+    for (const name of ['color', 'makeIcon', 'home', 'look'] as const) {
         if (draft[name] !== saved[name]) {
             changes[name] = draft[name];
+        }
+    }
+    for (const name of ['notice', 'loginMessage'] as const) {
+        if (!same(draft[name], saved[name])) {
+            changes[name] = draft[name].text;
+            changes[`${name}Format`] = draft[name].format;
         }
     }
     const pages = Object.entries(draft.blocks).filter(([page, blocks]) => JSON.stringify(blocks) !== JSON.stringify(saved.blocks[page as HomePage]));

@@ -15,9 +15,6 @@ abstract class PostKindTool extends McpTool
 {
     protected const REFUSED = 'No such post — or it is not yours to do this with.';
 
-    /** Bytes, not characters: the TEXT column's own size, which MySQL enforces at insert time. */
-    protected const BODY_MAX_BYTES = 65535;
-
     /** @return list<PostKind> */
     abstract protected function kinds(): array;
 

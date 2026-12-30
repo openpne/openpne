@@ -267,18 +267,17 @@ Modern does not apply the same CSS/HTML. It offers its own settings: the logos (
 the Theme page), the header image,
 the login-screen message, which Classic instead carries in its login gadgets, and the home notice,
 which Classic carries in the home's `informationBox` gadgets; the Gadgets list names where the Modern
-two are edited. In raw mode it also takes its own `<head>` and body-end HTML
+two are edited. In raw mode both can be HTML, as can the terms of service and the privacy policy on either surface, and Modern also takes its
+own `<head>` and body-end HTML
 ([security.md](security.md), "Administrator content"), apart from Classic's because Modern runs it
-once per full page load, not on every page. The login message is Markdown through the member-body sanitizer
-([`MarkdownText`](../../app/Support/MarkdownText.php)), not an operator-HTML seam. Some settings
+once per full page load, not on every page. Some settings
 reach both surfaces — the SNS name, terms, navigation labels and policy URLs, and in the
 look editor ([look-editor.md](look-editor.md)) the site icon and the brand
 color, which the generated icon and the web manifest read ([site-icon.md](site-icon.md)). The admin
 UI MUST label which
 surface a setting affects, so an operator is never misled that a Classic-only custom CSS applies to
 Modern — except on a single-surface install (`modern_only`, `classic_only`), where helper copy must
-not mention surfaces at all (the *Appearance (Classic)* group name is the one fixed anchor, since the
-upgrade guide and the upgrade runner's messages point at it). There the other surface's screens are hidden
+not mention surfaces at all (the *Appearance (Classic)* heading among the settings is the one exception). There the other surface's screens are hidden
 (`canAccess()` of the screen; [`ClassicAppearance`](../../app/Admin/ClassicAppearance.php) has the
 Classic ones'), each page hides
 its own sections and switches for the other surface, and a hidden stored value is neither shown nor
@@ -289,7 +288,7 @@ chose ([feature-modules.md](feature-modules.md#surface-selection)), as in OpenPN
 smartphone layout carried none of the PC skin's customization. A `classic_only` site is the
 exception: its phones get the PC layout, customization included. A migrated site's phone visitors
 therefore see its Modern-only settings, defaults included; the Modern settings' helper texts say so,
-and every screen the Appearance (Classic) menu opens says in its subheading that phones get Modern
+and every screen under Appearance (Classic) says in its subheading that phones get Modern
 instead (the note of `ClassicAppearance`), so a
 `classic_default` operator meets it in-product from either side.
 

@@ -167,10 +167,11 @@ class FeatureNotificationVisibilityTest extends TestCase
         $this->actingOnModern($member)->get('/member/config/notifications')
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->has('form.groups', 7)
+                ->has('form.groups', 8)
                 ->where('form.groups.4.key', 'group_talk')
-                ->where('form.groups.5.key', 'friend_link')
-                ->where('form.groups.6.key', 'reactions'),
+                ->where('form.groups.5.key', 'group_todo')
+                ->where('form.groups.6.key', 'friend_link')
+                ->where('form.groups.7.key', 'reactions'),
             );
     }
 
@@ -184,6 +185,6 @@ class FeatureNotificationVisibilityTest extends TestCase
             ->assertOk()
             ->viewData('notificationGroups');
 
-        $this->assertSame(['timeline', 'diary', 'group_topic', 'group_event', 'group_talk', 'friend_link', 'reactions'], array_column($groups, 'key'));
+        $this->assertSame(['timeline', 'diary', 'group_topic', 'group_event', 'group_talk', 'group_todo', 'friend_link', 'reactions'], array_column($groups, 'key'));
     }
 }

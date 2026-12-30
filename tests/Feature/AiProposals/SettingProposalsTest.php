@@ -12,6 +12,7 @@ use App\Features\AiProposals\ProposalState;
 use App\Models\AiProposal;
 use App\Models\Member;
 use App\Services\SnsSettingService;
+use App\Support\OperatorTextFormat;
 use App\Support\SnsSettingKey;
 use App\Support\SurfaceMode;
 use Illuminate\Database\Events\TransactionCommitted;
@@ -20,6 +21,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\Feature\Mcp\McpTestCase;
 
 /** docs/internals/ai-proposals.md, "Settings". */
@@ -183,6 +185,29 @@ class SettingProposalsTest extends McpTestCase
         }
         $this->assertDatabaseCount('ai_proposals', 0);
         $this->assertArrayHasKey('proposalId', $this->propose(SnsSettingKey::LoginMessage, "Family 👨‍👩‍👧\n\t❤️ 1️⃣ 👩🏽‍💻 ↔️"));
+    }
+
+    /** What an AI wrote would otherwise run on the pages that draw it, from a proposal made while it was only text too. */
+    #[TestWith([SnsSettingKey::HomeNotice])]
+    #[TestWith([SnsSettingKey::LoginMessage])]
+    #[TestWith([SnsSettingKey::UserAgreement])]
+    #[TestWith([SnsSettingKey::PrivacyPolicy])]
+    public function test_a_text_written_as_html_is_out_of_reach(SnsSettingKey $key): void
+    {
+        $format = $key->formatKey();
+        $this->assertArrayHasKey('proposalId', $this->propose($key, '<img src="x" onerror="x()">'));
+        $shown = $this->page()['proposals'][0]['shown'];
+        $this->setSnsSetting($format, OperatorTextFormat::Html);
+
+        // The administrator still sees which setting it is about.
+        $this->assertStringContainsString('written as HTML', (string) json_encode($this->page()['proposals'][0]));
+        $this->assertSame('', $this->page()['proposals'][0]['change']['now']['value']);
+        $this->approve(AiProposal::sole(), $shown)->assertSessionHas('error');
+        // The format may change once the proposal was found to stand.
+        $this->assertFalse(DB::transaction(static fn (): bool => ProposableSetting::find($key->value)->change('', 'x')));
+        $this->assertSame('', app(SnsSettingService::class)->get($key));
+        $this->assertArrayHasKey('refused', $this->propose($key, 'Closed on Monday'));
+        $this->assertArrayHasKey('refused', $this->propose($format, 'markdown'));
     }
 
     public function test_a_text_of_the_modern_pages_is_out_of_reach_where_there_are_none(): void

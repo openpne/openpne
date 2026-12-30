@@ -23,7 +23,7 @@ final class BannerSettings extends FormScreen
     /** OpenPNE 3 PC banner placements: top (#topBanner) and side (the sideBanner gadget), by login state. */
     private const array PLACEMENTS = ['top_before', 'top_after', 'side_before', 'side_after'];
 
-    protected static int $navigationSort = 4;
+    protected static int $navigationSort = 5;
 
     public static function getNavigationLabel(): string
     {
@@ -44,6 +44,15 @@ final class BannerSettings extends FormScreen
     public function links(): array
     {
         return [BannerImages::class];
+    }
+
+    public function places(): array
+    {
+        return array_map(static fn (string $name): array => [
+            'label' => self::placementLabel($name),
+            'url' => self::getUrl().'#'.$name,
+            'words' => '',
+        ], self::PLACEMENTS);
     }
 
     public function component(): string

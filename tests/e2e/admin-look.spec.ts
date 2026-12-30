@@ -4,11 +4,12 @@ test('the preview follows what is written, leads to its setting when pressed, an
     const { page } = await newAdministrator('Iris');
     // From another React screen, which takes the sidebar away with it.
     await page.goto('/admin/members');
+    await page.getByRole('link', { name: 'Settings', exact: true }).click();
     await page.getByRole('link', { name: 'Site look settings' }).click();
     const preview = page.frameLocator('iframe');
     await expect(preview.locator('[data-look="logo"]').first()).toBeAttached();
     await page.goBack();
-    await expect(page).toHaveURL(/\/admin\/members$/);
+    await expect(page).toHaveURL(/\/admin\/settings$/);
     await page.goForward();
     await expect(preview.locator('[data-look="logo"]').first()).toBeAttached();
 

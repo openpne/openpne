@@ -53,15 +53,14 @@ class ScriptPolicyTest extends TestCase
         }
     }
 
-    public function test_the_preview_of_the_look_has_the_policy_of_the_page_it_shows(): void
+    public function test_the_preview_of_the_look_has_the_policy_in_raw_mode_too(): void
     {
         $this->actingAsAdmin();
         $this->nonce('/admin/look/preview', "'self'");
         $this->nonce('/admin/look/preview?page=login', "'self'");
 
         config(['openpne.security.operator_raw_html' => true]);
-        $this->get('/admin/look/preview')->assertOk()
-            ->assertHeader('Content-Security-Policy', "frame-ancestors 'self'; base-uri 'self'");
+        $this->nonce('/admin/look/preview', "'self'");
     }
 
     public function test_a_modern_page_has_none_where_administrators_write_raw_html(): void

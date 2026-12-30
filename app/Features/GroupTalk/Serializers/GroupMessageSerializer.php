@@ -5,6 +5,7 @@ namespace App\Features\GroupTalk\Serializers;
 use App\Features\GroupTalk\GroupTalkCursor;
 use App\Features\GroupTalk\GroupTalkPage;
 use App\Features\GroupTalk\GroupTalkPermissions;
+use App\Features\GroupTalk\SavedMessages;
 use App\Features\Member\Serializers\MemberRefSerializer;
 use App\Features\Stickers\SentSticker;
 use App\Files\AttachmentShape;
@@ -18,6 +19,7 @@ use App\Models\GroupMessageImage;
 use App\Models\GroupMessageMention;
 use App\Models\GroupTopic;
 use App\Models\Member;
+use App\Models\Todo;
 use App\Support\ChatPreview;
 use App\Support\Feature;
 use App\Support\SearchExcerpt;
@@ -36,7 +38,7 @@ class GroupMessageSerializer
      * @param  array<int, GroupMessage>  $parents  the answered messages of the whole page; required
      *                                             rather than defaulted, since a caller that omitted it would draw every
      *                                             reply as one whose parent was deleted
-     * @return array{id: int, body: string, sticker: string|null, stickerPicture: array{fitSources: list<array{url: string, box: int}>, animatedSources: list<array{url: string, box: int}>, width: int|null, height: int|null}|null, createdAt: string, editedAt: string|null, cursor: string, author: array{id: int, name: string, imageUrl: string|null, avatarColor: string|null, isAi: bool}|null, mentions: list<array{memberId: int, offset: int, length: int}>, images: list<array{id: int, url: string, thumbnailUrl: string, fitSources: list<array{url: string, box: int}>, cropSources: array{tall?: list<array{url: string, width: int}>, wide?: list<array{url: string, width: int}>}, width: int|null, height: int|null, animatedSources: list<array{url: string, box: int}>}>, linkCard: array{url: string, title: string, description: string|null, siteName: string|null, domain: string, layout: string, imageUrl: string|null, imageWidth: int|null, imageHeight: int|null, fitSources: list<array{url: string, box: int}>}|null, calendarEntry: array{title: string, day: string}|null, reactions: list<array{emoji: string, count: int, mine: bool}>, inReplyTo: array{deleted: bool, id?: int, cursor?: string, author?: array{id: int, name: string, imageUrl: string|null, avatarColor: string|null, isAi: bool}|null, excerpt?: string, thumbnailUrl?: string|null}|null, isOwn: bool, canEdit: bool, canDelete: bool}
+     * @return array{id: int, body: string, sticker: string|null, stickerPicture: array{fitSources: list<array{url: string, box: int}>, animatedSources: list<array{url: string, box: int}>, width: int|null, height: int|null}|null, createdAt: string, editedAt: string|null, cursor: string, author: array{id: int, name: string, imageUrl: string|null, avatarColor: string|null, isAi: bool}|null, mentions: list<array{memberId: int, offset: int, length: int}>, images: list<array{id: int, url: string, thumbnailUrl: string, fitSources: list<array{url: string, box: int}>, cropSources: array{tall?: list<array{url: string, width: int}>, wide?: list<array{url: string, width: int}>}, width: int|null, height: int|null, animatedSources: list<array{url: string, box: int}>}>, linkCard: array{url: string, title: string, description: string|null, siteName: string|null, domain: string, layout: string, imageUrl: string|null, imageWidth: int|null, imageHeight: int|null, fitSources: list<array{url: string, box: int}>}|null, calendarEntry: array{title: string, day: string}|null, todo: array{id: int, title: string, done: bool}|null, reactions: list<array{emoji: string, count: int, mine: bool}>, inReplyTo: array{deleted: bool, id?: int, cursor?: string, author?: array{id: int, name: string, imageUrl: string|null, avatarColor: string|null, isAi: bool}|null, excerpt?: string, thumbnailUrl?: string|null}|null, saved: bool, isOwn: bool, canEdit: bool, canDelete: bool}
      */
     public static function message(GroupMessage $message, GroupTalkPermissions $permissions, array $reactions, array $parents): array
     {
@@ -57,9 +59,11 @@ class GroupMessageSerializer
             'files' => PostAttachments::partition($message->images)['files']->map([AttachmentShape::class, 'of'])->values()->all(),
             ...BodyAttachments::for($message, $permissions->member),
             'calendarEntry' => self::calendarEntry($message->calendarEntry),
+            'todo' => $permissions->canPost ? self::todo($message->todo) : null,
             'keptTopics' => self::keptTopics($message),
             'reactions' => $reactions,
             'inReplyTo' => self::inReplyTo($message, $parents),
+            'saved' => app(SavedMessages::class)->has($permissions->member, $message),
             'isOwn' => $permissions->owns($message),
             'canEdit' => $permissions->canEdit($message),
             'canDelete' => $permissions->canDelete($message),
@@ -83,6 +87,12 @@ class GroupMessageSerializer
     private static function calendarEntry(?GroupCalendarEntry $entry): ?array
     {
         return $entry === null || ! Feature::GroupCalendar->enabled() ? null : ['title' => $entry->title, 'day' => $entry->firstDay() ?? $entry->start_date->format('Y-m-d')];
+    }
+
+    /** @return array{id: int, title: string, done: bool}|null */
+    private static function todo(?Todo $todo): ?array
+    {
+        return $todo === null || ! Feature::GroupTodo->enabled() ? null : ['id' => (int) $todo->getKey(), 'title' => $todo->title, 'done' => $todo->done_at !== null];
     }
 
     /**
@@ -142,6 +152,8 @@ class GroupMessageSerializer
      */
     public static function page(GroupTalkPage $page, GroupTalkPermissions $permissions, array $reactions, array $parents): array
     {
+        app(SavedMessages::class)->warm($permissions->member, $page->messages->map(fn (GroupMessage $message): int => (int) $message->getKey())->all());
+
         return [
             'messages' => $page->messages
                 ->map(fn (GroupMessage $message): array => self::message($message, $permissions, $reactions[$message->getKey()] ?? [], $parents))
@@ -163,6 +175,18 @@ class GroupMessageSerializer
             'excerpt' => SearchExcerpt::of($message->body, $terms),
             'createdAt' => self::instant($message->created_at),
             'author' => self::author($message->author),
+        ];
+    }
+
+    /** @return array{id: int, excerpt: string, createdAt: string, author: array{id: int, name: string, imageUrl: string|null, avatarColor: string|null, isAi: bool}|null, group: array{id: int, name: string}} */
+    public static function savedEntry(GroupMessage $message): array
+    {
+        return [
+            'id' => (int) $message->getKey(),
+            'excerpt' => ChatPreview::lineOrImages([$message->body], (bool) $message->pictures_exists, (bool) $message->images_exists),
+            'createdAt' => self::instant($message->created_at),
+            'author' => self::author($message->author),
+            'group' => ['id' => (int) $message->group->getKey(), 'name' => $message->group->name],
         ];
     }
 

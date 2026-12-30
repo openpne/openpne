@@ -13,6 +13,7 @@ enum NotificationCategory: string
     case GroupTopic = 'group_topic';
     case GroupEvent = 'group_event';
     case GroupTalk = 'group_talk';
+    case GroupTodo = 'group_todo';
     case FriendLink = 'friend_link';
     case DirectMessage = 'direct_message';
     case Reactions = 'reactions';
@@ -25,6 +26,7 @@ enum NotificationCategory: string
             self::GroupTopic => Feature::GroupTopic,
             self::GroupEvent => Feature::GroupEvent,
             self::GroupTalk => Feature::GroupTalk,
+            self::GroupTodo => Feature::GroupTodo,
             self::FriendLink => Feature::Friend,
             self::DirectMessage => Feature::DirectMessage,
             self::Reactions => Feature::Reactions,
@@ -45,6 +47,7 @@ enum NotificationCategory: string
             self::GroupTopic => '%Community% %topics%',
             self::GroupEvent => '%Community% events',
             self::GroupTalk => '%Community% talk',
+            self::GroupTodo => 'To-dos',
             self::FriendLink => '%Friend% requests',
             self::DirectMessage => 'Messages',
             self::Reactions => 'Reactions',

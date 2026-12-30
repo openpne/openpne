@@ -16,12 +16,12 @@ final readonly class Shown
 {
     /** What fills a placeholder of the check's lines, by its name; one that is not here is left out. */
     public const array PLACEHOLDERS = [
-        'url' => 'address', 'location' => 'address', 'hub' => 'address',
+        'url' => 'address', 'location' => 'address', 'hub' => 'address', 'issuer' => 'address', 'domains' => 'address',
         'reason' => 'code', 'status' => 'code',
         'path' => 'path', 'base' => 'path', 'public' => 'path', 'mysql' => 'path', 'php' => 'path',
-        'list' => 'list',
+        'list' => 'list', 'settings' => 'list',
         // Written in .env.
-        'connection' => 'word', 'current' => 'word', 'driver' => 'word', 'live' => 'word', 'transport' => 'word', 'value' => 'word',
+        'connection' => 'word', 'current' => 'word', 'driver' => 'word', 'live' => 'word', 'owns' => 'word', 'provider' => 'word', 'providers' => 'word', 'registers' => 'word', 'setting' => 'word', 'transport' => 'word', 'value' => 'word',
         'cap' => 'plain', 'cli' => 'plain', 'count' => 'plain', 'days' => 'plain',
         'env' => 'plain', 'fits' => 'plain', 'free' => 'plain', 'last' => 'plain', 'length' => 'plain', 'library' => 'plain',
         'mariadb_minimum' => 'plain', 'max' => 'plain', 'minimum' => 'plain', 'minutes' => 'plain', 'mode' => 'plain',

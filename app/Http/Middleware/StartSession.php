@@ -67,7 +67,7 @@ class StartSession extends FrameworkStartSession
      */
     private function keepOrFinishLogin(Request $request): void
     {
-        if (! self::isPageNavigation($request)) {
+        if (! self::isPageNavigation($request) || $request->attributes->has(SignInThroughProxy::RECOVERING)) {
             return;
         }
 

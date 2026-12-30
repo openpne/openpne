@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Auth;
 
+use App\Support\OperatorTextFormat;
 use App\Support\SnsSettingKey;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
@@ -11,9 +12,7 @@ use Inertia\Testing\AssertableInertia;
 use Tests\TestCase;
 
 /**
- * The administrator-authored message on the Modern sign-in screen. It is rendered server-side through
- * the same Markdown pipeline as a member body (App\Support\MarkdownText), so the client receives
- * already-sanitized HTML and the screen never becomes an operator-HTML seam.
+ * The administrator-authored message on the Modern sign-in screen, rendered server-side (App\Support\OperatorText).
  */
 class LoginScreenMessageTest extends TestCase
 {
@@ -47,6 +46,19 @@ class LoginScreenMessageTest extends TestCase
             ->where('loginMessage.bodyHtml', fn ($html) => is_string($html)
                 && str_contains($html, '&lt;script')
                 && ! str_contains($html, '<script')));
+    }
+
+    public function test_a_message_written_as_html_acts_only_while_the_host_allows_it(): void
+    {
+        $html = '<style>p{color:red}</style><p onclick="x()">Hi <img src="/a.png" alt="a"></p>';
+        $this->setSnsSetting(SnsSettingKey::LoginMessage, $html);
+        $this->setSnsSetting(SnsSettingKey::LoginMessageFormat, OperatorTextFormat::Html);
+
+        $this->get('/login')->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('loginMessage.bodyHtml', fn (string $printed): bool => str_contains($printed, '<p>Hi <img src="/a.png"') && ! str_contains($printed, 'color:red')));
+
+        config(['openpne.security.operator_raw_html' => true]);
+        $this->get('/login')->assertInertia(fn (AssertableInertia $page) => $page->where('loginMessage.bodyHtml', $html));
     }
 
     public function test_an_unsafe_link_scheme_never_becomes_an_href(): void

@@ -3,6 +3,8 @@
 namespace App\Http\Requests\Timeline;
 
 use App\Features\Polls\PollDraft;
+use App\Features\Polls\PollInput;
+use App\Features\Timeline\TimelineBody;
 use App\Http\Requests\Concerns\MentionRules;
 use App\Http\Requests\Concerns\PollRules;
 use App\Http\Requests\Concerns\SendsSticker;
@@ -12,13 +14,10 @@ class StoreReplyRequest extends FormRequest
 {
     use SendsSticker;
 
-    /** Characters, as OpenPNE 3's activity_data.body is string(140). */
-    public const BODY_MAX = 140;
-
     protected function prepareForValidation(): void
     {
         if (is_string($this->input('body'))) {
-            $this->merge(['body' => MentionRules::normalizeNewlines($this->input('body'))]);
+            $this->merge(['body' => TimelineBody::normalize($this->input('body'))]);
         }
 
         PollRules::prepare($this);
@@ -29,9 +28,9 @@ class StoreReplyRequest extends FormRequest
     {
         return [
             // A reply has no image or audience of its own.
-            'body' => ['required', 'string', 'max:'.self::BODY_MAX],
-            ...MentionRules::rules(),
-            ...PollRules::rules(),
+            'body' => TimelineBody::rules(),
+            ...MentionRules::rules(TimelineBody::MAX),
+            ...PollInput::rules(),
         ];
     }
 
@@ -44,11 +43,11 @@ class StoreReplyRequest extends FormRequest
     /** @return array<string, string> */
     public function attributes(): array
     {
-        return PollRules::attributes();
+        return PollInput::labels();
     }
 
     public function pollDraft(): ?PollDraft
     {
-        return PollRules::draft($this->validated());
+        return PollInput::draft($this->validated());
     }
 }

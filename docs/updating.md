@@ -12,6 +12,8 @@ operation: [upgrading-from-openpne3.md](upgrading-from-openpne3.md).)
   [From a git checkout](#from-a-git-checkout). There is a `.git` in the site's directory.
 - **On a shared host**, by [installing-on-a-shared-host.md](installing-on-a-shared-host.md): do what
   [that guide says](installing-on-a-shared-host.md#updating), and nothing here.
+- **Arranged for [updating without a stop](updating-without-a-stop.md)**, where `ls -ld /srv/openpne/site` shows a link
+  (`->`) to a release beside it: do what that page says. The steps here would move the link.
 
 An AI agent doing the update starts from [updating-with-an-agent.md](updating-with-an-agent.md), and so
 does anyone whose site changed the source: it says how to bring the changes onto the release first.
@@ -20,7 +22,8 @@ The site is down from the first of the numbered steps to the last. A release can
 neither version of the code can run across
 ([runtime.md](internals/runtime.md#migrations-and-maintenance-mode)), and these steps do not ask
 whether this one does: every update is done in maintenance mode. From an archive,
-[another way](#keeping-the-site-open-for-reading) leaves the site open for reading meanwhile.
+[another way](#keeping-the-site-open-for-reading) leaves the site open for reading meanwhile, and
+[a third](updating-without-a-stop.md) open altogether where the release allows it, once the directories are arranged for it.
 
 ## Before you start
 

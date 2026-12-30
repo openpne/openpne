@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Support;
 
+use App\Auth\External\AccountWatch;
 use App\Models\AdminOperation;
 use App\Models\AdminRoleInvite;
 use App\Models\AiCall;
@@ -55,6 +56,8 @@ class Housekeeping
         $pruned += DB::table((string) config('auth.passwords.members.table'))
             ->where('created_at', '<', now()->subMinutes((int) config('auth.passwords.members.expire')))
             ->delete();
+
+        AccountWatch::forgetUnasked();
 
         return $pruned + PruneOAuth::run() + PruneExpiredCache::run(self::CACHE_SECONDS);
     }

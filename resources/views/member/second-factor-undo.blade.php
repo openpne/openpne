@@ -13,7 +13,7 @@
             @if ($includesLater)
                 <p>{{ __('Whatever was registered later is removed too. If you added one of them yourself, register it again afterwards.') }}</p>
             @endif
-            <p>{{ __('Every device will be logged out, and your recovery codes and current password will stop working. You then set a new password by email.') }}</p>
+            <p>{{ \App\Auth\External\ExternalSignInOnly::inForce() ? __('Every device will be logged out, and your recovery codes will stop working.') : __('Every device will be logged out, and your recovery codes and current password will stop working. You then set a new password by email.') }}</p>
             @if ($earlier !== [])
                 <p>{{ __('These were registered earlier and will stay. If you do not recognize them either, use the link in the mail about the oldest one you do not recognize instead of this page.') }}</p>
                 @include('member.partials.second-factor-undo-rows', ['rows' => $earlier])

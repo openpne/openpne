@@ -8,6 +8,11 @@
         'recovery' => __('Password and recovery code'),
         'password' => __('Password'),
     ];
+    $external ??= null;
+    if ($external !== null) {
+        $accounts = implode(', ', array_column($external['providers'], 'name'));
+        $methodLabels = ['totp' => __(':name and authenticator app code', ['name' => $accounts]), 'recovery' => __(':name and recovery code', ['name' => $accounts]), 'password' => $accounts] + $methodLabels;
+    }
 @endphp
 @error('reauth')<p class="error" role="alert">{{ $message }}</p>@enderror
 @if ($method === 'passkey')
@@ -82,6 +87,14 @@
             @include('member.partials.mfa-setup-form', ['template' => true])
         @endif
     @endif
+@elseif ($method !== null && $external !== null && $external['confirmed'] === null)
+    @error('current_password')<p class="error" role="alert">{{ $message }}</p>@enderror
+    <ul>
+        @foreach ($external['providers'] as $provider)
+            <li><a href="{{ $provider['url'] }}">{{ __('Confirm with :name', ['name' => $provider['name']]) }}</a></li>
+        @endforeach
+    </ul>
+    <p>{{ $method === 'password' ? __('You sign in there again, then come back here.') : __('You sign in there again, then come back here to enter the code.') }}</p>
 @elseif ($method !== null)
     @once
         @vite('resources/js/reauth-submit-once-classic.ts')
@@ -106,14 +119,23 @@
         @endif
         {{-- Not sent: it tells a password manager which account the password belongs to. Without readonly, an address the browser calls invalid would stop the form. --}}
         <input type="{{ str_contains((string) $loginName, '@') ? 'email' : 'text' }}" id="reauth_username" autocomplete="username" value="{{ $loginName }}" readonly hidden>
+        @if ($external !== null)
+            <p data-reauth-once>{{ __('You signed in with :name just now.', ['name' => $external['confirmed']]) }}</p>
+            @error('current_password')<p class="error" role="alert">{{ $message }}</p>@enderror
+        @endif
         <table>
+            @if ($external === null)
             <tr data-reauth-once>
                 <th><label for="reauth_password">{{ __('Password') }}</label></th>
                 <td>
                     <input type="password" id="reauth_password" name="current_password" autocomplete="current-password" autofocus>
                     @error('current_password')<p class="error" role="alert">{{ $message }}</p>@enderror
+                    @if (($recovery = App\Auth\ProxySignIn\ProxySignIn::passwordRecoveryUrl(request())) !== null)
+                        <p><a href="{{ $recovery }}">{{ __('Forgot your password?') }}</a></p>
+                    @endif
                 </td>
             </tr>
+            @endif
             @if ($method === 'totp')
                 <tr>
                     <th><label for="reauth_code">{{ __('Authenticator app code') }}</label></th>
@@ -136,7 +158,7 @@
         </table>
         <div class="operation">
             <ul class="moreInfo button">
-                <li><input type="submit" class="input_submit" value="{{ __('Confirm') }}"></li>
+                <li><input type="submit" class="input_submit" value="{{ $external !== null && $method === 'password' ? __('Continue') : __('Confirm') }}"></li>
             </ul>
         </div>
     </form>

@@ -9,9 +9,18 @@ The newest is first. Read every section between the release the site runs and th
 These are the parts a site's own code is likely to use, not a full list: step 4 of the update finds
 the rest. Class names leave out the leading `App\`.
 
+## After 2027.01.01
+
+- **The admin sidebar no longer lists the settings**: they are on a page of their own, `/admin/settings`, by topic
+  ([admin-navigation.md](internals/admin-navigation.md)). The addresses of the screens stay.
+  - `AdminApp::GROUPS` is `Members`, `Content` and `Site administration`. A row that `AdminRows` adds to `__('Settings')`,
+    `__('Appearance (Classic)')` or `__('System')` stands in the last one, under its own label.
+  - A screen of the site's own whose `getNavigationGroup()` is `__('Settings')`, as a `FormScreen` has it unless it says otherwise,
+    is on that page under *Other settings*. Give one of `AdminApp::TOPICS` to put it beside the release's own.
+
 ## 2027.01.01
 
-Nothing so far.
+Nothing that a site's own code is likely to use.
 
 ## 4.0.0-alpha.6
 

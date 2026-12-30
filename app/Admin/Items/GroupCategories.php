@@ -10,16 +10,21 @@ use Illuminate\Database\Eloquent\Model;
 /** @extends ItemsScreen<GroupCategory> */
 final class GroupCategories extends ItemsScreen
 {
-    protected static int $navigationSort = 16;
+    protected static int $navigationSort = 5;
 
     public static function getNavigationGroup(): string
     {
-        return __('Settings');
+        return __('Features');
     }
 
     public static function getNavigationLabel(): string
     {
         return __('%Community% category settings');
+    }
+
+    public function holds(): array
+    {
+        return [__('The kinds of %community% to choose from')];
     }
 
     public static function itemLabel(): string

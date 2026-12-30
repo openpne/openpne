@@ -6,7 +6,7 @@ import type { PageProps } from '@/types';
 export default function RegisterSent() {
     const t = useT();
     // The address as typed, so that a slip shows; null on a reload.
-    const { email } = usePage<PageProps & { email: string | null }>().props;
+    const { email, externalOnly } = usePage<PageProps & { email: string | null }>().props;
     const title = t('Register');
 
     return (
@@ -22,7 +22,7 @@ export default function RegisterSent() {
             {/* Enumeration-safe hint: an already-registered address sees this same screen but is not
                 mailed, so point that user at sign-in / password reset. */}
             <p className="text-sm text-muted-foreground">
-                {t('If no email arrives, this address may already be registered. Try signing in, or reset your password.')}
+                {externalOnly ? t('If no email arrives, this address may already be registered. Try signing in.') : t('If no email arrives, this address may already be registered. Try signing in, or reset your password.')}
             </p>
 
             <p className="text-center text-sm text-muted-foreground">

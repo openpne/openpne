@@ -25,6 +25,24 @@ abstract class FormScreen extends Screen
     /** @return array<string, mixed> */
     abstract public function toProps(): array;
 
+    /** The fields `settings.tsx` draws, each marked with its name for the address to lead to. */
+    public function places(): array
+    {
+        $places = [];
+        foreach ($this->toProps()['sections'] ?? [] as $section) {
+            foreach ($section['fields'] as $field) {
+                $places[] = [
+                    'label' => $field['label'],
+                    ...($section['title'] === null ? [] : ['within' => $section['title']]),
+                    'url' => static::getUrl().'#'.$field['name'],
+                    'words' => implode(' ', [(string) $field['help'], ...array_column($field['options'] ?? [], 'label')]),
+                ];
+            }
+        }
+
+        return $places;
+    }
+
     /** @return array<string, list<mixed>> each with `sometimes` */
     abstract public function rules(): array;
 

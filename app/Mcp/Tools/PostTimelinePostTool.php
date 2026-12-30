@@ -6,11 +6,9 @@ namespace App\Mcp\Tools;
 
 use App\Features\Timeline\Actions\CreateTimelinePost;
 use App\Features\Timeline\Data\TimelinePostFormData;
+use App\Features\Timeline\TimelineBody;
 use App\Features\Timeline\TimelinePosting;
 use App\Features\Timeline\TimelineVisibility;
-use App\Http\Requests\Concerns\MentionRules;
-use App\Http\Requests\Timeline\StoreReplyRequest;
-use App\Http\Requests\Timeline\StoreTimelinePostRequest;
 use App\Mcp\Attributes\AsMember;
 use App\Mcp\Attributes\Spends;
 use App\Mcp\Attributes\Writes;
@@ -58,8 +56,8 @@ class PostTimelinePostTool extends TimelineTool
         /** @var array{body: string, visibility?: string} $validated */
         $validated = Validator::make(
             // Before the cap is measured, as the compose form's request does.
-            ['body' => is_string($body) ? MentionRules::normalizeNewlines($body) : $body, ...$request->only(['visibility'])],
-            ['body' => (new StoreTimelinePostRequest)->rules()['body'], 'visibility' => ['sometimes', 'required', 'string', Rule::in(array_keys($offered))]],
+            ['body' => is_string($body) ? TimelineBody::normalize($body) : $body, ...$request->only(['visibility'])],
+            ['body' => TimelineBody::rules(), 'visibility' => ['sometimes', 'required', 'string', Rule::in(array_keys($offered))]],
         )->validate();
 
         $post = $create($member, new TimelinePostFormData($validated['body'], $offered[$validated['visibility'] ?? Visibility::Members->slug()]));
@@ -87,7 +85,7 @@ class PostTimelinePostTool extends TimelineTool
     /** @return array<string, int> */
     public function limits(): array
     {
-        return ['Characters in the body' => StoreReplyRequest::BODY_MAX];
+        return ['Characters in the body' => TimelineBody::MAX];
     }
 
     /**
@@ -113,7 +111,7 @@ class PostTimelinePostTool extends TimelineTool
     private function fields(JsonSchema $schema, array $audiences): array
     {
         return [
-            'body' => $schema->string()->required()->max(StoreReplyRequest::BODY_MAX)
+            'body' => $schema->string()->required()->max(TimelineBody::MAX)
                 ->description('The post. Plain text; line breaks are kept, and a #tag becomes a link.'),
             'visibility' => $schema->string()->enum($audiences)->default(Visibility::Members->slug())
                 ->description('Who may read it. members: everyone signed in. friends: your friends. private: only you. It cannot be changed afterwards.'),

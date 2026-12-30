@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\AiAccount;
 
+use App\Auth\External\AccountWatch;
 use App\Models\Member;
 
 /**
@@ -20,6 +21,6 @@ final class TokenActorEligibility
 
         // One extra query per request for an AI account, none for anyone else: Eloquent answers a
         // null foreign key without touching the database.
-        return $member->owner?->is_login_rejected !== true;
+        return $member->owner?->is_login_rejected !== true && ! AccountWatch::holdsBack($member->owner ?? $member);
     }
 }

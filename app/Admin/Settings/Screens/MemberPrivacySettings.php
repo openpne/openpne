@@ -13,7 +13,12 @@ use App\Support\SnsSettingKey;
 
 final class MemberPrivacySettings extends SettingsScreen
 {
-    protected static int $navigationSort = 3;
+    protected static int $navigationSort = 2;
+
+    public static function getNavigationGroup(): string
+    {
+        return __('Registration and members');
+    }
 
     public static function getNavigationLabel(): string
     {

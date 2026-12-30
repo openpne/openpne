@@ -3,9 +3,9 @@ import { test } from 'node:test';
 import type { ChromeScope } from './member-chrome.ts';
 import { placeSections } from './place-sections.ts';
 
-const allOpen = { talk: true, calendar: true, topic: true, event: true };
+const allOpen = { talk: true, calendar: true, todo: true, topic: true, event: true };
 
-const allOn = { diary: true, directMessage: true, timeline: true, group: true, groupTopic: true, groupEvent: true, groupTalk: true, groupCalendar: true, friend: true, mcp: true, reactions: true, block: true, uploadFile: true, stickers: true, polls: true };
+const allOn = { diary: true, directMessage: true, timeline: true, group: true, groupTopic: true, groupEvent: true, groupTalk: true, groupCalendar: true, groupTodo: true, friend: true, mcp: true, reactions: true, block: true, uploadFile: true, stickers: true, polls: true };
 
 const group = (section: 'talk' | 'topic' | 'event' | 'photo' | 'members', open = allOpen): ChromeScope => ({
     kind: 'group',
@@ -16,13 +16,14 @@ const group = (section: 'talk' | 'topic' | 'event' | 'photo' | 'members', open =
     open,
 });
 
-test("a group's sections run top, talk, calendar, topics, events, photos, members, each to its own list", () => {
+test("a group's sections run top, talk, calendar, to-dos, topics, events, photos, members, each to its own list", () => {
     assert.deepEqual(
         placeSections(group('talk'), 'group/talk/index', allOn).map(({ key, href }) => [key, href]),
         [
             ['top', '/groups/7'],
             ['talk', '/groups/7/talk'],
             ['calendar', '/groups/7/calendar'],
+            ['todo', '/groups/7/todo'],
             ['topic', '/groups/7/topics'],
             ['event', '/groups/7/events'],
             ['photo', '/groups/7/photos'],
@@ -32,15 +33,15 @@ test("a group's sections run top, talk, calendar, topics, events, photos, member
 });
 
 test('a board the viewer may not open is not offered, while the top and the members list always are', () => {
-    const closed = { talk: false, calendar: false, topic: false, event: false };
+    const closed = { talk: false, calendar: false, todo: false, topic: false, event: false };
 
     assert.deepEqual(
         placeSections(group('members', closed), 'community/members', allOn).map(({ key }) => key),
         ['top', 'members'],
     );
     assert.deepEqual(
-        placeSections(group('members', { talk: true, calendar: true, topic: false, event: true }), 'community/members', allOn).map(({ key }) => key),
-        ['top', 'talk', 'calendar', 'event', 'photo', 'members'],
+        placeSections(group('members', { talk: true, calendar: true, todo: true, topic: false, event: true }), 'community/members', allOn).map(({ key }) => key),
+        ['top', 'talk', 'calendar', 'todo', 'event', 'photo', 'members'],
     );
 });
 
@@ -110,7 +111,7 @@ test("a member's lists and the screens under them mark their section, and a conv
 test('every tile names itself in words, and the top is the same word in every place', () => {
     assert.deepEqual(
         placeSections(group('talk'), 'group/talk/index', allOn).map(({ label }) => label.key),
-        ['Top page', 'Talk', 'Calendar', '%Topics%', 'Events', 'Photos', 'Members'],
+        ['Top page', 'Talk', 'Calendar', 'To-dos', '%Topics%', 'Events', 'Photos', 'Members'],
     );
     assert.deepEqual(
         placeSections(member('diary'), 'diary/show', allOn).map(({ label }) => label.key),

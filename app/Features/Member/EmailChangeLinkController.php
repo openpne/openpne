@@ -2,6 +2,7 @@
 
 namespace App\Features\Member;
 
+use App\Auth\External\ExternalSignInOnly;
 use App\Features\Member\Actions\CancelEmailChange;
 use App\Features\Member\Actions\ConfirmEmailChange;
 use App\Http\Controllers\Controller;
@@ -105,7 +106,11 @@ class EmailChangeLinkController extends Controller
         }
 
         return redirect()->route('login')
-            ->with('status', $first ? __('Your email address has been added. You can sign in with it, or with your login ID.') : __('Your email address has been changed. Please sign in with your new address.'));
+            ->with('status', match (true) {
+                ExternalSignInOnly::inForce() => $first ? __('Your email address has been added.') : __('Your email address has been changed. Please sign in again.'),
+                $first => __('Your email address has been added. You can sign in with it, or with your login ID.'),
+                default => __('Your email address has been changed. Please sign in with your new address.'),
+            });
     }
 
     /**

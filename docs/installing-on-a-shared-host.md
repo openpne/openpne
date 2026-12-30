@@ -5,6 +5,7 @@ up to date. A server you administer yourself is [installing.md](installing.md).
 
 What this guide asks of you: to sign in over SSH and paste the commands it shows, and to choose a
 domain's document root and its PHP version in the host's control panel. Installing needs no editor.
+An AI agent can do it: [installing-with-an-agent.md](installing-with-an-agent.md).
 
 ## What the host needs
 
@@ -160,8 +161,8 @@ comes first, shown only this once: write it down, then open `/admin`.
   the control panel's file manager or an editor over SSH. Until then the site sends none, and what
   needs it, a forgotten password and an invitation by mail among them, does not work.
 - **Keep the site safe**: go through [the list in installing.md](installing.md#keep-the-site-safe) before
-  the first members come. If an AI helped you over SSH, [take its access away](ai-help-without-members-data.md#installing) before
-  that. Requiring two-factor authentication of administrators, a line in `.env`, is
+  the first members come. If an AI helped you over SSH, we recommend [taking its access away](ai-help-steps.md#installing) before
+  that: afterwards it could read what members write. Requiring two-factor authentication of administrators, a line in `.env`, is
   there too.
 - **Make every page cheaper** with `php artisan optimize`, in `~/openpne/site`. Run it again after each edit of
   `.env` and each update: the site notices such a change and goes on without it, a little slower

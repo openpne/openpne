@@ -39,6 +39,7 @@ class HowToTest extends McpTestCase
         'closed' => ['registration' => RegistrationMode::Closed],
         'login IDs' => ['loginId' => true],
         'full' => ['full' => true],
+        'no other service' => ['services' => []],
     ];
 
     /** What cannot be done under a setting, and nothing else. */
@@ -51,6 +52,7 @@ class HowToTest extends McpTestCase
         'only administrators invite' => [HowToTopic::Invite],
         'closed' => [HowToTopic::Invite],
         'full' => [HowToTopic::Invite],
+        'no other service' => [HowToTopic::ExternalAccounts],
     ];
 
     /** Where a member needs a code against a forgotten password; elsewhere a mail brings them a new one. */
@@ -68,6 +70,7 @@ class HowToTest extends McpTestCase
         'group.events.delete', 'group.events.comment.delete', 'group.talk.delete', 'message.*', 'polls.*',
         'friend.unlink.submit', 'friend.link', 'friend.accept', 'friend.cancel', 'friend.reject', 'friend.requests', 'notifications.center.friend*',
         // Running a group once it is made.
+        'group.todo.lists.*',
         'group.cover.*', 'group.join', 'group.join.cancel', 'group.quit', 'group.stickers.*', 'group.members.*', 'group.talk.notify',
         'member.avatar.*', 'member.cover.*', 'member.config*', 'compose.editor', 'locale.switch', 'push.subscriptions.*', 'linkCard.visibility',
         'home.look_back.*', 'upload_file.*',
@@ -235,7 +238,10 @@ class HowToTest extends McpTestCase
         $this->setSnsSetting(SnsSettingKey::SurfaceMode, $mode->value);
         $this->setSnsSetting(SnsSettingKey::RegisterWithoutEmail, $setting['loginId'] ?? false);
         $this->setSnsSetting(SnsSettingKey::MemberCapacity, ($setting['full'] ?? false) ? 1 : null);
-        config(['openpne.mail_enabled' => $setting['mail'] ?? true]);
+        config([
+            'openpne.mail_enabled' => $setting['mail'] ?? true,
+            'openpne.sign_in_providers' => $setting['services'] ?? ['google' => ['client_id' => 'id', 'client_secret' => 'secret']],
+        ]);
     }
 
     /** Whether the page as sent has the word, which on Classic is what the member sees. */

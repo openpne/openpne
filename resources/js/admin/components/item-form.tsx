@@ -1,8 +1,7 @@
-import { Link, useForm } from '@inertiajs/react';
-import { ChevronLeft } from 'lucide-react';
+import { useForm } from '@inertiajs/react';
 import { useRef, type ReactNode } from 'react';
 import { SaveBar } from '@/admin/components/save-bar';
-import { ScreenHead, type ScreenProps } from '@/admin/components/screen-head';
+import { BackLink, ScreenHead, type ScreenProps } from '@/admin/components/screen-head';
 import { useDelete } from '@/admin/pages/items';
 import { useSaveKey } from '@/admin/use-save-key';
 import { Button } from '@/components/ui/button';
@@ -83,13 +82,7 @@ export function ItemForm({
     return (
         <div className="max-w-3xl space-y-4">
             <div>
-                <Link
-                    href={page.list.url}
-                    className="-ml-1 inline-flex min-h-10 items-center gap-1 text-sm text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
-                >
-                    <ChevronLeft className="size-4" aria-hidden />
-                    {page.list.label}
-                </Link>
+                <BackLink screen={page.list} />
                 <ScreenHead title={page.title} note={page.note} links={page.links} />
             </div>
             <form

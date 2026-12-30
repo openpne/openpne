@@ -37,6 +37,7 @@ use App\Notifications\GroupTopic\TopicCommentedNotification;
 use App\Notifications\Member\EmailChangeConfirmationNotification;
 use App\Notifications\Member\EmailChangedByOperatorNotification;
 use App\Notifications\Member\EmailChangeNoticeNotification;
+use App\Notifications\Member\ExternalAccountConnectedNotification;
 use App\Notifications\Member\MfaCodesPausedNotification;
 use App\Notifications\Member\MfaDisabledNotification;
 use App\Notifications\Member\MfaEnabledNotification;
@@ -133,6 +134,7 @@ class MailTemplateDriftGuardTest extends TestCase
             [new MfaDisabledNotification('en'), $recipient],
             [new PasskeyRegisteredNotification('the-token', 'en'), $recipient],
             [new PasskeyRemovedNotification('en'), $recipient],
+            [new ExternalAccountConnectedNotification('Google', 'en'), $recipient],
             [new SecondFactorUndoneNotification('en'), $recipient],
             [new MfaCodesPausedNotification('en'), $recipient],
             [new MfaLoginCodesPausedNotification('en'), $recipient],

@@ -1,6 +1,7 @@
 @php
-    // Raw mode has no policy: there an administrator's HTML may run any script.
-    if (! \App\Support\OperatorContent::rawHtml()) {
+    // Raw mode has no policy: there an administrator's HTML may run any script. The look editor's preview keeps it, since
+    // what runs there runs beside the panel.
+    if (! \App\Support\OperatorContent::rawHtml() || request()->is(\App\Admin\Look\LookScreen::PREVIEW_PATH)) {
         \App\Support\ScriptPolicy::open();
     }
     // The per-site brand color overrides --primary / --primary-foreground only, as an inline style so

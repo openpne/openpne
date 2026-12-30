@@ -18,11 +18,17 @@ vi.mock('@inertiajs/react', () => ({
         reset: vi.fn(),
     }),
     usePage: () => ({
-        props: { token: 'x'.repeat(40), email: 'newcomer@example.com', fields: [], flash: {}, locale: 'en', name: 'OpenPNE', snsLogo: { color: '#1d4ed8', square: null, wide: null }, terms: {} },
+        props: { token: 'x'.repeat(40), email: 'newcomer@example.com', external: page.external, externalOnly: page.externalOnly, fields: [], flash: {}, locale: 'en', name: 'OpenPNE', snsLogo: { color: '#1d4ed8', square: null, wide: null }, terms: {} },
     }),
 }));
 
-afterEach(cleanup);
+const page = vi.hoisted(() => ({ external: { account: null, providers: [] as { key: string; name: string; url: string }[] }, externalOnly: false }));
+
+afterEach(() => {
+    cleanup();
+    page.external = { account: null, providers: [] };
+    page.externalOnly = false;
+});
 
 test('the fixed address is the username a password manager saves the new password under', () => {
     renderWithProviders(<RegisterComplete />);
@@ -41,4 +47,13 @@ test('the name field is labelled with the nickname term', () => {
     expect(nickname.getAttribute('name')).toBe('name');
     expect(nickname.getAttribute('autocomplete')).toBe('nickname');
     expect(nickname.getAttribute('maxlength')).toBe('255');
+});
+
+test('where nothing but an account registers, the form waits for one', () => {
+    page.external = { account: null, providers: [{ key: 'company', name: 'Example', url: '/login/with/company?register=x' }] };
+    page.externalOnly = true;
+    renderWithProviders(<RegisterComplete />);
+
+    expect(screen.getByRole('link', { name: 'Register with Example' }).getAttribute('href')).toBe('/login/with/company?register=x');
+    expect(screen.queryByRole('textbox')).toBeNull();
 });

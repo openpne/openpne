@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { PRESS_ROW, SHEET_TARGET } from './reveal-bar';
 import { RowSheet, rowSheetOpens } from './row-sheet';
@@ -127,4 +127,23 @@ test('the pressed row is marked only while its sheet is open, over a page dimmed
 
 test('the pressed row\'s tint is written against the name the sheet marks it with', () => {
     expect(PRESS_ROW.split(' ')).toContainEqual(expect.stringMatching(new RegExp(`^${SHEET_TARGET}:bg-`)));
+});
+
+test('what a message is made into stands in a block of its own, with short words on the tiles and whole ones for a screen reader', () => {
+    const { row, spies } = open({ save: { saved: false, onToggle: vi.fn() }, onAddToCalendar: vi.fn(), keep: { label: 'Keep in a topic or diary', short: 'Topic or diary', onKeep: vi.fn() } });
+    const block = within(screen.getByRole('group', { name: 'Keep this message' }));
+
+    expect(block.getAllByRole('button').map((button) => button.textContent)).toEqual(['Read later', 'Calendar entry', 'Topic or diary']);
+    expect(block.getByRole('button', { name: 'Add to the calendar' })).toBeTruthy();
+    fireEvent.click(block.getByRole('button', { name: 'Keep in a topic or diary' }));
+    expect(spies.onClose).toHaveBeenCalledOnce();
+    // The focus goes on to what the choice opens.
+    cleanup();
+    expect(document.activeElement).not.toBe(row);
+});
+
+test('a post, which can be made into nothing, has no such block', () => {
+    open();
+
+    expect(screen.queryByRole('group', { name: 'Keep this message' })).toBeNull();
 });

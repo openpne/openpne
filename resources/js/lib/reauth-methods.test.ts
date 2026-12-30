@@ -30,6 +30,10 @@ test('a device that can use passkeys is offered what the server table lists', ()
     assert.equal(table.length, 48);
     for (const { state, purpose, methods } of table) {
         assert.deepEqual(usableMethods(state, true, purpose), methods, JSON.stringify({ state, purpose }));
+        if (state.password) {
+            const elsewhere: ReauthState = { ...state, password: false, external: { providers: [{ key: 'google', name: 'Google' }], confirmed: null } };
+            assert.deepEqual(usableMethods(elsewhere, true, purpose), methods, 'an account elsewhere in its place');
+        }
     }
 });
 

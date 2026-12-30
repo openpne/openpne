@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Admin\Settings;
 
 use App\Admin\AdminApp;
+use App\Services\SnsSettingService;
+use App\Support\OperatorText;
 use App\Support\SnsSettingKey;
 use BackedEnum;
 use Closure;
@@ -25,6 +27,8 @@ final class SettingField
         private ?SnsSettingKey $parent = null,
         private ?string $screen = null,
         public private(set) bool $storedByAnySave = false,
+        /** The setting that says how this text is written, sent and stored with it. */
+        public private(set) ?SnsSettingKey $format = null,
     ) {}
 
     public static function toggle(SnsSettingKey $key): self
@@ -56,7 +60,8 @@ final class SettingField
             $key->isRequired() ? 'required' : 'present',
             'string',
             'max:'.$key->maxLength(),
-            ...($key->isEmail() ? ['email'] : []),
+            // `email` alone passes a space after a dot, `info. sns@example.com`.
+            ...($key->isEmail() ? ['email', 'not_regex:/\s/'] : []),
         ], [
             'required' => $key->isRequired(),
             'email' => $key->isEmail(),
@@ -73,6 +78,15 @@ final class SettingField
     public static function textarea(SnsSettingKey $key, int $rows, ?Closure $rule = null): self
     {
         return new self($key, 'textarea', ['present', 'string', $rule ?? self::fitsTheColumn($key)], ['rows' => $rows]);
+    }
+
+    /** A textarea with a choice of its format above it (App\Support\OperatorText). */
+    public static function operatorText(SnsSettingKey $key, int $rows): self
+    {
+        $field = self::textarea($key, $rows);
+        $field->format = $key->formatKey();
+
+        return $field;
     }
 
     /** @param  array<string, string>  $options  labels by stored value, one or more to be checked */
@@ -129,6 +143,12 @@ final class SettingField
             'partOf' => $this->parent?->value,
             'link' => $this->screen !== null && $this->screen::canAccess() ? AdminApp::link($this->screen) : null,
             'value' => $value instanceof BackedEnum ? $value->value : $value,
+            ...($this->format === null ? [] : ['format' => [
+                'name' => $this->format->value,
+                'label' => $this->format->label(),
+                'value' => app(SnsSettingService::class)->get($this->format)->value,
+                ...OperatorText::html(app(SnsSettingService::class), $this->key),
+            ]]),
             ...$this->props,
         ];
     }

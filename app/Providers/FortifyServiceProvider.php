@@ -7,6 +7,8 @@ use App\Actions\Fortify\CreateNewMember;
 use App\Actions\Fortify\ResetMemberPassword;
 use App\Actions\Fortify\Responses\NeutralPasswordResetLinkResponse;
 use App\Actions\Fortify\Responses\RefusedPasswordResetResponse;
+use App\Actions\Fortify\Responses\SignedOutResponse;
+use App\Auth\ProxySignIn\ProxySignIn;
 use App\Auth\RequireSecondLoginProof;
 use App\Auth\StorePasskeyAttestation;
 use App\Auth\TwoFactorLoginRequest;
@@ -24,7 +26,7 @@ use App\Rules\NewLoginId;
 use App\Services\GadgetService;
 use App\Services\SnsSettingService;
 use App\Support\Database\IdentifierCollation;
-use App\Support\MarkdownText;
+use App\Support\OperatorText;
 use App\Support\SecurityLog;
 use App\Support\SiteMail;
 use App\Support\SnsSettingKey;
@@ -39,6 +41,7 @@ use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Laravel\Fortify\Contracts\FailedPasswordResetLinkRequestResponse;
 use Laravel\Fortify\Contracts\FailedPasswordResetResponse;
+use Laravel\Fortify\Contracts\LogoutResponse;
 use Laravel\Fortify\Contracts\RedirectsIfTwoFactorAuthenticatable;
 use Laravel\Fortify\Contracts\SuccessfulPasswordResetLinkRequestResponse;
 use Laravel\Fortify\Fortify;
@@ -61,6 +64,8 @@ class FortifyServiceProvider extends ServiceProvider
         // endpoint cannot be used to enumerate which addresses have an account.
         $this->app->singleton(SuccessfulPasswordResetLinkRequestResponse::class, NeutralPasswordResetLinkResponse::class);
         $this->app->singleton(FailedPasswordResetLinkRequestResponse::class, NeutralPasswordResetLinkResponse::class);
+
+        $this->app->singleton(LogoutResponse::class, SignedOutResponse::class);
 
         // Bound, not a singleton: it is made with the status it answers.
         $this->app->bind(FailedPasswordResetResponse::class, RefusedPasswordResetResponse::class);
@@ -107,6 +112,10 @@ class FortifyServiceProvider extends ServiceProvider
         Fortify::resetUserPasswordsUsing(ResetMemberPassword::class);
 
         Fortify::loginView(function (Request $request) {
+            if (($refused = ProxySignIn::refusalNotice($request)) !== null) {
+                $request->session()->now('error', implode(' ', array_filter([$request->session()->get('error'), $refused])));
+            }
+
             $props = LoginFormData::for($request);
             $gadgets = app(GadgetService::class);
 
@@ -117,7 +126,7 @@ class FortifyServiceProvider extends ServiceProvider
                     // Whoever signed in here before, however that ended, leaves the browser's history unreadable.
                     Inertia::clearHistory();
 
-                    return Inertia::render('auth/login', $props + ['loginMessage' => $this->loginMessage()]);
+                    return Inertia::render('auth/login', $props + ['loginMessage' => OperatorText::stored(app(SnsSettingService::class), SnsSettingKey::LoginMessage)->printed()]);
                 },
                 $props + [
                     'zones' => $gadgets->zones('login', viewer: $request->user()),
@@ -207,6 +216,9 @@ class FortifyServiceProvider extends ServiceProvider
         RateLimiter::for('passkey-login', function (Request $request) {
             return Limit::perMinute(10)->by('passkey-login|'.ThrottleAddress::of($request));
         });
+
+        // Leaving and coming back count one each, and a whole office may come from one address.
+        RateLimiter::for('external-sign-in', fn (Request $request) => Limit::perMinute(200)->by('external-sign-in|'.ThrottleAddress::of($request)));
 
         // The package logs a verified passkey in directly, without AuthenticateMember's gates
         // (docs/internals/security.md, "Member passkeys").
@@ -306,24 +318,6 @@ class FortifyServiceProvider extends ServiceProvider
                 ? Limit::perMinute(5)->by('password-reset|'.ThrottleAddress::of($request))
                 : Limit::none();
         });
-    }
-
-    /**
-     * The administrator's login screen message, as the stored Markdown plus its sanitized HTML, or
-     * null when unset. Rendering goes through App\Support\MarkdownText — the same allowlist pipeline
-     * a member body takes — so the operator's text reaches the client as safe HTML, never raw.
-     *
-     * @return array{body: string, bodyHtml: string}|null
-     */
-    private function loginMessage(): ?array
-    {
-        $body = (string) app(SnsSettingService::class)->get(SnsSettingKey::LoginMessage);
-
-        if (Str::trim($body) === '') {
-            return null;
-        }
-
-        return ['body' => $body, 'bodyHtml' => MarkdownText::render($body)->toHtml()];
     }
 
     /** Whether this IP has failed enough logins that the form must now carry a CAPTCHA. */

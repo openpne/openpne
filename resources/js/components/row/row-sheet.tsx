@@ -1,5 +1,5 @@
-import { CalendarPlus, Copy, NotebookPen, Pencil, Reply, TextSelect, Trash2, Users } from 'lucide-react';
-import { useLayoutEffect, useRef } from 'react';
+import { Bookmark, BookmarkX, CalendarPlus, Copy, ListTodo, type LucideIcon, NotebookPen, Pencil, Reply, TextSelect, Trash2, Users } from 'lucide-react';
+import { type ReactNode, useId, useLayoutEffect, useRef } from 'react';
 import { ActionSheet, SHEET_GROUP, SHEET_ITEM } from './action-sheet';
 import { CopyLinkButton } from './copy-link-item';
 import { SHEET_TARGET } from './reveal-bar';
@@ -33,6 +33,42 @@ export function rowLink(path: string): string {
     return new URL(path, window.location.href).toString();
 }
 
+export interface KeepAction {
+    label: string;
+    /** The label where a tile has room for a word or two. */
+    short: string;
+    onKeep: () => void;
+}
+
+const TILE = 'flex h-full min-h-19 w-full flex-col items-center gap-1 rounded-lg px-0.5 pt-2.5 pb-1 text-center text-2xs text-balance break-words transition hover:bg-accent focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring';
+
+/** `name` is what a screen reader hears where the word on the tile is short. */
+function Tile({ icon: Icon, label, name, onPress }: { icon: LucideIcon; label: string; name?: string; onPress: () => void }) {
+    return (
+        <button type="button" aria-label={name} onClick={onPress} className={TILE}>
+            <Icon className="size-6 shrink-0" aria-hidden />
+            {label}
+        </button>
+    );
+}
+
+const ROW_END = cn(SHEET_ITEM, 'w-auto flex-auto justify-center gap-2 px-2 text-sm text-balance');
+
+function Tiles({ title, children }: { title?: string; children: ReactNode }) {
+    const titleId = useId();
+
+    return (
+        <div role={title === undefined ? undefined : 'group'} aria-labelledby={title === undefined ? undefined : titleId} className="shrink-0 rounded-xl border border-border bg-card p-1">
+            {title !== undefined && (
+                <p id={titleId} className="px-2 pt-1.5 text-xs text-muted-foreground">
+                    {title}
+                </p>
+            )}
+            <div className="grid grid-cols-4">{children}</div>
+        </div>
+    );
+}
+
 export interface RowSheetProps {
     body: string;
     /** Who wrote the row and when, drawn again beside the body when it is offered for selection. */
@@ -49,10 +85,14 @@ export interface RowSheetProps {
     onShowReactors?: (returnFocusTo: HTMLElement | null) => void;
     /** Absent where the row cannot be answered in place. */
     onReply?: () => void;
+    /** Absent where the row cannot be put aside to read later. */
+    save?: { saved: boolean; onToggle: () => void };
     /** Absent where the row cannot be put in a calendar. */
     onAddToCalendar?: () => void;
+    /** Absent where the row cannot be made into a to-do. */
+    onAddToTodos?: () => void;
     /** Absent where the row cannot be made into a topic or a diary. */
-    keep?: { label: string; onKeep: () => void };
+    keep?: KeepAction;
     /** Absent where the reader may not edit the row; called with the row for the dialog to return focus to. */
     onEdit?: (returnFocusTo: HTMLElement | null) => void;
     /** Absent where the reader may not delete the row; called with the row for the confirmation to return focus to. */
@@ -71,10 +111,11 @@ export interface RowSheetProps {
 }
 
 /** Whether a press on a row has anything to open: the sheet's own gate, so a press never raises an empty one. */
-export function rowSheetOpens(props: { body: string; chips: ReactionChip[]; canReact: boolean; onShowReactors?: unknown; onReply?: unknown; onDelete?: unknown; link?: unknown }): boolean {
+export function rowSheetOpens(props: { body: string; chips: ReactionChip[]; canReact: boolean; onShowReactors?: unknown; onReply?: unknown; save?: unknown; onDelete?: unknown; link?: unknown }): boolean {
     return (
         props.canReact ||
         props.onReply !== undefined ||
+        props.save !== undefined ||
         props.onDelete !== undefined ||
         (props.onShowReactors !== undefined && props.chips.length > 0) ||
         props.body.trim() !== '' ||
@@ -87,12 +128,12 @@ export function rowSheetOpens(props: { body: string; chips: ReactionChip[]; canR
  * suppresses the selection lens. Every choice that opens something closes the sheet before that
  * arrives: two modals over each other would fight over the focus. A copied link is answered in the sheet.
  */
-export function RowSheet({ body, author, createdAt, images, files, chips, vocabulary, canReact, onToggle, onShowReactors, onReply, onAddToCalendar, keep, onEdit, onDelete, link, returnFocusTo, onSelectText, onClose, title, deleteLabel }: RowSheetProps) {
+export function RowSheet({ body, author, createdAt, images, files, chips, vocabulary, canReact, onToggle, onShowReactors, onReply, save, onAddToCalendar, onAddToTodos, keep, onEdit, onDelete, link, returnFocusTo, onSelectText, onClose, title, deleteLabel }: RowSheetProps) {
     const t = useT();
     const canCopy = canCopyText(body);
     const canLink = link !== undefined && canCopyLink();
     const hasBody = body.trim() !== '';
-    // Replying takes the focus to the field it opens, and the closing sheet must not take it back to the row.
+    // Some choices take the focus to what they open, and the closing sheet must not take it back to the row.
     const back = useRef(returnFocusTo);
     useLayoutEffect(() => {
         back.current = returnFocusTo;
@@ -103,6 +144,12 @@ export function RowSheet({ body, author, createdAt, images, files, chips, vocabu
 
         return () => returnFocusTo.removeAttribute(SHEET_TARGET);
     }, [returnFocusTo]);
+    const showsReactors = onShowReactors !== undefined && chips.length > 0;
+    const leaveFor = (next: () => void) => () => {
+        back.current = null;
+        onClose();
+        next();
+    };
     const thumbnail = images?.[0]?.thumbnailUrl;
     // Enough to tell the row from its neighbours, not to read it: the sheet's description is read out whole, so it is cut here rather than by the line's width.
     const words = hasBody ? [...body.trim().replace(/\s+/g, ' ')].slice(0, SUBJECT_LIMIT).join('') : (files?.[0]?.name ?? (thumbnail !== undefined ? t('Image') : ''));
@@ -132,132 +179,98 @@ export function RowSheet({ body, author, createdAt, images, files, chips, vocabu
                 </div>
             )}
 
-            {(onReply !== undefined || onEdit !== undefined || (onShowReactors !== undefined && chips.length > 0) || hasBody || canCopy || canLink) && (
-                <div className={SHEET_GROUP}>
-                    {onReply !== undefined && (
-                        <button
-                            type="button"
-                            className={SHEET_ITEM}
-                            onClick={() => {
-                                back.current = null;
-                                onClose();
-                                onReply();
-                            }}
-                        >
-                            <Reply className="size-5 shrink-0" aria-hidden />
-                            {t('Reply')}
-                        </button>
-                    )}
+            <div className="flex flex-col gap-2">
+                {(onReply !== undefined || hasBody || canLink) && (
+                    <Tiles>
+                        {onReply !== undefined && <Tile icon={Reply} label={t('Reply')} onPress={leaveFor(onReply)} />}
+                        {canCopy && (
+                            <Tile
+                                icon={Copy}
+                                label={t('Copy')}
+                                name={t('Copy text')}
+                                onPress={() => {
+                                    // A refusal (the permission denied, the document not focused) leaves the body where it is.
+                                    void navigator.clipboard.writeText(body).catch(() => {});
+                                    onClose();
+                                }}
+                            />
+                        )}
+                        {hasBody && (
+                            <Tile
+                                icon={TextSelect}
+                                label={t('Select text')}
+                                onPress={() => {
+                                    onClose();
+                                    onSelectText({ body, author, createdAt });
+                                }}
+                            />
+                        )}
+                        {canLink && <CopyLinkButton link={link} label={t('Link')} name={t('Copy link')} onCopied={onClose} className={TILE} iconClassName="size-6 shrink-0" />}
+                    </Tiles>
+                )}
 
-                    {onAddToCalendar !== undefined && (
-                        <button
-                            type="button"
-                            className={SHEET_ITEM}
-                            onClick={() => {
-                                back.current = null;
-                                onClose();
-                                onAddToCalendar();
-                            }}
-                        >
-                            <CalendarPlus className="size-5 shrink-0" aria-hidden />
-                            {t('Add to the calendar')}
-                        </button>
-                    )}
+                {(save !== undefined || onAddToCalendar !== undefined || onAddToTodos !== undefined || keep !== undefined) && (
+                    <Tiles title={t('Keep this message')}>
+                        {save !== undefined && (
+                            <Tile
+                                icon={save.saved ? BookmarkX : Bookmark}
+                                label={save.saved ? t('Take out of Read later') : t('Read later')}
+                                onPress={() => {
+                                    save.onToggle();
+                                    onClose();
+                                }}
+                            />
+                        )}
+                        {onAddToCalendar !== undefined && <Tile icon={CalendarPlus} label={t('Calendar entry')} name={t('Add to the calendar')} onPress={leaveFor(onAddToCalendar)} />}
+                        {onAddToTodos !== undefined && <Tile icon={ListTodo} label={t('To-do')} name={t('Add to the to-dos')} onPress={leaveFor(onAddToTodos)} />}
+                        {keep !== undefined && <Tile icon={NotebookPen} label={keep.short} name={keep.label} onPress={leaveFor(keep.onKeep)} />}
+                    </Tiles>
+                )}
 
-                    {keep !== undefined && (
-                        <button
-                            type="button"
-                            className={SHEET_ITEM}
-                            onClick={() => {
-                                back.current = null;
-                                onClose();
-                                keep.onKeep();
-                            }}
-                        >
-                            <NotebookPen className="size-5 shrink-0" aria-hidden />
-                            {keep.label}
-                        </button>
-                    )}
-
-                    {onEdit !== undefined && (
-                        <button
-                            type="button"
-                            className={SHEET_ITEM}
-                            onClick={() => {
-                                onClose();
-                                onEdit(returnFocusTo);
-                            }}
-                        >
-                            <Pencil className="size-5 shrink-0" aria-hidden />
-                            {t('Edit')}
-                        </button>
-                    )}
-
-                    {onShowReactors !== undefined && chips.length > 0 && (
-                        <button
-                            type="button"
-                            className={SHEET_ITEM}
-                            onClick={() => {
-                                onClose();
-                                onShowReactors(returnFocusTo);
-                            }}
-                        >
-                            <Users className="size-5 shrink-0" aria-hidden />
-                            {t('See who reacted')}
-                        </button>
-                    )}
-
-                    {hasBody && (
-                        <button
-                            type="button"
-                            className={SHEET_ITEM}
-                            onClick={() => {
-                                onClose();
-                                onSelectText({ body, author, createdAt });
-                            }}
-                        >
-                            <TextSelect className="size-5 shrink-0" aria-hidden />
-                            {t('Select text')}
-                        </button>
-                    )}
-
-                    {canCopy && (
-                        <button
-                            type="button"
-                            className={SHEET_ITEM}
-                            onClick={() => {
-                                // A refusal — the permission denied, the document not focused —
-                                // leaves the body where it is.
-                                void navigator.clipboard.writeText(body).catch(() => {});
-                                onClose();
-                            }}
-                        >
-                            <Copy className="size-5 shrink-0" aria-hidden />
-                            {t('Copy text')}
-                        </button>
-                    )}
-
-                    {canLink && <CopyLinkButton link={link} label={t('Copy link')} onCopied={onClose} className={SHEET_ITEM} />}
-                </div>
-            )}
-
-            {onDelete !== undefined && (
-                // A frame of its own: the only choice here that cannot be taken back does not stand
-                // among the ones that can.
-                <div className={cn(SHEET_GROUP, 'mt-1')}>
-                    <button
-                        type="button"
-                        className={cn(SHEET_ITEM, 'text-destructive')}
-                        onClick={() => {
-                            onClose();
-                            onDelete(returnFocusTo);
-                        }}
-                    >
-                        <Trash2 className="size-5 shrink-0" aria-hidden />
-                        {deleteLabel ?? t('Delete')}
-                    </button>
-                </div>
-            )}
+                {(onEdit !== undefined || showsReactors || onDelete !== undefined) && (
+                    <div className={cn(SHEET_GROUP, 'flex divide-x divide-y-0')}>
+                        {onEdit !== undefined && (
+                            <button
+                                type="button"
+                                className={ROW_END}
+                                onClick={() => {
+                                    onClose();
+                                    onEdit(returnFocusTo);
+                                }}
+                            >
+                                <Pencil className="size-5 shrink-0" aria-hidden />
+                                {t('Edit')}
+                            </button>
+                        )}
+                        {showsReactors && (
+                            <button
+                                type="button"
+                                className={ROW_END}
+                                onClick={() => {
+                                    onClose();
+                                    onShowReactors?.(returnFocusTo);
+                                }}
+                            >
+                                <Users className="size-5 shrink-0" aria-hidden />
+                                {t('See who reacted')}
+                            </button>
+                        )}
+                        {onDelete !== undefined && (
+                            <button
+                                type="button"
+                                className={cn(ROW_END, 'text-destructive')}
+                                onClick={() => {
+                                    onClose();
+                                    onDelete(returnFocusTo);
+                                }}
+                            >
+                                <Trash2 className="size-5 shrink-0" aria-hidden />
+                                {deleteLabel ?? t('Delete')}
+                            </button>
+                        )}
+                    </div>
+                )}
+            </div>
         </ActionSheet>
     );
 }

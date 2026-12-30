@@ -7,10 +7,13 @@ import type { Stretch } from '@/lib/chat/stretches';
 import type { ChatReactionChip } from '@/lib/chat/types';
 import { useT } from '@/lib/i18n';
 import { chipsWithPending, type PendingReactions } from '@/lib/reactions/overlay';
+import type { SavedHere } from '@/lib/saved-messages';
 import type { ReactionOption } from '@/lib/reactions/types';
 import { useDateFormat } from '@/lib/use-date-format';
 import { draftFrom } from '@/pages/group/calendar/from-message';
 import { useWhen } from '@/pages/group/calendar/when';
+import { askedIn } from '@/pages/group/todo/from-message';
+import { useDueWords } from '@/pages/group/todo/todo-row';
 import { keepable } from './keep/kept';
 import { TalkMessageRow } from './message-row';
 import type { TalkMessage, TalkUnreadDigest } from './types';
@@ -23,7 +26,9 @@ export interface RowHandlers {
     remove: (id: number) => void;
     openActions: (id: number, row: HTMLElement) => void;
     reply: (message: TalkMessage) => void;
+    toggleSaved: (message: TalkMessage, saved: boolean) => void;
     addToCalendar: (message: TalkMessage) => void;
+    addToTodos: (message: TalkMessage) => void;
     keep: (message: TalkMessage) => void;
     jumpToReply: (parent: { id: number; cursor: string }) => void;
     markAllRead: () => void;
@@ -34,10 +39,12 @@ export interface RowHandlers {
 /** Skipped by a page render only while every prop keeps its identity, so none may be built inline. */
 const TalkRow = memo(function TalkRow({
     message,
+    saved,
     chips,
     vocabulary,
     canPost,
     canAddToCalendar,
+    canAddToTodos,
     keepLabel,
     chosen,
     today,
@@ -48,10 +55,12 @@ const TalkRow = memo(function TalkRow({
     handlers,
 }: {
     message: TalkMessage;
+    saved: boolean;
     chips: ChatReactionChip[];
     vocabulary: ReactionOption[];
     canPost: boolean;
     canAddToCalendar: boolean;
+    canAddToTodos: boolean;
     /** Null where the viewer has nowhere to keep this message. */
     keepLabel: string | null;
     /** Null while no messages are being chosen. */
@@ -65,14 +74,21 @@ const TalkRow = memo(function TalkRow({
 }) {
     const date = useDateFormat();
     const when = useWhen();
+    const dueWords = useDueWords();
     const addable = canAddToCalendar && message.calendarEntry === null && message.body.trim() !== '';
-    const read = addable ? draftFrom(message.body, date.siteDay(message.createdAt) ?? today, today) : null;
+    const written = date.siteDay(message.createdAt) ?? today;
+    const asked = canAddToTodos && message.body.trim() !== '' ? askedIn(message.body, written, today) : null;
+    // What must be done by a day is no appointment, also once it is a to-do.
+    const read = addable ? draftFrom(message.body, written, today) : null;
 
     return (
         <TalkMessageRow
             message={message}
             groupId={groupId}
-            calendar={read === null ? null : { when: read.offered ? when.whole(read.draft) : null, onAdd: () => handlers.addToCalendar(message) }}
+            saved={saved}
+            onToggleSaved={() => handlers.toggleSaved(message, !saved)}
+            calendar={read === null ? null : { when: read.offered && asked?.offered !== true ? when.whole(read.draft) : null, onAdd: () => handlers.addToCalendar(message) }}
+            todo={asked === null || message.todo !== null ? null : { due: asked.offered ? dueWords(asked.due!) : null, onAdd: () => handlers.addToTodos(message) }}
             keep={keepLabel === null || !keepable(message) ? null : { label: keepLabel, onKeep: () => handlers.keep(message) }}
             choice={chosen === null ? null : { chosen, onToggle: keepLabel !== null && keepable(message) ? () => handlers.keep(message) : null }}
             onEdit={() => handlers.edit(message)}
@@ -105,6 +121,7 @@ export const TalkStretch = memo(function TalkStretch({
     opened,
     endsTalk,
     pendingReactions,
+    savedHere,
     ownKeepLabel,
     keepLabel,
     choosing,
@@ -123,6 +140,8 @@ export const TalkStretch = memo(function TalkStretch({
     /** Whether nothing newer follows, asked only for `opened`. */
     endsTalk: boolean;
     pendingReactions: PendingReactions;
+    /** What was put aside or taken out on this page, over what the messages came with. */
+    savedHere: SavedHere;
     /** The action's name on one's own messages, which a diary takes too. */
     ownKeepLabel: string | null;
     /** The same on everyone's. */
@@ -132,6 +151,7 @@ export const TalkStretch = memo(function TalkStretch({
     vocabulary: ReactionOption[];
     canPost: boolean;
     canAddToCalendar: boolean;
+    canAddToTodos: boolean;
     today: string;
     groupId: number;
     handlers: RowHandlers;
@@ -185,6 +205,7 @@ export const TalkStretch = memo(function TalkStretch({
                         <TalkRow
                             {...row}
                             message={message}
+                            saved={savedHere.get(message.id) ?? message.saved}
                             chips={chipsWithPending(message.reactions ?? NO_CHIPS, pendingReactions, message.id)}
                             keepLabel={message.isOwn ? ownKeepLabel : keepLabel}
                             chosen={choosing === null ? null : choosing.has(message.id)}

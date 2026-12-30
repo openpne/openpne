@@ -167,7 +167,9 @@ function Enabled({ hasPasskey, reauth }: { hasPasskey: boolean; reauth: ReauthSt
                     title={t('Remove the authenticator app')}
                     headingLevel="h2"
                     description={
-                        hasPasskey
+                        !reauth.password
+                            ? t('Your recovery codes will stop working too.')
+                            : hasPasskey
                             ? t('Signing in with your password will still ask for your passkey. Your recovery codes will stop working.')
                             : t('Your password alone will sign you in again. Your recovery codes will stop working too.')
                     }
@@ -197,7 +199,7 @@ export default function ConfigMfa(props: Props) {
     return (
         <SettingsSubpage title={t('Authenticator app')}>
             <div className="space-y-4">
-                <p className="text-sm text-muted-foreground">{t('Once set up, signing in with your password also asks for a code from your authenticator app.')}</p>
+                <p className="text-sm text-muted-foreground">{props.reauth.password ? t('Once set up, signing in with your password also asks for a code from your authenticator app.') : t('Once set up, signing in with an external account also asks for a code from your authenticator app.')}</p>
                 {props.state === 'enabled' ? <Enabled hasPasskey={props.hasPasskey} reauth={props.reauth} /> : <SetUp {...props} />}
             </div>
         </SettingsSubpage>

@@ -42,7 +42,7 @@ class PasskeyChallengeController extends Controller
             return $this->expired();
         }
 
-        return AuthScreen::render($request, 'login.passkey', 'auth.passkey-challenge', fn () => Inertia::render('auth/passkey-challenge'));
+        return AuthScreen::render($request, 'login.passkey', 'auth.passkey-challenge', fn () => Inertia::render('auth/passkey-challenge', ['via' => SecondLoginStep::via($request)]), ['via' => SecondLoginStep::via($request)]);
     }
 
     /** Discoverable, as at the login screen; the assertion is held to the challenged member afterwards. */

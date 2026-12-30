@@ -10,6 +10,7 @@ import { useConfirm } from '@/components/confirm-dialog';
 import { Button } from '@/components/ui/button';
 import { Panel } from '@/components/ui/surface';
 import { chipsWithPending, isPending, noPending, withoutPending, withPending, type PendingReactions, type ReactionOp } from '@/lib/reactions/overlay';
+import { type SavedHere, useSavedMessages } from '@/lib/saved-messages';
 import { raiseHttpFailure } from '@/lib/http-exception';
 import { digestPlacement, dividerBeforeId, readThroughBoundary } from '@/lib/chat/unread';
 import { atFoot, useChatPosition } from '@/lib/chat/use-chat-position';
@@ -34,6 +35,8 @@ import type { PageProps } from '@/types';
 import { MembersOnlyNotice } from '@/pages/group/members-only-notice';
 import { EntryDialog } from '@/pages/group/calendar/entry-dialog';
 import { draftFrom } from '@/pages/group/calendar/from-message';
+import { askedIn } from '@/pages/group/todo/from-message';
+import { TodoFromMessage } from '@/pages/group/todo/from-message-dialog';
 import { TalkComposer } from './composer';
 import { ChooseBar } from './keep/choose-bar';
 import { asOfNow, hand, HttpFailed, keepable, keepFor, letGo } from './keep/kept';
@@ -56,6 +59,7 @@ interface TalkProps extends PageProps {
     anchor: { messageId: number; day: string | null } | null;
     canPost: boolean;
     canAddToCalendar: boolean;
+    canAddToTodos: boolean;
     canPostTopic: boolean;
     membersOnly: boolean;
     isMember: boolean;
@@ -68,6 +72,7 @@ interface TalkProps extends PageProps {
      * (docs/internals/group-talk.md, "The version is the second watermark").
      */
     reactionsVersion: number;
+    savedAsOf: number;
     /** Lets the page hear at once of something new; null on a site without a hub (lib/live.ts). */
     live: LiveTicket | null;
     /** The one set the site offers (docs/internals/reactions.md, "The vocabulary"). */
@@ -88,12 +93,13 @@ const appendMentions =
 
 /** One object, for the stretches without a tap on the wire. */
 const NONE_PENDING = noPending();
+const NONE_SAVED: SavedHere = new Map();
 
 export default function GroupTalkIndex() {
     const t = useT();
     const date = useDateFormat();
     const confirm = useConfirm();
-    const { group, page, anchor, canPost, canAddToCalendar, canPostTopic, membersOnly, isMember, joinPending, talkUnreadSnapshot, unreadDigest, reactionsVersion, live, reactionVocabulary, stickers, enabledFeatures } =
+    const { group, page, anchor, canPost, canAddToCalendar, canAddToTodos, canPostTopic, membersOnly, isMember, joinPending, talkUnreadSnapshot, unreadDigest, reactionsVersion, savedAsOf, live, reactionVocabulary, stickers, enabledFeatures } =
         usePage<TalkProps>().props;
     // Memoized because the stream's poll and reads hang off their identity: a fresh object each render
     // would tear the interval down and start it again.
@@ -144,9 +150,27 @@ export default function GroupTalkIndex() {
     const scrollDayAt = scrollDay.id === null ? null : (messages.find((message) => message.id === scrollDay.id)?.createdAt ?? null);
 
     // `press` tells one press on Reply from the next, on the same message too.
-    const [replyTo, setReplyTo] = useState<{ message: TalkMessage; press: number } | null>(null);
-    const stageReply = (message: TalkMessage) => setReplyTo((current) => ({ message, press: (current?.press ?? 0) + 1 }));
+    // `awaited` is the message that writing brought back was an answer to, while it is fetched.
+    const [answering, setReplyTo] = useState<{ message: TalkMessage; press: number } | { awaited: number } | null>(null);
+    const replyTo = answering !== null && 'message' in answering ? answering : null;
+    const stageReply = (message: TalkMessage) => setReplyTo((current) => ({ message, press: (current !== null && 'press' in current ? current.press : 0) + 1 }));
     // Its author may edit the message while the answer to it is being written. Kept as last seen once it leaves the page.
+    const replyBack = (id: number) => {
+        const message = messages.find((one) => one.id === id);
+        setReplyTo((current) => current ?? (message === undefined ? { awaited: id } : { message, press: 0 }));
+        if (message !== undefined) {
+            return;
+        }
+        // Further up than the page reaches, or deleted meanwhile. Unanswered, it stays awaited, for the next time the page is opened.
+        fetch(endpoints.messages(`?only=${id}`), { headers: { Accept: 'application/json' }, credentials: 'same-origin' })
+            .then(async (response) => {
+                if (response.ok) {
+                    const [found] = ((await response.json()) as TalkPage).messages;
+                    setReplyTo((current) => (current === null || !('awaited' in current) ? current : found === undefined ? null : { message: found, press: 0 }));
+                }
+            })
+            .catch(() => undefined);
+    };
     const replyToNow = replyTo === null ? undefined : messages.find((message) => message.id === replyTo.message.id);
     if (replyTo !== null && replyToNow !== undefined && replyToNow !== replyTo.message) {
         setReplyTo({ ...replyTo, message: replyToNow });
@@ -171,6 +195,8 @@ export default function GroupTalkIndex() {
 
     const send = async (body: string, mentions: MentionPayloadRow[], images: File[], sticker?: string, poll?: PollDraft) => {
         const parent = replyTo;
+        // Sent without it: the next message is no answer to it.
+        setReplyTo((current) => (current !== null && 'awaited' in current ? null : current));
         const id = await streamSend(body, images, (form) => {
             appendMentions(mentions)(form);
             if (sticker !== undefined) {
@@ -187,7 +213,7 @@ export default function GroupTalkIndex() {
         landOn(id);
         // Reached only when the write lands, and cleared only if it is still the reply just sent: a
         // refusal leaves the staged reply standing, and one staged mid-flight survives.
-        setReplyTo((current) => (current?.message.id === parent?.message.id && current?.press === parent?.press ? null : current));
+        setReplyTo((current) => (current !== null && 'message' in current && current.message.id === parent?.message.id && current.press === parent.press ? null : current));
     };
 
     // Stable, since every poll in the list hears of a change to it. Never in answer to the staged message.
@@ -241,9 +267,11 @@ export default function GroupTalkIndex() {
     const closeReactors = useCallback(() => setReactorsFor(null), []);
 
     const [arranging, setArranging] = useState<TalkMessage | null>(null);
+    const [asking, setAsking] = useState<TalkMessage | null>(null);
     const canDiary = canPost && enabledFeatures.diary;
     const canKeep = canPostTopic || canDiary;
     const keepLabel = !canDiary ? t('Keep in a %topic%') : !canPostTopic ? t('Keep in a %diary%') : t('Keep in a %topic% or %diary%');
+    const keepShort = !canDiary ? t('%Topic%') : !canPostTopic ? t('%Diary%') : t('%Topic% or %diary%');
     // A diary takes only one's own.
     const keepLabelOf = (message: TalkMessage) => (canPostTopic || (canDiary && message.isOwn) ? keepLabel : null);
     // The messages being chosen to be kept; null while none are. Held whole, as the page may move on to another stretch of the talk. A
@@ -334,6 +362,11 @@ export default function GroupTalkIndex() {
         void stream.react(messageId, emoji, op).then(settle, settle);
     };
 
+    // Of the messages the stream was seeded with, which a later answer for the page's props does not replace.
+    const [asOf] = useState(savedAsOf);
+    const { savedHere, setSaved } = useSavedMessages(asOf);
+    const isSaved = (message: TalkMessage) => savedHere.get(message.id) ?? message.saved;
+
     const latest = useRef<RowHandlers>(null!);
     latest.current = {
         edit: (message) => startEdit(message),
@@ -343,7 +376,9 @@ export default function GroupTalkIndex() {
             sheet.open(id, row);
         },
         reply: stageReply,
+        toggleSaved: (message, saved) => void setSaved(group.id, message.id, saved),
         addToCalendar: setArranging,
+        addToTodos: setAsking,
         keep: toggleChosen,
         jumpToReply,
         markAllRead: () => void markAllRead(),
@@ -358,7 +393,9 @@ export default function GroupTalkIndex() {
             remove: (id) => latest.current.remove(id),
             openActions: (id, row) => latest.current.openActions(id, row),
             reply: (message) => latest.current.reply(message),
+            toggleSaved: (message, saved) => latest.current.toggleSaved(message, saved),
             addToCalendar: (message) => latest.current.addToCalendar(message),
+            addToTodos: (message) => latest.current.addToTodos(message),
             keep: (message) => latest.current.keep(message),
             jumpToReply: (parent) => latest.current.jumpToReply(parent),
             markAllRead: () => latest.current.markAllRead(),
@@ -441,9 +478,11 @@ export default function GroupTalkIndex() {
                                         opened={opened}
                                         endsTalk={opened !== null && atLatest && stretch === stretches.at(-1)}
                                         pendingReactions={[...pendingReactions.values()].some((tap) => holds(tap.targetId)) ? pendingReactions : NONE_PENDING}
+                                        savedHere={[...savedHere.keys()].some(holds) ? savedHere : NONE_SAVED}
                                         vocabulary={reactionVocabulary}
                                         canPost={canPost}
                                         canAddToCalendar={canAddToCalendar}
+                                        canAddToTodos={canAddToTodos}
                                         ownKeepLabel={canKeep ? keepLabel : null}
                                         keepLabel={canPostTopic ? keepLabel : null}
                                         choosing={choosing}
@@ -481,8 +520,10 @@ export default function GroupTalkIndex() {
                     onToggle={(emoji, mine) => toggleReaction(sheetMessage.id, emoji, mine)}
                     onShowReactors={(opener) => setReactorsFor({ id: sheetMessage.id, opener })}
                     onReply={() => stageReply(sheetMessage)}
+                    save={{ saved: isSaved(sheetMessage), onToggle: () => void setSaved(group.id, sheetMessage.id, !isSaved(sheetMessage)) }}
                     onAddToCalendar={canAddToCalendar && sheetMessage.calendarEntry === null && sheetMessage.body.trim() !== '' ? () => setArranging(sheetMessage) : undefined}
-                    keep={sheetKeepLabel === null || !keepable(sheetMessage) ? undefined : { label: sheetKeepLabel, onKeep: () => toggleChosen(sheetMessage) }}
+                    onAddToTodos={canAddToTodos && sheetMessage.todo === null && sheetMessage.body.trim() !== '' ? () => setAsking(sheetMessage) : undefined}
+                    keep={sheetKeepLabel === null || !keepable(sheetMessage) ? undefined : { label: sheetKeepLabel, short: keepShort, onKeep: () => toggleChosen(sheetMessage) }}
                     onEdit={(opener) => startEdit(sheetMessage, opener)}
                     onDelete={(opener) => void remove(sheetMessage.id, opener)}
                     returnFocusTo={sheet.press?.row ?? null}
@@ -535,6 +576,18 @@ export default function GroupTalkIndex() {
                 />
             )}
 
+            {canAddToTodos && (
+                <TodoFromMessage
+                    message={asking === null ? null : { id: asking.id, body: asking.body, ...askedIn(asking.body, date.siteDay(asking.createdAt) ?? today, today) }}
+                    groupId={group.id}
+                    onSave={async (id, sent) => {
+                        const answer = await postJson<{ message: TalkMessage; version: number }>(`/groups/${group.id}/talk/messages/${id}/todo`, sent);
+                        stream.edited(answer.message, answer.version);
+                    }}
+                    onClose={() => setAsking(null)}
+                />
+            )}
+
             {choosing !== null && (
                 <ChooseBar
                     count={chosen.length}
@@ -552,7 +605,7 @@ export default function GroupTalkIndex() {
             {canPost ? (
                 // Kept while messages are chosen, with what is written in it.
                 <div className={choosing === null ? 'contents' : 'hidden'}>
-                    <TalkComposer groupId={group.id} replyTo={replyTo?.message ?? null} replyPress={replyTo?.press} onCancelReply={() => setReplyTo(null)} stickers={stickers} takesPoll={enabledFeatures.polls} onSend={send} onStartOver={stream.startOver} />
+                    <TalkComposer groupId={group.id} replyTo={replyTo?.message ?? null} replyPress={replyTo?.press} replyAwaited={answering !== null && 'awaited' in answering ? answering.awaited : null} onCancelReply={() => setReplyTo(null)} onReplyBack={replyBack} stickers={stickers} takesPoll={enabledFeatures.polls} onSend={send} onStartOver={stream.startOver} />
                 </div>
             ) : (
                 // With no composer standing on the screen's foot, this takes back both the padding the

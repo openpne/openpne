@@ -210,6 +210,39 @@ class EventArrangementNoticesTest extends GroupEventTestCase
         $this->assertStringContainsString("/events/{$this->event->getKey()}", $body);
     }
 
+    public function test_a_place_decided_later_or_taken_back_is_told_as_open(): void
+    {
+        $participant = $this->participant();
+        $mail = function (string $from, string $to) use ($participant): string {
+            $this->event->update(['area' => $from]);
+            $previous = EventArrangements::of($this->event);
+            $this->event->update(['area' => $to]);
+
+            return (string) (new EventArrangementsChangedNotification($this->event->fresh(), (int) $this->author->getKey(), $previous, ['mail']))
+                ->locale('ja')->toMail($participant)->viewData['body'];
+        };
+
+        $decided = $mail('', 'Ueno');
+        $this->assertStringContainsString("場所: Ueno\n\n変更前\n", $decided);
+        $this->assertStringContainsString("場所: 未定\n\nhttp", $decided);
+        $this->assertStringContainsString("場所: 未定\n\n変更前\n", $mail('Ueno', ''));
+        $this->assertStringContainsString("場所: 0\n\n変更前\n", $mail('Ueno', '0'));
+
+        app()->setLocale('en');
+        foreach (['2026-10-20', '2026-10-24'] as $date) {
+            $participant->notifications()->delete();
+            $this->event->refresh()->update(['area' => 'Ueno']);
+            $this->save(open_date: $date, area: '');
+            $this->assertStringEndsWith("\nNo place is set.", (string) NotificationPreview::for($participant->notifications()->sole()->data, $participant)->excerpt());
+        }
+
+        $this->event->update(['area' => '']);
+        $previous = EventArrangements::of($this->event);
+        $this->event->update(['open_date' => '2026-10-22']);
+        $this->assertStringNotContainsString('場所:', (string) (new EventArrangementsChangedNotification($this->event->fresh(), (int) $this->author->getKey(), $previous, ['mail']))
+            ->locale('ja')->toMail($participant)->viewData['body']);
+    }
+
     public function test_the_feed_row_says_what_changed_and_leaves_the_editor_out_for_who_blocks_them(): void
     {
         [$participant, $blocking] = [$this->participant(), $this->participant()];

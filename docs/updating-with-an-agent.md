@@ -6,15 +6,18 @@ link to, from this release's own tree, not from the site.
 
 To hand the job over, a person gives the agent this:
 
-> Update this OpenPNE site to the newest release. Download it from
-> https://github.com/openpne/openpne/releases, check the archive against `SHA256SUMS`, unpack it
-> beside the site, not over it, and follow `docs/updating-with-an-agent.md` inside it. Keep the changes
-> made to this site's source.
+```text
+Update this OpenPNE site to the newest release.
+Download it from https://github.com/openpne/openpne/releases,
+check the archive against SHA256SUMS, unpack it beside the site, not over it,
+and follow docs/updating-with-an-agent.md inside it.
+Keep the changes made to this site's source.
+```
 
 The newest release is the one at the top of the list.
 
 Before handing it over, know that an agent that runs commands on the server can read the site's database, and what it reads goes to the
-company that runs it. [Another way](ai-help-without-members-data.md#updating-or-changing-the-source) keeps it off the server.
+company that runs it. [Another way](ai-help-steps.md#updating-or-changing-the-source) keeps it off the server.
 
 `OLD` is the version the site runs. Everything up to step 6 leaves the site running and unchanged.
 
@@ -22,7 +25,7 @@ company that runs it. [Another way](ai-help-without-members-data.md#updating-or-
 of the release cannot both be kept, and when a release asks for a choice that is theirs. Never print
 `.env`, copy it off the server or commit it, and do the same for the database and `storage/`: they
 hold the site's keys and its members' data. An agent that is not to reach that data at all works off the server
-([ai-help-without-members-data.md](ai-help-without-members-data.md#updating-or-changing-the-source)).
+([ai-help-steps.md](ai-help-steps.md#updating-or-changing-the-source)).
 
 ## 1. Learn what you are updating
 
@@ -262,7 +265,8 @@ Then follow the guide the site was installed by, from this release's tree:
 
 - **On a shared host**: "Updating" in
   [installing-on-a-shared-host.md](installing-on-a-shared-host.md#updating).
-- **From an archive**: [updating.md](updating.md#from-a-release-archive).
+- **From an archive**: [updating.md](updating.md#from-a-release-archive), or
+  [updating-without-a-stop.md](updating-without-a-stop.md) where the site's directory is a link to a release beside it.
 - **A git checkout**: [updating.md](updating.md#from-a-git-checkout). In step 4, fetch from where you pushed
   and check out `site-NEW` instead of the tag. To go back, check out `site-OLD` instead of the release: the
   release alone does not have the site's changes.

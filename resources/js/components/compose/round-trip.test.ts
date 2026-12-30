@@ -186,6 +186,33 @@ test('tier-3: GFM task marker is kept as literal text (no TaskList node)', () =>
     assert.equal(roundTrip('- [x] done'), '- \\[x\\] done');
 });
 
+test('lines that only look like a table with a pipe in code are not lost', () => {
+    for (const md of ['text\n| `a|b` | c | d |\n|---|---|\n| 1 | 2 |\n\nend', '- cmd\n| `a|b` | count |\n|---|---|\n| `c` | show |\n- next\n\nend']) {
+        const saved = roundTrip(md);
+        for (const text of ['a', 'b', '---', md.startsWith('-') ? 'show' : '2', 'end']) {
+            assert.ok(saved.includes(text), `${text} is missing from ${JSON.stringify(saved)}`);
+        }
+        assert.equal(roundTrip(saved), saved);
+    }
+});
+
+test('the line after a table with a pipe in code is not lost', () => {
+    for (const next of ['# next', '- next', '> next']) {
+        assert.equal(roundTrip(`| \`a|b\` | c |\n|---|---|\n| 1 | 2 |\n${next}`), `| \`a\\|b\` | c   |\n| ------ | --- |\n| 1      | 2   |\n\n${next}`);
+    }
+    // A line of only a full-width space is a row, and is not read again as a paragraph.
+    assert.ok(!roundTrip('| `a|b` | c |\n|---|---|\n| 1 | 2 |\n\u3000\n\nafter').includes('\u3000'));
+});
+
+test('tier-3: a task marker is kept as typed, capital X and a full-width space included', () => {
+    for (const marker of ['[X]', '[\u3000]', '[\u00a0]']) {
+        const [open, inside] = marker;
+        assert.equal(docText(`- ${marker} task`), `${marker} task`);
+        assert.equal(roundTrip(`- ${marker} task`), `- \\${open}${inside}\\] task`);
+        assert.deepEqual(firstListItemParagraphs(`- ${marker} loose\n\n  second`), [`${marker} loose`, 'second']);
+    }
+});
+
 test('tier-3: image source preserved, alt/title round-trip, syntax kept safe', () => {
     assert.equal(roundTrip('![alt](https://example.com/x.png)'), '![alt](https://example.com/x.png)');
     assert.equal(roundTrip('![alt](https://example.com/x.png "cap")'), '![alt](https://example.com/x.png "cap")');

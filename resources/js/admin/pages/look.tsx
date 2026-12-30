@@ -1,13 +1,15 @@
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import { ArrowLeft, Eye, EyeOff, ImagePlus, Monitor, Moon, Palette, Redo2, Smartphone, Sun, Undo2, X } from 'lucide-react';
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useId, useLayoutEffect, useReducer, useRef, useState } from 'react';
+import { FormatChoice, type HtmlOffer } from '@/admin/components/format-choice';
 import { IconLooks } from '@/admin/components/icon-looks';
 import { MenuFields, type MenuRules } from '@/admin/components/menu-fields';
 import type { ScreenProps } from '@/admin/components/screen-head';
+import { hashOf } from '@/admin/found-place';
 import { ScreenLink, type ScreenRow } from '@/admin/components/screen-link';
 import { SortableList } from '@/admin/components/sortable-list';
 import { Toggle } from '@/admin/components/toggle';
-import { changesOf, type Draft, fromSaved, type Logo, type LogoName, type Saved, step, withLogos, withLook } from '@/admin/look-history';
+import { changesOf, type Draft, type FormattedText, fromSaved, type Logo, type LogoName, type Saved, step, withLogos, withLook } from '@/admin/look-history';
 import { lightLogo, siteIcon } from '@/admin/look-pictures';
 import { useSaveKey } from '@/admin/use-save-key';
 import { ConfirmDialogHost } from '@/components/confirm-dialog';
@@ -40,6 +42,7 @@ interface Props extends ScreenProps {
     menuRules: MenuRules;
     /** For the administrator to hand to their AI. */
     lookBrief: string;
+    html: Record<'notice' | 'loginMessage', HtmlOffer>;
     saved: Saved;
 }
 
@@ -71,9 +74,15 @@ const BLOCK_NAMES: Record<string, string> = {
     timeline: '%Activity%',
 };
 
-export default function LookPage({ title, url, note, links, modern, defaultColor, elsewhere, classicMenu, menuRules, lookBrief, saved: savedProps }: Props) {
+/** What stands after the # of an address that leads to one of them (App\Admin\Look\LookScreen::places()). */
+const TABS: Tab[] = ['brand', 'menu', 'home', 'login'];
+
+export default function LookPage({ title, url, note, links, modern, defaultColor, elsewhere, classicMenu, menuRules, lookBrief, html, saved: savedProps }: Props) {
     const t = useT();
-    const { flash, imageUpload } = usePage<PageProps>().props;
+    const {
+        props: { flash, imageUpload },
+        url: address,
+    } = usePage<PageProps>();
     const [{ saved, past, draft, future }, dispatch] = useReducer(step, savedProps, (props) => {
         const start = fromSaved(props);
 
@@ -82,7 +91,7 @@ export default function LookPage({ title, url, note, links, modern, defaultColor
     // A refused save and the browser's Back bring the settings as they are stored by then.
     const stored = JSON.stringify(savedProps);
     useEffect(() => dispatch({ type: 'fresh', saved: fromSaved(JSON.parse(stored) as Saved) }), [stored]);
-    const [tab, setTab] = useState<Tab>('brand');
+    const [tab, setTab] = useState<Tab>(() => TABS.find((each) => modern && hashOf(address) === `#${each}`) ?? 'brand');
     const [active, setActive] = useState<string | null>(null);
     const [phone, setPhone] = useState(true);
     /** A phone has the wide logo in the menu alone, which the preview does not open, so choosing one shows the computer for as long as the tab. */
@@ -183,7 +192,7 @@ export default function LookPage({ title, url, note, links, modern, defaultColor
                 }),
             onError: (errors) => {
                 const field = Object.keys(errors)[0] ?? '';
-                setTab(field === 'menu' ? 'menu' : field === 'loginMessage' ? 'login' : /^(home|notice|blocks)/.test(field) ? 'home' : 'brand');
+                setTab(field === 'menu' ? 'menu' : field.startsWith('loginMessage') ? 'login' : /^(home|notice|blocks)/.test(field) ? 'home' : 'brand');
                 setEditing(true);
                 panel.current?.scrollTo({ top: 0 });
             },
@@ -207,7 +216,7 @@ export default function LookPage({ title, url, note, links, modern, defaultColor
         <div data-fills-window className="flex h-dvh flex-col">
             <Head title={title} />
             <header className="flex min-h-14 items-center gap-1 border-b border-border bg-card px-2 pt-safe sm:gap-2 sm:px-4">
-                <Link href="/admin" aria-label={t('Back to the admin panel')} className="flex size-11 items-center justify-center rounded-full hover:bg-muted">
+                <Link href="/admin/settings" aria-label={t('Back to the settings')} className="flex size-11 items-center justify-center rounded-full hover:bg-muted">
                     <ArrowLeft className="size-5" aria-hidden />
                 </Link>
                 <Heading variant="bar" className="min-w-0 flex-1 truncate">
@@ -343,12 +352,21 @@ export default function LookPage({ title, url, note, links, modern, defaultColor
                             <>
                                 <TextField
                                     label={t('Home notice')}
-                                    value={draft.notice}
+                                    help={draft.notice.format === 'html' ? html.notice.help : undefined}
+                                    value={draft.notice.text}
                                     invalid={'notice' in form.errors}
                                     focused={active === 'notice'}
                                     onFocus={() => setActive('notice')}
-                                    onChange={(notice) => change({ notice }, 'notice')}
-                                />
+                                    onChange={(text) => change((now) => ({ notice: { ...now.notice, text } }), 'notice')}
+                                >
+                                    <FormatChoice
+                                        name="noticeFormat"
+                                        legend={t('Format of the home notice')}
+                                        html={html.notice}
+                                        value={draft.notice.format}
+                                        onChange={(format) => change((now) => ({ notice: { ...now.notice, format } }))}
+                                    />
+                                </TextField>
                                 <fieldset className="space-y-2">
                                     <legend className="mb-2 text-sm">{t('Page shown as home')}</legend>
                                     {(['issue', 'whats_new'] as const).map((home) => (
@@ -382,12 +400,21 @@ export default function LookPage({ title, url, note, links, modern, defaultColor
                         {tab === 'login' && (
                             <TextField
                                 label={t('Login screen message')}
-                                value={draft.loginMessage}
+                                help={draft.loginMessage.format === 'html' ? html.loginMessage.help : undefined}
+                                value={draft.loginMessage.text}
                                 invalid={'loginMessage' in form.errors}
                                 focused={active === 'loginMessage'}
                                 onFocus={() => setActive('loginMessage')}
-                                onChange={(loginMessage) => change({ loginMessage }, 'loginMessage')}
-                            />
+                                onChange={(text) => change((now) => ({ loginMessage: { ...now.loginMessage, text } }), 'loginMessage')}
+                            >
+                                <FormatChoice
+                                    name="loginMessageFormat"
+                                    legend={t('Format of the login screen message')}
+                                    html={html.loginMessage}
+                                    value={draft.loginMessage.format}
+                                    onChange={(format) => change((now) => ({ loginMessage: { ...now.loginMessage, format } }))}
+                                />
+                            </TextField>
                         )}
                     </div>
                 </form>
@@ -463,7 +490,7 @@ interface Rendered {
 }
 
 /** The two texts as the server prints them, and the links as it finds them, a moment after the last key. */
-function useRendered(notice: string, loginMessage: string, look: string, links: string) {
+function useRendered({ text: notice, format: noticeFormat }: FormattedText, { text: loginMessage, format: loginMessageFormat }: FormattedText, look: string, links: string) {
     const [html, setHtml] = useState<Partial<Rendered> & { look?: { /** The text it was read from. */ of: string } }>({});
 
     useEffect(() => {
@@ -476,7 +503,7 @@ function useRendered(notice: string, loginMessage: string, look: string, links: 
                     Accept: 'application/json',
                     ...xsrfHeader(),
                 },
-                body: JSON.stringify({ notice, loginMessage, look, links: links === '' ? [] : links.split('\n') }),
+                body: JSON.stringify({ notice, noticeFormat, loginMessage, loginMessageFormat, look, links: links === '' ? [] : links.split('\n') }),
                 signal: stop.signal,
             })
                 .then((response) => (response.ok ? (response.json() as Promise<Rendered>) : Promise.reject(new Error(String(response.status)))))
@@ -488,7 +515,7 @@ function useRendered(notice: string, loginMessage: string, look: string, links: 
             window.clearTimeout(timer);
             stop.abort();
         };
-    }, [notice, loginMessage, look, links]);
+    }, [notice, noticeFormat, loginMessage, loginMessageFormat, look, links]);
 
     return html;
 }
@@ -943,18 +970,22 @@ function LogoPick({
 
 function TextField({
     label,
+    help,
     value,
     invalid,
     focused,
     onFocus,
     onChange,
+    children,
 }: {
     label: string;
+    help?: string;
     value: string;
     invalid: boolean;
     focused: boolean;
     onFocus: () => void;
     onChange: (value: string) => void;
+    children?: ReactNode;
 }) {
     const t = useT();
     const id = useId();
@@ -968,7 +999,8 @@ function TextField({
     }, [focused]);
 
     return (
-        <Named label={label} htmlFor={id} help={t('Markdown is available.')}>
+        <Named label={label} htmlFor={id} help={help ?? t('Markdown is available.')}>
+            {children}
             <Textarea ref={field} id={id} rows={6} value={value} aria-invalid={invalid || undefined} onFocus={onFocus} onChange={(event) => onChange(event.target.value)} />
         </Named>
     );

@@ -28,7 +28,7 @@ function Rows({ rows }: { rows: Registration[] }) {
 // GET render, so a prefetch cannot.
 export default function SecondFactorUndo() {
     const t = useT();
-    const { token, registrations, includesLater, earlier } = usePage<Props>().props;
+    const { token, registrations, includesLater, earlier, externalOnly } = usePage<Props>().props;
     const { post, processing } = useForm({});
 
     function submit(e: FormEvent<HTMLFormElement>) {
@@ -50,7 +50,9 @@ export default function SecondFactorUndo() {
                 {includesLater && (
                     <p>{t('Whatever was registered later is removed too. If you added one of them yourself, register it again afterwards.')}</p>
                 )}
-                <p>{t('Every device will be logged out, and your recovery codes and current password will stop working. You then set a new password by email.')}</p>
+                <p>{externalOnly
+                        ? t('Every device will be logged out, and your recovery codes will stop working.')
+                        : t('Every device will be logged out, and your recovery codes and current password will stop working. You then set a new password by email.')}</p>
             </div>
 
             {earlier.length > 0 && (

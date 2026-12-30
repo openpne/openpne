@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
-import { TalkMessageRow, type TalkRowCalendar } from './message-row';
+import { TalkMessageRow, type TalkRowCalendar, type TalkRowTodo } from './message-row';
 import { fakeT } from '@/lib/test-i18n';
 import { stubCoarsePointer } from '@/lib/test-pointer';
 import { renderWithProviders } from '@/lib/test-render';
@@ -22,6 +22,7 @@ vi.mock('@inertiajs/react', () => ({
 }));
 
 afterEach(cleanup);
+afterEach(() => vi.unstubAllGlobals());
 // Fake timers must not outlive a failing assertion in the tests that arm them.
 afterEach(() => vi.useRealTimers());
 // Likewise the clipboard: vitest shares the environment across a file, so a shadow left in place
@@ -37,7 +38,7 @@ const message: TalkMessage = {
     images: [],
     files: [],
     reactions: [],
-    calendarEntry: null, keptTopics: [],
+    calendarEntry: null, todo: null, keptTopics: [], saved: false,
     inReplyTo: null,
     linkCard: null, linkCardControl: null, videos: [], poll: null, linkedPoll: null,
     createdAt: '2026-08-16T10:00:00+09:00',
@@ -47,13 +48,16 @@ const message: TalkMessage = {
 
 function renderRow(
     over: Partial<TalkMessage> = {},
-    props: { calendar?: TalkRowCalendar; canReply?: boolean; onReply?: () => void; onJumpToReply?: (parent: { id: number; cursor: string }) => void; onOpenActions?: (row: HTMLElement) => void } = {},
+    props: { calendar?: TalkRowCalendar; todo?: TalkRowTodo; canReply?: boolean; onReply?: () => void; onJumpToReply?: (parent: { id: number; cursor: string }) => void; onOpenActions?: (row: HTMLElement) => void; saved?: boolean; onToggleSaved?: () => void } = {},
 ) {
     return renderWithProviders(
         <div role="list">
             <TalkMessageRow
                 groupId={7}
+                saved={props.saved ?? false}
+                onToggleSaved={props.onToggleSaved ?? vi.fn()}
                 calendar={props.calendar ?? null}
+                todo={props.todo ?? null}
                 message={{ ...message, ...over }}
                 onEdit={vi.fn()}
                 onDelete={vi.fn()}
@@ -71,7 +75,7 @@ function renderRow(
 function renderInertRow(onOpenActions: (row: HTMLElement) => void = vi.fn()) {
     return renderWithProviders(
         <div role="list">
-            <TalkMessageRow groupId={7} calendar={null}
+            <TalkMessageRow groupId={7} saved={false} onToggleSaved={vi.fn()} calendar={null} todo={null}
                 message={{ ...message, body: '', canDelete: false }}
                 onEdit={vi.fn()}
                 onDelete={vi.fn()}
@@ -85,7 +89,10 @@ function renderInertRow(onOpenActions: (row: HTMLElement) => void = vi.fn()) {
     );
 }
 
-test('a press on a row with nothing to open raises no sheet', () => {
+const openMenu = () => fireEvent.keyDown(screen.getByRole('button', { name: 'More actions' }), { key: 'Enter' });
+const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+test('a press opens the sheet for a reader who can only put the message aside', () => {
     vi.useFakeTimers();
     stubCoarsePointer();
     clipboard(null);
@@ -94,7 +101,18 @@ test('a press on a row with nothing to open raises no sheet', () => {
 
     press(document.querySelector('[data-talk-message-id]')!);
 
-    expect(onOpenActions).not.toHaveBeenCalled();
+    expect(onOpenActions).toHaveBeenCalledOnce();
+});
+
+test('a message put aside says so and leads to the list, and its menu takes it out', async () => {
+    const onToggleSaved = vi.fn();
+    renderRow({}, { saved: true, onToggleSaved });
+
+    expect(screen.getByRole('link', { name: 'Read later' }).getAttribute('href')).toBe('/groups/saved');
+    openMenu();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Take out of Read later' }));
+    await tick();
+    expect(onToggleSaved).toHaveBeenCalledOnce();
 });
 
 test('a press on a row with something to open raises the sheet and hands over the row', () => {
@@ -140,10 +158,11 @@ const liveReply = {
 
 /** What a screen shows of them is CSS a component test never loads, so this asserts only that the
  *  names exist to be reached at all. */
-test.each([false, true])('a row (grouped: %s) offers reacting, replying and deleting by name', (grouped) => {
+test.each([false, true])('a row (grouped: %s) has its reactions and the reply in the bar, and the rest by name in a menu', (grouped) => {
+    clipboard(() => Promise.resolve());
     renderWithProviders(
         <div role="list">
-            <TalkMessageRow groupId={7} calendar={null}
+            <TalkMessageRow groupId={7} saved={false} onToggleSaved={vi.fn()} calendar={null} todo={null}
                 message={message}
                 onEdit={vi.fn()}
                 onDelete={vi.fn()}
@@ -166,14 +185,15 @@ test.each([false, true])('a row (grouped: %s) offers reacting, replying and dele
     expect(stops).toEqual([add]);
     fireEvent.keyDown(add, { key: 'ArrowRight' });
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Reply' }));
-    expect(screen.getByRole('button', { name: 'Reply' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Delete message' })).toBeTruthy();
+    expect(within(screen.getByRole('toolbar')).getAllByRole('button').map((button) => button.getAttribute('aria-label') ?? button.textContent)).toHaveLength(3);
+    openMenu();
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Read later', 'Copy link', 'Delete message']);
 });
 
 test('an empty vocabulary (reactions switched off) takes the reaction controls out of a row its reader may post in', () => {
     const { container } = renderWithProviders(
         <div role="list">
-            <TalkMessageRow groupId={7} calendar={null}
+            <TalkMessageRow groupId={7} saved={false} onToggleSaved={vi.fn()} calendar={null} todo={null}
                 message={message}
                 onEdit={vi.fn()}
                 onDelete={vi.fn()}
@@ -252,7 +272,7 @@ test('the row carries the time alone, beside the author rather than at the far e
 test('a folded row keeps its time in the gutter, spoken as well as drawn', () => {
     const { container } = renderWithProviders(
         <div role="list">
-            <TalkMessageRow groupId={7} calendar={null}
+            <TalkMessageRow groupId={7} saved={false} onToggleSaved={vi.fn()} calendar={null} todo={null}
                 message={message}
                 onEdit={vi.fn()}
                 onDelete={vi.fn()}
@@ -330,81 +350,25 @@ function clipboard(writeText: ((text: string) => Promise<void>) | null) {
     Object.defineProperty(navigator, 'clipboard', { value: writeText === null ? undefined : { writeText }, configurable: true });
 }
 
-test('the actions bar copies the message link in one click', () => {
+test('the menu of the bar copies the link of the message', () => {
     const writeText = vi.fn(() => Promise.resolve());
     clipboard(writeText);
     window.history.replaceState(null, '', '/groups/3/talk');
     renderRow();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Copy link' }));
+    openMenu();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Copy link' }));
 
     expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/groups/3/talk?m=7`);
     window.history.replaceState(null, '', '/');
 });
 
-test('no clipboard leaves the bar without a link button', () => {
+test('no clipboard leaves the menu without a link', () => {
     clipboard(null);
     renderRow();
 
-    expect(screen.queryByRole('button', { name: 'Copy link' })).toBeNull();
-});
-
-test('a completed copy answers with a check and a spoken line, then offers again', async () => {
-    vi.useFakeTimers();
-    const writeText = vi.fn(() => Promise.resolve());
-    clipboard(writeText);
-    window.history.replaceState(null, '', '/groups/3/talk');
-    renderRow();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Copy link' }));
-    await act(async () => {
-        await Promise.resolve();
-    });
-
-    // Spoken on completion, not on the click: the acknowledgement claims the write happened.
-    expect(screen.getByText('Link copied.')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Copy link' }).getAttribute('data-ack')).toBe('copied');
-
-    act(() => {
-        vi.advanceTimersByTime(1600);
-    });
-    expect(screen.queryByText('Link copied.')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Copy link' }).getAttribute('data-ack')).toBeNull();
-    window.history.replaceState(null, '', '/');
-});
-
-test('a refused copy says so rather than letting the old clipboard read as success', async () => {
-    const writeText = vi.fn(() => Promise.reject(new Error('denied')));
-    clipboard(writeText);
-    renderRow();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Copy link' }));
-    await act(async () => {
-        await Promise.resolve();
-    });
-
-    expect(screen.queryByText('Link copied.')).toBeNull();
-    expect(screen.getByText('The link could not be copied.')).toBeTruthy();
-});
-
-test('a write that completes after the row left schedules nothing', async () => {
-    vi.useFakeTimers();
-    let settle = () => {};
-    const writeText = vi.fn(() => new Promise<void>((resolve) => (settle = resolve)));
-    clipboard(writeText);
-    window.history.replaceState(null, '', '/groups/3/talk');
-    const view = renderRow();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Copy link' }));
-    view.unmount();
-    settle();
-    await act(async () => {
-        await Promise.resolve();
-    });
-
-    // The guard's observable half: without it the late settle schedules the clear-timer anyway.
-    expect(vi.getTimerCount()).toBe(0);
-    window.history.replaceState(null, '', '/');
+    openMenu();
+    expect(screen.queryByRole('menuitem', { name: 'Copy link' })).toBeNull();
 });
 
 test('a tap that follows a press whose release the sheet took keeps its own click', () => {
@@ -444,19 +408,21 @@ test('an edited message says so, one without words included', () => {
     expect(screen.getByText('(Edited)')).toBeTruthy();
 });
 
-test('the bar offers editing only where the server allows it', () => {
+test('the menu offers editing only where the server allows it', () => {
     renderRow();
-    expect(screen.queryByRole('button', { name: 'Edit message' })).toBeNull();
+    openMenu();
+    expect(screen.queryByRole('menuitem', { name: 'Edit message' })).toBeNull();
     cleanup();
 
     renderRow({ canEdit: true });
-    expect(screen.getByRole('button', { name: 'Edit message' })).toBeTruthy();
+    openMenu();
+    expect(screen.getByRole('menuitem', { name: 'Edit message' })).toBeTruthy();
 });
 
 test('a folded row by an AI account speaks the AI mark, in words no copy picks up', () => {
     const { container } = renderWithProviders(
         <div role="list">
-            <TalkMessageRow groupId={7} calendar={null}
+            <TalkMessageRow groupId={7} saved={false} onToggleSaved={vi.fn()} calendar={null} todo={null}
                 message={{ ...message, author: { ...message.author!, isAi: true } }}
                 onEdit={vi.fn()}
                 onDelete={vi.fn()}
@@ -533,10 +499,30 @@ test('a day read out of the words is offered for the calendar, and once it is th
     cleanup();
 
     renderRow({}, { calendar: { when: null, onAdd } });
-    expect(screen.getAllByRole('button', { name: /calendar/ })).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: /calendar/ })).toBeNull();
+    openMenu();
+    expect(screen.getByRole('menuitem', { name: 'Add to the calendar' })).toBeTruthy();
     cleanup();
 
     renderRow({ calendarEntry: { title: 'Meeting', day: '2027-01-20' } }, { calendar });
-    expect(screen.queryByRole('button', { name: /calendar/ })).toBeNull();
     expect(screen.getByRole('link', { name: 'In the calendar: Meeting' }).getAttribute('href')).toBe('/groups/7/calendar?day=2027-01-20');
+    openMenu();
+    expect(screen.queryByRole('menuitem', { name: /calendar/ })).toBeNull();
+});
+
+test('a day to do it by is offered for the to-dos, and once there is one the row says so and whether it is done', () => {
+    const onAdd = vi.fn();
+    const todo = { due: 'Sat, Jan 9', onAdd };
+    renderRow({}, { todo });
+    fireEvent.click(screen.getByRole('button', { name: 'Add to the to-dos, by Sat, Jan 9' }));
+    expect(onAdd).toHaveBeenCalledOnce();
+    cleanup();
+
+    renderRow({ todo: { id: 5, title: 'Book the hall', done: false } }, { todo });
+    expect(screen.queryByRole('button', { name: /to-dos/ })).toBeNull();
+    expect(screen.getByRole('link', { name: 'To-do: Book the hall' }).getAttribute('href')).toBe('/groups/7/todo#todo-5');
+    cleanup();
+
+    renderRow({ todo: { id: 5, title: 'Book the hall', done: true } });
+    expect(screen.getByRole('link', { name: 'To-do, done: Book the hall' })).toBeTruthy();
 });

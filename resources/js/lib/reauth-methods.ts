@@ -12,6 +12,8 @@ export type ReauthPurpose =
     | 'password-helper-add'
     | 'password-helper-remove'
     | 'password-help-give'
+    | 'external-account-connect'
+    | 'external-account-disconnect'
     | 'ai-account-delete'
     | 'ai-token'
     | 'oauth-consent'
@@ -24,12 +26,26 @@ export interface ReauthState {
     totpPaused: boolean;
     passkey: boolean;
     recoveryCodes: boolean;
+    /** Accounts elsewhere in the place of the password, for a member who has none. */
+    external?: {
+        providers: { key: string; name: string }[];
+        /** What was just confirmed by signing in there again. */
+        confirmed: { purpose: string; subject: string | null; name: string } | null;
+    } | null;
+}
+
+/** The provider the member has just signed in at for this very check. */
+export function confirmedWith(state: ReauthState, purpose: ReauthPurpose, subject?: string): string | null {
+    const confirmed = state.external?.confirmed;
+
+    return confirmed?.purpose === purpose && confirmed.subject === (subject ?? null) ? confirmed.name : null;
 }
 
 export type ReauthMethod = 'passkey' | 'totp' | 'recovery' | 'password';
 
 /** Strongest first, as `ReauthMethods::usable()` orders them, less a passkey this device cannot use. */
 export function usableMethods(state: ReauthState, passkeySupported: boolean, purpose?: ReauthPurpose): ReauthMethod[] {
+    const first = state.password || Boolean(state.external);
     if (purpose === 'mfa-recovery-codes') {
         const methods: ReauthMethod[] = [];
         if (state.totp && state.totpPaused) {
@@ -38,7 +54,7 @@ export function usableMethods(state: ReauthState, passkeySupported: boolean, pur
         if (state.passkey && passkeySupported) {
             methods.push('passkey');
         }
-        if (state.totp && state.password) {
+        if (state.totp && first) {
             methods.push('totp');
         }
 
@@ -49,13 +65,13 @@ export function usableMethods(state: ReauthState, passkeySupported: boolean, pur
     if (state.passkey && passkeySupported) {
         methods.push('passkey');
     }
-    if (state.password && state.totp && !state.totpPaused) {
+    if (first && state.totp && !state.totpPaused) {
         methods.push('totp');
     }
-    if (state.password && secondFactor && state.recoveryCodes) {
+    if (first && secondFactor && state.recoveryCodes) {
         methods.push('recovery');
     }
-    if (state.password && !secondFactor) {
+    if (first && !secondFactor) {
         methods.push('password');
     }
 

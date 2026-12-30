@@ -17,6 +17,7 @@ use App\Database\SQLiteConnection;
 use App\Database\SQLiteConnector;
 use App\Database\TimesToUtc;
 use App\Features\GroupTalk\GroupTalkNotifyDefault;
+use App\Features\GroupTalk\SavedMessages;
 use App\Features\Home\Queries\YearReview;
 use App\Features\Home\UnreadCounts;
 use App\Features\Polls\Queries\PollReader;
@@ -198,6 +199,7 @@ class AppServiceProvider extends ServiceProvider
 
         // Request-scoped so the shell's nav badges and the dashboard notices reuse one set of counts.
         $this->app->scoped(UnreadCounts::class);
+        $this->app->scoped(SavedMessages::class);
 
         // Holds the country list read from the cache store for the rest of the request.
         $this->app->scoped(CountryListService::class);

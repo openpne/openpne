@@ -31,10 +31,13 @@ class EventFormRulesTest extends GroupEventTestCase
      * @param  array<string, mixed>  $overrides  null leaves the field out
      * @return array<string, list<string>>|StoreEventRequest the messages, or the request that passed
      */
-    private function send(array $overrides = [], ?GroupEvent $event = null): array|StoreEventRequest
+    private function send(array $overrides = [], ?GroupEvent $event = null, bool $modern = false): array|StoreEventRequest
     {
         $class = $event === null ? StoreEventRequest::class : UpdateEventRequest::class;
         $request = $class::create('/', 'POST', array_filter($this->form($overrides), fn (mixed $value): bool => $value !== null));
+        if ($modern) {
+            $request->headers->set('X-Inertia', 'true');
+        }
         $route = (new Route('POST', '/', []))->bind($request);
         $event === null ? $route->setParameter('group', $this->group) : $route->setParameter('event', $event);
         $request->setContainer(app())->setRedirector(app(Redirector::class))
@@ -88,6 +91,19 @@ class EventFormRulesTest extends GroupEventTestCase
 
         foreach (['25:00', '9 am', '09:05:30', ['09:05']] as $bad) {
             $this->assertRejects('open_time', ['open_time' => $bad]);
+        }
+    }
+
+    public function test_modern_may_leave_the_place_open_and_classic_asks_for_one(): void
+    {
+        $event = $this->event(['member_id' => $this->author->getKey()]);
+
+        foreach ([null, $event] as $of) {
+            foreach ([null, '', '  '] as $blank) {
+                $this->assertSame('', $this->send(['area' => $blank], $of, modern: true)->toData()->area);
+                $this->assertRejects('area', ['area' => $blank], $of);
+            }
+            $this->assertSame(['area'], array_keys($this->send(['area' => ['x']], $of, modern: true)));
         }
     }
 

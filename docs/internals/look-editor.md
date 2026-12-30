@@ -41,7 +41,9 @@ anything. It takes the page's own address before the router starts, or each prev
 Back. A press on an element with `data-look` opens the setting of that name in the editor.
 
 The notice and the login message are printed by the server (`POST /admin/look/render`) a moment after the last key, so
-the preview shows what the sanitizer leaves.
+the preview shows what the sanitizer leaves. Where the site prints administrators' HTML as written, either can be written as HTML
+instead of Markdown; a text and its format are one setting to the draft and to a save, and no script or handler in it runs in the preview
+([security.md](security.md#administrator-content)).
 
 ## The menu
 

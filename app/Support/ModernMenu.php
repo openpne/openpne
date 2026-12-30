@@ -22,7 +22,7 @@ use Uri\WhatWg\Url;
 final class ModernMenu
 {
     /** `otherHome` is whichever of the two homes `/` does not serve. Each is an id in resources/js/lib/member-chrome.ts. */
-    public const array SECTIONS = ['otherHome', 'diary', 'groups', 'calendar', 'timeline', 'friends', 'messages', 'notifications', 'search', 'files', 'settings'];
+    public const array SECTIONS = ['otherHome', 'diary', 'groups', 'calendar', 'todo', 'timeline', 'friends', 'messages', 'notifications', 'search', 'files', 'settings'];
 
     /** A tab alone: in the menu the site's name leads there. */
     private const string HOME = 'home';

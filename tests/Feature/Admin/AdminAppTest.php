@@ -123,7 +123,7 @@ class AdminAppTest extends TestCase
         $this->get('/admin/diary-settings', [...self::VISIT, 'X-Inertia-Version' => (string) Inertia::getVersion()])->assertOk()->assertHeader('X-Inertia');
     }
 
-    /** Every address the sidebar and the screens link to, on each kind of site, opens; one that does not open is on neither. */
+    /** Every address the sidebar, the page of the settings and the screens link to, on each kind of site, opens; one that does not open is on none. */
     #[DataProvider('sites')]
     public function test_every_screen_opens_or_is_refused_and_linked_nowhere(SurfaceMode $surface, RegistrationMode $registration, bool $raw): void
     {
@@ -150,7 +150,8 @@ class AdminAppTest extends TestCase
         $this->assertSame(url('/'), $listed[0]['url']);
         $this->assertSame(url('/admin'), $listed[1]['url']);
         sort($open);
-        $rows = array_column(array_slice($listed, 1), 'url');
+        $settings = array_merge(...array_column($this->get('/admin/settings')->inertiaProps('topics'), 'screens'));
+        $rows = array_column([...array_slice($listed, 1), ...$settings], 'url');
         sort($rows);
         $this->assertSame($open, $rows);
     }
@@ -179,7 +180,7 @@ class AdminAppTest extends TestCase
         $groups = $this->actingAsAdmin()->get('/admin/diary-settings')->assertOk()->inertiaProps('navigation');
 
         $this->assertSame([null, null, ...array_map(__(...), AdminApp::GROUPS), 'Package'], array_column($groups, 'label'));
-        $this->assertSame(['label' => 'Report', 'url' => url('/admin/report'), 'inApp' => false], array_last(array_column($groups, null, 'label')[__('System')]['items']));
+        $this->assertSame(['label' => 'Report', 'url' => url('/admin/report'), 'inApp' => false], array_last(array_column($groups, null, 'label')[__('Site administration')]['items']));
         $this->assertSame([
             ['label' => 'Manual', 'url' => 'https://example.com/manual', 'inApp' => false],
             ['label' => 'Terms & more', 'url' => 'https://example.com/terms', 'inApp' => false],
@@ -215,6 +216,51 @@ class AdminAppTest extends TestCase
         $this->assertSame(['label' => 'cached', 'url' => url('/admin/cached'), 'inApp' => false, 'badge' => 2], array_last($groups)['items'][1]);
         Exceptions::assertReported(ErrorException::class);
         Exceptions::assertReportedCount(1);
+    }
+
+    public function test_the_settings_are_on_a_page_of_their_own_that_each_of_them_leads_back_to(): void
+    {
+        $row = fn (string $url): array => array_column(array_merge(...array_column($this->get($url)->assertOk()->inertiaProps('navigation'), 'items')), null, 'url')[url('/admin/settings')];
+        $this->actingAsAdmin();
+
+        $index = $this->get('/admin/settings')->assertOk();
+        $topics = $index->inertiaProps('topics');
+        $this->assertSame(array_map(__(...), array_diff(AdminApp::TOPICS, ['Settings'])), array_column($topics, 'label'));
+        $registration = $topics[0]['screens'][0];
+        $this->assertSame(url('/admin/registration-settings'), $registration['url']);
+        $this->assertContains(SnsSettingKey::CaptchaEnabled->label(), $registration['holds']);
+        $this->assertNull($index->inertiaProps('back'));
+
+        $this->get('/admin/registration-settings')->assertInertia(fn (AssertableInertia $page) => $page->where('back.url', url('/admin/settings')));
+        $this->get('/admin/members')->assertInertia(fn (AssertableInertia $page) => $page->where('back', null));
+
+        foreach (['/admin/registration-settings', '/admin/profiles/create', '/admin/mail-template-settings'] as $url) {
+            $this->assertTrue($row($url)['current'] ?? false, $url);
+        }
+        foreach (['/admin', '/admin/settings', '/admin/members', '/admin/operations'] as $url) {
+            $this->assertArrayNotHasKey('current', $row($url), $url);
+        }
+    }
+
+    public function test_the_page_of_the_settings_leaves_out_what_the_site_does_not_open(): void
+    {
+        $this->setSnsSetting(SnsSettingKey::SurfaceMode, SurfaceMode::ModernOnly->value);
+
+        $topics = $this->actingAsAdmin()->get('/admin/settings')->assertOk()->inertiaProps('topics');
+
+        $this->assertNotContains(__('Appearance (Classic)'), array_column($topics, 'label'));
+    }
+
+    public function test_a_row_for_a_group_the_sidebar_had_stands_in_the_last_one(): void
+    {
+        foreach (['System', 'Settings', 'Appearance (Classic)'] as $group) {
+            app(AdminRows::class)->add(fn (): array => ['group' => __($group), 'label' => $group.' row', 'url' => 'https://example.com/'.md5($group)]);
+        }
+
+        $groups = $this->actingAsAdmin()->get('/admin')->assertOk()->inertiaProps('navigation');
+
+        $this->assertSame([null, null, ...array_map(__(...), AdminApp::GROUPS)], array_column($groups, 'label'));
+        $this->assertSame(['System row', 'Settings row', 'Appearance (Classic) row'], array_slice(array_column(array_last($groups)['items'], 'label'), -3));
     }
 
     public function test_the_page_is_titled_with_the_site_and_the_panel(): void

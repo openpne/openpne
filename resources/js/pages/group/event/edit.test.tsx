@@ -106,3 +106,12 @@ test('a new event begins on the day the calendar had open', () => {
 
     expect(screen.getByLabelText<HTMLInputElement>('Open date').value).toBe('2027-01-07');
 });
+
+test('an event can be posted before its place is known', () => {
+    renderForm({ event: { ...values, area: '' } });
+
+    expect(screen.getByLabelText<HTMLInputElement>('Area (optional)').required).toBe(false);
+    for (const save of screen.getAllByRole<HTMLButtonElement>('button', { name: 'Save' })) {
+        expect(save.disabled).toBe(false);
+    }
+});

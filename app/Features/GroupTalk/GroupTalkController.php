@@ -20,6 +20,7 @@ use App\Features\GroupTalk\Queries\TalkAbsenceDigest;
 use App\Features\GroupTalk\Queries\TalkUnreadSnapshot;
 use App\Features\GroupTalk\Queries\TouchedGroupMessages;
 use App\Features\GroupTalk\Serializers\GroupMessageSerializer;
+use App\Features\GroupTodo\GroupTodoAccess;
 use App\Features\GroupTopic\GroupTopicAccess;
 use App\Features\GroupTopic\TopicReadAccess;
 use App\Features\Member\Serializers\MemberRefSerializer;
@@ -147,6 +148,7 @@ class GroupTalkController extends Controller
     private function modernScreen(Group $group, Member $viewer, GroupTalkPermissions $permissions, ?GroupMessage $anchor, ?string $day, GroupTalkMessages $query, TalkUnreadSnapshot $unread, ReactionAggregates $reactions, TalkAbsenceDigest $digest, ReplyReferences $replies, LinkCardSync $linkCards): InertiaResponse
     {
         $reactionsVersion = TalkReactionVersion::of($group);
+        $savedAsOf = SavedMessages::clock();
         $anchor ??= $day === null ? null : $query->firstFrom($group, $day);
         $page = $anchor === null ? $query->latest($group) : $query->around($group, GroupTalkCursor::of($anchor));
         // Talk has no detail page, so its reads are where a card is asked for, and only for the rows
@@ -160,6 +162,7 @@ class GroupTalkController extends Controller
             'anchor' => $anchor === null ? null : ['messageId' => $anchor->getKey(), 'day' => $day],
             'canPost' => $permissions->canPost,
             'canAddToCalendar' => Feature::GroupCalendar->enabled() && GroupCalendarAccess::canWrite($group, $viewer),
+            'canAddToTodos' => Feature::GroupTodo->enabled() && GroupTodoAccess::canUse($group, $viewer),
             'canPostTopic' => Feature::GroupTopic->enabled() && GroupTopicAccess::canPostTopic($group, $viewer),
             // Whether what is said here is read by fewer people than a diary may be.
             'membersOnly' => $group->topic_read_access === TopicReadAccess::MembersOnly,
@@ -177,6 +180,7 @@ class GroupTalkController extends Controller
             'openSections' => GroupPlace::openSections($group, $viewer),
             // Sent whether or not reactions are on: a late link card is reported through it too.
             'reactionsVersion' => $reactionsVersion,
+            'savedAsOf' => $savedAsOf,
             'live' => LiveHub::ticket(LiveHub::room((int) $group->getKey()), $viewer),
         ];
 
@@ -331,6 +335,7 @@ class GroupTalkController extends Controller
         $rows = $rows->take(GroupTalkMessages::PER_PAGE);
         $chips = $reactions($permissions->member, GroupMessage::class, $rows->map(fn (GroupMessage $message): int => (int) $message->getKey())->all());
         $parents = $replies($group, $rows);
+        app(SavedMessages::class)->warm($permissions->member, $rows->map(fn (GroupMessage $message): int => (int) $message->getKey())->all());
 
         return [
             'touched' => $rows->map(fn (GroupMessage $message): array => GroupMessageSerializer::message($message, $permissions, $chips[$message->getKey()] ?? [], $parents))->values()->all(),

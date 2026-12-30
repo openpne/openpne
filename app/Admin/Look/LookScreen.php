@@ -15,6 +15,7 @@ use App\Support\BrandColor;
 use App\Support\FaviconFallback;
 use App\Support\Feature;
 use App\Support\ModernMenu;
+use App\Support\OperatorText;
 use App\Support\SiteLook;
 use App\Support\SnsSettingKey;
 use App\Support\SurfaceResolver;
@@ -35,7 +36,10 @@ final class LookScreen extends Screen
         'wideDark' => SnsSettingKey::BrandLogoWideDarkFile,
     ];
 
-    protected static int $navigationSort = 8;
+    /** Name in the form => setting; `{name}Format` goes with it. */
+    public const TEXTS = ['notice' => SnsSettingKey::HomeNotice, 'loginMessage' => SnsSettingKey::LoginMessage];
+
+    protected static int $navigationSort = 2;
 
     public static function slug(): string
     {
@@ -49,7 +53,7 @@ final class LookScreen extends Screen
 
     public static function getNavigationGroup(): string
     {
-        return __('Settings');
+        return __('Whole site');
     }
 
     public function note(): ?string
@@ -64,6 +68,25 @@ final class LookScreen extends Screen
     public function links(): array
     {
         return [ThemeSettings::class];
+    }
+
+    public function places(): array
+    {
+        $tabs = SurfaceResolver::modernAvailable() ? [
+            'brand' => [SnsSettingKey::SiteLook, SnsSettingKey::BrandColor, SnsSettingKey::BrandLogoFile, SnsSettingKey::BrandLogoWideFile, SnsSettingKey::BrandFaviconFile],
+            'menu' => [SnsSettingKey::ModernMenu],
+            'home' => [SnsSettingKey::ModernHome, SnsSettingKey::HomeNotice, SnsSettingKey::HomeBlocks],
+            'login' => [SnsSettingKey::LoginMessage],
+        ] : ['brand' => [SnsSettingKey::BrandColor, SnsSettingKey::BrandFaviconFile]];
+
+        $places = [];
+        foreach ($tabs as $tab => $keys) {
+            foreach ($keys as $key) {
+                $places[] = ['label' => $key->label(), 'url' => self::getUrl().'#'.$tab, 'words' => ''];
+            }
+        }
+
+        return $places;
     }
 
     /** @return array<string, mixed> */
@@ -87,17 +110,17 @@ final class LookScreen extends Screen
                 ? ['note' => __('For the Modern screens. Classic has menus of its own.'), 'link' => AdminApp::link(Navigations::class)]
                 : null,
             'menuRules' => ['always' => ModernMenu::ALWAYS, 'icons' => ModernMenu::ICONS, 'maxBar' => ModernMenu::MAX_BAR, 'maxLinks' => ModernMenu::MAX_LINKS, 'maxLabel' => ModernMenu::MAX_LABEL, 'shipped' => ModernMenu::completed([]), 'features' => Feature::enabledMap()],
+            'html' => array_map(static fn (SnsSettingKey $key): array => OperatorText::html($settings, $key), self::TEXTS),
             'lookBrief' => SiteLook::brief(),
             'saved' => [
                 'color' => (string) $settings->get(SnsSettingKey::BrandColor),
                 'logos' => [...array_map($url, self::LOGOS), 'icon' => $url(SnsSettingKey::BrandFaviconFile)],
                 'makeIcon' => $settings->get(SnsSettingKey::BrandFaviconFallback) === FaviconFallback::Generated,
                 'home' => $settings->get(SnsSettingKey::ModernHome)->value,
-                'notice' => (string) $settings->get(SnsSettingKey::HomeNotice),
+                ...array_map(static fn (SnsSettingKey $key): array => ['text' => (string) $settings->get($key), 'format' => $settings->get($key->formatKey())->value], self::TEXTS),
                 'blocks' => HomeBlocks::parse((string) $settings->get(SnsSettingKey::HomeBlocks)),
                 'menu' => ModernMenu::parse((string) $settings->get(SnsSettingKey::ModernMenu)),
                 'look' => (string) $settings->get(SnsSettingKey::SiteLook),
-                'loginMessage' => (string) $settings->get(SnsSettingKey::LoginMessage),
             ],
         ];
     }

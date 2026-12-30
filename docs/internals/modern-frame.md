@@ -76,6 +76,8 @@ and what asks for or sets its place goes through [`page-box.ts`](../../resources
 script that scrolls the page out from behind it moves the visual viewport, not the page, and a page made
 longer to allow for that takes the scroll back once it is made shorter again.
 
+- The phone header stands outside the box, which starts below it. In an app on the Home Screen, iOS blurs what
+  scrolls at the top of the screen, a header that sticks there included.
 - While the composer is written in, `viewport-pan.ts` sets `--seen-top` and `--seen-height`, and the box ends
   at the keyboard. The composer is stuck to the foot of the box and knows of no keyboard.
 - [`use-foot-held.ts`](../../resources/js/lib/chat/use-foot-held.ts) keeps a reader near the foot as far from it
@@ -164,6 +166,27 @@ settings, an invitation, the friend request page, the note sent with a request a
   `confirmLeave()` first.
 - Classic asks nothing: its pages are whole documents, so the browser's Back returns to one with
   its text still there.
+
+What nobody was asked about does not cost the writing either: a reload, a tab the phone put away, a
+sign-in that ran out, a browser that crashed. [`useKeptWriting`](../../resources/js/lib/use-kept-writing.ts)
+keeps what the member changed in the browser's `localStorage` while the form holds it, and the form
+opened again has it back ([`kept-writing.ts`](../../resources/js/lib/kept-writing.ts)). The forms of a
+diary, a topic, an event, a comment, a timeline post and its replies, talk, direct messages, the
+profile, a group, an invitation and a friend request do.
+
+- It is gone once it is sent, once the member says to leave the page, at a sign-out or a withdrawal,
+  when another member opens a Modern page signed in on the same browser, and after seven days. What was
+  sent but not answered when the page ended comes back, as nobody knows whether it arrived.
+- A new entry is kept whole, so that who will read it and its format come back with the text. Of an
+  edited one only what was changed is, and its format.
+- Two tabs keep apart: a form asks the other tabs over a `BroadcastChannel` before it takes anything
+  up, and what another one still holds is left to it. Its own from before a reload goes first.
+- Files are not kept, and the form says so. Neither is a form filled from a talk, whose words are
+  other members' too.
+- A long form says that the writing is back, as nothing else tells it from what is saved, and can
+  put it away. When the entry was changed in between, it says that as well.
+- A form whose text is read once, at mount, as the body editor's is, takes `replaced` as its key.
+- Classic keeps nothing.
 
 ## Back over an open layer
 

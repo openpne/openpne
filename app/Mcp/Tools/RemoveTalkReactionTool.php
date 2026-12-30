@@ -6,7 +6,7 @@ namespace App\Mcp\Tools;
 
 use App\Features\GroupTalk\Actions\RemoveMessageReaction;
 use App\Features\Reactions\Queries\ReactionAggregates;
-use App\Http\Requests\Reactions\StoreReactionRequest;
+use App\Features\Reactions\ReactionInput;
 use App\Mcp\Attributes\Spends;
 use App\Mcp\Attributes\Writes;
 use App\Support\MemberBudget;
@@ -30,7 +30,7 @@ class RemoveTalkReactionTool extends TalkReactionTool
 {
     public function handle(Request $request, RemoveMessageReaction $remove, ReactionAggregates $reactions): Response|ResponseFactory
     {
-        return $this->react($request, $reactions, $remove(...), StoreReactionRequest::removeRules()['emoji']);
+        return $this->react($request, $reactions, $remove(...), ReactionInput::removeRules()['emoji']);
     }
 
     protected function emojiSchema(JsonSchema $schema): Type

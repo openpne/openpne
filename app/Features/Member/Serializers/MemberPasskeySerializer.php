@@ -6,6 +6,7 @@ use App\Auth\Reauth\PasskeyRegistrationBinding;
 use App\Auth\Reauth\ReauthGrants;
 use App\Auth\Reauth\ReauthMethods;
 use App\Auth\Reauth\ReauthPurpose;
+use App\Auth\WaysIn;
 use App\Features\Member\RecoveryCodesPage;
 use App\Models\Member;
 use App\Models\Vendor\Passkey;
@@ -28,6 +29,8 @@ class MemberPasskeySerializer
                 'createdAt' => $passkey->created_at?->toIso8601String(),
                 'lastUsedAt' => $passkey->last_used_at?->toIso8601String(),
             ])->all(),
+            // The only passkey there is then.
+            'onlyWayIn' => $passkeys->count() === 1 && WaysIn::isLastPasskey($member, (int) $passkeys->sole()->getKey()),
             'deviceBoundOnly' => $passkeys->isNotEmpty() && $passkeys->every(fn (Passkey $passkey): bool => ! self::canSync($passkey)),
             'remakeRecoveryCodes' => RecoveryCodesPage::notice($session) === 'remake',
             'reauth' => ReauthMethods::of($member),

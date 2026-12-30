@@ -30,7 +30,7 @@ const message = (over: Partial<TalkMessage> = {}): TalkMessage => ({
     files: [],
     linkCard: null, linkCardControl: null, videos: [], poll: null, linkedPoll: null,
     reactions: [],
-    calendarEntry: null, keptTopics: [],
+    calendarEntry: null, todo: null, keptTopics: [], saved: false,
     inReplyTo: null,
     createdAt: '2026-08-16T10:00:00+09:00',
     isOwn: false,
@@ -43,7 +43,7 @@ function clipboard(writeText: ((text: string) => Promise<void>) | null) {
     Object.defineProperty(navigator, 'clipboard', { value: writeText === null ? undefined : { writeText }, configurable: true });
 }
 
-function open({ chips = [], canReact = true, canReply = true, vocabulary = offering(...VOCABULARY), ...over }: { chips?: ChatReactionChip[]; canReact?: boolean; canReply?: boolean; vocabulary?: ReactionOption[] } & Partial<TalkMessage> = {}) {
+function open({ chips = [], canReact = true, canReply = true, vocabulary = offering(...VOCABULARY), onAddToTodos, save = { saved: false, onToggle: vi.fn() }, ...over }: { save?: { saved: boolean; onToggle: () => void }; onAddToTodos?: () => void; chips?: ChatReactionChip[]; canReact?: boolean; canReply?: boolean; vocabulary?: ReactionOption[] } & Partial<TalkMessage> = {}) {
     const spies = {
         onToggle: vi.fn(),
         onShowReactors: vi.fn(),
@@ -64,6 +64,8 @@ function open({ chips = [], canReact = true, canReply = true, vocabulary = offer
             onToggle={spies.onToggle}
             onShowReactors={spies.onShowReactors}
             onReply={spies.onReply}
+            save={save}
+            onAddToTodos={onAddToTodos}
             onEdit={spies.onEdit}
             onDelete={spies.onDelete}
             returnFocusTo={null}
@@ -152,6 +154,19 @@ test('the sheet offers a reply, and taking it closes the sheet then stages it', 
     expect(spies.onReply).toHaveBeenCalled();
 });
 
+test('making a to-do of it closes the sheet first, and is offered only where the message can be one', () => {
+    clipboard(null);
+    const onAddToTodos = vi.fn();
+    const spies = open({ onAddToTodos });
+    fireEvent.click(screen.getByRole('button', { name: 'Add to the to-dos' }));
+    expect(spies.onClose).toHaveBeenCalled();
+    expect(onAddToTodos).toHaveBeenCalledOnce();
+    cleanup();
+
+    open();
+    expect(screen.queryByRole('button', { name: 'Add to the to-dos' })).toBeNull();
+});
+
 test('a reader who may not post is offered no reply', () => {
     clipboard(null);
     open({ canReply: false });
@@ -182,7 +197,6 @@ test('an empty vocabulary (reactions switched off) offers no emoji in the sheet'
     for (const emoji of VOCABULARY) {
         expect(screen.queryByRole('button', { name: emoji })).toBeNull();
     }
-    expect(document.querySelector('.grid-cols-4')).toBeNull();
     expect(screen.getByRole('button', { name: 'Reply' })).toBeTruthy();
 });
 
@@ -288,7 +302,7 @@ test('replying leaves the focus in the field it opened, not on the row the sheet
         const [shown, setShown] = useState(true);
         const none = () => {};
 
-        return shown && <TalkMessageSheet message={message()} chips={[]} vocabulary={offering(...VOCABULARY)} canReact canReply onToggle={none} onShowReactors={none} onReply={() => setTimeout(() => field.focus())} onEdit={none} onDelete={none} returnFocusTo={row} onSelectText={none} onClose={() => setShown(false)} />;
+        return shown && <TalkMessageSheet save={{ saved: false, onToggle: none }} message={message()} chips={[]} vocabulary={offering(...VOCABULARY)} canReact canReply onToggle={none} onShowReactors={none} onReply={() => setTimeout(() => field.focus())} onEdit={none} onDelete={none} returnFocusTo={row} onSelectText={none} onClose={() => setShown(false)} />;
     }
     renderWithProviders(<Page />);
 
@@ -300,4 +314,15 @@ test('replying leaves the focus in the field it opened, not on the row the sheet
 
     row.remove();
     field.remove();
+});
+
+test('a message is put aside from the sheet, and one that is there is taken out', () => {
+    const onToggle = vi.fn();
+    open({ save: { saved: false, onToggle } });
+    fireEvent.click(screen.getByRole('button', { name: 'Read later' }));
+    expect(onToggle).toHaveBeenCalledOnce();
+
+    cleanup();
+    open({ save: { saved: true, onToggle } });
+    expect(screen.getByRole('button', { name: 'Take out of Read later' })).toBeTruthy();
 });

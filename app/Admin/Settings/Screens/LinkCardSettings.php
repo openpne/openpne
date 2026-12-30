@@ -13,7 +13,12 @@ use App\Support\SnsSettingKey;
 /** The link-preview switch decides whether the site makes outbound requests at all; the YouTube one never makes the server request anything. */
 final class LinkCardSettings extends SettingsScreen
 {
-    protected static int $navigationSort = 21;
+    protected static int $navigationSort = 10;
+
+    public static function getNavigationGroup(): string
+    {
+        return __('Features');
+    }
 
     public static function getNavigationLabel(): string
     {

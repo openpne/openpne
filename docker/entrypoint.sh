@@ -22,7 +22,7 @@ if [ ! -f .env ]; then
     # APP_URL alone and needs the published port.
     sed -i "s|^APP_URL=.*|APP_URL=http://localhost:${OPENPNE_HTTP_PORT:-8080}|" .env
 fi
-if ! grep -q '^APP_KEY=base64:' .env; then
+if ! grep -Eq "^APP_KEY=[\"']?base64:" .env; then
     php artisan key:generate --ansi
 fi
 

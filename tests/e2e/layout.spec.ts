@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { coveredStops, goToTheEnd, inaccessible } from './accessibility';
 import { expect, signIn, test } from './fixtures';
-import { unreadable } from './layout';
+import { scrollersAtTheTop, unreadable } from './layout';
 import { longNames, type Records } from './long-names';
 
 // What site/seed.php wrote, as far as it is the same in every row.
@@ -12,6 +12,7 @@ const GROUP = '写真とカメラと旅の思い出をゆっくり語り合う�
 const TOPIC = '次に集まる場所と持ち物についてみんなで決めるためのトピック';
 const EVENT = '秋の紅葉を見ながらゆっくり歩いて写真を撮る日帰りの集まり';
 const PLAN = '山の上のロッジに泊まって星と朝焼けの写真を撮る週末の合宿';
+const TODO = 'ロッジに電話して';
 const DIARY = '朝早く起きて山に登り、下りてから温泉に入ってきた長い一日のこと';
 const POST = '山頂に着きました';
 
@@ -37,6 +38,8 @@ const SCREENS: Record<string, [(of: Records) => string, string[]]> = {
     'an event': [(of) => `/events/${of.event}`, [FRIEND, EVENT]],
     'the calendar of all groups': [() => '/calendar', [PLAN, GROUP]],
     'the calendar of a group': [(of) => `/groups/${of.group}/calendar`, [PLAN]],
+    'what is to be done in all groups': [() => '/todo', [TODO, GROUP]],
+    'the to-dos of a group': [(of) => `/groups/${of.group}/todo`, [TODO, FRIEND]],
     'a member': [(of) => `/member/${of.friend}`, [FRIEND, DIARY]],
     'my friends': [() => '/friend/list', [FRIEND]],
     'friend requests': [() => '/friend/requests', [STRANGER]],
@@ -81,7 +84,7 @@ test('every main screen can be read at every width, with long names on it', asyn
     }
 });
 
-test('every main screen can be read on a phone whose text is set to twice the size', async ({ browser, contextOptions }) => {
+test('every main screen can be read on a phone whose text is set to twice the size, and none scrolls under the clock in a box', async ({ browser, contextOptions }) => {
     test.setTimeout(120_000);
     const { records, ...reader } = await longNames();
     // Chromium heeds text-size-adjust on a mobile page alone.
@@ -92,6 +95,7 @@ test('every main screen can be read on a phone whose text is set to twice the si
     for (const [screen, [path, texts]] of Object.entries(SCREENS)) {
         await page.goto(path(records));
         await drawn(page);
+        expect.soft(await scrollersAtTheTop(page), `${screen}: what iOS would blur`).toEqual([]);
         expect.soft(await inaccessible(page, { inTheDark: true }), screen).toEqual([]);
         // Through the CSSOM, since the page's content security policy refuses a style element.
         await page.evaluate(() => {

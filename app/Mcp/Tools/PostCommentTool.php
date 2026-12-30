@@ -10,9 +10,8 @@ use App\Features\GroupTopic\Actions\CreateTopicComment;
 use App\Features\GroupTopic\Exceptions\GroupTopicActionException;
 use App\Features\Timeline\Actions\CreateReply;
 use App\Features\Timeline\Queries\ShowTimelinePost;
+use App\Features\Timeline\TimelineBody;
 use App\Features\Timeline\TimelinePosting;
-use App\Http\Requests\Concerns\MentionRules;
-use App\Http\Requests\Timeline\StoreReplyRequest;
 use App\Mcp\Attributes\AsMember;
 use App\Mcp\Attributes\Spends;
 use App\Mcp\Attributes\Writes;
@@ -71,8 +70,8 @@ class PostCommentTool extends PostKindTool
         $timeline = $kind === PostKind::TimelinePost;
         $body = Validator::make(
             // Before the cap is measured, as the reply form's request does.
-            ['body' => $timeline && is_string($body) ? MentionRules::normalizeNewlines($body) : $body],
-            ['body' => $timeline ? (new StoreReplyRequest)->rules()['body'] : ['required', 'string', new MaxBytes(self::BODY_MAX_BYTES)]],
+            ['body' => $timeline && is_string($body) ? TimelineBody::normalize($body) : $body],
+            ['body' => $timeline ? TimelineBody::rules() : ['required', 'string', MaxBytes::ofText()]],
         )->validate()['body'];
 
         $comment = match ($kind) {
@@ -131,7 +130,7 @@ class PostCommentTool extends PostKindTool
     /** @return array<string, int> */
     public function limits(): array
     {
-        return ['Bytes in the body, on a topic or an event' => self::BODY_MAX_BYTES, 'Characters in the body, on a timeline post' => StoreReplyRequest::BODY_MAX];
+        return ['Bytes in the body, on a topic or an event' => MaxBytes::TEXT_COLUMN, 'Characters in the body, on a timeline post' => TimelineBody::MAX];
     }
 
     /**
@@ -140,7 +139,7 @@ class PostCommentTool extends PostKindTool
     protected function arguments(JsonSchema $schema, array $kinds): array
     {
         return [...parent::arguments($schema, $kinds), 'body' => $schema->string()->required()
-            ->description('The comment, in plain text. On a timeline post at most '.StoreReplyRequest::BODY_MAX.' characters; on a topic or an event at most '.self::BODY_MAX_BYTES.' bytes.')];
+            ->description('The comment, in plain text. On a timeline post at most '.TimelineBody::MAX.' characters; on a topic or an event at most '.MaxBytes::TEXT_COLUMN.' bytes.')];
     }
 
     /**

@@ -20,8 +20,11 @@ use App\Admin\Settings\Screens\TimelineSettings;
 use App\Admin\Settings\SettingField;
 use App\Admin\Settings\SettingsScreen;
 use App\Services\SnsSettingService;
+use App\Support\OperatorTextFormat;
 use App\Support\SnsSettingKey;
 use App\Support\SurfaceResolver;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 
@@ -67,7 +70,7 @@ final readonly class ProposableSetting
             SnsSettingKey::LinkCardEnabled, SnsSettingKey::YoutubeEmbedEnabled => LinkCardSettings::class,
             SnsSettingKey::FeatureDiaryEnabled, SnsSettingKey::FeatureDirectMessageEnabled, SnsSettingKey::FeatureTimelineEnabled,
             SnsSettingKey::FeatureGroupEnabled, SnsSettingKey::FeatureGroupTopicEnabled, SnsSettingKey::FeatureGroupEventEnabled,
-            SnsSettingKey::FeatureGroupTalkEnabled, SnsSettingKey::FeatureGroupCalendarEnabled, SnsSettingKey::FeatureFriendEnabled, SnsSettingKey::FeatureReactionsEnabled,
+            SnsSettingKey::FeatureGroupTalkEnabled, SnsSettingKey::FeatureGroupCalendarEnabled, SnsSettingKey::FeatureGroupTodoEnabled, SnsSettingKey::FeatureFriendEnabled, SnsSettingKey::FeatureReactionsEnabled,
             SnsSettingKey::FeatureBlockEnabled, SnsSettingKey::FeatureStickersEnabled, SnsSettingKey::FeaturePollsEnabled,
             SnsSettingKey::FeatureUploadFileEnabled => FeatureSettings::class,
             SnsSettingKey::UserAgreement, SnsSettingKey::PrivacyPolicy => SitePolicySettings::class,
@@ -80,7 +83,7 @@ final readonly class ProposableSetting
             SnsSettingKey::InsertTop2Markdown, SnsSettingKey::InsertTopMarkdown, SnsSettingKey::InsertBottom2Markdown,
             SnsSettingKey::InsertBottomMarkdown, SnsSettingKey::FooterBeforeMarkdown, SnsSettingKey::FooterAfterMarkdown,
             SnsSettingKey::ModernHtmlHead, SnsSettingKey::ModernHtmlBodyEnd,
-            SnsSettingKey::SurfaceMode, SnsSettingKey::ClassicTheme, SnsSettingKey::ModernHome, SnsSettingKey::HomeBlocks, SnsSettingKey::ModernMenu, SnsSettingKey::SiteLook,
+            SnsSettingKey::SurfaceMode, SnsSettingKey::ClassicTheme, SnsSettingKey::ModernHome, SnsSettingKey::HomeNoticeFormat, SnsSettingKey::LoginMessageFormat, SnsSettingKey::UserAgreementFormat, SnsSettingKey::PrivacyPolicyFormat, SnsSettingKey::HomeBlocks, SnsSettingKey::ModernMenu, SnsSettingKey::SiteLook,
             SnsSettingKey::GadgetHomeLayout, SnsSettingKey::GadgetProfileLayout, SnsSettingKey::GadgetLoginLayout,
             SnsSettingKey::BrandColor, SnsSettingKey::BrandLogoFile, SnsSettingKey::BrandLogoDarkFile, SnsSettingKey::BrandLogoWideFile,
             SnsSettingKey::BrandLogoWideDarkFile, SnsSettingKey::ClassicLogoFile, SnsSettingKey::BrandFaviconFile,
@@ -104,10 +107,26 @@ final readonly class ProposableSetting
         return $field === null ? null : new self($key, $screen, $field);
     }
 
-    /** @return list<self> */
+    /** As find(), and null as well for one that holds HTML at the moment: what a tool of an AI asks. */
+    public static function withinReach(string $name): ?self
+    {
+        $setting = self::find($name);
+
+        return $setting === null || $setting->holdsHtml() ? null : $setting;
+    }
+
+    /** @return list<self> those within reach */
     public static function all(): array
     {
-        return array_values(array_filter(array_map(static fn (SnsSettingKey $key): ?self => self::find($key->value), SnsSettingKey::cases())));
+        return array_values(array_filter(array_map(static fn (SnsSettingKey $key): ?self => self::withinReach($key->value), SnsSettingKey::cases())));
+    }
+
+    /** Whether a text of an AI put here would be printed as HTML. Under a transaction, $lock holds the answer until its end. */
+    public function holdsHtml(bool $lock = false): bool
+    {
+        $format = $this->key->formatKey();
+
+        return $format !== null && $format->decode(DB::table('sns_settings')->where('key', $format->value)->when($lock, static fn (Builder $row): Builder => $row->lockForUpdate())->value('value')) === OperatorTextFormat::Html;
     }
 
     /** The value in effect as it would be stored, past every cache. */
@@ -116,9 +135,12 @@ final readonly class ProposableSetting
         return $this->key->encode($this->key->decode(app(SnsSettingService::class)->stored($this->key)));
     }
 
-    /** False, and nothing written, once the value in effect is no longer $before. */
+    /** False, and nothing written, once the value in effect is no longer $before or it is HTML. Called in a transaction. */
     public function change(string $before, string $after): bool
     {
+        if ($this->holdsHtml(lock: true)) {
+            return false;
+        }
         $settings = app(SnsSettingService::class);
         $stored = $settings->stored($this->key);
 

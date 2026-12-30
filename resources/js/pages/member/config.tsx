@@ -37,7 +37,10 @@ interface ConfigForm {
     email: { value: string; reached: boolean; changeable: boolean };
     loginId: string | null;
     passwordHelp: boolean;
+    hasPassword?: boolean;
     passkeys: { count: number };
+    /** Absent where no provider is set and none was connected. */
+    externalAccounts?: { names: string[] };
     // False while blocking is switched off and this member has no block to lift.
     blockList: boolean;
     mfa: { enabled: boolean };
@@ -150,7 +153,7 @@ function useSavedChoice(field: string, stored: string, url: string) {
 
 export default function MemberConfig() {
     const t = useT();
-    const { form, auth, push } = usePage<ConfigProps>().props;
+    const { form, auth, push, externalOnly } = usePage<ConfigProps>().props;
 
     // One form per preference so saving one never resubmits another; the hooks run unconditionally,
     // and a fallback is inert because each optional section renders only when its key is present.
@@ -507,16 +510,32 @@ export default function MemberConfig() {
                         }
                     />
                 </GroupItem>
-                <GroupItem>
-                    <DetailRow
-                        title={t('Password')}
-                        action={
-                            <ActionLink href="/member/config/password" variant="outline" size="sm">
-                                {t('Change')}
-                            </ActionLink>
-                        }
-                    />
-                </GroupItem>
+                {form.externalAccounts && (
+                    <GroupItem>
+                        <DetailRow
+                            title={t('External accounts')}
+                            value={form.externalAccounts.names.length > 0 ? form.externalAccounts.names.join(', ') : t('Not connected')}
+                            action={
+                                <ActionLink href="/member/config/external-accounts" variant="outline" size="sm">
+                                    {t('Manage')}
+                                </ActionLink>
+                            }
+                        />
+                    </GroupItem>
+                )}
+                {!externalOnly && (
+                    <GroupItem>
+                        <DetailRow
+                            title={t('Password')}
+                            value={form.hasPassword === false ? t('Not set up') : undefined}
+                            action={
+                                <ActionLink href="/member/config/password" variant="outline" size="sm">
+                                    {form.hasPassword === false ? t('Set a password') : t('Change')}
+                                </ActionLink>
+                            }
+                        />
+                    </GroupItem>
+                )}
                 {form.passwordHelp && (
                     <GroupItem>
                         <DetailRow

@@ -26,7 +26,7 @@ class GroupTalkMessages
      *
      * @var list<string>
      */
-    public const WITH = ['author.avatar.file', 'mentions', 'images.file', 'linkCard.image', 'pictureSticker.file', 'calendarEntry:id,group_message_id,title,start_date,repeats,repeats_until,skipped_days', 'keptTopics:id,talk_to_id,name'];
+    public const WITH = ['author.avatar.file', 'mentions', 'images.file', 'linkCard.image', 'pictureSticker.file', 'calendarEntry:id,group_message_id,title,start_date,repeats,repeats_until,skipped_days', 'todo:id,group_message_id,title,done_at', 'keptTopics:id,talk_to_id,name'];
 
     public const CONTEXT = 10;
 

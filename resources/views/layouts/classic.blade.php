@@ -196,6 +196,7 @@
 @endif
 @vite('resources/js/retry-images-classic.ts')
 <script src="{{ versioned_asset('js/classic-submit-once.js') }}" defer></script>
+<script src="{{ versioned_asset('js/classic-forget-writing.js') }}" defer></script>
 @stack('scripts')
 {!! layout_hook(LayoutHook::ClassicBodyEnd) !!}
 </body>

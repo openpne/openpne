@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Upgrade\Runner;
 
+use App\Support\OperatorTextFormat;
 use App\Support\SnsSettingKey;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
@@ -93,7 +94,8 @@ final class SitePolicyMarkdownTransform implements Phase
 
         foreach (self::SETTINGS as $setting) {
             $value = DB::table(self::TABLE)->where('key', $setting->value)->value('value');
-            if (! is_string($value)) {
+            // One an administrator set to HTML after a failed run is their own text by now.
+            if (! is_string($value) || $this->isHtml($setting)) {
                 continue;
             }
 
@@ -119,5 +121,12 @@ final class SitePolicyMarkdownTransform implements Phase
         }
 
         return $converted;
+    }
+
+    private function isHtml(SnsSettingKey $setting): bool
+    {
+        $format = $setting->formatKey();
+
+        return $format?->decode(DB::table(self::TABLE)->where('key', $format->value)->value('value')) === OperatorTextFormat::Html;
     }
 }

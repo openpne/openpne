@@ -7,9 +7,9 @@ use App\Features\GroupTalk\Actions\RemoveMessageReaction;
 use App\Features\GroupTalk\Exceptions\GroupTalkActionException;
 use App\Features\Reactions\Queries\ReactionAggregates;
 use App\Features\Reactions\Queries\Reactors;
+use App\Features\Reactions\ReactionInput;
 use App\Features\Reactions\ReactionResponse;
 use App\Http\Controllers\Controller;
-use App\Http\Requests\Reactions\StoreReactionRequest;
 use App\Models\Group;
 use App\Models\GroupMessage;
 use Illuminate\Http\JsonResponse;
@@ -26,7 +26,7 @@ class GroupTalkReactionController extends Controller
     public function store(Request $request, Group $group, GroupMessage $message, AddMessageReaction $action, ReactionAggregates $reactions): JsonResponse|RedirectResponse
     {
         $this->authorizeWrite($group, $message);
-        $emoji = ReactionResponse::emoji($request, (new StoreReactionRequest)->rules(), $message, $this->screen($group, $message));
+        $emoji = ReactionResponse::emoji($request, ReactionInput::rules(), $message, $this->screen($group, $message));
 
         try {
             $action($this->viewer(), $message, $emoji);
@@ -44,7 +44,7 @@ class GroupTalkReactionController extends Controller
     public function delete(Request $request, Group $group, GroupMessage $message, RemoveMessageReaction $action, ReactionAggregates $reactions): JsonResponse|RedirectResponse
     {
         $this->authorizeWrite($group, $message);
-        $emoji = ReactionResponse::emoji($request, StoreReactionRequest::removeRules(), $message, $this->screen($group, $message));
+        $emoji = ReactionResponse::emoji($request, ReactionInput::removeRules(), $message, $this->screen($group, $message));
 
         try {
             $action($this->viewer(), $message, $emoji);

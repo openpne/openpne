@@ -21,7 +21,7 @@ const inWeek = (today: string, day: number, ahead: number): string => addDays(to
 const nextOne = (today: string, day: number): string => addDays(today, (day - weekday(today) + 7) % 7);
 
 /** Full-width digits and marks as plain ones, unit for unit, so that a place in it is the same place in the line. */
-const plain = (line: string): string =>
+export const plain = (line: string): string =>
     Array.from({ length: line.length }, (_, at) => {
         const unit = line.charAt(at);
         const folded = unit.normalize('NFKC');

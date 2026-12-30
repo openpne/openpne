@@ -12,10 +12,14 @@ interface Props {
     loginName: string;
     endsPrepared: boolean;
     byMail: boolean;
+    /** Accounts elsewhere sign the member in, which a new password ends. */
+    disconnects?: boolean;
+    /** Without one, they set their first. */
+    hasPassword?: boolean;
     reauth: ReauthState;
 }
 
-export default function ConfigPassword({ loginName, endsPrepared, byMail, reauth }: Props) {
+export default function ConfigPassword({ loginName, endsPrepared, byMail, disconnects = false, hasPassword = true, reauth }: Props) {
     const t = useT();
     const form = useForm({ password: '', password_confirmation: '', reauth_grant: '' });
     const [grant, setGrant] = useState<ReauthGrant | null>(null);
@@ -50,17 +54,29 @@ export default function ConfigPassword({ loginName, endsPrepared, byMail, reauth
     };
 
     return (
-        <SettingsSubpage title={t('Change password')}>
-            {endsPrepared && (
+        <SettingsSubpage title={hasPassword ? t('Change password') : t('Set a password')}>
+            {hasPassword && endsPrepared && (
                 <p className="text-sm text-muted-foreground">
                     {byMail
                         ? t('When you change your password, the password reset code you have stops working. If you forget the new password, your email address lets you set another.')
                         : t('When you change your password, any password reset code you have stops working, and anyone who helps with your password no longer does. You can prepare them again in the settings.')}
                 </p>
             )}
+            {!hasPassword && (
+                <div className="space-y-2 pb-3 text-sm text-muted-foreground">
+                    <p>{t('You sign in without a password now. With one, you can also sign in if you lose the other way.')}</p>
+                    {endsPrepared && <p>{t('When you set a password, any password reset code you have stops working, and anyone who helps with your password no longer does. You can prepare them again in the settings.')}</p>}
+                    {disconnects && <p>{t('Only the external account you confirm with stays connected.')}</p>}
+                </div>
+            )}
+            {hasPassword && disconnects && (
+                <p className="text-sm text-muted-foreground">
+                    {t('Your external accounts are disconnected when you change your password. Connect them again afterwards.')}
+                </p>
+            )}
             {!formShown ? (
                 <FormActions>
-                    <Button onClick={() => setDialog({ open: true, notice: null })}>{t('Change your password')}</Button>
+                    <Button onClick={() => setDialog({ open: true, notice: null })}>{hasPassword ? t('Change your password') : t('Set a password')}</Button>
                 </FormActions>
             ) : (
                 <form
@@ -110,7 +126,7 @@ export default function ConfigPassword({ loginName, endsPrepared, byMail, reauth
                     setDialog({ open, notice: open ? dialog.notice : null });
                 }}
                 purpose="password-change"
-                lead={t('Before you change your password, we will confirm it is you.')}
+                lead={hasPassword ? t('Before you change your password, we will confirm it is you.') : t('Before you set a password, we will confirm it is you.')}
                 state={reauth}
                 notice={dialog.notice}
                 onConfirmed={(issued) => {

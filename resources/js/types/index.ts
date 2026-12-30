@@ -63,7 +63,7 @@ export type ModernHomeId = 'issue' | 'whats_new';
 export type ModernGroupListId = 'talk' | 'group';
 
 /** The feature units an administrator can switch off — the cases of App\Support\Feature. */
-export type FeatureKey = 'diary' | 'directMessage' | 'timeline' | 'group' | 'groupTopic' | 'groupEvent' | 'groupTalk' | 'groupCalendar' | 'friend' | 'mcp' | 'reactions' | 'block' | 'uploadFile' | 'stickers' | 'polls';
+export type FeatureKey = 'diary' | 'directMessage' | 'timeline' | 'group' | 'groupTopic' | 'groupEvent' | 'groupTalk' | 'groupCalendar' | 'groupTodo' | 'friend' | 'mcp' | 'reactions' | 'block' | 'uploadFile' | 'stickers' | 'polls';
 
 /** The server's upload contract for the Modern pickers; `shrink` is null while the site has switched the browser-side shrink off. */
 export interface ImageUploadPolicy {
@@ -127,6 +127,10 @@ export interface PageProps {
     /** On the first page alone: a forgotten password would leave this member to whoever runs the server. */
     passwordUnprepared?: boolean;
     /** On every page: someone is setting this member's password with a helper's word, or has. */
+    /** Where a forgotten password is set anew, for a member who never sees the login page (an access proxy signs them in). */
+    /** The site leaves signing in to identity providers alone, so nothing speaks of a password. */
+    externalOnly?: boolean;
+    passwordRecovery?: string | null;
     passwordHelpNotice?: PasswordHelpNoticeProps | null;
     snsLogo: SnsLogo;
     /** Dependencies already resolved server-side. Hiding here is presentation only — a switched-off
@@ -150,8 +154,8 @@ export interface PageProps {
     layoutHooks: Record<string, string>;
     /** Null for a guest and while `groupTalk` is off. */
     talkNavRooms: TalkNavRooms | null;
-    /** Null when push is unavailable here: a guest, or a site with no VAPID keypair. */
-    push: { vapidPublicKey: string; login: string } | null;
+    /** Null when push is unavailable here: a guest, or a site with no VAPID keypair. `paused` is the member's own switch. */
+    push: { vapidPublicKey: string; login: string; paused: boolean } | null;
     flash: {
         status: string | null;
         error: string | null;

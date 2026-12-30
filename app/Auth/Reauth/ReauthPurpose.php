@@ -3,11 +3,16 @@
 namespace App\Auth\Reauth;
 
 use App\Auth\AdminEntry;
+use App\Auth\External\ExternalSignInOnly;
+use App\Auth\External\Provider;
 use App\Auth\PassportKeys;
+use App\Auth\WaysIn;
 use App\Features\Member\Actions\EnableMemberMfa;
+use App\Features\Member\ExternalAccounts;
 use App\Features\Member\MemberConfigCategory;
 use App\Features\PasswordHelp\PasswordHelp;
 use App\Features\PasswordHelp\PasswordHelpers;
+use App\Models\ExternalAccount;
 use App\Models\Member;
 use App\Models\PasswordHelper;
 use App\Models\PasswordHelpRequest;
@@ -15,6 +20,7 @@ use App\Models\Vendor\Passkey;
 use App\Support\Feature;
 use App\Support\LocalizedDate;
 use App\Support\SiteMail;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 
 /**
@@ -35,6 +41,8 @@ enum ReauthPurpose: string
     case PasswordHelperAdd = 'password-helper-add';
     case PasswordHelperRemove = 'password-helper-remove';
     case PasswordHelpGive = 'password-help-give';
+    case ExternalAccountConnect = 'external-account-connect';
+    case ExternalAccountDisconnect = 'external-account-disconnect';
     case AiAccountDelete = 'ai-account-delete';
     case AiToken = 'ai-token';
     case OAuthConsent = 'oauth-consent';
@@ -68,13 +76,13 @@ enum ReauthPurpose: string
     /** True where submitting the check is the operation itself (docs/internals/security.md, "Member re-authentication"). */
     public function runsOnCheck(): bool
     {
-        return in_array($this, [self::MfaDisable, self::MfaRecoveryCodes, self::PasskeyRemove, self::AiAccountDelete, self::PasswordCode, self::PasswordHelperAdd, self::PasswordHelperRemove, self::PasswordHelpGive], true);
+        return in_array($this, [self::MfaDisable, self::MfaRecoveryCodes, self::PasskeyRemove, self::AiAccountDelete, self::PasswordCode, self::PasswordHelperAdd, self::PasswordHelperRemove, self::PasswordHelpGive, self::ExternalAccountConnect, self::ExternalAccountDisconnect], true);
     }
 
     /** True where a proof is bound to one target, which a proof for another never stands in for. */
     public function takesSubject(): bool
     {
-        return in_array($this, [self::PasskeyRemove, self::AiAccountDelete, self::AiToken, self::PasswordHelperAdd, self::PasswordHelperRemove, self::PasswordHelpGive], true);
+        return in_array($this, [self::PasskeyRemove, self::AiAccountDelete, self::AiToken, self::PasswordHelperAdd, self::PasswordHelperRemove, self::PasswordHelpGive, self::ExternalAccountConnect, self::ExternalAccountDisconnect], true);
     }
 
     /**
@@ -87,17 +95,23 @@ enum ReauthPurpose: string
             return false;
         }
 
+        if ($this->takesLastWayIn($member, $subject)) {
+            return false;
+        }
+
         return match ($this) {
             self::PasswordCode => $subject === null && PasswordHelp::offeredTo($member),
-            self::PasswordHelperAdd => ($id = self::canonicalId($subject)) !== null && PasswordHelpers::mayHave($member) && Feature::Friend->enabled() && $member->friendships()->whereNull('owner_member_id')->whereKey($id)->exists(),
+            self::PasswordHelperAdd => ($id = self::canonicalId($subject)) !== null && PasswordHelpers::mayHave($member) && ! ExternalSignInOnly::inForce() && Feature::Friend->enabled() && $member->friendships()->whereNull('owner_member_id')->whereKey($id)->exists(),
             self::PasswordHelperRemove => ($id = self::canonicalId($subject)) !== null && PasswordHelper::of((int) $member->getKey(), $id)->exists(),
-            self::PasswordHelpGive => ($given = self::helpGiven($subject)) !== null && ($asker = Member::find($given[0])) !== null && PasswordHelpers::helps((int) $member->getKey(), $asker),
+            self::PasswordHelpGive => ! ExternalSignInOnly::inForce() && ($given = self::helpGiven($subject)) !== null && ($asker = Member::find($given[0])) !== null && PasswordHelpers::helps((int) $member->getKey(), $asker),
             // Only a mailed link confirms an address.
             self::EmailChange => $subject === null && SiteMail::enabled(),
-            self::PasswordChange => $subject === null,
+            self::PasswordChange => $subject === null && ! ExternalSignInOnly::inForce(),
             self::MfaDisable => $subject === null && $member->hasEnabledTwoFactorAuthentication(),
             self::MfaRecoveryCodes => $subject === null && $member->holdsSecondFactor(),
             self::PasskeyRemove => self::canonicalId($subject) !== null && $member->passkeys()->whereKey(self::canonicalId($subject))->exists(),
+            self::ExternalAccountConnect => ! $member->isAiAccount() && ($provider = Provider::find((string) $subject)) !== null && ! ExternalAccount::of((int) $member->getKey(), $provider)->exists(),
+            self::ExternalAccountDisconnect => self::externalAccount($subject)?->member_id === (int) $member->getKey(),
             self::AiAccountDelete => ($account = self::aiAccount($subject)) !== null && $account->withdrawal_started_at === null
                 && Gate::forUser($member)->allows('manageAiAccount', $account),
             // WithdrawalRequest's refusal, asked again before the check so it never issues a grant nothing can spend.
@@ -111,10 +125,20 @@ enum ReauthPurpose: string
         };
     }
 
+    /** Whether it would leave a member without a password with nothing to sign in with. */
+    private function takesLastWayIn(Member $member, ?string $subject): bool
+    {
+        return match ($this) {
+            self::PasskeyRemove => WaysIn::isLastPasskey($member, self::canonicalId($subject) ?? 0),
+            self::ExternalAccountDisconnect => ($account = self::externalAccount($subject)) !== null && $account->member_id === (int) $member->getKey() && WaysIn::isLastAccount($member, $account),
+            default => false,
+        };
+    }
+
     /** After a helper's reset, what would make the account the helper's own is refused for a while. */
     public function waitsForHold(): bool
     {
-        return in_array($this, [self::MfaSetup, self::PasskeyAdd, self::EmailChange, self::Withdrawal, self::PasswordCode, self::PasswordHelperAdd, self::PasswordHelperRemove, self::PasswordHelpGive, self::AiAccountDelete], true);
+        return in_array($this, [self::MfaSetup, self::PasskeyAdd, self::EmailChange, self::Withdrawal, self::PasswordCode, self::PasswordHelperAdd, self::PasswordHelperRemove, self::PasswordHelpGive, self::ExternalAccountConnect, self::ExternalAccountDisconnect, self::AiAccountDelete], true);
     }
 
     /** @return list<string> */
@@ -124,14 +148,15 @@ enum ReauthPurpose: string
     }
 
     /** Why admits() refused, for a page that can say it; null where only its absence can be told. */
-    public function refusedBecause(Member $member): ?string
+    public function refusedBecause(Member $member, ?string $subject = null): ?string
     {
         $hold = $this->waitsForHold() ? PasswordHelpers::hold($member) : null;
 
         return match (true) {
             $hold !== null => __('Your password was set with the help of another member, so this cannot be done until :time.', ['time' => LocalizedDate::dateTime($hold->used_at->addDays(PasswordHelpRequest::HOLD_DAYS))]),
+            $this->takesLastWayIn($member, $subject) => WaysIn::whyKept(),
             $this === self::PasswordHelpGive => __('You no longer help with their password.'),
-            in_array($this, [self::PasswordHelperAdd, self::PasswordHelperRemove], true) => __('This has changed meanwhile. Please look at the list again.'),
+            in_array($this, [self::PasswordHelperAdd, self::PasswordHelperRemove, self::ExternalAccountConnect, self::ExternalAccountDisconnect], true) => __('This has changed meanwhile. Please look at the list again.'),
             default => null,
         };
     }
@@ -153,6 +178,7 @@ enum ReauthPurpose: string
             self::MfaRecoveryCodes => route('member.config', ['category' => 'recoveryCodes']),
             self::PasskeyAdd, self::PasskeyRemove => route('member.config', ['category' => 'passkey']),
             self::PasswordCode, self::PasswordHelperAdd, self::PasswordHelperRemove, self::PasswordHelpGive => route('member.config', ['category' => 'passwordHelp']),
+            self::ExternalAccountConnect, self::ExternalAccountDisconnect => route('member.config', ['category' => 'externalAccounts']),
             self::AiToken, self::AiAccountDelete => route('member.config.ai.show', ['member' => $subject]),
             self::OAuthConsent => route('mcp.oauth.consent.show', ['request' => (string) $subject]),
             default => route('member.config'),
@@ -170,6 +196,7 @@ enum ReauthPurpose: string
             self::MfaRecoveryCodes => MemberConfigCategory::RecoveryCodes,
             self::PasskeyAdd, self::PasskeyRemove => MemberConfigCategory::Passkey,
             self::PasswordCode, self::PasswordHelperAdd, self::PasswordHelperRemove, self::PasswordHelpGive => MemberConfigCategory::PasswordHelp,
+            self::ExternalAccountConnect, self::ExternalAccountDisconnect => MemberConfigCategory::ExternalAccounts,
             self::AiToken, self::AiAccountDelete => MemberConfigCategory::Ai,
             default => null,
         };
@@ -180,6 +207,7 @@ enum ReauthPurpose: string
     {
         return match ($this) {
             self::PasswordCode, self::PasswordHelperAdd, self::PasswordHelperRemove, self::PasswordHelpGive => route('member.config.password-help'),
+            self::ExternalAccountConnect, self::ExternalAccountDisconnect => route('member.config.external-accounts.edit'),
             self::EmailChange => route('member.config.email.edit'),
             self::PasswordChange => route('member.config.password.edit'),
             self::Withdrawal => route('member.config.withdrawal.edit'),
@@ -206,6 +234,8 @@ enum ReauthPurpose: string
             self::PasswordHelperAdd => ['url' => route('member.config.password-help.helper.add', ['subject' => $subject]), 'method' => 'post'],
             self::PasswordHelperRemove => ['url' => route('member.config.password-help.helper.remove', ['subject' => $subject]), 'method' => 'post'],
             self::PasswordHelpGive => ['url' => route('member.config.password-help.give', ['subject' => $subject]), 'method' => 'post'],
+            self::ExternalAccountConnect => ['url' => route('member.config.external-accounts.connect', ['subject' => $subject]), 'method' => 'post'],
+            self::ExternalAccountDisconnect => ['url' => route('member.config.external-accounts.disconnect', ['subject' => $subject]), 'method' => 'post'],
             self::PasskeyRemove => ['url' => route('member.config.passkeys.destroy', ['id' => $subject]), 'method' => 'delete'],
             self::AiAccountDelete => ['url' => route('member.config.ai.destroy', ['member' => $subject]), 'method' => 'post'],
             default => null,
@@ -216,7 +246,7 @@ enum ReauthPurpose: string
     {
         return match ($this) {
             self::EmailChange => __('Before you change your email address, we will confirm it is you.'),
-            self::PasswordChange => __('Before you change your password, we will confirm it is you.'),
+            self::PasswordChange => self::viewerHasPassword() ? __('Before you change your password, we will confirm it is you.') : __('Before you set a password, we will confirm it is you.'),
             self::Withdrawal => __('Before you withdraw, we will confirm it is you.'),
             self::MfaSetup => __('Before you set up the authenticator app, we will confirm it is you.'),
             self::PasskeyAdd => __('Before you add a passkey, we will confirm it is you.'),
@@ -228,6 +258,8 @@ enum ReauthPurpose: string
             self::PasswordHelperAdd => __('You are asking :name to help if you forget your password.', ['name' => (string) self::personNamed($subject)]),
             self::PasswordHelperRemove => __(':name will no longer help with your password.', ['name' => (string) self::personNamed($subject)]),
             self::PasswordHelpGive => __('You are letting :name set a new password.', ['name' => (string) self::personNamed((string) (self::helpGiven($subject)[0] ?? ''))]),
+            self::ExternalAccountConnect => __('You are connecting your :name account. After this check you sign in there.', ['name' => (string) Provider::find((string) $subject)?->name]),
+            self::ExternalAccountDisconnect => self::disconnecting(self::externalAccount($subject)),
             self::PasskeyRemove => self::passkeyLead($subject),
             self::AiAccountDelete => __('You are deleting :name. This cannot be undone.', ['name' => (string) self::aiAccount($subject)?->name]),
             default => __('Please confirm it is you.'),
@@ -261,6 +293,22 @@ enum ReauthPurpose: string
         return $id === null ? null : Member::find($id);
     }
 
+    private static function disconnecting(?ExternalAccount $account): string
+    {
+        $name = ['name' => $account === null ? '' : ExternalAccounts::nameOf($account)];
+
+        return $account !== null && ExternalAccounts::providerOf($account)?->ownsAddresses === true
+            ? __('You are disconnecting your :name account, and your other devices are logged out. An account there with your email address connects itself again when it signs in.', $name)
+            : __('You are disconnecting your :name account. It will no longer sign you in, and your other devices are logged out.', $name);
+    }
+
+    private static function externalAccount(?string $subject): ?ExternalAccount
+    {
+        $id = self::canonicalId($subject);
+
+        return $id === null ? null : ExternalAccount::find($id);
+    }
+
     private static function personNamed(?string $subject): ?string
     {
         $id = self::canonicalId($subject);
@@ -268,11 +316,21 @@ enum ReauthPurpose: string
         return $id === null ? null : Member::find($id)?->name;
     }
 
+    private static function viewerHasPassword(): bool
+    {
+        $viewer = Auth::guard('member')->user();
+
+        return $viewer instanceof Member && ExternalSignInOnly::asksPasswordOf($viewer);
+    }
+
     private static function passkeyLead(?string $subject): string
     {
         $id = self::canonicalId($subject);
         $passkey = $id === null ? null : Passkey::query()->find($id);
         $name = $passkey !== null && $passkey->name !== '' ? $passkey->name : __('Passkey');
+        if (! self::viewerHasPassword()) {
+            return __('You are removing the passkey ":name". It will no longer sign you in; your other ways to sign in still will.', ['name' => $name]);
+        }
         $last = $passkey === null || ! Passkey::query()->where('user_id', $passkey->user_id)->whereKeyNot($id)->exists();
 
         return $last

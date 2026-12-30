@@ -11,7 +11,7 @@ use App\Casts\CivilDate;
  * "Site timezone"). A new one is added here. One that goes stays listed: a site that updates across the move
  * to UTC still has it then.
  *
- * Not here: `group_calendar_entries.start_date`, `end_date` and `repeats_until`, `group_events.open_date`, `group_events.application_deadline`, `member_profiles.value_datetime`
+ * Not here: `group_calendar_entries.start_date`, `end_date` and `repeats_until`, `group_events.open_date`, `group_events.application_deadline`, `member_profiles.value_datetime`, `todos.due_date`
  * and `home_issues.issue_date` name a day ({@see CivilDate}), and `file_bin` holds two times that nothing
  * reads, in rows as large as the files.
  */
@@ -49,6 +49,7 @@ final class InstantColumns
         'group_events' => ['created_at', 'updated_at', 'link_card_synced_at', 'bumped_at', 'edited_at'],
         'group_join_requests' => ['created_at'],
         'group_members' => ['created_at', 'updated_at', 'talk_read_at'],
+        'group_message_saves' => ['created_at'],
         'group_message_sends' => ['created_at'],
         'mcp_writes' => ['created_at'],
         'group_messages' => ['created_at', 'updated_at', 'link_card_synced_at', 'edited_at'],
@@ -79,6 +80,7 @@ final class InstantColumns
         'openpne4_upgrade_state' => ['started_at', 'finished_at', 'created_at', 'updated_at'],
         'passkeys' => ['last_used_at', 'created_at', 'updated_at'],
         'password_codes' => ['created_at', 'expires_at'],
+        'external_accounts' => ['created_at', 'last_used_at', 'asked_at', 'stopped_at'],
         'password_help_requests' => ['created_at', 'approved_at', 'usable_at', 'stopped_at', 'used_at', 'hold_ended_at'],
         'password_helpers' => ['accepted_at', 'created_at'],
         'password_pages' => ['created_at'],
@@ -95,6 +97,8 @@ final class InstantColumns
         'site_reactions' => ['created_at', 'updated_at'],
         'stickers' => ['created_at', 'updated_at'],
         'timeline_posts' => ['created_at', 'updated_at', 'link_card_synced_at', 'edited_at'],
+        'todo_lists' => ['created_at', 'updated_at'],
+        'todos' => ['done_at', 'created_at', 'updated_at'],
     ];
 
     public static function holds(string $table, string $column): bool

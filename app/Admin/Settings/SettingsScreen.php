@@ -7,6 +7,8 @@ namespace App\Admin\Settings;
 use App\Features\AdminOperations\SettingsSnapshot;
 use App\Models\Member;
 use App\Services\SnsSettingService;
+use App\Support\OperatorText;
+use App\Support\OperatorTextFormat;
 use App\Support\SettingGroup;
 use Illuminate\Support\Facades\DB;
 
@@ -49,6 +51,9 @@ abstract class SettingsScreen extends FormScreen
         $rules = [];
         foreach ($this->fields() as $field) {
             $rules[$field->key->value] = ['sometimes', ...$field->rules];
+            if ($field->format !== null) {
+                $rules[$field->format->value] = ['sometimes', OperatorText::formatRule(app(SnsSettingService::class), $field->key)];
+            }
         }
 
         return $rules;
@@ -59,7 +64,11 @@ abstract class SettingsScreen extends FormScreen
     {
         $names = [];
         foreach ($this->fields() as $field) {
-            $names[$field->key->value] = $field->key->label();
+            foreach ([$field->key, $field->format] as $key) {
+                if ($key !== null) {
+                    $names[$key->value] = $key->label();
+                }
+            }
         }
 
         return $names;
@@ -69,12 +78,17 @@ abstract class SettingsScreen extends FormScreen
     final public function save(array $values, Member $actor): void
     {
         $fields = $this->fields();
-        $before = SettingsSnapshot::ofSettings(array_map(static fn (SettingField $field) => $field->key, $fields));
+        $before = SettingsSnapshot::ofSettings(array_merge(...array_map(static fn (SettingField $field): array => array_filter([$field->key, $field->format]), $fields)));
 
         DB::transaction(function () use ($fields, $values): void {
             foreach ($fields as $field) {
                 $key = $field->key;
                 if (array_key_exists($key->value, $values)) {
+                    if (($format = $field->format) !== null) {
+                        // Before the text, as ProposableSetting::change() locks them. A page opened before there was a choice sends the text alone, and that is Markdown.
+                        $written = $format->coerce($values[$format->value] ?? OperatorTextFormat::Markdown);
+                        DB::table('sns_settings')->upsert([['key' => $format->value, 'value' => $format->encode($written)]], ['key'], ['value']);
+                    }
                     DB::table('sns_settings')->upsert([['key' => $key->value, 'value' => $key->encode($key->coerce($values[$key->value]))]], ['key'], ['value']);
                 } elseif ($field->storedByAnySave) {
                     DB::table('sns_settings')->insertOrIgnore(['key' => $key->value, 'value' => $key->encode($key->default())]);

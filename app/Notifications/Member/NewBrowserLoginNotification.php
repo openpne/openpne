@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Notifications\Member;
 
+use App\Auth\External\ExternalSignInOnly;
 use App\Auth\Reauth\ReauthGrants;
+use App\Features\Member\ExternalAccounts;
 use App\Features\Member\MemberConfigCategory;
 use App\Mail\Template\MailTemplate;
 use App\Models\KnownBrowser;
@@ -27,7 +29,9 @@ class NewBrowserLoginNotification extends Notification implements HeldAddress, S
     use HoldsAddress;
     use Queueable;
     use RendersMailTemplate;
-    use TellsOnSiteWithoutMail;
+    use TellsOnSiteWithoutMail {
+        toArray as private told;
+    }
 
     /** So that whoever holds the password cannot fill the member's mailbox by signing in without the cookie. */
     public const A_DAY = 10;
@@ -58,15 +62,25 @@ class NewBrowserLoginNotification extends Notification implements HeldAddress, S
         return 'new_login';
     }
 
+    /** @return array<string, mixed> */
+    public function toArray(object $notifiable): array
+    {
+        $providers = ExternalAccounts::inPlaceOfPassword($notifiable);
+
+        return ($providers === null ? [] : ['reason' => 'new_login_external', 'name' => $providers]) + $this->told($notifiable);
+    }
+
     public function toMail(object $notifiable): MailMessage
     {
         $timezone = (string) config('app.timezone');
 
         return $this->mailFromTemplate(MailTemplate::NewBrowserLogin, [
+            'external_only' => ExternalSignInOnly::inForce(),
             'login' => [
                 'at' => LocalizedDate::dateTime(Carbon::createFromTimestamp($this->at, $timezone))." ({$timezone})",
                 'device' => $this->device ?? __('Unknown device'),
             ],
+            'provider' => ExternalAccounts::inPlaceOfPassword($notifiable),
             'password_url' => MemberConfigCategory::passwordUrl(),
             'reset_url' => route('password.request'),
             'config_url' => route('member.config'),

@@ -89,6 +89,7 @@ class FeatureStateTest extends TestCase
             'groupEvent' => false,
             'groupTalk' => false,
             'groupCalendar' => false,
+            'groupTodo' => false,
             'friend' => true,
             'mcp' => true,
             'reactions' => true,

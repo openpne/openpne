@@ -59,12 +59,19 @@ export function keyScroll({ key, shiftKey }: Pick<KeyboardEvent, 'key' | 'shiftK
     }
 }
 
-/** A browser scrolls the window by key where nothing holds the focus, and the window has nowhere to go here. */
+/** What the keys would scroll the window from: nothing in focus, or a control of the header over the box. Space presses that one. */
+function keysAreForPage(box: HTMLElement, { key }: KeyboardEvent): boolean {
+    const active = document.activeElement;
+
+    return active === document.body || (key !== ' ' && active !== null && active.closest('header') !== null && !box.contains(active));
+}
+
+/** The window has nowhere to go here, so what would scroll it by key scrolls the box. */
 export function scrollByKey(event: KeyboardEvent): void {
     const box = document.querySelector<HTMLElement>(PAGE_BOX);
     // Ctrl or Cmd is a part of the key for either end of a page, and else makes it a shortcut.
     const toEnd = (event.ctrlKey && /^(Home|End)$/.test(event.key)) || (event.metaKey && /^Arrow(Up|Down)$/.test(event.key));
-    if (box === null || event.defaultPrevented || event.altKey || ((event.ctrlKey || event.metaKey) && !toEnd) || document.activeElement !== document.body) {
+    if (box === null || event.defaultPrevented || event.altKey || ((event.ctrlKey || event.metaKey) && !toEnd) || !keysAreForPage(box, event)) {
         return;
     }
     const by = event.metaKey ? (event.key === 'ArrowUp' ? -Infinity : Infinity) : keyScroll(event, box.clientHeight);
