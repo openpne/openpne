@@ -75,6 +75,10 @@ function StubComposer() {
     );
 }
 
+/** What the pages stand in; a conversation has a second `.contents`, round its header. */
+const shellIn = (container: HTMLElement) =>
+    (container.querySelector('[data-page-box]') ?? container.querySelector('.contents'))!.firstElementChild as HTMLElement;
+
 function room() {
     const chrome = arrive('group/talk/index', '/groups/7/talk', { group: cyclists });
     const { container } = renderWithProviders(
@@ -83,7 +87,7 @@ function room() {
         </AppShell>,
     );
 
-    return container.querySelector('[data-page-box], .contents')!.firstElementChild as HTMLElement;
+    return shellIn(container);
 }
 
 const bar = () => document.querySelector('nav[aria-label="Navigation"]');
@@ -97,7 +101,7 @@ test('the shell paints the one ground, the color line and the offsets that clear
 
     expect(document.documentElement.classList.contains('member-ground')).toBe(true);
     expect(screen.queryByTestId('site-color-line')).not.toBeNull();
-    const shell = container.querySelector('[data-page-box], .contents')!.firstElementChild as HTMLElement;
+    const shell = shellIn(container);
     expect(shell.className).toContain('[--modern-top-offset:calc(3rem+4px+env(safe-area-inset-top))]');
     expect(/lg:\[--modern-top-offset:[^\]]+\]/.exec(shell.className)?.[0] ?? null).toBe('lg:[--modern-top-offset:4px]');
     expect(/lg:\[--modern-place-bar:[^\]]+\]/.exec(shell.className)?.[0] ?? null).toBe(null);
@@ -120,8 +124,17 @@ test.each([
     const chrome = arrive(component, url, { group: cyclists, profile: { id: 9, name: 'Owner', imageUrl: null, avatarColor: null, isAi: false } });
     const { container } = renderWithProviders(<AppShell chrome={chrome}>page</AppShell>);
 
-    const shell = container.querySelector('[data-page-box], .contents')!.firstElementChild as HTMLElement;
+    const shell = shellIn(container);
     expect(/lg:\[--modern-place-bar:[^\]]+\]/.exec(shell.className)?.[0] ?? null).toBe(expected);
+});
+
+test('a conversation scrolls below its header, not under it', () => {
+    const shell = room();
+
+    expect(document.querySelectorAll('header')).toHaveLength(1);
+    expect(shell.closest('[data-page-box]')!.contains(header())).toBe(false);
+    // What sticks to the top of the box has no header to clear there.
+    expect(shell.className).toContain(' [--modern-top-offset:0px]');
 });
 
 /**
@@ -133,7 +146,7 @@ test('the shell reserves the length the tab row stands at', () => {
     const chrome = arrive('dashboard', '/dashboard');
     const { container } = renderWithProviders(<AppShell chrome={chrome}>page</AppShell>);
 
-    const shell = container.querySelector('[data-page-box], .contents')!.firstElementChild as HTMLElement;
+    const shell = shellIn(container);
     const reserved = /\[--modern-bottom-offset:calc\(([^+]+)\+1px/.exec(shell.className)?.[1];
     const row = bar()?.querySelector('ul');
 

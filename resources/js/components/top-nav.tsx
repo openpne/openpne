@@ -25,11 +25,14 @@ const BAR_ACTION_HIT = "relative after:absolute after:inset-x-0 after:-inset-y-1
  *  the top inset included, and a page's sticky header offsets by it. */
 function TopBar({
     hidden,
+    apart,
     seam = true,
     line,
     children,
 }: {
     hidden?: boolean;
+    /** Stands outside the box a conversation scrolls in, which starts below it. */
+    apart?: boolean;
     seam?: boolean;
     /** Site color for the 4px line atop the row, which is part of the bar: the height var counts it
      *  and it slides away with the bar. */
@@ -52,7 +55,8 @@ function TopBar({
             ref={ref}
             inert={hidden || undefined}
             className={cn(
-                'sticky top-screen z-20 flex h-(--modern-top-offset) items-center gap-2 border-b bg-background pt-safe pr-safe-3 pl-safe-3 transition-transform duration-200 motion-reduce:transition-none lg:hidden',
+                'z-20 flex h-(--modern-top-offset) items-center gap-2 border-b bg-background pt-safe pr-safe-3 pl-safe-3 transition-transform duration-200 motion-reduce:transition-none lg:hidden',
+                apart ? 'fixed inset-x-0 top-(--page-top) print:static' : 'sticky top-screen',
                 seam ? 'border-border' : 'border-transparent',
                 // The padding restates the status-bar inset because it replaces the base padding
                 // rather than adding to it.
@@ -160,7 +164,7 @@ function MarkHome() {
 }
 
 /** The site mark, then where the reader is (docs/internals/modern-frame.md, "The phone header"). */
-function HeaderBar({ chrome, hidden }: { chrome: Chrome; hidden?: boolean }) {
+function HeaderBar({ chrome, hidden, apart }: { chrome: Chrome; hidden?: boolean; apart?: boolean }) {
     const { component, props } = usePage<PageProps>();
     const guest = props.auth.user === null;
     const header = headerOf(chrome, { component: String(component), home: props.modernHome, guest });
@@ -168,7 +172,7 @@ function HeaderBar({ chrome, hidden }: { chrome: Chrome; hidden?: boolean }) {
     const find = guest ? undefined : chrome.find;
 
     return (
-        <TopBar hidden={hidden} seam={false} line={props.snsLogo.color}>
+        <TopBar hidden={hidden} apart={apart} seam={false} line={props.snsLogo.color}>
             {/* Each outer column is as wide as the wider of the two ends — the menu's 44px, or a guest's way in ghosted under the mark — so even a name that fills the row stays at the middle of the screen. A search beside the menu is not matched across: a long name gives up the middle rather than its letters. */}
             <div className="grid min-w-0 flex-1 grid-cols-[minmax(min-content,1fr)_minmax(0,auto)_minmax(min-content,1fr)] items-center gap-2">
                 <div className="grid min-w-11 items-center justify-items-start *:[grid-area:1/1]">
@@ -190,8 +194,8 @@ function HeaderBar({ chrome, hidden }: { chrome: Chrome; hidden?: boolean }) {
  * The mobile (< lg) top bar: one grammar on every screen class, a compose sheet excepted because its
  * ✕ is how a mode is left (docs/internals/modern-frame.md, "The phone header").
  */
-export function TopNav({ chrome, hidden }: { chrome: Chrome; hidden?: boolean }) {
-    return chrome.compose ? <SheetBar chrome={chrome} hidden={hidden} /> : <HeaderBar chrome={chrome} hidden={hidden} />;
+export function TopNav({ chrome, hidden, apart }: { chrome: Chrome; hidden?: boolean; apart?: boolean }) {
+    return chrome.compose ? <SheetBar chrome={chrome} hidden={hidden} /> : <HeaderBar chrome={chrome} hidden={hidden} apart={apart} />;
 }
 
 function SheetBar({ chrome, hidden }: { chrome: Chrome; hidden?: boolean }) {
