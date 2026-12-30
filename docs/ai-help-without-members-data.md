@@ -17,9 +17,13 @@ Once a site has members, we recommend the way that does not show their data.
 
 To go on without showing members' data, you can give the AI this:
 
-> Help me with my OpenPNE site without seeing its members' data. First read
-> https://github.com/openpne/openpne/blob/main/docs/ai-help-steps.md and work in the ways it describes. Give me the commands
-> one at a time, say what each does and whether its output can hold members' data, and wait for my answer.
+```text
+Help me with my OpenPNE site without seeing its members' data.
+First read https://github.com/openpne/openpne/blob/main/docs/ai-help-steps.md
+and work in the ways it describes. Give me the commands one at a time,
+say what each does and whether its output can hold members' data,
+and wait for my answer.
+```
 
 ## How each kind of work goes
 
