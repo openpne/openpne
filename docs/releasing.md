@@ -9,21 +9,22 @@ digit. A release tagged any other way is invisible to them.
 
 ## The release branch
 
-1. **Look for documents the release left behind**, on `main`. A pull request brings the documents of
-   its own feature along; what it misses is a sentence about that feature somewhere else.
+1. **Bring the documents up to the release**, on `main`. A pull request leaves the README and the guides as they
+   are ([developing.md](developing.md#which-documents-a-change-brings-along)), so on `main` they may be behind the code until this is done.
    - Go through the pull requests since the last tag (`git log --oneline <last tag>..main`; for a branch cut
      earlier, what it holds). For each, ask what changes for whoever runs a site, has changed its source,
-     connects an AI or develops OpenPNE, and whether the document they read says so.
+     connects an AI or develops OpenPNE, and write it in the document they read.
    - For each behavior that changed, search for what was said of it before: in `docs/`, the README in both
      languages, `AGENTS.md`, the descriptions of the AI tools (`app/Mcp`), and the installation guide on
      www.openpne.jp.
    - See that the commands, options and `.env` names in the guides exist in the release.
 
-   Put right what is found on `main` before the cut. For what comes onto the branch later, do the same for that change alone.
+   All of it goes into `main` before the cut. For what comes onto the branch later, do the same for that change alone.
 2. **Bring [upgrade-notes.md](upgrade-notes.md) up to the release** on `main`: a section for
    the version, with what a site's own code may use and this release removed, renamed or replaced.
    `git diff -M --name-status --diff-filter=DR <last tag> main -- app config lang resources routes`
-   lists the files; a public method that went or changed its arguments counts too. The paths of
+   lists the files; a public method that went or changed its arguments counts too, and so does each line added to
+   `tests/Fixtures/released-names/removed.txt`. The paths of
    `.agents/skills/updating-openpne/SKILL.md`, `docs/updating-with-an-agent.md` and the names of the
    release's files stay as they are: the copy of the skill in every installed site leads there.
    In the same commit, `RELEASED_NAMES_OF=<version> php artisan test --filter=ReleasedNamesTest` adds the

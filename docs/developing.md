@@ -34,6 +34,17 @@ docker compose exec app vendor/bin/phpunit tests/Unit tests/Feature/Architecture
 arguments, an id or class of Classic, a command or option, a setting read from `.env`. Members' links, sites' CSS and
 other programs may hold those names. The message says how to remove one on purpose.
 
+## Which documents a change brings along
+
+A pull request that changes code corrects the file in `docs/internals` for that part, this file and the texts of the
+AI tools (`app/Mcp`) where they are wrong now, and makes `docs/mcp-tools.md` anew with `php artisan openpne:mcp:tool-reference` when a test asks for it. It leaves the
+README, the guides in `docs/` and [upgrade-notes.md](upgrade-notes.md) alone, and nobody has to look whether they need a change:
+that is done for all changes together before a release ([releasing.md](releasing.md#the-release-branch)), from the pull
+requests, so say in yours what changes for whoever runs a site or has changed its source. A few tests read a guide, for a
+command or a name in it. When one fails, correct what it names in the same pull request.
+
+A pull request about the documents themselves is welcome at any time.
+
 ## Browser tests
 
 `tests/e2e` drives the main screens in a real Chromium: registering, writing, joining, talking, searching,

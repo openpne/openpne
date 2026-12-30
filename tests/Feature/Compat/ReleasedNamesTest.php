@@ -46,14 +46,14 @@ class ReleasedNamesTest extends TestCase
         );
 
         $this->assertSame([], array_values($gone), "A release had these {$list}. Keep them (an address can redirect), or, to remove one "
-            ."on purpose, add the line `{$list}: <name> # <why, and what takes its place>` to ".self::DIRECTORY.'removed.txt and say it in docs/upgrade-notes.md. '
+            ."on purpose, add the line `{$list}: <name> # <why, and what takes its place>` to ".self::DIRECTORY.'removed.txt. '
             .'The line of a tool or a command covers its arguments and options.');
     }
 
     public function test_a_released_tool_needs_no_argument_it_did_not_need(): void
     {
         $this->assertSame([], $this->newlyRequired(), 'A client that calls these tools as the last release described them is refused now. Make the argument '
-            .'optional, or add the line `ai-tools: <tool> needs <argument> # <why>` to '.self::DIRECTORY.'removed.txt and say it in docs/upgrade-notes.md.');
+            .'optional, or add the line `ai-tools: <tool> needs <argument> # <why>` to '.self::DIRECTORY.'removed.txt.');
     }
 
     public function test_a_line_in_removed_txt_says_why_and_is_true(): void

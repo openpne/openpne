@@ -16,8 +16,8 @@ A real site that uses the same thing would break as well.
 - **The merge conflicts**: the commit changed the lines next to one of the edits. Move that edit in
   `edits.patch` to another place in the file of `BASE`.
 - **The type check, the build or a page fails**: something the site uses was removed, renamed or
-  changed. Keep it working, or write in [docs/upgrade-notes.md](../../docs/upgrade-notes.md) what a site
-  does instead, and do that here: in `files/` where the new code also works on `BASE`, else in
+  changed. Keep it working, or say in the pull request what a site does instead, for
+  [docs/upgrade-notes.md](../../docs/upgrade-notes.md) at the release, and do that here: in `files/` where the new code also works on `BASE`, else in
   `adapt.patch` (`git diff` of the merged site, which `MODIFIED_KEEP=1` leaves in place).
 
 `BASE` may stay behind: a later release is then crossed too. To move it, bring the site onto that

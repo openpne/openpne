@@ -138,7 +138,7 @@ The panel draws no frame around such a page. One that draws a header like the pa
 - **Light or dark**: `light`, `dark` or `system` in `localStorage`, under `filament:theme:mode`; nothing there is `system`. The
   name is from the time before 4.0.0-alpha.6: browsers keep an administrator's choice under it.
 
-A change to these goes into [upgrade-notes.md](../upgrade-notes.md). The rest of the panel's page is its own and changes with no such note: the
+A change to these is told in [upgrade-notes.md](../upgrade-notes.md) at the release, so say it in the pull request. The rest of the panel's page is its own and changes with no such note: the
 names of the CSS variables and classes, the elements, the files of `public/build` and the props of its pages, `navigation` among them.
 Rows are added and placed with `AdminRows` alone.
 
