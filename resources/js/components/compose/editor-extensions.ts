@@ -253,13 +253,10 @@ function markdownParser(): NonNullable<MarkdownExtensionOptions['marked']> {
                         if (!item.task) {
                             continue;
                         }
-                        const marker: Tokens.Text = {
-                            type: 'text',
-                            raw: item.checked ? '[x] ' : '[ ] ',
-                            text: item.checked ? '[x] ' : '[ ] ',
-                        };
                         item.task = false;
                         item.checked = false;
+                        // As typed: marked also takes `[X]` and brackets around another kind of space for a marker.
+                        const markerFor = ({ raw }: Pick<Tokens.Checkbox, 'raw'>): Tokens.Text => ({ type: 'text', raw, text: raw });
                         const checkboxIndex = item.tokens.findIndex((child) => child.type === 'checkbox');
                         if (checkboxIndex === -1) {
                             // marked >= 18.0.10 puts a loose item's checkbox inside the first block's
@@ -269,10 +266,11 @@ function markdownParser(): NonNullable<MarkdownExtensionOptions['marked']> {
                             const inline = first && Array.isArray(first.tokens) ? first.tokens : undefined;
                             const nested = inline?.findIndex((child) => child.type === 'checkbox') ?? -1;
                             if (inline && nested !== -1) {
-                                inline.splice(nested, 1, marker);
+                                inline.splice(nested, 1, markerFor(inline[nested]!));
                             }
                             continue;
                         }
+                        const marker = markerFor(item.tokens[checkboxIndex]!);
                         // Mutate the inline `tokens` array IN PLACE: marked's deferred inline pass
                         // holds a reference to it, so reassigning would drop the marker.
                         const content = item.tokens.find(

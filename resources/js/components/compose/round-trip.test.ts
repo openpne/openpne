@@ -186,6 +186,15 @@ test('tier-3: GFM task marker is kept as literal text (no TaskList node)', () =>
     assert.equal(roundTrip('- [x] done'), '- \\[x\\] done');
 });
 
+test('tier-3: a task marker is kept as typed, capital X and a full-width space included', () => {
+    for (const marker of ['[X]', '[\u3000]', '[\u00a0]']) {
+        const [open, inside] = marker;
+        assert.equal(docText(`- ${marker} task`), `${marker} task`);
+        assert.equal(roundTrip(`- ${marker} task`), `- \\${open}${inside}\\] task`);
+        assert.deepEqual(firstListItemParagraphs(`- ${marker} loose\n\n  second`), [`${marker} loose`, 'second']);
+    }
+});
+
 test('tier-3: image source preserved, alt/title round-trip, syntax kept safe', () => {
     assert.equal(roundTrip('![alt](https://example.com/x.png)'), '![alt](https://example.com/x.png)');
     assert.equal(roundTrip('![alt](https://example.com/x.png "cap")'), '![alt](https://example.com/x.png "cap")');
