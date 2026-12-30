@@ -76,6 +76,8 @@ and what asks for or sets its place goes through [`page-box.ts`](../../resources
 script that scrolls the page out from behind it moves the visual viewport, not the page, and a page made
 longer to allow for that takes the scroll back once it is made shorter again.
 
+- The phone header stands outside the box, which starts below it. In an app on the Home Screen, iOS blurs what
+  scrolls at the top of the screen, a header that sticks there included.
 - While the composer is written in, `viewport-pan.ts` sets `--seen-top` and `--seen-height`, and the box ends
   at the keyboard. The composer is stuck to the foot of the box and knows of no keyboard.
 - [`use-foot-held.ts`](../../resources/js/lib/chat/use-foot-held.ts) keeps a reader near the foot as far from it
