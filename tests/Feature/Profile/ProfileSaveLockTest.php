@@ -157,6 +157,9 @@ class ProfileSaveLockTest extends TestCase
             if (++$deletes === 1) {
                 $second->beginTransaction();
                 $second->table('member_profiles')->where('member_id', $other->getKey())->where('profile_id', $profile->getKey())->delete();
+                // Ids start over in each test, so a row an earlier test deleted and MySQL has not purged yet can
+                // stand between the two members and split the gap. All gaps are locked, wherever such rows stand.
+                $second->table('member_profiles')->lockForUpdate()->get();
             } elseif ($deletes === 2) {
                 $second->commit();
             }
