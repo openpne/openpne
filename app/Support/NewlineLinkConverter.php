@@ -13,16 +13,18 @@ use League\HTMLToMarkdown\ElementInterface;
  */
 final class NewlineLinkConverter extends LinkConverter
 {
-    /** A code span is passed over: a `<br>` in one is the author's. */
-    private const BREAK = '/(?<![\\\\`])(`+)(?!`).*?(?<!`)\1(?!`)(*SKIP)(*FAIL)|<br>(\h*)(?:(\d+)(?=[.)])|()(?=[#>=|+-]|:-|~{3}|[*_]+(?:\s|\z)))?/s';
+    /** An escaped backtick opens no code span, and a span is passed over: a `<br>` in one is the author's. */
+    private const BREAK = '/(?:\\\\[\\\\`]|(`++)(?:.*?(?<!`)\1(?!`))?+)(*SKIP)(*FAIL)|<br>(\h*)(?:(\d+)(?=[.)])|()(?=[#>=|+-]|:-|~{3}|[*_]+(?:\s|\z)))?/s';
 
     public function convert(ElementInterface $element): string
     {
-        return (string) preg_replace_callback(
+        $markdown = parent::convert($element);
+
+        return preg_replace_callback(
             self::BREAK,
             static fn (array $match): string => "\n{$match[2]}{$match[3]}".(isset($match[3]) || isset($match[4]) ? '\\' : ''),
-            parent::convert($element),
+            $markdown,
             flags: PREG_UNMATCHED_AS_NULL,
-        );
+        ) ?? $markdown;
     }
 }

@@ -21,10 +21,10 @@ final class FencedPreConverter extends PreformattedConverter
             return $markdown;
         }
 
-        $code = rtrim(html_entity_decode($kept[2], ENT_QUOTES | ENT_HTML5, 'UTF-8'), "\n");
+        $code = html_entity_decode($kept[2], ENT_QUOTES | ENT_HTML5, 'UTF-8');
         preg_match_all('/`+/', $code, $runs);
         $fence = str_repeat('`', max([2, ...array_map(strlen(...), $runs[0])]) + 1);
 
-        return "{$fence}{$kept[1]}\n{$code}\n{$fence}\n\n";
+        return "{$fence}{$kept[1]}\n{$code}".(str_ends_with($code, "\n") ? '' : "\n")."{$fence}\n\n";
     }
 }

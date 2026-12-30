@@ -75,6 +75,18 @@ class OperatorHtmlMarkdownTest extends TestCase
         $this->assertMatchesRegularExpression('~<a href="https://example.com/"[^>]*>申込<br ?/?>\s*1\. 番号<br ?/?>\s*<code>&lt;br&gt;</code>~', $html);
     }
 
+    public function test_a_code_span_after_a_backslash_in_a_link_is_passed_over(): void
+    {
+        $html = $this->render('<a href="https://example.com/">C:\\<code>&lt;br&gt;1. a</code><br>- <code>b</code></a>');
+
+        $this->assertMatchesRegularExpression('~>C:\\\\<code>&lt;br&gt;1\. a</code><br ?/?>\s*- <code>b</code>~', $html);
+    }
+
+    public function test_blank_lines_at_the_end_of_a_code_block_stay(): void
+    {
+        $this->assertStringContainsString("b\n\n</code></pre>", $this->render("<pre>a\n```\nb\n\n\n</pre>"));
+    }
+
     public function test_blocks_inside_a_link_stay_one_link(): void
     {
         $html = $this->render('<a href="https://example.com/"><p>お知らせ</p><ul><li>会場</li><li>時間</li></ul><hr></a>');
