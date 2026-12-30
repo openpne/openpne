@@ -186,6 +186,22 @@ test('tier-3: GFM task marker is kept as literal text (no TaskList node)', () =>
     assert.equal(roundTrip('- [x] done'), '- \\[x\\] done');
 });
 
+test('lines that only look like a table with a pipe in code are not lost', () => {
+    for (const md of ['text\n| `a|b` | c | d |\n|---|---|\n| 1 | 2 |\n\nend', '- cmd\n| `a|b` | count |\n|---|---|\n| `c` | show |\n- next\n\nend']) {
+        const saved = roundTrip(md);
+        for (const text of ['a', 'b', '---', md.startsWith('-') ? 'show' : '2', 'end']) {
+            assert.ok(saved.includes(text), `${text} is missing from ${JSON.stringify(saved)}`);
+        }
+        assert.equal(roundTrip(saved), saved);
+    }
+});
+
+test('the line after a table with a pipe in code is not lost', () => {
+    for (const next of ['# next', '- next', '> next']) {
+        assert.equal(roundTrip(`| \`a|b\` | c |\n|---|---|\n| 1 | 2 |\n${next}`), `| \`a\\|b\` | c   |\n| ------ | --- |\n| 1      | 2   |\n\n${next}`);
+    }
+});
+
 test('tier-3: a task marker is kept as typed, capital X and a full-width space included', () => {
     for (const marker of ['[X]', '[\u3000]', '[\u00a0]']) {
         const [open, inside] = marker;
