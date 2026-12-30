@@ -84,6 +84,7 @@ stands in the check with its reason. A rule only a reader can keep is the last r
 | A time is stored as `DATETIME`, never `TIMESTAMP` | `DateTimeColumnTypeTest` |
 | Nothing the last release had is gone unannounced | `ReleasedNamesTest` |
 | A test of events neither waits nor reads the machine's clock | `WaitlessTestsTest` |
+| On a phone nothing scrolls at the top edge of the screen under a header that stays, where iOS blurs it in an installed app | `scrollersAtTheTop()` in `tests/e2e/layout.ts`; `app-on-iphone.spec.ts` |
 | What a member can do on a screen is decided for an AI client too | `AiReachTest` ([mcp.md](internals/mcp.md#when-a-feature-is-added)) |
 
 The other tests in `tests/Feature/Architecture` hold a rule each, and say why at the top.
