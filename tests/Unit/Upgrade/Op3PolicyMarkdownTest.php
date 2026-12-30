@@ -77,6 +77,25 @@ class Op3PolicyMarkdownTest extends TestCase
         }
     }
 
+    public function test_a_code_block_and_a_link_the_library_would_keep_as_html_show_no_tag(): void
+    {
+        $html = $this->render("<pre>書き方:\n```\n&lt;b&gt;</pre><p><a href=\"https://example.com/\">申込<br>1. 番号<br><code>&lt;br&gt;</code></a></p>");
+
+        $this->assertStringContainsString('<pre><code>書き方:', $html);
+        $this->assertDoesNotMatchRegularExpression('~&lt;/?(?:pre|code|wbr)~', $html);
+        $this->assertMatchesRegularExpression('~<a href="https://example.com/"[^>]*>申込<br ?/?>\s*1\. 番号<br ?/?>\s*<code>&lt;br&gt;</code>~', $html);
+    }
+
+    public function test_blocks_inside_a_link_stay_one_link(): void
+    {
+        $html = $this->render('<a href="https://example.com/"><p>お知らせ</p><ul><li>会場</li><li>時間</li></ul><hr></a>');
+
+        $this->assertSame(1, substr_count($html, '<a '));
+        $this->assertStringNotContainsString('](', $html);
+        $this->assertStringNotContainsString('&lt;', $html);
+        $this->assertStringNotContainsString('<li>', $html);
+    }
+
     public function test_a_code_tag_written_out_in_a_pre_stays_as_written(): void
     {
         $html = $this->render('<pre>囲み方: <code>&lt;code&gt;a &amp;amp; b&lt;/code&gt;</code></pre>');
