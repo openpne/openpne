@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Upgrade\Runner;
 
+use App\Support\FencedPreConverter;
 use App\Support\MarkdownEscape;
 use App\Support\NewlineBreakConverter;
+use App\Support\NewlineLinkConverter;
 use App\Support\SpanCodeConverter;
 use League\HTMLToMarkdown\HtmlConverter;
 
@@ -45,6 +47,8 @@ final class Op3PolicyMarkdown
 
         $converter->getEnvironment()->addConverter(new NewlineBreakConverter);
         $converter->getEnvironment()->addConverter(new SpanCodeConverter);
+        $converter->getEnvironment()->addConverter(new FencedPreConverter);
+        $converter->getEnvironment()->addConverter(new NewlineLinkConverter);
 
         $markdown = $converter->convert(nl2br($html, false));
 
