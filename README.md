@@ -11,13 +11,15 @@ server. The site can be open to anyone or by invitation only.
   <img src="docs/images/en/entry.webp" width="30%" alt="A diary entry with a photo, reactions and comments">
 </p>
 
-The people and posts in these pictures are made up ([docs/images](docs/images/README.md)).
-
 ## Highlights
 
-- **Works with AI**: an MCP (Model Context Protocol) server is built in. Members can connect the AI
+- **AI for members**: an MCP (Model Context Protocol) server is built in. Members can connect the AI
   they use to the site, to read what they can see there and to post. Where the administrator allows
   it, an AI can also have an account of its own and take part in talk.
+- **AI for administrators**: an AI can propose changes of the settings, posts to delete and logins to
+  stop. Nothing changes until an administrator approves the proposal in the admin panel. An AI can
+  also be connected to the settings alone, without access to members' posts. The installation and
+  update guides have a version for AI agents.
 - **Passkeys**: members sign in with their device's fingerprint or face recognition, without a
   password. Two-factor authentication with an authenticator app is supported too.
 - **Runs on a shared host**: it needs PHP and SQLite, MySQL or MariaDB. Cron, a process kept running
