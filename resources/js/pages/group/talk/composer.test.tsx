@@ -448,6 +448,20 @@ test('a sticker on its way brings no Send out beside an empty field', () => {
     fireEvent.click(look('Send "Got it" as a sticker: Pop'));
 
     expect(screen.queryByRole('button', { name: 'Send' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Stickers' }).getAttribute('aria-busy')).toBe('true');
+});
+
+test('a held Enter is one press on each button of the composer', () => {
+    mount({ stickers: offered, takesPoll: true });
+    const again = (button: HTMLElement) => fireEvent.keyDown(button, { key: 'Enter', repeat: true });
+    // False when it was kept from pressing again.
+    expect(again(screen.getByRole('button', { name: 'Stickers' }))).toBe(false);
+    again(screen.getByRole('button', { name: 'Add to the message' }));
+    expect(screen.queryByRole('menu')).toBeNull();
+
+    openAddMenu();
+    again(screen.getByRole('menuitem', { name: 'Poll' }));
+    expect(screen.getByRole('menu')).toBeTruthy();
 });
 
 test('a second press on Send, which has gone from under it, does not open the stickers', async () => {

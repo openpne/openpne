@@ -134,7 +134,8 @@ unit test cannot see that height, so no test pins it.
 
 Where a cursor can point, the bar is revealed by `:hover` and `:focus-visible` (and held out while
 a control of its own is expanded), never `:focus-within`, since a click leaves
-focus on what was clicked and would keep the bar out over a row nobody is on. It covers the end of the
+focus on what was clicked and would keep the bar out over a row nobody is on. Nor does the focus a menu gives
+back after a press ([`lib/by-pointer.ts`](../../resources/js/lib/by-pointer.ts)). It covers the end of the
 row's first line, so a link there, or a control marked `data-under-bar`, keeps it away while the
 keyboard stands on that and no pointer is on the row; the next Tab into the bar brings it. The bar is a
 toolbar of one Tab stop, with the arrow keys inside it, and the few emoji at its head are for a mouse alone:

@@ -516,7 +516,7 @@ MySQL and MariaDB.
 What goes with a message (a file, a poll) is in the ＋ menu before the field, by name, and a new thing of that kind is
 an item there, not a button beside it. Where a file is all there is, as in a direct message, the file button stands in its
 place. Stickers are sent on their own and often, so their button stands in the field. Send is drawn only while
-there is something to send or a message is on its way, and the field has its room meanwhile
+there is something to send or what was written is on its way, and the field has its room meanwhile
 ([`chat-composer.tsx`](../../resources/js/components/compose/chat-composer.tsx)).
 
 ## The row's actions

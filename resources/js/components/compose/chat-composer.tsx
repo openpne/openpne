@@ -61,7 +61,7 @@ function nextConversionEnd(form: HTMLFormElement): Promise<void> {
  *
  * What goes with a message is behind one button before the field, by name, and a lone file button stands for
  * itself. Stickers, sent on their own, are one press away inside the field. Send is drawn only while there is
- * something to send, or something on its way.
+ * something to send, or what was written is on its way.
  */
 export function ChatComposer({
     onSend,
@@ -353,6 +353,8 @@ export function ChatComposer({
 
     // The field has just taken Send's place, and the sticker button is where Send was.
     const meantForSend = () => performance.now() - sentAt.current < SECOND_PRESS_MS;
+    // One that took nothing from the field, which brings no Send out.
+    const stickerOnItsWay = sending && onItsWay === null;
     const chooseFiles = () => fileInput.current?.click();
     const filesClosed = sending || images.length >= MAX_POST_IMAGES;
     const imageError = imageErrorIn(fieldErrors);
@@ -455,7 +457,7 @@ export function ChatComposer({
                     <AddMenu trigger={pollWriting.start} disabled={sending} filesDisabled={filesClosed} onFiles={chooseFiles} onPoll={pollWriting.write} />
                 ) : (
                     <Tip label={t('Attach a file')}>
-                        <Button variant="ghost" size="icon" tone="muted" onClick={chooseFiles} disabled={filesClosed} className="shrink-0">
+                        <Button variant="ghost" size="icon" tone="muted" onKeyDown={pressOnce} onClick={chooseFiles} disabled={filesClosed} className="shrink-0">
                             <Paperclip className="size-5" aria-hidden />
                         </Button>
                     </Tip>
@@ -475,6 +477,8 @@ export function ChatComposer({
                                 tone="muted"
                                 aria-expanded={panelOpen}
                                 aria-controls={panelOpen ? panelId : undefined}
+                                aria-busy={stickerOnItsWay}
+                                onKeyDown={pressOnce}
                                 onMouseDown={(event) => meantForSend() && event.preventDefault()}
                                 onClick={() => {
                                     if (!meantForSend()) {
@@ -483,7 +487,7 @@ export function ChatComposer({
                                 }}
                                 className="absolute right-0 bottom-0"
                             >
-                                <StickerIcon className="size-5" aria-hidden />
+                                {stickerOnItsWay ? <Spinner size={5} /> : <StickerIcon className="size-5" aria-hidden />}
                             </Button>
                         </Tip>
                     )}

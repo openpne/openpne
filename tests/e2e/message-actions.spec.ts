@@ -39,3 +39,49 @@ test('a message held under a finger offers every action whole, the ones below by
     await expect(page.getByRole('dialog', { name: 'Message actions' })).toBeHidden();
     await expect(page.getByRole('dialog').or(page.getByRole('alertdialog'))).toBeVisible();
 });
+
+test('with text set twice as large the reactions of the sheet stand apart', async ({ newMember }) => {
+    const { page, ...wim } = await newMember('Wim');
+    const group = newGroup('Early birds', wim);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`/groups/${group}/talk`);
+    await page.addStyleTag({ content: 'html { text-size-adjust: 200%; -webkit-text-size-adjust: 200%; }' });
+    await page.getByRole('textbox', { name: 'Message' }).fill('Up at five');
+    await page.getByRole('button', { name: 'Send' }).click();
+    const words = page.locator('[data-talk-message-id]').getByText('Up at five');
+    const box = (await words.boundingBox())!;
+    const finger = await page.context().newCDPSession(page);
+    await finger.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: box.x + 5, y: box.y + 5 }] });
+    const sheet = page.getByRole('dialog', { name: 'Message actions' });
+    await expect(sheet).toBeVisible();
+    await finger.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+
+    const emoji = await sheet.locator('button[aria-pressed]').evaluateAll((buttons) => buttons.map((button) => ({ needs: button.scrollWidth, has: button.clientWidth })));
+    expect(emoji.length).toBeGreaterThan(4);
+    expect(emoji.filter(({ needs, has }) => needs > has)).toEqual([]);
+});
+
+test.describe('under a cursor', () => {
+    test.use({ contextOptions: { viewport: { width: 1280, height: 800 } } });
+
+    test('the bar leaves with the mouse after its menu was used, and comes back for the keyboard', async ({ newMember }) => {
+        const { page, ...tia } = await newMember('Tia');
+        const group = newGroup('Slow readers', tia);
+        await page.goto(`/groups/${group}/talk`);
+        await page.getByRole('textbox', { name: 'Message' }).fill('Chapter four by Friday');
+        await page.getByRole('button', { name: 'Send' }).click();
+        const message = page.locator('[data-talk-message-id]').filter({ hasText: 'Chapter four' });
+        const bar = message.getByRole('toolbar');
+
+        await message.hover();
+        await message.getByRole('button', { name: 'More actions' }).click();
+        await page.getByRole('menuitem', { name: 'Read later' }).click();
+        await expect(message.getByRole('link', { name: 'Read later' })).toBeVisible();
+        await expect(message.getByRole('button', { name: 'More actions' })).toBeFocused();
+        await page.mouse.move(5, 5);
+        await expect(bar).toHaveCSS('opacity', '0');
+
+        await page.keyboard.press('ArrowLeft');
+        await expect(bar).toHaveCSS('opacity', '1');
+    });
+});
