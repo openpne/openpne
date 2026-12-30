@@ -264,15 +264,14 @@ export function ReactionPicker({ chips, vocabulary, onPick, size = 'picker' }: {
     }
 
     return (
-        <div className={cn('flex flex-col', size === 'sheet' ? 'gap-4' : 'gap-2')}>
+        <div className="flex flex-col gap-2">
             {runs.map((run) => (
                 <div
                     key={run.key}
-                    // Four emoji to a row rather than wrapping: a set meant to be scanned should not change shape with its own length.
-                    className={size === 'picker' ? 'flex flex-wrap gap-1' : run.own ? 'flex flex-wrap justify-center gap-2' : 'grid grid-cols-4 justify-items-center gap-y-2'}
+                    // In the sheet eight fit across the narrowest phone, and fewer where its text is larger.
+                    className={cn('flex flex-wrap', size === 'sheet' ? 'justify-center gap-y-1' : 'gap-1')}
                 >
-                    {/* In the sheet a held one keeps its own colours: written after these, they replace rather than sit under. */}
-                    <ReactionPickerGrid chips={chips} vocabulary={run.options} onPick={onPick} size={size} buttonClassName={size === 'sheet' ? 'size-12 text-2xl border-input bg-muted' : undefined} />
+                    <ReactionPickerGrid chips={chips} vocabulary={run.options} onPick={onPick} size={size} buttonClassName={size === 'sheet' ? cn('h-11 text-2xl', run.own ? 'min-w-11' : 'max-w-11 min-w-fit flex-[1_0_2.25rem]') : undefined} />
                 </div>
             ))}
         </div>

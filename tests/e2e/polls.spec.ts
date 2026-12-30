@@ -1,8 +1,15 @@
 import type { Page } from '@playwright/test';
 import { expect, newGroup, test } from './fixtures';
 
-async function writePoll(page: Page, question: string, choices: string[]): Promise<void> {
-    await page.getByRole('button', { name: 'Attach a poll' }).click();
+const fromButton = (page: Page) => page.getByRole('button', { name: 'Attach a poll' }).click();
+
+async function fromAddMenu(page: Page): Promise<void> {
+    await page.getByRole('button', { name: 'Add to the message' }).click();
+    await page.getByRole('menuitem', { name: 'Poll' }).click();
+}
+
+async function writePoll(page: Page, question: string, choices: string[], begin = fromButton): Promise<void> {
+    await begin(page);
     const dialog = page.getByRole('dialog', { name: 'Attach a poll' });
     await dialog.getByLabel('Question').fill(question);
     for (const [index, choice] of choices.entries()) {
@@ -66,7 +73,8 @@ test('a poll is sent to the talk of a group and voted on there', async ({ newMem
     const group = newGroup('Board game evenings', nao, ola);
 
     await nao.page.goto(`/groups/${group}/talk`);
-    await writePoll(nao.page, 'What shall we play?', ['Go', 'Chess']);
+    await writePoll(nao.page, 'What shall we play?', ['Go', 'Chess'], fromAddMenu);
+    await expect(nao.page.getByRole('button', { name: 'Add to the message' })).toBeFocused();
     await nao.page.getByRole('button', { name: 'Send', exact: true }).click();
     await expect(nao.page.getByRole('group', { name: 'Poll: What shall we play?' })).toBeVisible();
 

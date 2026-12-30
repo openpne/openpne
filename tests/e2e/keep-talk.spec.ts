@@ -51,7 +51,8 @@ test('what was said in talk is kept as a topic, and only one\'s own words as a d
     await page.goto(`/groups/${group}/talk?keep=1`);
     await message(page, 'My number').click();
     await message(theirs, 'My number').hover();
-    await message(theirs, 'My number').getByRole('button', { name: 'Delete' }).click();
+    await message(theirs, 'My number').getByRole('button', { name: 'More actions' }).click();
+    await theirs.getByRole('menuitem', { name: 'Delete message' }).click();
     await theirs.getByRole('alertdialog').or(theirs.getByRole('dialog')).getByRole('button', { name: 'Delete' }).click();
     await expect(message(theirs, 'My number')).toHaveCount(0);
     await bar.getByRole('button', { name: 'Make a topic' }).click();

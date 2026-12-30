@@ -130,7 +130,10 @@ test('what is asked for in talk is made into a to-do, which leads back to it', a
 
     // Done, it is still found from there.
     await page.goto(`/groups/${group}/todo`);
+    // Drawn before it is written, and leaving meanwhile would take the write back.
+    const written = page.waitForResponse((response) => response.request().method() !== 'GET' && response.url().includes('/todo'));
     await page.getByRole('checkbox').click();
+    await written;
     await expect(page.getByRole('checkbox')).toBeChecked();
     await page.goto(`/groups/${group}/talk`);
     await page.getByRole('link', { name: 'To-do, done: Please book the hall' }).click();
