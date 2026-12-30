@@ -264,8 +264,11 @@
    written in (lib/viewport-pan.ts). The page around it has no height, so no browser moves it to show the field. */
 @utility page-box {
     position: fixed;
-    inset: var(--seen-top, var(--viewport-pan, 0px)) 0 calc(-1 * var(--viewport-pan, 0px));
-    height: var(--seen-height, auto);
+    /* Below the phone's header, which stands outside it (docs/internals/modern-frame.md). */
+    inset: calc(var(--page-top) + var(--page-box-head)) 0 calc(-1 * var(--viewport-pan, 0px));
+    /* Not a length while --seen-height is unset, which leaves the height to the inset. */
+    --page-box-height: calc(var(--seen-height) - var(--page-box-head));
+    height: var(--page-box-height, auto);
     overflow-y: auto;
     overscroll-behavior: contain;
     scrollbar-gutter: stable;
