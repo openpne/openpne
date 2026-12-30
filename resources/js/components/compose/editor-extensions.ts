@@ -192,7 +192,7 @@ function markdownParser(): NonNullable<MarkdownExtensionOptions['marked']> {
                         const [table] = read;
                         if (table?.type === 'table') {
                             // The vendor counts the lines from it, and would take the next line for one of them.
-                            table.raw = table.raw.trimEnd();
+                            table.raw = table.raw.replace(/\n+$/, '');
                         } else {
                             // The vendor drops what is no table. Left in the queue, it would take the text that marked
                             // then reads from these lines, and the text would be lost.

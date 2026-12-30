@@ -200,6 +200,8 @@ test('the line after a table with a pipe in code is not lost', () => {
     for (const next of ['# next', '- next', '> next']) {
         assert.equal(roundTrip(`| \`a|b\` | c |\n|---|---|\n| 1 | 2 |\n${next}`), `| \`a\\|b\` | c   |\n| ------ | --- |\n| 1      | 2   |\n\n${next}`);
     }
+    // A line of only a full-width space is a row, and is not read again as a paragraph.
+    assert.ok(!roundTrip('| `a|b` | c |\n|---|---|\n| 1 | 2 |\n\u3000\n\nafter').includes('\u3000'));
 });
 
 test('tier-3: a task marker is kept as typed, capital X and a full-width space included', () => {
