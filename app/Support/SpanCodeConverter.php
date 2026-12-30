@@ -8,8 +8,8 @@ use League\HTMLToMarkdown\Converter\CodeConverter;
 use League\HTMLToMarkdown\ElementInterface;
 
 /**
- * Writes every inline `<code>` as a code span. The library keeps some as HTML for parsers that pass
- * HTML through; MarkdownText escapes it, so a reader would see the tag.
+ * Writes as a code span the inline `<code>` that CodeConverter keeps as HTML for parsers that pass
+ * HTML through; MarkdownText escapes HTML, so a reader would see the tag.
  */
 final class SpanCodeConverter extends CodeConverter
 {
@@ -17,7 +17,8 @@ final class SpanCodeConverter extends CodeConverter
     {
         $markdown = parent::convert($element);
 
-        if (preg_match('~^( ?)<code>(.*)</code>\z~s', $markdown, $kept) !== 1) {
+        // What a `<pre>` holds comes back as its bare text, where a `<code>` is one the author wrote out.
+        if ($element->getParent()?->getTagName() === 'pre' || preg_match('~^( ?)<code>(.*)</code>\z~s', $markdown, $kept) !== 1) {
             return $markdown;
         }
 
