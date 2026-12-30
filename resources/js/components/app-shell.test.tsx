@@ -75,9 +75,8 @@ function StubComposer() {
     );
 }
 
-/** What the pages stand in; a conversation has a second `.contents`, round its header. */
-const shellIn = (container: HTMLElement) =>
-    (container.querySelector('[data-page-box]') ?? container.querySelector('.contents'))!.firstElementChild as HTMLElement;
+/** What the pages stand in, after the skip link and the header. */
+const shellIn = (container: HTMLElement) => container.lastElementChild!.firstElementChild as HTMLElement;
 
 function room() {
     const chrome = arrive('group/talk/index', '/groups/7/talk', { group: cyclists });
@@ -135,6 +134,17 @@ test('a conversation scrolls below its header, not under it', () => {
     expect(shell.closest('[data-page-box]')!.contains(header())).toBe(false);
     // What sticks to the top of the box has no header to clear there.
     expect(shell.className).toContain(' [--modern-top-offset:0px]');
+});
+
+test('the header outlasts a move into a conversation, and the focus with it', () => {
+    const { rerender } = renderWithProviders(<AppShell chrome={arrive('group/show', '/groups/7', { group: cyclists })}>page</AppShell>);
+    const before = header();
+    const home = before!.querySelector('a')!;
+    home.focus();
+    rerender(<AppShell chrome={arrive('group/talk/index', '/groups/7/talk', { group: cyclists })}>page</AppShell>);
+
+    expect(header()).toBe(before);
+    expect(document.activeElement).toBe(home);
 });
 
 /**

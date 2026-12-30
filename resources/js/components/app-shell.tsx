@@ -118,9 +118,19 @@ export function AppShell({ chrome, children }: { chrome: Chrome; children: React
     return (
         <ComposeSheetProvider exit={exit} onComposerEngaged={setComposerEngaged}>
             <SkipLink />
-            {conversation && (
-                <div className={cn('contents', PAGE_TOP, PHONE_HEADER)}>
-                    <TopNav chrome={chrome} hidden={hidden} apart />
+            {/* In one place of the tree on every screen, so that the focus in it and a menu closing outlast a move into a
+                conversation or out of one. Only a compose sheet slides in with a bar of its own. */}
+            {!compose && (
+                <div
+                    className={cn(
+                        PHONE_HEADER,
+                        // As wide as the box and as any other page, which leave room for a scroll bar.
+                        conversation
+                            ? cn(PAGE_TOP, 'fixed inset-x-0 top-(--page-top) z-20 overflow-hidden bg-background [scrollbar-gutter:stable] lg:hidden print:static')
+                            : 'contents',
+                    )}
+                >
+                    <TopNav chrome={chrome} hidden={hidden} />
                 </div>
             )}
             <div ref={box} data-page-box={conversation || undefined} className={conversation ? cn('page-box', PAGE_TOP, PAGE_BOX_HEAD) : 'contents'}>
@@ -128,7 +138,7 @@ export function AppShell({ chrome, children }: { chrome: Chrome; children: React
                     className={cn(
                         'mx-auto flex',
                         // The box is already where the seen part of the screen is; what is fixed still counts from the screen.
-                        conversation ? 'min-h-full *:data-in-box:[--viewport-pan:0px]' : 'min-h-dvh',
+                        conversation ? 'min-h-full *:data-in-box:[--viewport-pan:0px]' : compose ? 'min-h-dvh' : 'min-h-[calc(100dvh-var(--modern-top-offset))] lg:min-h-dvh',
                         // The frame is the sidebar plus the content column, so the pair centers as one block.
                         'max-w-6xl lg:max-w-[61rem]',
                         // The phone header's height, its 4px site-color line included; at desk width no
@@ -162,7 +172,7 @@ export function AppShell({ chrome, children }: { chrome: Chrome; children: React
                             compose && (exiting ? 'max-lg:motion-safe:animate-modern-sheet-out' : 'max-lg:motion-safe:animate-modern-sheet'),
                         )}
                     >
-                        {!conversation && <TopNav chrome={chrome} hidden={hidden} />}
+                        {compose && <TopNav chrome={chrome} hidden={hidden} />}
                         {children}
                     </div>
                     <ConfirmDialogHost />
