@@ -180,8 +180,8 @@ Carried gaps:
 
 Three of OpenPNE 3's `opSkinThemePlugin` themes are vendored under
 [`public/opSkinThemePlugin/`](../../public/opSkinThemePlugin). Any other package is brought in by
-copying its directory ([upgrading-from-openpne3.md](../upgrading-from-openpne3.md), "Bringing an
-OpenPNE 3 theme"): a theme is a directory whose `css/main.css` opens with the comment header the
+copying its directory from OpenPNE 3's `web/opSkinThemePlugin/<name>/` to `public/opSkinThemePlugin/<name>/` and
+choosing it on *Settings → Theme*; its `js/` is not loaded. A theme is a directory whose `css/main.css` opens with the comment header the
 plugin read, found on the filesystem by [`ClassicThemes`](../../app/Support/ClassicThemes.php) as
 `opThemeAssetSearcher` found them. The `classic_theme` setting names the directory; it is a path
 segment, so a name outside `[A-Za-z0-9_-]` or not on disk reads as the default skin. With a theme

@@ -58,11 +58,11 @@ class MovedFromOpenPne3Test extends TestCase
 
     public function test_it_updates_and_opens_for_its_members(): void
     {
-        $before = $this->counts();
+        $before = $this->brought();
 
         $this->artisan('migrate', ['--force' => true])->assertSuccessful();
 
-        $this->assertSame($before, $this->counts());
+        $this->assertSame($before, $this->brought());
         $this->assertTrue(Schema::hasTable('diary'), 'OpenPNE 3\'s own tables stay until the operator drops them.');
         $this->assertFalse(UpgradeState::unfinished());
 
@@ -76,8 +76,13 @@ class MovedFromOpenPne3Test extends TestCase
         $this->get('/diary/2')->assertOk();
         $this->get('/diary/3')->assertNotFound();
         $this->get('/groups/1')->assertOk()->assertSee('最初の会');
-        // OpenPNE 3's own address.
+        // OpenPNE 3's own addresses; one of its activities is a timeline post here, or a message of the group's talk.
         $this->get('/community/1')->assertRedirect('/groups/1');
+        $this->get('/timeline/show/id/1')->assertRedirect('/timeline/1');
+        $this->get('/timeline/show/id/4')->assertRedirect('/groups/1/talk?m=4');
+        $this->get('/timeline/1')->assertOk()->assertSee('ひとことへの返事');
+        // Classic, with OpenPNE 3's words.
+        $this->get('/', ['Accept-Language' => 'ja'])->assertOk()->assertSee('id="LayoutA"', false)->assertSee('コミュニティ')->assertDontSee('グループ');
         $this->get('/message/receiveList')->assertOk()->assertSee('Re:件名');
 
         $this->flushSession();
@@ -90,14 +95,20 @@ class MovedFromOpenPne3Test extends TestCase
         $this->artisan('openpne:prune-ownerless-files', ['--dry-run' => true])->assertSuccessful();
     }
 
-    /** @return array<string, int> what the upgrade brought, which no update may lose */
-    private function counts(): array
+    /** @return array<string, mixed> what the upgrade brought, which no update may lose (docs/internals/upgrade.md, "What must stay") */
+    private function brought(): array
     {
-        $counts = [];
-        foreach (['members', 'diaries', 'diary_comments', 'groups', 'group_members', 'group_topics', 'group_events', 'direct_messages', 'files', 'file_bin', 'friendships', 'openpne4_upgrade_state'] as $table) {
-            $counts[$table] = DB::table($table)->count();
+        $brought = [];
+        foreach (['diaries', 'diary_comments', 'direct_messages', 'group_events', 'group_messages', 'group_topic_comments', 'group_topics', 'timeline_posts'] as $table) {
+            $brought[$table] = DB::table($table)->orderBy('id')->pluck('created_at', 'id')->all();
+            $this->assertNotEmpty($brought[$table], $table);
+        }
+        $brought['read'] = DB::table('direct_message_recipients')->orderBy('id')->pluck('read_at', 'id')->all();
+        foreach (['banners', 'files', 'file_bin', 'friendships', 'gadgets', 'group_members', 'groups', 'member_blocks', 'member_profiles', 'members', 'navigations', 'openpne4_upgrade_state', 'term_overrides'] as $table) {
+            $brought[$table] = DB::table($table)->count();
+            $this->assertGreaterThan(0, $brought[$table], $table);
         }
 
-        return $counts;
+        return $brought;
     }
 }

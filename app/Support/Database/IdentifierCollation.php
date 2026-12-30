@@ -3,7 +3,6 @@
 namespace App\Support\Database;
 
 use Illuminate\Database\Connection;
-use Illuminate\Support\Str;
 
 /**
  * See docs/internals/text-comparison.md, "Identifiers".
@@ -48,11 +47,5 @@ final class IdentifierCollation
             "select hex(weight_string(cast(? as char character set utf8mb4) collate {$collation}))",
             [$value],
         ));
-    }
-
-    /** Everything that writes or looks up these columns trims with Str::trim, so a stored value this is true of cannot be matched. */
-    public static function hasEdgeWhitespace(string $value): bool
-    {
-        return Str::trim($value) !== $value;
     }
 }

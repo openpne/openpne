@@ -160,8 +160,7 @@ A membership-creating path writes
 live tuple — rather than leaving the column defaults. `(now(), 0)` is not the same boundary: a message
 written in the same second as the join has `(t, id > 0)`, which compares greater than `(t, 0)` and would
 read as unread the instant someone joined. The defaults are a backstop for paths the helper cannot
-reach. The OpenPNE 3 upgrade copies memberships before messages, so the `TalkReadCursorBackfill` pass
-writes the same tuple once the history is in, and `(now, 0)` on the app's clock for a group without any.
+reach. The OpenPNE 3 upgrade wrote the same tuple for the members it brought.
 
 ### Mark-read is client-named, server-resolved, and monotonic
 

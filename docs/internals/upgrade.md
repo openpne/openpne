@@ -29,8 +29,10 @@ things read it:
 
 - `LegacyActivityController` reads when the communities' activities were copied into talk, to tell a migrated message
   from a later one with the same id;
-- `openpne:prune-ownerless-files` refuses while an upgrade is recorded as begun and not as finished. A site updated in
-  that state has to go back to 2027.01.01.
+- `openpne:prune-ownerless-files` refuses while an upgrade is recorded as begun and not as finished. A site updated
+  in that state starts again on 2027.01.01. One case is different: a development checkout from before 2026-10-27
+  recorded no completion, so a site it upgraded reads as unfinished though it is in service. There, run
+  `openpne:upgrade-from-3` of 2027.01.01 once with the site's `.env`; it finds every step done and only records it.
 
 ## Activity threads
 

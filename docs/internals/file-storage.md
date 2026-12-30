@@ -94,6 +94,6 @@ The sweep keeps, whatever the owner columns say:
 - a file whose owner type is not in the morph map, a link card's picture included:
   `openpne:prune-link-cards` sweeps those.
 
-It refuses to run while an upgrade or a `--force-restart` is unfinished, because the upgrade writes `files` before the
-tables of their owners. It is not scheduled: it is a decision an operator takes, typically once after
+It refuses to run on a site whose upgrade from OpenPNE 3 is not recorded as finished
+([upgrade.md](upgrade.md#the-state-table)), because the upgrade wrote `files` before the tables of their owners. It is not scheduled: it is a decision an operator takes, typically once after
 a cutover.

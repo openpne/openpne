@@ -16,7 +16,7 @@ settings are carried. The guide in step 1 says what is not.
 - **OpenPNE 3 has to be core 3.6 or later**, with its files kept in the database, which is its default.
 - **Stay on 2027.01.01 until its `openpne:verify-upgrade` passes.** The newest release has none of the
   commands that run, resume or verify an upgrade, so one left halfway is finished only on 2027.01.01. If
-  the site has been updated too early, start again from a fresh database and the same dump.
+  a site that nobody uses yet has been updated too early, start again from a fresh database and the same dump.
 - **Changes to the source** that the site will carry are made on the newest release, not on 2027.01.01.
 
 ## 1. Move the data to 2027.01.01
@@ -37,7 +37,20 @@ against a dump while OpenPNE 3 keeps serving, and then repeat the run as the cut
 In the rehearsal, go to the end of its stage 5 (*Verify before switching over*) and then do step 2 below, so
 that the update is rehearsed too.
 
-In the cutover (its stage 6), stop before *Point traffic at the new site*. By then the final dump is in,
+The cutover (its stage 6) runs on 2027.01.01 again, so put that release back first. From an archive, the update
+has left it beside the site, as the `openpne-OLD` of [updating.md](updating.md):
+
+```bash
+cd /srv/openpne
+mv site openpne-rehearsed
+mv openpne-2027.01.01 site
+cat site/RELEASE                 # has to name 2027.01.01
+```
+
+However the site is installed, `php artisan list openpne` has to show `openpne:upgrade-from-3` before OpenPNE 3 stops
+taking writes. `openpne-rehearsed` holds the site's keys: remove it once the site is open.
+
+Stop before *Point traffic at the new site*. By then the final dump is in,
 `openpne:verify-upgrade` has passed, and the administrators and the settings are in place.
 
 ## 2. Update to the newest release
