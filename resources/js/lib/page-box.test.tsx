@@ -59,6 +59,16 @@ test('not one with a modifier, nor one pressed on something', () => {
     expect(box.scrollTo).not.toHaveBeenCalled();
 });
 
+test('a control of the header over the box leaves the keys to the box, apart from the one that presses it', () => {
+    document.body.insertAdjacentHTML('afterbegin', '<header><button></button></header>');
+    const button = document.querySelector<HTMLElement>('header button')!;
+    button.focus();
+    press(' ', button);
+    expect(box.scrollTo).not.toHaveBeenCalled();
+    press('PageUp', button);
+    expect(vi.mocked(box.scrollTo).mock.calls).toEqual([[{ top: 1300 }]]);
+});
+
 test('the box is put back to a place on a return in the history or a reload, and not after a visit or a read', () => {
     const frames: FrameRequestCallback[] = [];
     vi.stubGlobal('requestAnimationFrame', (frame: FrameRequestCallback) => frames.push(frame));

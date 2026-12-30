@@ -16,6 +16,14 @@ import { useScrollDirection } from '@/lib/use-scroll-direction';
 import { cn } from '@/lib/utils';
 import type { PageProps } from '@/types';
 
+const PHONE_HEADER = '[--modern-top-offset:calc(3rem+4px+env(safe-area-inset-top))]';
+
+/** The same height, which a conversation's box leaves to the header over it. */
+const PAGE_BOX_HEAD = '[--page-box-head:calc(3rem+4px+env(safe-area-inset-top))] lg:[--page-box-head:0px]';
+
+/** Where the part of the screen that is seen begins, for a conversation's header and its box alike. */
+const PAGE_TOP = '[--page-top:var(--seen-top,var(--viewport-pan,0px))]';
+
 /**
  * Nav chrome only, around a page that keeps its own <main> and flash
  * (docs/internals/feature-modules.md, "Surface responsibilities").
@@ -109,17 +117,34 @@ export function AppShell({ chrome, children }: { chrome: Chrome; children: React
 
     return (
         <ComposeSheetProvider exit={exit} onComposerEngaged={setComposerEngaged}>
-            <div ref={box} data-page-box={conversation || undefined} className={conversation ? 'page-box' : 'contents'}>
+            <SkipLink />
+            {/* In one place of the tree on every screen, so that the focus in it and a menu closing outlast a move into a
+                conversation or out of one. Only a compose sheet slides in with a bar of its own. */}
+            {!compose && (
+                <div
+                    className={cn(
+                        PHONE_HEADER,
+                        // As wide as the box and as any other page, which leave room for a scroll bar.
+                        conversation
+                            ? cn(PAGE_TOP, 'fixed inset-x-0 top-(--page-top) z-20 overflow-hidden bg-background [scrollbar-gutter:stable] lg:hidden print:static')
+                            : 'contents',
+                    )}
+                >
+                    <TopNav chrome={chrome} hidden={hidden} />
+                </div>
+            )}
+            <div ref={box} data-page-box={conversation || undefined} className={conversation ? cn('page-box', PAGE_TOP, PAGE_BOX_HEAD) : 'contents'}>
                 <div
                     className={cn(
                         'mx-auto flex',
                         // The box is already where the seen part of the screen is; what is fixed still counts from the screen.
-                        conversation ? 'min-h-full *:data-in-box:[--viewport-pan:0px]' : 'min-h-dvh',
+                        conversation ? 'min-h-full *:data-in-box:[--viewport-pan:0px]' : compose ? 'min-h-dvh' : 'min-h-[calc(100dvh-var(--modern-top-offset))] lg:min-h-dvh',
                         // The frame is the sidebar plus the content column, so the pair centers as one block.
                         'max-w-6xl lg:max-w-[61rem]',
                         // The phone header's height, its 4px site-color line included; at desk width no
                         // bar stands, and the var answers for the line alone.
-                        '[--modern-top-offset:calc(3rem+4px+env(safe-area-inset-top))] lg:[--modern-top-offset:4px]',
+                        conversation ? '[--modern-top-offset:0px]' : PHONE_HEADER,
+                        'lg:[--modern-top-offset:4px]',
                         placeBarOffset,
                         bottomOffset,
                         // What the floated action covers above that strip: its 56px and the 20px under it.
@@ -127,7 +152,6 @@ export function AppShell({ chrome, children }: { chrome: Chrome; children: React
                         'lg:[--modern-bottom-offset:0px]',
                     )}
                 >
-                    <SkipLink />
                     <LeftNav />
                     {/* The key remounts the column on every navigation into or within compose, so the
                         sheet plays its entry each time. */}
@@ -148,7 +172,7 @@ export function AppShell({ chrome, children }: { chrome: Chrome; children: React
                             compose && (exiting ? 'max-lg:motion-safe:animate-modern-sheet-out' : 'max-lg:motion-safe:animate-modern-sheet'),
                         )}
                     >
-                        <TopNav chrome={chrome} hidden={hidden} />
+                        {compose && <TopNav chrome={chrome} hidden={hidden} />}
                         {children}
                     </div>
                     <ConfirmDialogHost />
