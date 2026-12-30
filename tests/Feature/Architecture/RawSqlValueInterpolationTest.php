@@ -21,7 +21,6 @@ class RawSqlValueInterpolationTest extends TestCase
         ],
         'app/Features/Group/BoardBumpedAt.php' => [
             '"UPDATE {$table} SET bumped_at = ".self::definition($table, $comments, $fk).\' WHERE id = ?\', [$thread->getKey()]);' => 'the board\'s table and column names come from a class constant; the id is bound',
-            '"UPDATE {$table} SET bumped_at = ".self::definition($table, $comments, $fk));' => 'the board\'s table and column names come from a class constant',
             '"SELECT COUNT(*) FROM {$table} WHERE bumped_at <> ".self::definition($table, $comments, $fk));' => 'the board\'s table and column names come from a class constant',
         ],
         'app/Features/Diary/Queries/MemberDiaryMonthlyCounts.php' => [
