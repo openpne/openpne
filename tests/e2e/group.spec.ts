@@ -55,7 +55,8 @@ test('on a phone the talk field has the room of Send until there is something to
 
     // Past the field's ceiling, the end being written stays in sight.
     await field.fill('Bring water and a hat. '.repeat(16));
-    expect(await field.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop)).toBeLessThan(2);
+    // The browser brings in the caret, not the field's padding under it, so up to that and the leading stays below.
+    expect(await field.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop)).toBeLessThan(16);
 
     await field.press('Control+Enter');
     await expect(send).toBeHidden();
