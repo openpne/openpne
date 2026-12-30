@@ -55,6 +55,24 @@ class OperatorHtmlMarkdownTest extends TestCase
         $this->assertStringContainsString('本文', $html);
     }
 
+    public function test_code_the_library_would_keep_as_html_shows_no_tag(): void
+    {
+        $html = $this->render('<p>参加費*500円*は<code>2*3</code>、<b><code> a_b*c </code></b>、~<code>x`y~~</code>、https://example.com/<code>`z</code></p>');
+
+        $this->assertStringNotContainsString('&lt;code', $html);
+        $this->assertStringNotContainsString('&amp;#', $html);
+        foreach (['2*3', ' a_b*c ', 'x`y~~', '`z'] as $code) {
+            $this->assertStringContainsString("<code>{$code}</code>", html_entity_decode($html, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+        }
+    }
+
+    public function test_a_code_tag_written_out_in_a_pre_stays_as_written(): void
+    {
+        $html = $this->render('<pre>囲み方: <code>&lt;code&gt;a &amp;amp; b&lt;/code&gt;</code></pre>');
+
+        $this->assertStringContainsString('囲み方: <code>a &amp; b</code>', html_entity_decode($html, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+    }
+
     public function test_coloured_spans_keep_their_text_and_emphasis_and_report_the_style(): void
     {
         $converted = OperatorHtmlMarkdown::convert('<p><span style="color: #ff0000;"><strong>重要なお知らせ</strong></span><span style="color: #0000ff;">本文</span></p>');

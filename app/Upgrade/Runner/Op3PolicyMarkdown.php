@@ -6,6 +6,7 @@ namespace App\Upgrade\Runner;
 
 use App\Support\MarkdownEscape;
 use App\Support\NewlineBreakConverter;
+use App\Support\SpanCodeConverter;
 use League\HTMLToMarkdown\HtmlConverter;
 
 /**
@@ -43,6 +44,7 @@ final class Op3PolicyMarkdown
         ]);
 
         $converter->getEnvironment()->addConverter(new NewlineBreakConverter);
+        $converter->getEnvironment()->addConverter(new SpanCodeConverter);
 
         $markdown = $converter->convert(nl2br($html, false));
 
