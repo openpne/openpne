@@ -6,7 +6,9 @@ in: read them from the same place as this file, and install that release.
 
 To hand the job over, a person gives the agent this, in any language:
 
-> Read https://www.openpne.jp/agents.md and install OpenPNE on my server.
+```text
+Read https://www.openpne.jp/agents.md and install OpenPNE on my server.
+```
 
 Talk to the person in their language. An agent that cannot run commands on the server gives them the
 commands a step at a time, and asks what each printed.
