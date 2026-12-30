@@ -2,8 +2,9 @@
 
 [日本語](docs/README.ja.md)
 
-OpenPNE is open-source software for running a social networking site for one community on your own
-server. The site can be open to anyone or by invitation only.
+OpenPNE is open-source software for communities, such as neighbourhoods, clubs and companies, to run a
+social networking site of their own. The site can be open to anyone or by invitation only. Members
+write diaries, talk in groups and send each other messages, in English or Japanese.
 
 <p align="center">
   <img src="docs/images/en/home.webp" width="30%" alt="The home page: what members posted on the site yesterday">
@@ -13,28 +14,11 @@ server. The site can be open to anyone or by invitation only.
 
 ## Highlights
 
-- **AI for members**: an MCP (Model Context Protocol) server is built in. Members can connect the AI
-  they use to the site, to read what they can see there and to post. Where the administrator allows
-  it, an AI can also have an account of its own and take part in talk.
-- **AI for administrators**: an AI can propose changes of the settings, posts to delete and logins to
-  stop. Nothing changes until an administrator approves the proposal in the admin panel. An AI can
-  also be connected to the settings alone, without access to members' posts. The installation and
-  update guides have a version for AI agents.
-- **Passkeys**: members sign in with their device's fingerprint or face recognition, without a
-  password. Two-factor authentication with an authenticator app is supported too.
-- **Runs on a shared host**: it needs PHP and SQLite, MySQL or MariaDB. Cron, a process kept running
-  and Node.js on the server are not required.
-- **Succeeds OpenPNE 3**: it takes over the members, diaries, groups and more of an
-  [OpenPNE 3](https://github.com/openpne/OpenPNE3) site. The Classic look keeps OpenPNE 3's screens
-  and addresses.
-
-## Features
-
-- **Posting and talking**: diaries, a timeline, groups (talk, topics, events, a calendar), direct
-  messages, polls, reactions
-- **Notifications**: by mail, and by push to phones and computers
-- **Administration**: members, posts, registration and the look of the site, in an admin panel
-- **Languages**: English and Japanese, chosen by each member
+- **Works with members' AI**: read and write posts from the AI they use, over MCP
+- **AI helps administrators**: it proposes changes of settings and posts to delete, they approve
+- **Passkeys**: sign in with a fingerprint or face recognition
+- **Runs on a shared host**: no cron, no process kept running
+- **Moves from OpenPNE 3**: takes over members and posts, the screens and the addresses
 
 ## Try it on your own machine
 
@@ -58,10 +42,9 @@ you are the first member and the administrator.
 
 - The site: <http://localhost:8080>
 - The admin panel: <http://localhost:8080/admin>
-- The mail it sends, which stays on your machine: <http://localhost:8025>
+- The mail the site sends: <http://localhost:8025>
 
-This setup is for trying and developing OpenPNE. A site for people to use is installed from a
-release, by the guides below.
+No mail leaves your machine. This setup is for trying and developing OpenPNE, not for a public site.
 
 ## Guides
 
@@ -85,10 +68,12 @@ tag on GitHub.
 
 ## Releases
 
-A site for people to use runs a [release](https://github.com/openpne/openpne/releases), not `main`.
-A version is the date the release was planned for, such as `2027.01.01`. Another one of the same day
-adds a number: `2027.01.01.1`. What changed is in the release's notes. There is no alpha, beta or
-stable version. Fixes, security fixes among them, go into the newest release only.
+A public site runs a [release](https://github.com/openpne/openpne/releases), not `main`. What changed
+is in the release's notes.
+
+- A version is the date the release was planned for, such as `2027.01.01`. A second one of the same
+  day is `2027.01.01.1`.
+- Fixes, security fixes among them, go into the newest release only.
 
 ## Reporting a problem
 
