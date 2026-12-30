@@ -25,8 +25,8 @@ export type RowMenuItem = {
     | { href: string; onSelect?: never }
 );
 
-/** A detail item's kebab. Nothing is drawn for an empty list, so an item with no actions for this viewer has no control that opens on nothing. `link` is the item's own path, offered to be copied: an installed app has no address bar to take it from. */
-export function RowMenu({ items, link }: { items: (RowMenuItem | null)[]; link?: string }) {
+/** A detail item's kebab. Nothing is drawn for an empty list, so an item with no actions for this viewer has no control that opens on nothing. `link` is the item's own path, or what answers its whole address, offered to be copied: an installed app has no address bar to take it from. */
+export function RowMenu({ items, link }: { items: (RowMenuItem | null)[]; link?: string | (() => string) }) {
     const t = useT();
     const coarse = useCoarsePointer();
     const [open, setOpen] = useState(false);
@@ -55,7 +55,7 @@ export function RowMenu({ items, link }: { items: (RowMenuItem | null)[]; link?:
     const destructive = present.filter((item) => item.destructive === true);
 
     const linkable = link !== undefined && canCopyLink();
-    const copyLink = { link: () => rowLink(link ?? ''), label: t('Copy link'), onCopied: () => setOpen(false) };
+    const copyLink = { link: () => (typeof link === 'function' ? link() : rowLink(link ?? '')), label: t('Copy link'), onCopied: () => setOpen(false) };
 
     if (present.length === 0 && !linkable) {
         return null;

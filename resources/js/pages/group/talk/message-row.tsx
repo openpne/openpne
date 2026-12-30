@@ -1,5 +1,5 @@
 import { Link } from '@inertiajs/react';
-import { Bookmark, BookmarkX, CalendarCheck, CalendarPlus, Check, Link as LinkIcon, ListTodo, NotebookPen, Pencil, Reply, Trash2, X } from 'lucide-react';
+import { Bookmark, BookmarkX, CalendarCheck, CalendarPlus, Check, ListTodo, NotebookPen, Pencil, Reply, Trash2 } from 'lucide-react';
 import { type ReactNode, useRef } from 'react';
 import { AiChip } from '@/components/ai-chip';
 import { speakerName } from '@/components/speaker-name';
@@ -20,11 +20,11 @@ import type { ChatReactionChip } from '@/lib/chat/types';
 import { CONTENT_KINDS } from '@/lib/content-kinds';
 import { useT } from '@/lib/i18n';
 import { markedName } from '@/lib/identity-mark';
-import { useCopyLink } from '@/lib/use-copy-link';
 import { useLongPress } from '@/lib/use-long-press';
 import { cn } from '@/lib/utils';
 import { messageLink } from './message-sheet';
-import { canCopyLink, rowSheetOpens } from '@/components/row/row-sheet';
+import { RowMenu } from '@/components/row/row-menu';
+import { rowSheetOpens } from '@/components/row/row-sheet';
 import { ICON_BUTTON, quickReactions, ReactionAdd, ReactionChips, ReactionPickerGrid } from '@/components/reactions/reaction-bar';
 import { PRESS_ROW, REVEAL_ROW, RevealBar } from '@/components/row/reveal-bar';
 import type { TalkMessage, TalkReplyReference } from './types';
@@ -112,41 +112,6 @@ export interface TalkRowChoice {
     chosen: boolean;
     /** Null where the message holds nothing to keep. */
     onToggle: (() => void) | null;
-}
-
-/**
- * `data-ack` also holds the bar out while an answer is showing ({@see RevealBar}), so a click that
- * leaves the row does not fade the check it earned.
- */
-function CopyLinkButton({ messageId }: { messageId: number }) {
-    const t = useT();
-    const { ack, copy } = useCopyLink();
-
-    return (
-        <>
-            <Tip label={t('Copy link')}>
-                <button
-                    type="button"
-                    data-ack={ack ?? undefined}
-                    onClick={() => copy(messageLink(messageId))}
-                    className={ICON_BUTTON}
-                >
-                    {ack === 'copied' ? (
-                        <Check className="size-4 text-success" aria-hidden />
-                    ) : ack === 'failed' ? (
-                        <X className="size-4 text-destructive" aria-hidden />
-                    ) : (
-                        <LinkIcon className="size-4" aria-hidden />
-                    )}
-                </button>
-            </Tip>
-            {/* Beside the control rather than inside it: a button's subtree is presentational by the
-                ARIA spec, and the region stays in the tree whether or not it has words. */}
-            <span aria-live="polite" className="sr-only">
-                {ack === 'copied' ? t('Link copied.') : ack === 'failed' ? t('The link could not be copied.') : null}
-            </span>
-        </>
-    );
 }
 
 /** Most of what a row is made of, so a row at rest goes without. */
@@ -326,56 +291,18 @@ export function TalkMessageRow({
                     </button>
                 </Tip>
             )}
-            <Tip label={saved ? t('Take out of Read later') : t('Read later')}>
-                <button type="button" onClick={onToggleSaved} className={ICON_BUTTON}>
-                    {saved ? <BookmarkX className="size-4" aria-hidden /> : <Bookmark className="size-4" aria-hidden />}
-                </button>
-            </Tip>
-            {calendar !== null && message.calendarEntry === null && (
-                <Tip label={t('Add to the calendar')}>
-                    <button type="button" onClick={calendar.onAdd} className={ICON_BUTTON}>
-                        <CalendarPlus className="size-4" aria-hidden />
-                    </button>
-                </Tip>
-            )}
-            {todo !== null && message.todo === null && (
-                <Tip label={t('Add to the to-dos')}>
-                    <button type="button" onClick={todo.onAdd} className={ICON_BUTTON}>
-                        <ListTodo className="size-4" aria-hidden />
-                    </button>
-                </Tip>
-            )}
-            {keep !== null && (
-                <Tip label={keep.label}>
-                    <button type="button" onClick={keep.onKeep} className={ICON_BUTTON}>
-                        <NotebookPen className="size-4" aria-hidden />
-                    </button>
-                </Tip>
-            )}
-            {message.canEdit && (
-                <Tip label={t('Edit message')}>
-                    <button type="button" onClick={onEdit} className={ICON_BUTTON}>
-                        <Pencil className="size-4" aria-hidden />
-                    </button>
-                </Tip>
-            )}
-            {canCopyLink() && (
-                // The address the sheet offers a thumb, one click here: text is the cursor's to
-                // select, so of the two copies only the link earns a place in the bar.
-                <CopyLinkButton messageId={message.id} />
-            )}
-            {message.canDelete && (
-                // On a touch screen this button is a screen reader's only delete, heard once per row.
-                <Tip label={t('Delete message')}>
-                    <button
-                        type="button"
-                        onClick={() => onDelete(message.id)}
-                        className={cn(ICON_BUTTON, 'hover:bg-destructive-tint/10 hover:text-destructive')}
-                    >
-                        <Trash2 className="size-4" aria-hidden />
-                    </button>
-                </Tip>
-            )}
+            {/* On a touch screen this is a screen reader's only way to them, heard once per row. */}
+            <RowMenu
+                items={[
+                    { label: saved ? t('Take out of Read later') : t('Read later'), icon: saved ? BookmarkX : Bookmark, onSelect: onToggleSaved },
+                    calendar !== null && message.calendarEntry === null ? { label: t('Add to the calendar'), icon: CalendarPlus, onSelect: calendar.onAdd } : null,
+                    todo !== null && message.todo === null ? { label: t('Add to the to-dos'), icon: ListTodo, onSelect: todo.onAdd } : null,
+                    keep !== null ? { label: keep.label, icon: NotebookPen, onSelect: keep.onKeep } : null,
+                    message.canEdit ? { label: t('Edit message'), icon: Pencil, onSelect: onEdit } : null,
+                    message.canDelete ? { label: t('Delete message'), icon: Trash2, onSelect: () => onDelete(message.id), destructive: true } : null,
+                ]}
+                link={() => messageLink(message.id)}
+            />
         </AwakeBar>
     );
 

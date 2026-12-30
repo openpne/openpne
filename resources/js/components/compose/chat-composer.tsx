@@ -1,8 +1,9 @@
-import { ChartColumn, ChevronRight, Paperclip, SendHorizontal, Sticker as StickerIcon } from 'lucide-react';
+import { Paperclip, SendHorizontal, Sticker as StickerIcon } from 'lucide-react';
 import { type ChangeEvent, type FormEvent, type MouseEvent, type ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { BLEED_EDGES } from '@/components/card';
 import { AttachmentPreview } from '@/components/compose/attachment-preview';
+import { AddMenu } from '@/components/compose/add-menu';
 import { useComposerEngaged } from '@/components/compose/compose-sheet-action';
 import { useImageUpload } from '@/components/images-field';
 import { shrink } from '@/lib/image-shrink';
@@ -38,7 +39,7 @@ function imageErrorIn(errors: Record<string, string>): string {
 
 const NOTHING_BESIDE: object = {};
 
-/** How long a second press still belongs to the one that brought the buttons out. */
+/** How long a second press on Send still belongs to the first, once the button has gone from under it. */
 const SECOND_PRESS_MS = 400;
 
 /** A task after an IME conversion ends in the form, once the field's own handlers have taken its text in. */
@@ -58,11 +59,9 @@ function nextConversionEnd(form: HTMLFormElement): Promise<void> {
  * A sticker goes alone, leaving the picked files. One made of the words in the field takes them along as
  * a send does; one made of an offered word leaves the draft as it is.
  *
- * On a phone the buttons before the field give it their room from the moment it is touched, folded into one
- * that brings them back until the field is typed in again, or touched while empty: a draft wrapping anew
- * under the finger would put the caret elsewhere. Left empty, the field gives the room back; left with a
- * draft it keeps it. Never with the sticker panel open,
- * since one of them closes it.
+ * What goes with a message is behind one button before the field, by name, and a lone file button stands for
+ * itself. Stickers, sent on their own, are one press away inside the field. Send is drawn only while there is
+ * something to send, or something on its way.
  */
 export function ChatComposer({
     onSend,
@@ -119,14 +118,9 @@ export function ChatComposer({
     const [tab, setTab] = useState<StickerTab>('words');
     // Stands until the field is written in: whichever was touched last, a word or the field, is what the looks show.
     const [picked, setPicked] = useState<string | null>(null);
-    // What was used last: the field, or the buttons before it.
-    const [writing, setWriting] = useState(initialBody !== '');
-    const [inField, setInField] = useState(false);
     const panelId = useId();
     const panelButton = useRef<HTMLButtonElement>(null);
-    const unfolder = useRef<HTMLButtonElement>(null);
-    const tools = useRef<HTMLDivElement>(null);
-    const unfoldedAt = useRef(-Infinity);
+    const sentAt = useRef(-Infinity);
     const picks = useRef<HTMLUListElement>(null);
     const fileInput = useRef<HTMLInputElement>(null);
     const converting = useRef(false);
@@ -246,10 +240,6 @@ export function ChatComposer({
         flushSync(() => {
             setBody(text + since);
             setOnItsWay(null);
-            // Nobody is in the field, and the buttons may be under a finger.
-            if (document.activeElement !== field) {
-                setWriting(false);
-            }
             onPutBack?.(text.length);
         });
         field?.setSelectionRange(caret[0] + text.length, caret[1] + text.length);
@@ -262,7 +252,7 @@ export function ChatComposer({
         }
         setBody('');
         onTake?.();
-        await deliver(
+        const sent = await deliver(
             async () => {
                 if (shrinks.current !== null) {
                     await shrinks.current;
@@ -273,6 +263,9 @@ export function ChatComposer({
             },
             body,
         );
+        if (sent) {
+            sentAt.current = performance.now();
+        }
     };
 
     const typed = body.trim();
@@ -347,16 +340,6 @@ export function ChatComposer({
         }
     };
 
-    const unfold = () => {
-        unfoldedAt.current = performance.now();
-        flushSync(() => setWriting(false));
-        // The pressed button is gone. The field keeps the focus and the phone its keyboard; from elsewhere it goes on to what came out.
-        const field = form.current?.querySelector('textarea');
-        if (document.activeElement !== field) {
-            (tools.current?.querySelector<HTMLButtonElement>('button:not(:disabled)') ?? field)?.focus();
-        }
-    };
-
     // A press takes the focus from the field, and the phone's keyboard with it, between one message and the next.
     const stayInField = (event: MouseEvent) => {
         event.preventDefault();
@@ -368,14 +351,10 @@ export function ChatComposer({
         }
     };
 
-    const touchField = () => {
-        if (body === '') {
-            setWriting(true);
-        }
-    };
-
-    // A lone button would only trade places with the one that folds it.
-    const folds = writing && (inField || body !== '') && !panelOpen && (stickers !== null || takesPoll);
+    // The field has just taken Send's place, and the sticker button is where Send was.
+    const meantForSend = () => performance.now() - sentAt.current < SECOND_PRESS_MS;
+    const chooseFiles = () => fileInput.current?.click();
+    const filesClosed = sending || images.length >= MAX_POST_IMAGES;
     const imageError = imageErrorIn(fieldErrors);
     // The server's verdict first: it explains why the message was refused, which a cap note does not.
     const attachmentNote = imageError || capNote;
@@ -472,47 +451,21 @@ export function ChatComposer({
             <div className="flex items-end gap-2">
                 {/* The button is the whole control: the input carries no label and no tab stop of its own. */}
                 <input ref={fileInput} type="file" multiple onChange={attach} tabIndex={-1} aria-hidden className="sr-only" />
-                {folds && (
-                    <Tip label={t('Show the buttons')}>
-                        <Button
-                            ref={unfolder}
-                            variant="ghost"
-                            size="icon"
-                            tone="muted"
-                            onMouseDown={(event) => event.preventDefault()}
-                            onClick={unfold}
-                            onBlur={() => setInField(false)}
-                            className="-mx-2 shrink-0 sm:hidden"
-                        >
-                            <ChevronRight className="size-5" aria-hidden />
-                        </Button>
-                    </Tip>
-                )}
-                <div
-                    ref={tools}
-                    // A wide window hides none of them, and one narrowed later must not hide the one in use.
-                    onFocus={() => setWriting(false)}
-                    // An Enter held on the button that brought these out goes on into them.
-                    onKeyDown={(event) => event.repeat && event.key === 'Enter' && event.preventDefault()}
-                    className={cn('flex shrink-0', folds && 'max-sm:hidden')}
-                >
+                {takesPoll ? (
+                    <AddMenu trigger={pollWriting.start} disabled={sending} filesDisabled={filesClosed} onFiles={chooseFiles} onPoll={pollWriting.write} />
+                ) : (
                     <Tip label={t('Attach a file')}>
-                        <Button
-                            variant="ghost"
-                            size="icon"
-                            tone="muted"
-                            onClick={() => {
-                                // It comes out where the pressed one was, so a double press lands on it.
-                                if (performance.now() - unfoldedAt.current > SECOND_PRESS_MS) {
-                                    fileInput.current?.click();
-                                }
-                            }}
-                            disabled={sending || images.length >= MAX_POST_IMAGES}
-                            className="shrink-0"
-                        >
+                        <Button variant="ghost" size="icon" tone="muted" onClick={chooseFiles} disabled={filesClosed} className="shrink-0">
                             <Paperclip className="size-5" aria-hidden />
                         </Button>
                     </Tip>
+                )}
+                <div className={cn('relative min-w-0 flex-1', stickers !== null && '[&_textarea]:pr-11')}>
+                    {field(body, (next) => {
+                        setBody(next);
+                        onStartOver?.('field');
+                        setPicked(null);
+                    })}
                     {stickers !== null && (
                         <Tip label={t('Stickers')}>
                             <Button
@@ -522,50 +475,29 @@ export function ChatComposer({
                                 tone="muted"
                                 aria-expanded={panelOpen}
                                 aria-controls={panelOpen ? panelId : undefined}
+                                onMouseDown={(event) => meantForSend() && event.preventDefault()}
                                 onClick={() => {
-                                    setWriting(false);
-                                    setPanelOpen(!panelOpen);
+                                    if (!meantForSend()) {
+                                        setPanelOpen(!panelOpen);
+                                    }
                                 }}
-                                className="shrink-0"
+                                className="absolute right-0 bottom-0"
                             >
                                 <StickerIcon className="size-5" aria-hidden />
                             </Button>
                         </Tip>
                     )}
-                    {takesPoll && (
-                        <Tip label={t('Attach a poll')}>
-                            <Button ref={pollWriting.start} variant="ghost" size="icon" tone="muted" onClick={pollWriting.write} disabled={sending} className="shrink-0">
-                                <ChartColumn className="size-5" aria-hidden />
+                </div>
+                {(onItsWay !== null || !nothingToSend) && (
+                    // A disabled button hears no press, so what stands around it does.
+                        <span onMouseDown={stayInField} className="flex shrink-0">
+                        <Tip label={t('Send')} keys={submitKeyName()}>
+                            <Button type="submit" size="icon" disabled={sending} aria-busy={sending} className="shrink-0">
+                                {sending ? <Spinner size={5} /> : <SendHorizontal className="size-5" aria-hidden />}
                             </Button>
                         </Tip>
-                    )}
-                </div>
-                <div
-                    onFocus={() => {
-                        setInField(true);
-                        touchField();
-                    }}
-                    // Reached with Tab from an empty field, the button that brings the others out must not vanish under the focus.
-                    onBlur={(event) => setInField(event.relatedTarget !== null && event.relatedTarget === unfolder.current)}
-                    // Touched again after the buttons were brought out, it has the focus already.
-                    onClick={touchField}
-                    className="min-w-0 flex-1"
-                >
-                    {field(body, (next) => {
-                        setBody(next);
-                        onStartOver?.('field');
-                        setPicked(null);
-                        setWriting(true);
-                    })}
-                </div>
-                {/* A disabled button hears no press, so what stands around it does. */}
-                <span onMouseDown={stayInField} className="flex shrink-0">
-                    <Tip label={t('Send')} keys={submitKeyName()}>
-                        <Button type="submit" size="icon" disabled={sending || nothingToSend} aria-busy={sending} className="shrink-0">
-                            {sending ? <Spinner size={5} /> : <SendHorizontal className="size-5" aria-hidden />}
-                        </Button>
-                    </Tip>
-                </span>
+                    </span>
+                )}
             </div>
             {pollWriting.dialog}
         </form>

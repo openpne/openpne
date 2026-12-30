@@ -1,4 +1,4 @@
-import { expect, test } from './fixtures';
+import { expect, newGroup, test } from './fixtures';
 
 test('a group is made, joined and used for a topic, and its talk arrives without a reload', async ({ newMember }) => {
     const gil = await newMember('Gil');
@@ -22,47 +22,47 @@ test('a group is made, joined and used for a topic, and its talk arrives without
     await expect(hana.page.getByText('The hill, at nine.')).toBeVisible();
 
     await gil.page.goto(`${group}/talk`);
-    await expect(gil.page.getByLabel('Message')).toBeVisible();
+    await expect(gil.page.getByRole('textbox', { name: 'Message' })).toBeVisible();
     await expect(gil.page).toHaveTitle(/Talk - Night sky watchers - /);
     await hana.page.goto(`${group}/talk`);
-    await hana.page.getByLabel('Message').fill('Clear skies tonight');
+    await hana.page.getByRole('textbox', { name: 'Message' }).fill('Clear skies tonight');
     await hana.page.getByRole('button', { name: 'Send' }).click();
     await expect(hana.page.getByRole('listitem').filter({ hasText: 'Clear skies tonight' })).toBeVisible();
     await expect(gil.page.getByRole('listitem').filter({ hasText: 'Clear skies tonight' })).toBeVisible({ timeout: 30_000 });
 });
 
-test('on a phone the talk field takes the room of the buttons beside it while it is written in', async ({ newMember }) => {
-    const { page } = await newMember('Kai');
+test('on a phone the talk field has the room of Send until there is something to send', async ({ newMember }) => {
+    const { page, ...kai } = await newMember('Kai');
+    const group = newGroup('River walkers', kai);
     await page.setViewportSize({ width: 320, height: 640 });
-    await page.goto('/groups/edit');
-    await page.getByLabel('Name').fill('River walkers');
-    await page.getByRole('button', { name: 'Create' }).click();
-    await expect(page.getByRole('heading', { name: 'River walkers' })).toBeVisible();
-    await page.goto(`${new URL(page.url()).pathname}/talk`);
+    await page.goto(`/groups/${group}/talk`);
 
-    const field = page.getByLabel('Message');
-    const attach = page.getByRole('button', { name: 'Attach a file' });
-    const size = async () => (await field.boundingBox())!;
-    const resting = await size();
-    await field.fill('Shall we meet at the bridge and walk down to the sea on Saturday?');
-    await expect(attach).toBeHidden();
-    const writing = await size();
-    expect(writing.width).toBeGreaterThan(resting.width + 60);
+    const field = page.getByRole('textbox', { name: 'Message' });
+    const send = page.getByRole('button', { name: 'Send' });
+    const width = async () => (await field.boundingBox())!.width;
+    await expect(send).toBeHidden();
+    const resting = await width();
+    expect(resting).toBeGreaterThan(220);
 
-    // The buttons take their room back, and the text, wrapped anew, is still all in sight.
-    await page.getByRole('button', { name: 'Show the buttons' }).click();
-    await expect(attach).toBeVisible();
+    await field.pressSequentially('Shall we meet at the bridge and walk down to the sea on Saturday?');
+    await expect(send).toBeVisible();
     await expect(field).toBeFocused();
-    await expect.poll(async () => (await size()).height).toBeGreaterThan(writing.height);
+    expect(await width()).toBeGreaterThan(170);
+    // What is written does not run under the sticker button standing in the field.
+    const stickers = (await page.getByRole('button', { name: 'Stickers' }).boundingBox())!;
+    const text = await field.evaluate((el) => el.getBoundingClientRect().right - parseFloat(getComputedStyle(el).paddingRight));
+    expect(text).toBeLessThanOrEqual(stickers.x + 1);
 
     // Past the field's ceiling, the end being written stays in sight.
     await field.fill('Bring water and a hat. '.repeat(16));
-    await page.getByRole('button', { name: 'Show the buttons' }).click();
     expect(await field.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop)).toBeLessThan(2);
 
-    await page.setViewportSize({ width: 1280, height: 800 });
-    await field.press('End');
-    await field.pressSequentially('!');
-    await expect(attach).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Show the buttons' })).toBeHidden();
+    await field.press('Control+Enter');
+    await expect(send).toBeHidden();
+    await expect(field).toBeFocused();
+    // With nothing to send the key neither sends nor begins a line.
+    await field.press('Control+Enter');
+    await expect(field).toHaveValue('');
+    expect(await width()).toBe(resting);
+    await expect(page.locator('[data-talk-message-id]')).toHaveCount(1);
 });

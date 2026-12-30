@@ -1,6 +1,6 @@
 import { expect, newGroup, test } from './fixtures';
 
-test.use({ contextOptions: { viewport: { width: 390, height: 700 }, isMobile: true, hasTouch: true } });
+test.use({ contextOptions: { viewport: { width: 390, height: 420 }, isMobile: true, hasTouch: true } });
 
 test('a message held under a finger offers every action whole, the ones below by scrolling', async ({ newMember }) => {
     const { page, ...vera } = await newMember('Vera');
