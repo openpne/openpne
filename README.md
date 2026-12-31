@@ -2,9 +2,8 @@
 
 [日本語](docs/README.ja.md)
 
-OpenPNE is open-source software for communities, such as neighbourhoods, clubs and companies, to run a
-social networking site of their own. The site can be open to anyone or by invitation only. Members
-write diaries, talk in groups and send each other messages, in English or Japanese.
+OpenPNE is open-source software for running a social networking site of your own. You can make one
+for a single community, such as a neighbourhood, a club, a company or a fan base.
 
 <p align="center">
   <img src="docs/images/en/home.webp" width="30%" alt="The home page: what members posted on the site yesterday">
@@ -14,11 +13,15 @@ write diaries, talk in groups and send each other messages, in English or Japane
 
 ## Highlights
 
-- **Works with members' AI**: read and write posts from the AI they use, over MCP
-- **AI helps administrators**: it proposes changes of settings and posts to delete, they approve
-- **Passkeys**: sign in with a fingerprint or face recognition
-- **Runs on a shared host**: no cron, no process kept running
-- **Moves from OpenPNE 3**: takes over members and posts, the screens and the addresses
+- **Talk and diaries**: Members talk in their groups, and share what they are up to in a diary.
+- **Sign in with a passkey**: Members sign in with a fingerprint or face recognition, with no password
+  to type.
+- **Designed for phones**: Talk and diaries have screens designed for phones, and push notifications
+  are supported.
+- **Works with AI**: An AI that supports MCP can read and write posts. An AI can also propose a change
+  of settings or the deletion of a post, for an administrator to approve.
+- **Runs on shared hosting too**: Install it on a server you administer, or on a shared host that meets
+  [the conditions](docs/installing-on-a-shared-host.md#what-the-host-needs).
 
 ## Try it on your own machine
 
@@ -46,11 +49,22 @@ you are the first member and the administrator.
 
 No mail leaves your machine. This setup is for trying and developing OpenPNE, not for a public site.
 
+## Install it on a server
+
+A public site is installed from a [release](https://github.com/openpne/openpne/releases).
+
+- **What it needs**: PHP 8.5 or later; SQLite, MySQL or MariaDB; a web server; a domain or subdomain
+  for the site alone
+- **How**: the guides are under "Guides" below.
+
+A site on OpenPNE 3 can move over with its data:
+[Upgrading from OpenPNE 3](docs/upgrading-from-openpne3.md).
+
 ## Guides
 
 Installing and updating:
 
-- [On a shared host](docs/installing-on-a-shared-host.md), a rental server you reach over SSH
+- [On a shared host](docs/installing-on-a-shared-host.md), which you reach over SSH
 - [On a server you administer](docs/installing.md), and [updating it](docs/updating.md)
 - [Installing with an AI agent](docs/installing-with-an-agent.md)
 - [Updating with an AI agent](docs/updating-with-an-agent.md)
