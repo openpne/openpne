@@ -1,6 +1,6 @@
 # Installing on a shared host
 
-Sets up a site on a rental server whose system and web server the host runs, over SSH, and keeps it
+Sets up a site on a shared host, whose system and web server the host runs, over SSH, and keeps it
 up to date. A server you administer yourself is [installing.md](installing.md).
 
 What this guide asks of you: to sign in over SSH and paste the commands it shows, and to choose a
@@ -14,14 +14,14 @@ Compare these with the host's own pages, or ask the host. On a host with a trial
 anything, and the web's once the document root is set.
 
 - SSH, to run commands.
-- PHP 8.5 or 8.6, for the web and on the command line, with the extensions
+- PHP 8.5 or later, for the web and on the command line, with the extensions
   [installing.md](installing.md#what-the-server-needs) lists.
 - A database: SQLite, or a MySQL or MariaDB database the host makes for you, each from the version
   [installing.md](installing.md#what-the-server-needs) names. MySQL and MariaDB need `mysqldump` or
   `mariadb-dump` on the command line, and a database for the site alone: its backup and going
   back take the whole database.
-- Apache honouring `.htaccess`, and a domain whose document root you choose yourself, or whose
-  folder can be [replaced by a link](#where-the-host-fixes-the-document-root).
+- A web server that honours `.htaccess`, such as Apache, and a domain whose document root you choose
+  yourself, or whose folder can be [replaced by a link](#where-the-host-fixes-the-document-root).
 - That domain for the site alone, with the site at its root: setup refuses an address with a path
   after the host name, such as `https://example.com/sns/`, as the Modern pages do not work under a
   path. Where the domain already serves something else, add a subdomain for the site in the
@@ -30,7 +30,7 @@ anything, and the web's once the document root is set.
   [installing.md](installing.md#moving-from-an-address-under-a-path) says.
 - PHP for the web running as your own account, as it does over SSH.
 
-Cron, a process kept running and `sudo` are not needed.
+Cron, a process kept running and `sudo` are not required.
 
 ## 1. Check the PHP of the command line
 
@@ -38,8 +38,8 @@ Cron, a process kept running and `sudo` are not needed.
 php -v
 ```
 
-At 8.5 or 8.6, go on. Where it is another version, or not found, look in the host's guide for PHP
-8.5 or 8.6, by a name such as `php8.5` or by its full path: write that wherever this guide says `php`.
+At 8.5 or later, go on. Where it is an older version, or not found, look in the host's guide for PHP
+8.5 or later, by a name such as `php8.5` or by its full path: write that wherever this guide says `php`.
 
 ## 2. Put the release in place
 
@@ -131,7 +131,7 @@ Then it shows what to set in the control panel, and waits:
 
 1. the domain's document root: the full path of `~/openpne/site/public`, as setup prints it, which a
    [link in the host's folder](#where-the-host-fixes-the-document-root) has already seen to;
-2. PHP 8.5 or 8.6 for the web;
+2. PHP 8.5 or later for the web;
 3. HTTPS for the domain.
 
 A change there can take tens of minutes to show. Setup can be stopped while you wait: the same two
@@ -228,7 +228,7 @@ To hand the update to an AI agent, give it the text at the top of
   for a step of its own, done at the point it names. `cat ~/openpne/site/RELEASE` names the release the
   site runs. Several releases are crossed in one update, straight to the last.
 - **Check the PHP**: the release you move to names the PHP it runs on in
-  [What the host needs](#what-the-host-needs). From v4.0.0-alpha.2 that is 8.5 or 8.6: a site on
+  [What the host needs](#what-the-host-needs). From v4.0.0-alpha.2 that is 8.5 or later: a site on
   8.3 or 8.4 moves to 8.5 first, for the web, on the command line and in the cron jobs, whose lines
   name the PHP by its path. v4.0.0-alpha.1 also runs on 8.5.
 - **Make room**: the update needs space for a second release (about 130 MB and 19,000 files), a copy of `site/storage` and
@@ -402,13 +402,13 @@ What can happen on any server, such as a full disk or mail that does not arrive,
 [installing.md](installing.md#when-something-goes-wrong).
 
 - **`Composer detected issues in your platform`**: the command ran on a PHP older than 8.5. Use 8.5 or
-  8.6, as [step 1](#1-check-the-php-of-the-command-line) says.
+  later, as [step 1](#1-check-the-php-of-the-command-line) says.
 - **Every page answers 403**: the document root is `site`, not `site/public`, or the web server does
   not follow a [link in its place](#where-the-host-fixes-the-document-root).
 - **Only the front page opens, and the others answer 404**: `site/public/.htaccess` is missing. Some FTP programs leave out files whose
   name starts with a dot. Copy it from the release archive.
 - **Every page answers 500**: `php artisan openpne:check` says why where it can, and
-  `site/storage/logs/` holds the error. A web PHP older than 8.5 is one cause: choose 8.5 or 8.6 in
+  `site/storage/logs/` holds the error. A web PHP older than 8.5 is one cause: choose 8.5 or later in
   the control panel.
 - **Every page answers 404, while `/robots.txt` comes**: the web server does not apply `site/public/.htaccess`.
   Some servers read it only when they start, and a new site waits for that restart: restart the web server where the
