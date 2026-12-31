@@ -1,6 +1,7 @@
 import { cloneElement, type ComponentProps, type FocusEvent, type ReactElement, useState } from 'react';
 import * as SlotPrimitive from '@radix-ui/react-slot';
 import * as TooltipPrimitive from '@radix-ui/react-tooltip';
+import { BY_POINTER } from '@/lib/by-pointer';
 import { cn } from '@/lib/utils';
 
 export const TooltipProvider = TooltipPrimitive.Provider;
@@ -31,7 +32,7 @@ export function TooltipContent({
 
 /** `preventDefault` is the flag Radix's composed handler reads before it opens on focus. */
 function holdUnlessFocusVisible(event: FocusEvent<HTMLElement>) {
-    if (!event.currentTarget.matches(':focus-visible')) {
+    if (!event.currentTarget.matches(':focus-visible') || document.documentElement.hasAttribute(BY_POINTER)) {
         event.preventDefault();
     }
 }

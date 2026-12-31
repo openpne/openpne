@@ -1,3 +1,4 @@
+import type { IdentityColor } from '@/components/sections/identity-visual';
 export interface AuthUser {
     id: number;
     name: string;
@@ -48,6 +49,7 @@ export interface TalkNavRoom {
     id: number;
     name: string;
     imageUrl: string | null;
+    color: IdentityColor | null;
     unread: number;
     muted: boolean;
 }
@@ -127,6 +129,10 @@ export interface PageProps {
     /** On the first page alone: a forgotten password would leave this member to whoever runs the server. */
     passwordUnprepared?: boolean;
     /** On every page: someone is setting this member's password with a helper's word, or has. */
+    /** Where a forgotten password is set anew, for a member who never sees the login page (an access proxy signs them in). */
+    /** The site leaves signing in to identity providers alone, so nothing speaks of a password. */
+    externalOnly?: boolean;
+    passwordRecovery?: string | null;
     passwordHelpNotice?: PasswordHelpNoticeProps | null;
     snsLogo: SnsLogo;
     /** Dependencies already resolved server-side. Hiding here is presentation only — a switched-off
@@ -150,8 +156,8 @@ export interface PageProps {
     layoutHooks: Record<string, string>;
     /** Null for a guest and while `groupTalk` is off. */
     talkNavRooms: TalkNavRooms | null;
-    /** Null when push is unavailable here: a guest, or a site with no VAPID keypair. */
-    push: { vapidPublicKey: string; login: string } | null;
+    /** Null when push is unavailable here: a guest, or a site with no VAPID keypair. `paused` is the member's own switch. */
+    push: { vapidPublicKey: string; login: string; paused: boolean } | null;
     flash: {
         status: string | null;
         error: string | null;

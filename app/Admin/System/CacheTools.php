@@ -19,7 +19,7 @@ use Illuminate\Support\Facades\Artisan;
  */
 final class CacheTools extends Screen
 {
-    protected static int $navigationSort = 1;
+    protected static int $navigationSort = 3;
 
     public static function getNavigationLabel(): string
     {
@@ -28,7 +28,7 @@ final class CacheTools extends Screen
 
     public static function getNavigationGroup(): string
     {
-        return __('System');
+        return __('Site administration');
     }
 
     /** @return array<string, mixed> */

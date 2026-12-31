@@ -20,8 +20,8 @@ class DeleteTodoList
             throw new AuthorizationException;
         }
         // The group first, as whoever leaves it holds it while their to-dos are given back.
-        DB::transaction(function () use ($list): void {
-            TodoRules::holdGroup((int) $list->group_id);
+        DB::transaction(function () use ($actor, $list): void {
+            TodoRules::holdGroup((int) $list->group_id, $actor);
             $list->delete();
         }, attempts: 3);
     }

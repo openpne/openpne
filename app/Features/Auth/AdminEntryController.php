@@ -24,8 +24,8 @@ use Inertia\Response;
 /** See docs/internals/administrators.md, "The panel's entry". */
 class AdminEntryController extends Controller
 {
-    /** The query that asks for a fresh proof while the mark still holds; whoever adds it only gets the form. */
-    public const AGAIN = 'again';
+    /** Whoever adds it only gets the form. */
+    public const AGAIN = AdminEntry::AGAIN;
 
     public function show(Request $request): Response|View|RedirectResponse
     {
@@ -42,6 +42,7 @@ class AdminEntryController extends Controller
         }
 
         $state = ReauthMethods::of($member);
+        $external = ReauthMethods::external($state, ReauthPurpose::AdminEntry, null);
         $asked = $request->query('method');
         $classic = SurfaceResolver::resolve($request, 'auth') === SurfaceResolver::CLASSIC;
         // Modern's panel narrows these to what the device can use, which the server cannot tell.
@@ -49,7 +50,7 @@ class AdminEntryController extends Controller
         $method = is_string($asked) && in_array($asked, $usable, true) ? $asked : null;
 
         if ($classic) {
-            $method ??= $usable[0] ?? null;
+            $method ??= (($external['confirmed'] ?? null) === null ? null : ReauthMethods::besideAccount($usable)) ?? $usable[0] ?? null;
             $flags = $again ? [self::AGAIN => '1'] : [];
 
             return view('auth.admin-entry', [
@@ -58,6 +59,7 @@ class AdminEntryController extends Controller
                 'subject' => null,
                 'loginName' => $member->email ?? $member->login_id,
                 'method' => $method,
+                'external' => $external,
                 'pausedNote' => ReauthMethods::pausedNote($state, ReauthPurpose::AdminEntry),
                 'alternatives' => array_map(
                     fn (string $other) => ['method' => $other, 'url' => route('member.admin_entry', ['method' => $other] + $flags)],
@@ -86,7 +88,7 @@ class AdminEntryController extends Controller
 
         SecurityLog::event('admin.entered', [
             'member_id' => $member->getKey(),
-            'via' => $request->reauthProof()->viaPasskey ? 'passkey' : 'password',
+            'via' => $request->reauthProof()->via(),
         ]);
 
         return $this->onward($request);

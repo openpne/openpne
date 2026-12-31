@@ -15,7 +15,12 @@ use App\Support\SurfaceResolver;
 /** The operator HTML the Modern root view prints raw (docs/internals/security.md, "Administrator content"). */
 final class HtmlInsertionSettings extends SettingsScreen
 {
-    protected static int $navigationSort = 9;
+    protected static int $navigationSort = 6;
+
+    public static function getNavigationGroup(): string
+    {
+        return __('Whole site');
+    }
 
     public static function getNavigationLabel(): string
     {

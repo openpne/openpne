@@ -32,6 +32,9 @@ import type { EmphasisPair } from './emphasis-delimiters.ts';
 // eslint-disable-next-line @typescript-eslint/unbound-method -- called below with the tokenizer as `this`
 const originalListTokenizer = Tokenizer.prototype.list;
 
+/** Reads a table with a `|` inside code, which marked alone would take for a column. */
+const vendorTableTokenizer = Table.config.markdownTokenizer!;
+
 // eslint-disable-next-line @typescript-eslint/unbound-method -- called below with the tokenizer as `this`
 const originalInlineTextTokenizer = Tokenizer.prototype.inlineText;
 
@@ -175,6 +178,37 @@ function markdownParser(): NonNullable<MarkdownExtensionOptions['marked']> {
         // An extension, unlike url(), is also tried inside a link label, where the server reads the range too.
         extensions: [
             {
+                name: 'table',
+                level: 'block',
+                // No `start`: marked ends a paragraph before a table by itself, and the vendor's search cuts the
+                // first characters off a line that only looks like a table's head.
+                tokenizer(src, tokens) {
+                    const { lexer } = this;
+                    const { top } = lexer.state;
+                    const blockTokens = (lines: string) => {
+                        const queued = lexer.inlineQueue.length;
+                        const read = lexer.blockTokens(lines);
+                        lexer.state.top = top;
+                        const [table] = read;
+                        if (table?.type === 'table') {
+                            // The vendor counts the lines from it, and would take the next line for one of them.
+                            table.raw = table.raw.replace(/\n+$/, '');
+                        } else {
+                            // The vendor drops what is no table. Left in the queue, it would take the text that marked
+                            // then reads from these lines, and the text would be lost.
+                            lexer.inlineQueue.length = queued;
+                        }
+
+                        return read as MarkdownToken[];
+                    };
+
+                    return vendorTableTokenizer.tokenize(src, tokens, {
+                        blockTokens,
+                        inlineTokens: (text) => lexer.inlineTokens(text),
+                    }) as Tokens.Generic | undefined;
+                },
+            },
+            {
                 // A token no node reads, so the separator is not in the text a member edits.
                 name: 'markSeparator',
                 level: 'inline',
@@ -253,13 +287,10 @@ function markdownParser(): NonNullable<MarkdownExtensionOptions['marked']> {
                         if (!item.task) {
                             continue;
                         }
-                        const marker: Tokens.Text = {
-                            type: 'text',
-                            raw: item.checked ? '[x] ' : '[ ] ',
-                            text: item.checked ? '[x] ' : '[ ] ',
-                        };
                         item.task = false;
                         item.checked = false;
+                        // As typed: marked also takes `[X]` and brackets around another kind of space for a marker.
+                        const markerFor = ({ raw }: Pick<Tokens.Checkbox, 'raw'>): Tokens.Text => ({ type: 'text', raw, text: raw });
                         const checkboxIndex = item.tokens.findIndex((child) => child.type === 'checkbox');
                         if (checkboxIndex === -1) {
                             // marked >= 18.0.10 puts a loose item's checkbox inside the first block's
@@ -269,10 +300,11 @@ function markdownParser(): NonNullable<MarkdownExtensionOptions['marked']> {
                             const inline = first && Array.isArray(first.tokens) ? first.tokens : undefined;
                             const nested = inline?.findIndex((child) => child.type === 'checkbox') ?? -1;
                             if (inline && nested !== -1) {
-                                inline.splice(nested, 1, marker);
+                                inline.splice(nested, 1, markerFor(inline[nested]!));
                             }
                             continue;
                         }
+                        const marker = markerFor(item.tokens[checkboxIndex]!);
                         // Mutate the inline `tokens` array IN PLACE: marked's deferred inline pass
                         // holds a reference to it, so reassigning would drop the marker.
                         const content = item.tokens.find(
@@ -420,12 +452,8 @@ const MarkdownImage = Node.create({
  * `\|`) would be read as a column separator and collapse the table into a paragraph.
  */
 const ComposeTable = Table.extend({
-    markdownTokenizer: {
-        ...Table.config.markdownTokenizer!,
-        // marked ends a paragraph before a table by itself; the vendor's own search cuts the first
-        // characters off a line that only looks like a table's head.
-        start: () => -1,
-    },
+    // markdownParser() calls it, where the lexer is at hand. `undefined` would leave the vendor's in place.
+    markdownTokenizer: null as unknown as undefined,
     renderMarkdown(node, helpers) {
         const escapingHelpers: MarkdownRendererHelpers = {
             ...helpers,

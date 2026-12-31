@@ -37,14 +37,14 @@ afterEach(cleanup);
 
 test('the passkey is asked through the challenge routes, not the login screen', () => {
     // The login screen's routes would sign in whoever owns the passkey, skipping the challenged member.
-    renderWithProviders(<PasskeyChallenge />);
+    renderWithProviders(<PasskeyChallenge via={null} />);
 
     expect(verify.options).toMatchObject({ routes: { options: '/login/passkey/options', submit: '/login/passkey' } });
     expect(screen.getByRole('link', { name: 'Back to login' }).getAttribute('href')).toBe('/login');
 });
 
 test('a refused recovery code hands focus back to its field', () => {
-    renderWithProviders(<PasskeyChallenge />);
+    renderWithProviders(<PasskeyChallenge via={null} />);
 
     fireEvent.submit(screen.getByRole('button', { name: 'Sign in with a recovery code' }).closest('form')!);
 

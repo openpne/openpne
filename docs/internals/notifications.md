@@ -435,8 +435,8 @@ whole chunk at once.
 
 The nudge is a job of its own and may wait behind others, so its `shouldSend()` asks again what may have
 changed since the row: the keys, the member's pause, a ban, and a block between the member and whoever the
-row is about. Three kinds pass over the block, because their rows are written across one as well: the
-changed date or place, the request to take over a group and the appointment as a sub-administrator. What
+row is about. Four kinds pass over the block, because their rows are written across one as well: the
+changed date or place, the request to take over a group, the appointment as a sub-administrator and being put in charge of a to-do. What
 the member can no longer open leaves the body out instead.
 
 The payload ([`WebPushNudge`](../../app/Notifications/Push/WebPushNudge.php)) carries as its title
@@ -475,6 +475,15 @@ Three switches, at three scopes:
   handler, so expiry needs no wiring. Any other failed send is not retried;
   [`LogWebPushFailure`](../../app/Listeners/Notifications/LogWebPushFailure.php) logs it with the
   endpoint's host — never the endpoint, which is the device's capability, nor a response body.
+
+A device is offered push in three places. The settings page always has the button. The notifications page has a
+panel over the feed until it is dismissed. The installed app asks in a dialog
+([`push-ask.tsx`](../../resources/js/components/push-ask.tsx)) on the first page after sign-in that is not a form or a
+conversation, once per device; an ordinary tab does not, since many who open one never want its notifications.
+The browser's own permission dialog comes only after a press on ours. Once refused there it can be undone only in the
+device's settings, and WebKit shows it only in answer to a press, so `subscribeThisDevice` has to be called inside the click.
+The dialog stands until the device is subscribed, so a failure is said in it.
+Whoever answers "Not now" still has the panel, and so does a device whose subscribing failed after the permission was given. Nobody who paused push is offered it.
 
 The subscribe UI is Modern-only (so under `surface_mode=classic_only` no one subscribes), but
 **ownership reconciliation runs on every authenticated surface**: the Modern shell (`UnreadSync`,

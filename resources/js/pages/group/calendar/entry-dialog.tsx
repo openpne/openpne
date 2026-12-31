@@ -4,7 +4,7 @@ import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'rea
 import { flushSync } from 'react-dom';
 import { ColorSwatch } from '@/components/color-swatch';
 import { useConfirm } from '@/components/confirm-dialog';
-import { derivedIdentityColorName, IDENTITY_COLOR_NAMES, IDENTITY_COLORS, type IdentityColor } from '@/components/sections/identity-visual';
+import { IDENTITY_COLOR_LABELS, IDENTITY_COLOR_NAMES, IDENTITY_COLORS, type IdentityColor } from '@/components/sections/identity-visual';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle, focusDialogOnTouch } from '@/components/ui/dialog';
 import { CheckboxField, Field } from '@/components/ui/field';
@@ -20,7 +20,7 @@ import { markedName } from '@/lib/identity-mark';
 import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 import { addDays, daysBetween } from './days';
 import { isOvernight, isWritten, moveStart, wholeDays, withTimes } from './span';
-import { calendarPath, type Entry, type EntryDraft, type Place, type Repeat } from './types';
+import { calendarPath, ENTRY_LIMITS, type Entry, type EntryDraft, type Place, type Repeat } from './types';
 import { useWhen } from './when';
 
 export type Shown = { kind: 'entry'; entry: Entry; day: string } | { kind: 'new'; draft: EntryDraft; groupId: Place; /** Said where the page is not of one group. */ groupName: string | null; onAdded: (day: string) => void } | FromMessage;
@@ -43,18 +43,19 @@ type Editing = { id: number; day: string | null };
 interface Props {
     shown: Shown | null;
     groupName: (id: number) => string;
+    groupColor: (id: number) => IdentityColor;
     canWrite: (place: Place) => boolean;
     /** An edit put the entry on another day. */
     onMoved?: (entry: Moved | undefined, start: string) => void;
     onClose: () => void;
 }
 
-export function EntryDialog({ shown, groupName, canWrite, onMoved, onClose }: Props) {
+export function EntryDialog({ shown, groupName, groupColor, canWrite, onMoved, onClose }: Props) {
     const t = useT();
     const [editing, setEditing] = useState<Editing | null>(null);
     const [unsaved, setUnsaved] = useState(false);
     const place = shown === null ? null : shown.kind === 'entry' ? shown.entry.groupId : shown.groupId;
-    const placeColor = place === null ? null : derivedIdentityColorName(groupName(place));
+    const placeColor = place === null ? null : groupColor(place);
     const close = () => {
         setEditing(null);
         onClose();
@@ -161,8 +162,6 @@ function EntryFacts({ entry, day, groupName, canWrite, onEdit, onDone }: { entry
 /** What an entry may do without: each is a button until it is asked for. */
 const PARTS = ['repeats', 'place', 'note', 'color'] as const;
 type Part = (typeof PARTS)[number];
-
-const COLOR_LABELS: Record<IdentityColor, string> = { red: 'Red', orange: 'Orange', amber: 'Amber', green: 'Green', teal: 'Teal', blue: 'Blue', violet: 'Violet', pink: 'Pink' };
 
 const RHYTHMS: Repeat[] = ['week', 'two_weeks', 'month_day', 'month_weekday', 'year'];
 
@@ -332,7 +331,7 @@ function EntryForm({ shown, placeColor, onlyDay, onUnsaved, onMoved, onDone }: {
             {shown.kind === 'new' && shown.groupName !== null && <p className="text-sm text-muted-foreground wrap-anywhere">{shown.groupName}</p>}
             {shown.kind === 'message' && <p className="line-clamp-4 rounded-field bg-muted px-3 py-2 text-sm whitespace-pre-wrap wrap-anywhere">{shown.quote}</p>}
             <Field label={t('What is planned')} required error={form.errors.title}>
-                <Input value={form.data.title} maxLength={200} onChange={(e) => form.setData('title', e.target.value)} />
+                <Input value={form.data.title} maxLength={ENTRY_LIMITS.title} onChange={(e) => form.setData('title', e.target.value)} />
             </Field>
             <div ref={parts} className="space-y-4">
                 <div className="space-y-2">
@@ -391,14 +390,14 @@ function EntryForm({ shown, placeColor, onlyDay, onUnsaved, onMoved, onDone }: {
                 {has('place') && (
                     <Removable part="place" name={names.place} onRemove={remove}>
                         <Field label={t('Place')} error={form.errors.place}>
-                            <Input value={form.data.place} maxLength={200} onChange={(e) => form.setData('place', e.target.value)} />
+                            <Input value={form.data.place} maxLength={ENTRY_LIMITS.place} onChange={(e) => form.setData('place', e.target.value)} />
                         </Field>
                     </Removable>
                 )}
                 {has('note') && (
                     <Removable part="note" name={names.note} onRemove={remove}>
                         <Field label={t('Note')} error={form.errors.note}>
-                            <Textarea rows={3} value={form.data.note} maxLength={2000} onChange={(e) => form.setData('note', e.target.value)} />
+                            <Textarea rows={3} value={form.data.note} maxLength={ENTRY_LIMITS.note} onChange={(e) => form.setData('note', e.target.value)} />
                         </Field>
                     </Removable>
                 )}
@@ -415,7 +414,7 @@ function EntryForm({ shown, placeColor, onlyDay, onUnsaved, onMoved, onDone }: {
                                         checked={(form.data.color || placeColor) === name}
                                         // That of its place goes on following the place.
                                         onSelect={() => form.setData('color', name === placeColor ? '' : name)}
-                                        ariaLabel={t(COLOR_LABELS[name])}
+                                        ariaLabel={t(IDENTITY_COLOR_LABELS[name])}
                                         hex={IDENTITY_COLORS[name]}
                                     />
                                 ))}

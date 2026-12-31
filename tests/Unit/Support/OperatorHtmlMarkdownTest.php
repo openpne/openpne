@@ -55,6 +55,55 @@ class OperatorHtmlMarkdownTest extends TestCase
         $this->assertStringContainsString('本文', $html);
     }
 
+    public function test_code_the_library_would_keep_as_html_shows_no_tag(): void
+    {
+        $html = $this->render('<p>参加費*500円*は<code>2*3</code>、<b><code> a_b*c </code></b>、~<code>x`y~~</code>、https://example.com/<code>`z</code></p>');
+
+        $this->assertStringNotContainsString('&lt;code', $html);
+        $this->assertStringNotContainsString('&amp;#', $html);
+        foreach (['2*3', ' a_b*c ', 'x`y~~', '`z'] as $code) {
+            $this->assertStringContainsString("<code>{$code}</code>", html_entity_decode($html, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+        }
+    }
+
+    public function test_a_code_block_and_a_link_the_library_would_keep_as_html_show_no_tag(): void
+    {
+        $html = $this->render("<pre>書き方:\n```\n&lt;b&gt;</pre><p><a href=\"https://example.com/\">申込<br>1. 番号<br><code>&lt;br&gt;</code></a></p>");
+
+        $this->assertStringContainsString('<pre><code>書き方:', $html);
+        $this->assertDoesNotMatchRegularExpression('~&lt;/?(?:pre|code|wbr)~', $html);
+        $this->assertMatchesRegularExpression('~<a href="https://example.com/"[^>]*>申込<br ?/?>\s*1\. 番号<br ?/?>\s*<code>&lt;br&gt;</code>~', $html);
+    }
+
+    public function test_a_code_span_after_a_backslash_in_a_link_is_passed_over(): void
+    {
+        $html = $this->render('<a href="https://example.com/">C:\\<code>&lt;br&gt;1. a</code><br>- <code>b</code></a>');
+
+        $this->assertMatchesRegularExpression('~>C:\\\\<code>&lt;br&gt;1\. a</code><br ?/?>\s*- <code>b</code>~', $html);
+    }
+
+    public function test_blank_lines_at_the_end_of_a_code_block_stay(): void
+    {
+        $this->assertStringContainsString("b\n\n</code></pre>", $this->render("<pre>a\n```\nb\n\n\n</pre>"));
+    }
+
+    public function test_blocks_inside_a_link_stay_one_link(): void
+    {
+        $html = $this->render('<a href="https://example.com/"><p>お知らせ</p><ul><li>会場</li><li>時間</li></ul><hr></a>');
+
+        $this->assertSame(1, substr_count($html, '<a '));
+        $this->assertStringNotContainsString('](', $html);
+        $this->assertStringNotContainsString('&lt;', $html);
+        $this->assertStringNotContainsString('<li>', $html);
+    }
+
+    public function test_a_code_tag_written_out_in_a_pre_stays_as_written(): void
+    {
+        $html = $this->render('<pre>囲み方: <code>&lt;code&gt;a &amp;amp; b&lt;/code&gt;</code></pre>');
+
+        $this->assertStringContainsString('囲み方: <code>a &amp; b</code>', html_entity_decode($html, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+    }
+
     public function test_coloured_spans_keep_their_text_and_emphasis_and_report_the_style(): void
     {
         $converted = OperatorHtmlMarkdown::convert('<p><span style="color: #ff0000;"><strong>重要なお知らせ</strong></span><span style="color: #0000ff;">本文</span></p>');

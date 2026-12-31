@@ -188,8 +188,8 @@ trait would infer `member_id`, so `Member::passkeys()` pins `user_id`.
   sign-in must prove, so a session opened on the password alone must not outlive it. Any other
   addition revokes nothing. Every registration and removal is mailed to the registered address, a registration with
   [a link that takes it back](#taking-back-a-registration).
-- **The last passkey may be removed**: the password remains, so there is no lockout and no new
-  recovery path.
+- **The last passkey may be removed** where a password or an account elsewhere remains, so there is no lockout and no
+  new recovery path; otherwise it stays ([Without a password](#without-a-password)).
 - **Relying party = `APP_URL`'s host.** Moving a site to another domain orphans its passkeys:
   authenticators stop offering them, and while the rows stay a password sign-in still asks for one,
   so a recovery code, or an administrator removing the member's two-factor authentication, is the way
@@ -242,7 +242,8 @@ path and the member password rule and a raw password check out of every other fi
 - **The identity check issues a grant** that the save spends ([Grants](#grants)), so the form asks
   for one method at a time and the proof is spent with the write it was given for.
 
-- **The proof is the account password, plus the second factor when the member holds one**: with a
+- **The proof is the account password** (for a member who has none, a sign-in at their provider:
+  [Without a password](#without-a-password)), **plus the second factor when the member holds one**: with a
   confirmed TOTP factor, a current code or an unused recovery code; with passkeys alone, an unused
   recovery code.
 - **A passkey stands in for both**, except for new recovery codes: a TOTP holder still gives a TOTP
@@ -417,6 +418,167 @@ by one.
 Accepted cost: whoever knows the password can keep the codes paused until it is changed, and a member
 with no recovery code, passkey or signed-in session then waits up to a day after changing it, or asks
 an administrator.
+
+## Signing in through an access proxy
+
+With `openpne.proxy_sign_in` set (`.env` only, since whoever sets it can be anyone),
+[`SignInThroughProxy`](../../app/Http/Middleware/SignInThroughProxy.php) keeps the login in step with the
+person an access proxy in front of the site vouches for.
+
+- **Only the signed header counts** ([`ProxyAssertion`](../../app/Auth/ProxySignIn/ProxyAssertion.php)): an
+  RSA or EC signature by a key the proxy publishes, the issuer, the audience and an expiry. The audience is
+  what keeps a token the same proxy made for another site out. A header with the bare address is never read.
+- **The keys are cached for an hour** ([`PublishedKeys`](../../app/Auth/SignedToken/PublishedKeys.php)) and read again for
+  a key id not held, at most once in ten seconds, since anyone who reaches the server can name one. The other
+  requests that meet a new key wait for that reading, up to three seconds. While the keys cannot be read, the
+  ones held serve for a day. Without them nobody can be told from anybody: a request of a login in use is
+  answered 503 and the login stays. They are read over https alone, from
+  whatever address the setting names ([outbound-http.md](outbound-http.md#addresses-the-operator-chose)).
+- **The member is the one with the address**, on each sign-in; no other link between the two is stored. Only the
+  case of ASCII letters and the punycode of the domain may differ, as MySQL also finds a member by an address
+  that looks alike ([text-comparison.md](text-comparison.md#identifiers)), and no password is typed here. An
+  address given to another person at the proxy is therefore the member's to them as well.
+- **A login belongs to the person it was begun or first seen under** (a digest in the session). When the proxy
+  names another, the login ends as by a logout, and each sign-in makes the pages in the browser's history
+  unreadable, so a shared browser never shows one person's pages to the next. Where it names nobody, the request
+  is a guest's and the login waits: a session cookie alone opens nothing past the proxy, and a path let past it
+  ends nothing. A password login under an address that no member has stays.
+- **Signing in happens on a page request only**, as the requests a page makes at once would each begin a login.
+  What is posted after the login has run out is therefore refused, and the next page says so.
+- **A forgotten password** is set anew by a guest, which the proxy lets nobody be: the pages for it take
+  everyone for one, while the login goes on. As the login page is never seen, the identity check links to them.
+- **While nothing can be written**, the member reads each page as themselves and no login begins.
+- **What it does not stand for**: an identity check, and the admin panel's entry, since nobody typed anything
+  just now. A member's second factor is not asked for: the proxy took the place of the whole sign-in.
+- **A stopped member is not signed in**, but revoking sessions lasts only until the next page.
+- **Registration**: where anyone may register, `/register` leads to the form a mailed link would open, as the
+  proxy has shown whose address it is.
+- **A logout goes on to the proxy's**, or the next page would sign the member in again.
+- `/mcp` and the OAuth token endpoint have no session and are not touched by any of this.
+
+## Signing in through an identity provider
+
+The providers in `openpne.sign_in_providers` (`.env` only, since whoever names one can be anyone) sign members in by
+the authorization code flow of OpenID Connect ([`ProviderClient`](../../app/Auth/External/ProviderClient.php)), as a
+confidential client with PKCE.
+
+- **An answer counts only in the browser that asked**
+  ([`Attempt`](../../app/Auth/External/Attempt.php)): `state`, `nonce` and the verifier are in the session for 15
+  minutes, for five tabs at the most, and are spent by the first answer. An `iss` in the answer has to be the provider's.
+- **The token has to hold** ([`SignedToken`](../../app/Auth/SignedToken/SignedToken.php), which the access proxy's
+  goes through as well): the signature, by a published key or, as LINE does it, by the client's secret; the issuer,
+  the audience, an expiry and the nonce.
+- **The account is known by the issuer and `sub`**, as a digest, since some databases would take two that differ in
+  case for one. A member has one account of each provider, and an account belongs to one member.
+- **An account nobody connected signs nobody in.** The page does not offer to connect it after the next sign-in:
+  on a shared computer that can be somebody else's. It is connected from the settings, after an identity check, and
+  what comes back is taken under the same login alone.
+- **`owns_addresses`** connects an account at its first sign-in to the member with its confirmed address, compared as at the
+  access proxy. An address that goes to somebody else later comes with another account, and does not open the
+  member's while theirs is connected. After a disconnection or a new password the address connects one again, so there the provider is
+  what keeps others out, as the mailbox does for a forgotten password; the texts for the member say so. Of Google's addresses only those Google itself answers for count.
+- **The second factor is asked for** as after a password. The notices about a wrong one name the
+  provider and not the password, and are counted apart from the password's.
+- **What it does not stand for**: an identity check, except as in [Without a password](#without-a-password), and by itself
+  the admin panel's entry. With a second factor given after it, it opens the panel as a password with one does.
+- **Every new password disconnects the accounts** (`PasswordHelpers::settle()`; a first one keeps the account it was
+  confirmed with), as does taking back a registration:
+  the notices about a sign-in that was not the member's tell them to change the password, and that has to be enough.
+- **Disconnecting one** ends the member's other sessions, since it may have been what they were begun with.
+- Signing out here does not sign out at the provider, and an account stopped there keeps the sessions it has here, except as in
+  [Accounts stopped at the provider](#accounts-stopped-at-the-provider).
+
+### Without a password
+
+A member may have no password at all, having registered with an account elsewhere.
+
+- **Registering is open to whom it was open before**
+  ([`ExternalRegistration`](../../app/Features/Auth/ExternalRegistration.php)): the registration mode, a registration
+  link or an invite link decides, and the account only stands in the form where the password was. It is held in the
+  session for an hour, for the one form the person left for the provider, and used only by a form drawn with it.
+- **An address the provider confirmed** (`email_verified`, or one it owns) needs no mail. One with an administrator's
+  invitation waiting does, unless the provider owns it: the invitation is for whoever reads the mailbox now. An address
+  that is a member's registers nobody and connects nothing, whichever form the person came from; they are told to sign in
+  and connect the account. A personal invitation is left as it is, and the person is sent to its link.
+- **The account stands for the password at an identity check, and for nothing more**
+  ([`ExternalProof`](../../app/Auth/Reauth/ExternalProof.php)): the second factor is asked for beside it, and a member
+  with a password is never offered it. The provider is asked with `max_age=0`, and the answer counts only for the
+  connected account and with an `auth_time` after the member left (60 seconds are allowed for clocks). A provider that
+  leaves `auth_time` out may have asked nothing of whoever sits at the browser, so its answer is refused, and the member is
+  told of a passkey or, as they cannot add one now, of the way for a forgotten password.
+- **What it leaves in the session** is bound as a passkey's proof is, serves one request, and lapses after five
+  minutes. It is spent after everything else was verified, so a mistyped code does not send the member back there.
+  Coming back does nothing by itself: the member still presses the button of the page they left.
+- **The last way in stays** ([`WaysIn`](../../app/Auth/WaysIn.php)): the only usable account of a member with neither
+  password nor passkey is not disconnected, nor is the last passkey of one with neither password nor account removed.
+  Both are judged again under the member's lock.
+
+### Members by signing in
+
+A provider with `registers` makes a member of whoever signs in there and is none yet
+([`ExternalRegistration::enrol()`](../../app/Features/Auth/ExternalRegistration.php)).
+
+- **The operator vouches for the domain, the provider for the address.** `registers` counts only beside `owns_addresses`, and
+  is a list of whole domains or `*`. A list with anything else in it registers nobody, rather than fewer than was meant. At Google,
+  where anyone has an account, the organization (`hd`) has to be listed, whatever the address.
+- **It is a source of its own** (`RegistrationTokenSource::Provider`), which every registration mode but `closed` admits: the
+  operator has invited everyone there. An invitation waiting for the address is used when the mode still allows
+  it, so that who invited the member is kept and an invited administrator becomes one.
+- **The form is passed over** by sending it as it would be drawn, so whatever it refuses is shown in the form, with the name filled in.
+- **A member is known by the account or the address**, and one whose login was rejected is told so. One with neither there
+  cannot be told from a newcomer and gets a second membership; `openpne:check` counts them, as the operator is who can
+  see to it before. A deleted member's account is a newcomer's, as nothing of a deleted member is kept.
+- **The scope `profile`**, for the name, is asked for only by a provider that registers.
+
+### External sign-in only
+
+`openpne.external_sign_in_only` ([`ExternalSignInOnly`](../../app/Auth/External/ExternalSignInOnly.php)) leaves the providers
+as the only way in. It is not in force while none of them can be used.
+
+- **Every route that takes, sets or recovers a password is closed** (`EnsurePasswordSignIn`), and so is the passkey as a first
+  step. A second step whose first was a password, begun before the setting, goes no further. The passwords are kept and work
+  again when the setting goes.
+- **The second factor is still asked for.** Whether the provider asked for one is not looked at.
+- **An identity check goes by the account**, also for a member with a password, whose password then proves nothing. A member with a
+  password and no account that signs them in still gives the password: they are signed in since before the setting, and could not connect an account otherwise.
+- **The last account stays**, whatever password or passkey the member has.
+- **Taking back a registration** disconnects the accounts that the member's address connects again
+  (`ExternalAccounts::replaceable()`), since a stranger may have connected one, and leaves the others, without which the member
+  would be shut out. They are sent to the login page and not to a new password.
+- **An account made anew at the provider** has another `sub`, and the address does not open the member's while the old one is
+  connected. An administrator disconnects it (`DisconnectAccountsByAdministrator`), which ends the member's sessions. That is offered for a
+  member with an address, and takes only the accounts of providers that own theirs, as nothing else would let the member in again.
+- **The texts** in the mails, notices and guides leave out the password, and tell a member who sees a sign-in that was not theirs to secure
+  the account at the provider and to log out the other devices.
+
+### Accounts stopped at the provider
+
+With `signs_out_stopped` the site asks a provider again after each account it signed in
+([`AccountWatch`](../../app/Auth/External/AccountWatch.php)), by renewing the refresh token of the last sign-in.
+
+- **Asked, not told.** OpenID Connect's Back-Channel Logout tells a site when a session ends there, which is another matter: Keycloak
+  sends nothing when an account is disabled or deleted. It also has to reach the site from the provider.
+- **When.** A member's own request asks when the last answer is ten minutes old, before it is served, web or MCP. Those who are away
+  are asked after by other people's requests, once those are answered, each about hourly; that also keeps a token
+  alive that the provider lets lapse unused. A site of many thousands takes longer to come round to everyone.
+- **What counts as stopped** is the provider's own word: `invalid_grant` and the errors by which it asks for the person themselves. No
+  answer, a server's error or a refused client (`external_account.unasked` in the log) ends nothing, and the provider is left alone for a minute.
+- **What ends** is every login of the member, by whichever way it began, and the pushes. The AI connections wait
+  (`TokenActorEligibility`) until the member signs in again, by any way that is open to them. It is no ban: the provider may give
+  the same answer to someone who only has to sign in there again, and then nothing here has to be undone.
+- **One request asks at a time**, as a provider may take each token once. An answer changes the account only while it holds the token
+  that was sent, so one that comes after a new sign-in ends nothing.
+- **Where the provider takes each token once**, an answer that is lost leaves the site with a spent one, and the next asking logs the member
+  out. It cannot be told from a stopped account. A copy of the database spends the tokens of the original in the same way.
+- **While the database takes no write** nobody is asked after, since what the provider answered could not be kept.
+- **An administrator who disconnects** a stopped account ends the AI connections for good, as what held them back is gone.
+- **Two names with one issuer** are not asked, as a token is good only for the client it was given to.
+- **An account from before the setting** has no token. Its member is logged out once, or a login of up to 400 days would never be asked after.
+- **Where a sign-in brings no token**, the person is sent to the provider once more, to agree to it (`prompt=consent`); Google gives one only then. One that
+  runs out within a day belongs to the session there and is not kept: it would end while the member is away. A member it brings none for even so is
+  signed in and not asked after, and `openpne:check` counts them, as it does whoever registered by the form where sessions are in cookies, which have no room for one.
+- **The token is encrypted** under `APP_KEY` and never leaves for the browser. Its use needs the client's secret, and it
+  is good for what was asked: who the person is. It goes with the account, or once the setting is gone.
 
 ## Sign-in notices
 
@@ -624,6 +786,25 @@ under `APP_KEY` (`QueuedLinkNotificationTest`). A job still waiting when `APP_KE
 old one not in `APP_PREVIOUS_KEYS`, fails, and the link has to be requested again. The mailer keeps
 what it is given: under `MAIL_MAILER=log` the link is in the application log.
 
+## Replacing the site's keys
+
+`openpne:replace-keys` is for the day `.env`, a backup or the server got into other hands. `key:generate` alone does not do: it
+leaves every second factor unreadable, so those members cannot sign in, and every token and invite link working.
+
+- **What is replaced**: `APP_KEY`, the OAuth pair in `storage/`, the VAPID pair, `OPENPNE_LIVE_SECRET` and the captcha key, each where the
+  site has one. Passwords of other services are named, as only their issuers can change them.
+- **What ends** (`EndEveryWayIn`): every session, token, connection, push subscription, invitation, administrator invite, reset link and address change, and requests to
+  a password helper. The answer to "which of these got out?" is seldom known that day, so there is no choice to make.
+- **What stays**: passwords, second factors and the reset codes members wrote down. If the database got out as well, whoever has it and the old key
+  can read the authenticator secrets, so the command says how many members should set theirs up again.
+- **Order.** The old key goes to `APP_PREVIOUS_KEYS` in the same write as the new one, the encrypted rows (`EncryptedRows`) are written again, and only then the old one
+  leaves `.env`. A run killed anywhere leaves a site that reads all it holds, in maintenance mode, and the next run finishes it.
+- **A column that begins to be encrypted joins `EncryptedRows::COLUMNS`** (`ReplaceKeysCommandTest` for the casts).
+- **One at a time**, under the lock of `openpne:setup`, held while the question waits: of two runs, each would write rows under a key the other throws away.
+- **It refuses before anything changes** where another account owns `.env` or the OAuth pair (a file written anew would be closed to the site), where a variable of the
+  process gives one of the names (it would win over the file), or where a line of `.env` does not read back. What only the web server's environment gives, it cannot see.
+- **A queue outside the database** (Redis, SQS) is not written again; the command says when work waits there.
+
 ## Password policy
 
 The policy is `Password::defaults()` in `AppServiceProvider`, and every path that accepts a password
@@ -782,6 +963,7 @@ its way into a page runs nothing: no inline script, no `onclick`, no `javascript
 
 - The root views (`admin.blade.php`, `app.blade.php`) open the policy, and `SecurityHeaders` names the nonce in the
   header only where the answer holds it. A page of another layout, Classic's and the error pages among them, has none.
+  The look editor's preview has it in raw mode too.
 - `'self'` is not in it: any file of the site could then be loaded as a script.
 - A script in one of the root views, or printed by a package at `ModernHead` or `ModernBodyEnd`, needs
   `{!! \App\Support\ScriptPolicy::attribute() !!}` in its tag ([layout-hooks.md](layout-hooks.md#modern)).
@@ -793,7 +975,7 @@ its way into a page runs nothing: no inline script, no `onclick`, no `javascript
 
 Deliberately not set:
 
-- **A `script-src` on Classic pages, and on Modern ones in raw mode**: Classic's templates and themes hold inline
+- **A `script-src` on Classic pages, and on Modern ones in raw mode**, the look editor's preview aside: Classic's templates and themes hold inline
   scripts and `onclick`, and in raw mode an administrator's HTML may run any script.
 - **`style-src`**: the components add `<style>` elements as they run, and a style does far less harm than a script.
 - **`frame-src`**: a pressed YouTube frame loads `https://www.youtube-nocookie.com`, and operators'
@@ -928,11 +1110,26 @@ loses nothing.
 An unclosed `<script>`, `<style>` or comment in the Modern `<head>` insert, or an unclosed `<script>`
 in Classic's, swallows the rest of the page, the login screen's included. `openpne:clear-html` lists the inserts,
 the footer and the custom CSS, and `openpne:clear-html <name>` empties one, printing what it held so that it can be corrected and
-saved again. A gadget or a banner is not among them. A host without a shell, or with the mistake in one of those, turns
+saved again. The login screen message is among them, for a reason below; a gadget or a banner is not. A host without a shell, or with the mistake in one of those, turns
 `OPENPNE_OPERATOR_RAW_HTML` off, which stops printing it, while an administrator signs in through to the panel (its entry screen
 prints the inserts too), then turns it back on to correct it from there.
 
-The Modern home notice is Markdown in both modes and never passes through `OperatorContent`.
+The Modern home notice, the message on the Modern login screen, the terms of service and the privacy policy
+([`OperatorText`](../../app/Support/OperatorText.php)) are each one text with a format of its own (`SnsSettingKey::formatKey()`),
+Markdown until an administrator chooses HTML, which the editors offer in raw mode alone. So turning raw mode on makes no HTML of a text
+written as Markdown, by an AI whose proposal was approved among others, and a text written as HTML is out of an AI's reach
+([ai-proposals.md](ai-proposals.md#settings)). Text and format are saved and cached together, the format locked first, so that neither is
+read with an older other.
+
+HTML is printed as stored. A `<script>` in it does not run on a Modern page, since React puts it in through `innerHTML`; `onclick` and the
+like do. For the same reason an unclosed tag ends with the text. A Classic policy page prints it into the document, where a script runs and an
+unclosed tag swallows the rest of that page alone. A `<style>` in the login message can hide the form, and a `<meta>` refresh lead away from
+it, so `openpne:clear-html login_message` empties it; the others are on no page an administrator signs in through. `openpne:member:cut-off`
+names all four. With raw mode off, an HTML text is sanitized as it is printed (`MarkdownText::sanitizeOperatorHtml()`), which leaves its text,
+links, images, lists and tables. The look editor's preview draws the notice and the login message under a script policy
+([Scripts of a page](#scripts-of-a-page)), so nothing in them runs beside the panel.
+
+What members write, the bodies of diaries, topics and events, is never HTML, whatever the switch says: it would run in every reader's session.
 
 Custom CSS is stored as written in both modes. In Markdown mode
 [`OperatorCss`](../../app/Support/OperatorCss.php) empties every reference to another host as the

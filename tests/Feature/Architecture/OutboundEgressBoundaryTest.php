@@ -230,6 +230,16 @@ class OutboundEgressBoundaryTest extends TestCase
         return ! in_array($previousType, [T_OBJECT_OPERATOR, T_NULLSAFE_OBJECT_OPERATOR, T_DOUBLE_COLON, T_FUNCTION, T_NEW], true);
     }
 
+    /** What a member typed is never fetched so: it reaches the inside of the network the server stands in. */
+    public function test_only_what_the_operator_set_up_is_asked_without_the_address_limits(): void
+    {
+        $callers = array_filter($this->appFiles(), static fn (string $file): bool => str_contains((string) file_get_contents($file), 'toOperatorAddress('));
+        $callers = array_map(static fn (string $file): string => str_replace(app_path().'/', '', $file), array_values($callers));
+        sort($callers);
+
+        $this->assertSame(['Auth/External/ProviderClient.php', 'Auth/SignedToken/PublishedKeys.php', 'Outbound/SafeHttpFetcher.php'], $callers);
+    }
+
     public function test_the_allowlisted_entries_exist(): void
     {
         // A renamed directory or file would silently turn the allowlist into a no-op that still passes.

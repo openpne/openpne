@@ -11,11 +11,11 @@ use App\Support\SnsSettingKey;
 use Illuminate\Console\Command;
 use Symfony\Component\Console\Output\OutputInterface;
 
-/** Empties one of the texts printed on every page as written, for a mistake in it that keeps administrators from signing in (docs/internals/security.md, "Administrator content"). */
+/** Empties one of the texts printed as written on every page or on the login screen, for a mistake in it that keeps administrators from signing in (docs/internals/security.md, "Administrator content"). */
 class ClearHtmlCommand extends Command
 {
     /** @var list<SnsSettingKey> */
-    private const array ITEMS = [
+    public const array HTML = [
         SnsSettingKey::PcHtmlHead,
         SnsSettingKey::PcHtmlTop2,
         SnsSettingKey::PcHtmlTop,
@@ -25,12 +25,14 @@ class ClearHtmlCommand extends Command
         SnsSettingKey::FooterAfter,
         SnsSettingKey::ModernHtmlHead,
         SnsSettingKey::ModernHtmlBodyEnd,
-        SnsSettingKey::CustomCss,
     ];
+
+    /** @var list<SnsSettingKey> */
+    private const array ITEMS = [...self::HTML, SnsSettingKey::LoginMessage, SnsSettingKey::CustomCss];
 
     protected $signature = 'openpne:clear-html {item? : The name of the text to empty, as the list prints it; without one, lists them}';
 
-    protected $description = 'List the HTML and CSS inserted into every page, or empty one that breaks the login screen (lockout recovery)';
+    protected $description = 'List the HTML and CSS inserted into every page and the login screen message, or empty one that breaks the login screen (lockout recovery)';
 
     public function handle(SnsSettingService $settings): int
     {
@@ -79,7 +81,7 @@ class ClearHtmlCommand extends Command
             $this->line(sprintf('%-22s %s', $key->value, $bytes === 0 ? 'empty' : "{$bytes} bytes"));
         }
         if (! OperatorContent::rawHtml()) {
-            $this->line('OPENPNE_OPERATOR_RAW_HTML is off, so no page prints this HTML now; the custom CSS (customizing_css) is in use.');
+            $this->line('OPENPNE_OPERATOR_RAW_HTML is off, so no page prints this HTML now; the custom CSS (customizing_css) is in use, and the login screen message (login_message) without what could break the screen.');
         }
 
         return self::SUCCESS;

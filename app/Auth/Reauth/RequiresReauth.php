@@ -2,6 +2,7 @@
 
 namespace App\Auth\Reauth;
 
+use App\Auth\External\ExternalSignInOnly;
 use App\Models\Member;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Validation\Rule;
@@ -50,6 +51,11 @@ trait RequiresReauth
         if ($this->reauthPath() === 'passkey') {
             return ReauthProof::passkey($this->asksCodeBesidePasskey() ? $this->holdsLiveTotp() : null, $this->input('code'),
                 $this->reauthPurpose(), $this->reauthPurpose()->takesSubject() ? $this->reauthSubject() : null);
+        }
+
+        if ($this->reauthPath() === 'external') {
+            return ReauthProof::external($this->reauthPurpose(), $this->reauthSubject(), $this->requiresSecondFactor(), $this->holdsLiveTotp(),
+                $this->input('code'), $this->allowsRecoveryCode() ? $this->input('recovery_code') : null);
         }
 
         return ReauthProof::password(
@@ -104,13 +110,13 @@ trait RequiresReauth
                 'current_password:member',
             ],
             'code' => [
-                Rule::requiredIf(fn (): bool => $this->reauthPath() === 'password' && $this->holdsLiveTotp()
+                Rule::requiredIf(fn (): bool => in_array($this->reauthPath(), ['password', 'external'], true) && $this->holdsLiveTotp()
                     && ! ($this->allowsRecoveryCode() && $this->filled('recovery_code'))),
                 'nullable',
                 'string',
             ],
             'recovery_code' => [
-                Rule::requiredIf(fn (): bool => $this->reauthPath() === 'password' && $this->requiresSecondFactor()
+                Rule::requiredIf(fn (): bool => in_array($this->reauthPath(), ['password', 'external'], true) && $this->requiresSecondFactor()
                     && ! $this->holdsLiveTotp() && $this->allowsRecoveryCode()),
                 'nullable',
                 'string',
@@ -142,6 +148,10 @@ trait RequiresReauth
         $viewer = $this->reauthViewer();
         $proof = $this->reauthProof();
 
+        if ($proof->viaExternal) {
+            ExternalProof::demand($this->session(), $viewer, $this->reauthPurpose(), $this->reauthSubject());
+        }
+
         // Before the proof is spent, so a refusal by the budget leaves it for the retry.
         if ($proof->comparesCode()) {
             app(ReauthCodeBudget::class)->reserve($viewer, $this->session());
@@ -165,9 +175,11 @@ trait RequiresReauth
         $viewer = $this->reauthViewer();
 
         return $this->reauthPath = match (true) {
-            $this->filled('current_password') => 'password',
+            // One that signs nobody in any more proves nothing either.
+            $this->filled('current_password') && ! ExternalSignInOnly::passesOverPasswordOf($viewer) => 'password',
             ! $this->reauthRequired() => 'none',
             PasskeyProof::stands($this->session(), $viewer, $this->reauthPurpose(), $this->reauthSubject()) => 'passkey',
+            ! ExternalSignInOnly::asksPasswordOf($viewer) => 'external',
             default => 'password',
         };
     }

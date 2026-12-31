@@ -17,18 +17,23 @@ use Illuminate\Support\Arr;
 /** @extends ItemsScreen<Sticker> */
 final class SiteStickers extends ItemsScreen
 {
-    protected static int $navigationSort = 19;
+    protected static int $navigationSort = 8;
 
     public function __construct(private readonly SaveSiteSticker $saveSticker, private readonly DeleteSticker $deleteSticker) {}
 
     public static function getNavigationGroup(): string
     {
-        return __('Settings');
+        return __('Features');
     }
 
     public static function getNavigationLabel(): string
     {
         return __('Picture sticker settings');
+    }
+
+    public function holds(): array
+    {
+        return [__('Stickers made of the site\'s own pictures')];
     }
 
     public static function itemLabel(): string

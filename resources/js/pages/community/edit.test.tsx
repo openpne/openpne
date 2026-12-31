@@ -86,6 +86,7 @@ test('the category is submitted under the key the server validates', () => {
     expect(inertia.formData.group_category_id).toBe('7');
     expect(Object.keys(inertia.formData).sort()).toEqual(
         [
+            'color',
             'description',
             'group_category_id',
             'image',

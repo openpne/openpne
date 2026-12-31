@@ -57,7 +57,7 @@ export function TalkBurstCard({ burst }: { burst: TalkBurst }) {
         <Card className="relative px-4 py-4 sm:px-5">
             <KindMark kind="talk" className="mb-2" />
             <div className="flex min-w-0 items-center gap-2">
-                <CommunityImage name={burst.group.name} src={burst.group.imageUrl} className="size-10" textClassName="text-sm" decorative />
+                <CommunityImage name={burst.group.name} src={burst.group.imageUrl} color={burst.group.color} className="size-10" textClassName="text-sm" decorative />
                 <Heading as="h2" variant="section" className="min-w-0 flex-1 truncate">
                     <Link href={burst.href} className={stretchedLink}>
                         {burst.group.name}

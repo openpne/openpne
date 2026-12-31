@@ -85,6 +85,17 @@ class PostPollToolTest extends McpTestCase
         $this->assertSame([$this->ai->getKey(), 2, false, null], [$poll->pollable->member_id, $poll->options()->count(), $poll->is_multiple, $poll->closes_at]);
     }
 
+    /** An AI may send "" for what it does not use. */
+    #[TestWith([''])]
+    #[TestWith([' '])]
+    public function test_a_blank_is_one_left_out(string $blank): void
+    {
+        $this->ask('talk-room', $this->group, ['multiple' => $blank, 'names' => $blank, 'closes_at' => $blank])->assertOk();
+
+        $poll = Poll::sole();
+        $this->assertSame([false, true, null], [$poll->is_multiple, $poll->shows_names, $poll->closes_at]);
+    }
+
     public function test_words_deadline_and_the_other_choices_are_kept(): void
     {
         $this->ask('talk-room', $this->group, ['body' => 'Yes merges it.', 'multiple' => true, 'names' => false, 'closes_at' => '2027-01-11T09:00:00+09:00'])->assertOk();

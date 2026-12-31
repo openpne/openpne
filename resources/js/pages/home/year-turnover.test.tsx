@@ -66,7 +66,7 @@ test('an event row left open into the new year takes the old year on', () => {
                     participantCount: 0,
                     commentCount: 0,
                     bumpedAt: '2026-12-01T00:00:00Z',
-                    group: { id: 1, name: 'Hikers', imageUrl: null },
+                    group: { id: 1, name: 'Hikers', imageUrl: null, color: null },
                 }}
             />
         </ul>,

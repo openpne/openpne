@@ -10,7 +10,7 @@ import { ListCard } from './list-card';
 import { TodoDialog } from './todo-dialog';
 import { TodoRow } from './todo-row';
 import type { Todo } from './types';
-import { byDue, useStanding } from './use-todo';
+import { inOrder, useStanding } from './use-todo';
 
 interface Props {
     /** With what was done a moment ago, as in `free`. */
@@ -29,7 +29,7 @@ export default function MyTodo({ assigned, free, own, ownDoneCount }: Props) {
     const rows = (todos: Todo[], personSaid = false) =>
         todos
             .filter(standing)
-            .sort(byDue)
+            .sort(inOrder)
             .map((one) => <TodoRow key={one.id} todo={one} personSaid={personSaid} onOpen={() => setOpen(one)} />);
     const [mine, untaken] = [rows(assigned, true), rows(free)];
 

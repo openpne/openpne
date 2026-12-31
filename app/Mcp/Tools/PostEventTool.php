@@ -5,11 +5,9 @@ declare(strict_types=1);
 namespace App\Mcp\Tools;
 
 use App\Features\GroupEvent\Actions\CreateEvent;
-use App\Features\GroupEvent\Data\GroupEventFormData;
-use App\Features\GroupEvent\Data\SlotData;
+use App\Features\GroupEvent\EventInput;
 use App\Features\GroupEvent\Exceptions\GroupEventActionException;
 use App\Features\GroupEvent\Serializers\McpGroupEventSerializer;
-use App\Http\Requests\GroupEvent\StoreEventRequest;
 use App\Mcp\Attributes\AsMember;
 use App\Mcp\Attributes\Spends;
 use App\Mcp\Attributes\Writes;
@@ -50,29 +48,17 @@ class PostEventTool extends GroupEventTool
         self::refuseImages($request);
 
         $groupId = (int) $request->validate(['group_id' => ['required', 'integer', 'min:1']])['group_id'];
-        $form = self::arrangements($request, new StoreEventRequest, [
+        $form = self::arrangements($request, true, [
             'name' => self::text($request, 'title'),
             'body' => self::text($request, 'body'),
             ...array_filter($request->only(['format']), fn (mixed $value): bool => $value !== null),
-        ], ['open_date_comment']);
+        ], ['open_date_comment', 'area']);
         self::refuseLateDeadline($form['open_date'], $form['application_deadline'] ?? null);
 
         $group = Group::find($groupId);
 
         try {
-            $event = $group === null ? null : $create($member, $group, new GroupEventFormData(
-                name: $form['name'],
-                body: $form['body'],
-                open_date: $form['open_date'],
-                open_date_comment: $form['open_date_comment'] ?? '',
-                area: $form['area'],
-                application_deadline: $form['application_deadline'] ?? null,
-                capacity: isset($form['capacity']) ? (int) $form['capacity'] : null,
-                format: isset($form['format']) ? BodyFormat::from($form['format']) : null,
-                open_time: $form['open_time'] ?? null,
-                slots: SlotData::listOf($form['slots'] ?? []),
-                accepts_waiting: isset($form['accepts_waiting']) ? (bool) $form['accepts_waiting'] : null,
-            ));
+            $event = $group === null ? null : $create($member, $group, EventInput::data($form));
         } catch (GroupEventActionException|QueryException $e) {
             // The group may go between the check and the write, which its foreign key then refuses.
             if ($e instanceof QueryException && Group::whereKey($groupId)->exists()) {
@@ -93,7 +79,7 @@ class PostEventTool extends GroupEventTool
             'group_id' => $schema->integer()->min(1)->required()->description('The group, as list-events or list-talk-rooms reports it in groupId.'),
             'title' => $schema->string()->required()->description('What the event is called.'),
             'body' => $schema->string()->required()->description('What it is about.'),
-            'format' => $schema->string()->enum([BodyFormat::Plain->value, BodyFormat::Markdown->value])->default(BodyFormat::Plain->value)
+            'format' => $schema->string()->enum(BodyFormat::AUTHORABLE)->default(BodyFormat::Plain->value)
                 ->description('How the body is read: plain leaves it as typed, markdown renders it.'),
             ...self::arrangementArguments($schema, creating: true),
         ];

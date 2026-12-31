@@ -26,7 +26,7 @@ final class DesignSettings extends SettingsScreen
 
     private const array FOOTERS = [SnsSettingKey::FooterBefore, SnsSettingKey::FooterAfter, SnsSettingKey::FooterBeforeMarkdown, SnsSettingKey::FooterAfterMarkdown];
 
-    protected static int $navigationSort = 6;
+    protected static int $navigationSort = 7;
 
     public static function getNavigationLabel(): string
     {

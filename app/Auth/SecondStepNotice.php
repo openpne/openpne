@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Auth;
 
+use App\Features\Auth\SecondLoginStep;
 use App\Models\Member;
 use App\Notifications\Member\SecondStepFailedNotification;
 use App\Support\SiteLocale;
@@ -13,8 +14,8 @@ use Illuminate\Support\Facades\Cache;
 use Throwable;
 
 /**
- * Tells a member that a browser they never signed in from gave their password and then failed the
- * second step (docs/internals/security.md, "Sign-in notices").
+ * Tells a member that a browser they never signed in from gave their password, or an account
+ * elsewhere, and then failed the second step (docs/internals/security.md, "Sign-in notices").
  */
 final class SecondStepNotice
 {
@@ -24,7 +25,8 @@ final class SecondStepNotice
 
     public static function send(Request $request, Member $member): void
     {
-        $claim = self::claim((int) $member->getKey());
+        $via = SecondLoginStep::via($request);
+        $claim = self::claim((int) $member->getKey(), $via !== null);
 
         try {
             // A record that cannot be read leaves the browser unknown.
@@ -39,22 +41,23 @@ final class SecondStepNotice
 
         try {
             $member->notify((new SecondStepFailedNotification(
-                now()->getTimestamp(), UserAgentLabel::for($request->userAgent()), $member->locale ?? SiteLocale::default(), (int) $member->getKey(),
+                now()->getTimestamp(), UserAgentLabel::for($request->userAgent()), $member->locale ?? SiteLocale::default(), (int) $member->getKey(), $via,
             ))->sentTo($member->email));
         } catch (Throwable $e) {
             report($e);
-            self::retrySoon((int) $member->getKey());
+            self::retrySoon((int) $member->getKey(), $via !== null);
         }
     }
 
     /** Not at once, so a mail server that hangs does not hold every wrong code. */
-    public static function retrySoon(int $member): void
+    public static function retrySoon(int $member, bool $external = false): void
     {
-        Cache::put(self::claim($member), true, self::RETRY_SECONDS);
+        Cache::put(self::claim($member, $external), true, self::RETRY_SECONDS);
     }
 
-    private static function claim(int $member): string
+    /** Each way in has its own, so that a code mistyped after one does not keep quiet about the other. */
+    private static function claim(int $member, bool $external): string
     {
-        return "second-step-notice|{$member}";
+        return "second-step-notice|{$member}".($external ? '|external' : '');
     }
 }

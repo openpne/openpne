@@ -46,7 +46,7 @@ const parent = (over: Partial<TalkMessage> = {}): TalkMessage => ({
     files: [],
     linkCard: null, linkCardControl: null, videos: [], poll: null, linkedPoll: null,
     reactions: [],
-    calendarEntry: null, todo: null, keptTopics: [],
+    calendarEntry: null, todo: null, keptTopics: [], saved: false,
     inReplyTo: null,
     createdAt: '2026-08-16T10:00:00+09:00',
     isOwn: false,
@@ -418,139 +418,94 @@ test('only whoever may register the pictures of a group that has none is shown i
     expect(screen.getByRole('link', { name: 'Add or change stickers' }).getAttribute('href')).toBe('/groups/1/stickers');
 });
 
-test('the buttons fold as the field is touched, and one press brings them back until it is used again', () => {
-    mount({ takesPoll: true });
-    const field = screen.getByRole('textbox', { name: 'Message' });
-    const fold = () => screen.queryByRole('button', { name: 'Show the buttons' });
-    expect(fold()).toBeNull();
+const openAddMenu = () => fireEvent.keyDown(screen.getByRole('button', { name: 'Add to the message' }), { key: 'Enter' });
 
-    act(() => field.focus());
-    fireEvent.click(fold()!);
-    expect(fold()).toBeNull();
-    expect(document.activeElement).toBe(field);
+test('Send is there only while there is something to send, or something on its way', async () => {
+    withObjectUrls();
+    let finish!: () => void;
+    mount({ onSend: () => new Promise<void>((resolve) => { finish = resolve; }) });
+    const send = () => screen.queryByRole<HTMLButtonElement>('button', { name: 'Send' });
+    expect(send()).toBeNull();
+    fireEvent.change(field(), { target: { value: '  \n' } });
+    expect(send()).toBeNull();
 
-    fireEvent.click(field);
-    fireEvent.click(fold()!);
-    fireEvent.change(field, { target: { value: 'Saturday?' } });
-    expect(fold()).not.toBeNull();
+    fireEvent.drop(field().closest('form') as HTMLFormElement, { dataTransfer: filesDrag([picture('a.png')]) });
+    await waitFor(() => expect(send()?.disabled).toBe(false));
+    fireEvent.click(screen.getByRole('button', { name: /Remove attachment/ }));
+    expect(send()).toBeNull();
+
+    fireEvent.change(field(), { target: { value: 'Hi' } });
+    fireEvent.submit(field().closest('form')!);
+    expect(field().value).toBe('');
+    expect(send()?.disabled).toBe(true);
+    await act(async () => finish());
+    expect(send()).toBeNull();
 });
 
-test('an empty field left gives the buttons their room back, and a draft keeps it', () => {
-    mount({ takesPoll: true });
-    const field = screen.getByRole('textbox', { name: 'Message' });
-    const fold = () => screen.queryByRole('button', { name: 'Show the buttons' });
+test('a sticker on its way brings no Send out beside an empty field', () => {
+    mount({ stickers: offered, onSend: () => new Promise<void>(() => {}) });
+    openStickers();
+    fireEvent.click(look('Send "Got it" as a sticker: Pop'));
 
-    act(() => field.focus());
-    act(() => field.blur());
-    expect(fold()).toBeNull();
-
-    act(() => field.focus());
-    fireEvent.change(field, { target: { value: 'Saturday?' } });
-    act(() => field.blur());
-    expect(fold()).not.toBeNull();
+    expect(screen.queryByRole('button', { name: 'Send' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Stickers' }).getAttribute('aria-busy')).toBe('true');
 });
 
-test('a draft touched beside the buttons stays as it is wrapped until the next key', () => {
-    mount({ takesPoll: true });
-    const field = screen.getByRole('textbox', { name: 'Message' });
-    const fold = () => screen.queryByRole('button', { name: 'Show the buttons' });
-    act(() => field.focus());
-    fireEvent.change(field, { target: { value: 'Saturday?' } });
-    fireEvent.click(fold()!);
+test('a held Enter is one press on each button of the composer', () => {
+    mount({ stickers: offered, takesPoll: true });
+    const again = (button: HTMLElement) => fireEvent.keyDown(button, { key: 'Enter', repeat: true });
+    // False when it was kept from pressing again.
+    expect(again(screen.getByRole('button', { name: 'Stickers' }))).toBe(false);
+    again(screen.getByRole('button', { name: 'Add to the message' }));
+    expect(screen.queryByRole('menu')).toBeNull();
 
-    act(() => field.blur());
-    act(() => field.focus());
-    fireEvent.click(field);
-    expect(fold()).toBeNull();
-
-    fireEvent.change(field, { target: { value: 'Saturday? At' } });
-    expect(fold()).not.toBeNull();
+    openAddMenu();
+    again(screen.getByRole('menuitem', { name: 'Poll' }));
+    expect(screen.getByRole('menu')).toBeTruthy();
 });
 
-test('a refused text back in a field nobody is in leaves the buttons out', async () => {
-    mount({ takesPoll: true, onSend: () => Promise.reject(new SendFailed({}, 500)) });
-    const field = screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Message' });
-    act(() => field.focus());
-    fireEvent.change(field, { target: { value: 'Hi' } });
-    act(() => field.blur());
-
-    await act(async () => fireEvent.submit(field.closest('form')!));
-    expect(field.value).toBe('Hi');
-    expect(screen.queryByRole('button', { name: 'Show the buttons' })).toBeNull();
-});
-
-test('reached with Tab from an empty field, the folding button stays and hands the focus on', () => {
-    mount({ takesPoll: true });
-    const fold = () => screen.queryByRole('button', { name: 'Show the buttons' });
-    act(() => screen.getByRole('textbox', { name: 'Message' }).focus());
-
-    act(() => fold()!.focus());
-    act(() => fold()!.blur());
-    expect(fold()).toBeNull();
-
-    act(() => screen.getByRole('textbox', { name: 'Message' }).focus());
-    act(() => fold()!.focus());
-    fireEvent.click(fold()!);
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Attach a file' }));
-});
-
-test('a message sent with a tap brings the buttons back', async () => {
-    mount({ takesPoll: true });
-    const field = screen.getByRole('textbox', { name: 'Message' });
-    act(() => field.focus());
-    fireEvent.change(field, { target: { value: 'Hi' } });
-
-    act(() => screen.getByRole('button', { name: 'Send' }).focus());
-    await act(async () => fireEvent.submit(field.closest('form')!));
-    expect(screen.queryByRole('button', { name: 'Show the buttons' })).toBeNull();
-});
-
-test('a second press on the button that brings the others out does not open the file chooser', () => {
+test('a second press on Send, which has gone from under it, does not open the stickers', async () => {
     vi.useFakeTimers({ toFake: ['performance'] });
-    mount({ takesPoll: true });
-    const choose = vi.spyOn(document.querySelector<HTMLInputElement>('input[type="file"]')!, 'click');
-    fireEvent.change(screen.getByRole('textbox', { name: 'Message' }), { target: { value: 'Look' } });
+    mount({ stickers: offered });
+    fireEvent.change(field(), { target: { value: 'Hi' } });
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Send' })));
+    const stickers = screen.getByRole('button', { name: 'Stickers' });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Show the buttons' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Attach a file' }));
-    expect(choose).not.toHaveBeenCalled();
+    // Nor does it take the focus, and a phone's keyboard with it.
+    expect(fireEvent.mouseDown(stickers)).toBe(false);
+    fireEvent.click(stickers);
+    expect(stickers.getAttribute('aria-expanded')).toBe('false');
 
     vi.advanceTimersByTime(1000);
-    fireEvent.click(screen.getByRole('button', { name: 'Attach a file' }));
-    expect(choose).toHaveBeenCalledOnce();
+    fireEvent.click(stickers);
+    expect(stickers.getAttribute('aria-expanded')).toBe('true');
     vi.useRealTimers();
 });
 
-test('brought out while a send has them all disabled, the buttons leave the focus to the field', () => {
-    mount({ takesPoll: true, onSend: () => new Promise<void>(() => {}) });
-    const field = screen.getByRole('textbox', { name: 'Message' });
-    fireEvent.change(field, { target: { value: 'One' } });
-    fireEvent.submit(field.closest('form')!);
-    fireEvent.change(field, { target: { value: 'Two' } });
-
-    const fold = screen.getByRole('button', { name: 'Show the buttons' });
-    fold.focus();
-    fireEvent.click(fold);
-    expect(document.activeElement).toBe(field);
-});
-
-test('the button that closes the sticker panel stays while words for one are typed', () => {
-    mount({ stickers: offered });
-    fireEvent.click(screen.getByRole('button', { name: 'Stickers' }));
-
-    fireEvent.change(screen.getByRole('textbox', { name: 'Message' }), { target: { value: 'Hooray' } });
-    expect(screen.queryByRole('button', { name: 'Show the buttons' })).toBeNull();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Stickers' }));
-    expect(screen.queryByRole('button', { name: 'Show the buttons' })).toBeNull();
-});
-
-test('a lone attach button does not fold', () => {
+test('what goes with a message is behind one button by name, and a lone file button stands for itself', () => {
     mount();
-    const field = screen.getByRole('textbox', { name: 'Message' });
-    act(() => field.focus());
-    fireEvent.change(field, { target: { value: 'Hi' } });
-    expect(screen.queryByRole('button', { name: 'Show the buttons' })).toBeNull();
+    const choose = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => {});
+    expect(screen.queryByRole('button', { name: 'Add to the message' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Attach a file' }));
+    expect(choose).toHaveBeenCalledTimes(1);
+    cleanup();
+
+    mount({ takesPoll: true });
+    expect(screen.queryByRole('button', { name: 'Attach a file' })).toBeNull();
+    openAddMenu();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Photos and files' }));
+    expect(choose).toHaveBeenCalledTimes(2);
+    choose.mockRestore();
+});
+
+test('a poll is begun from the menu, and its dialog gives the focus back to the button', async () => {
+    mount({ takesPoll: true });
+    openAddMenu();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Poll' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Attach a poll' });
+
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Add to the message' })));
 });
 
 test('a press on Send leaves the focus, and a phone its keyboard, in the field', async () => {
@@ -565,9 +520,15 @@ test('a press on Send leaves the focus, and a phone its keyboard, in the field',
     fireEvent.click(send);
     await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1));
     expect(document.activeElement).toBe(field());
+});
 
-    // Disabled now, with nothing to send, it lets a press through to what is around it.
-    expect(fireEvent.mouseDown(send.parentElement!)).toBe(false);
+test('while a message is on its way, a press on Send still leaves the focus in the field', () => {
+    mount({ onSend: () => new Promise<void>(() => {}) });
+    fireEvent.change(field(), { target: { value: 'One' } });
+    fireEvent.submit(field().closest('form')!);
+
+    // Disabled, it lets a press through to what is around it.
+    expect(fireEvent.mouseDown(screen.getByRole('button', { name: 'Send' }).parentElement!)).toBe(false);
 });
 
 test('a press on Send ends the conversion under way, and stays in the field', () => {

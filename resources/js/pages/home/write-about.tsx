@@ -57,7 +57,7 @@ export function WriteAbout({ path, title, quiet = false }: { path: string; title
                         <>
                             <p className="mt-2 border-t border-border px-2 pt-3 pb-1 text-xs text-muted-foreground">{t('In the talk of a %community%')}</p>
                             {rooms.map((room) => (
-                                <Place key={room.id} href={withQuote(`/groups/${room.id}/talk`, path)} icon={<CommunityImage name={room.name} src={room.imageUrl} className="size-8" textClassName="text-xs" decorative />}>
+                                <Place key={room.id} href={withQuote(`/groups/${room.id}/talk`, path)} icon={<CommunityImage name={room.name} src={room.imageUrl} color={room.color} className="size-8" textClassName="text-xs" decorative />}>
                                     {room.name}
                                 </Place>
                             ))}

@@ -2,7 +2,9 @@ import { router, usePage } from '@inertiajs/react';
 import { ReadOnlyNotice } from '@/components/read-only-notice';
 import { Check, Globe, LogOut, Menu, Moon, Sun, SunMoon, X, type LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ScreenLink, type ScreenRow } from '@/admin/components/screen-link';
+import { Finder } from '@/admin/components/finder';
+import { useFoundPlace } from '@/admin/found-place';
+import { RowBadge, ScreenLink, type ScreenRow } from '@/admin/components/screen-link';
 import { useScrollPadding } from '@/admin/use-scroll-padding';
 import { ConfirmDialogHost } from '@/components/confirm-dialog';
 import { FlashMessage } from '@/components/flash-message';
@@ -22,10 +24,11 @@ import { useColorMode, type ColorMode } from '@/lib/color-mode';
 import { xsrfHeader } from '@/lib/csrf';
 import { focusMain } from '@/lib/focus-main';
 import { useT } from '@/lib/i18n';
+import { forgetWriting } from '@/lib/kept-writing';
 import { cn } from '@/lib/utils';
 import type { PageProps } from '@/types';
 
-interface NavigationGroup {
+export interface NavigationGroup {
     label: string | null;
     items: ScreenRow[];
 }
@@ -42,7 +45,11 @@ const lines = (message: string) => <span className="break-words whitespace-pre-l
 
 export function AdminLayout({ children }: { children?: ReactNode }) {
     const t = useT();
-    const { panelName: title, flash, pageMember } = usePage<AdminPageProps>().props;
+    const {
+        props: { panelName: title, flash, pageMember, navigation },
+        url,
+    } = usePage<AdminPageProps>();
+    useFoundPlace(url);
     const [open, setOpen] = useState(false);
 
     return (
@@ -55,19 +62,36 @@ export function AdminLayout({ children }: { children?: ReactNode }) {
                             <Menu className="size-5" aria-hidden />
                         </Button>
                     </DialogTrigger>
-                    <SheetContent closeLabel={t('Close')} aria-describedby={undefined} className="overflow-y-auto">
+                    <SheetContent
+                        closeLabel={t('Close')}
+                        aria-describedby={undefined}
+                        className="scroll-pt-20 overflow-y-auto"
+                        // It empties the box first. The phone's own Back is an Escape too, but not one of the box.
+                        onEscapeKeyDown={(event) => {
+                            if (event.target instanceof HTMLInputElement && event.target.value !== '') {
+                                event.preventDefault();
+                            }
+                        }}
+                        // Not the box over the menu, which would raise the keyboard of a phone.
+                        onOpenAutoFocus={(event) => {
+                            event.preventDefault();
+                            (event.currentTarget as HTMLElement).focus();
+                        }}
+                    >
                         <DialogTitle asChild>
                             <Heading as="h2" variant="section" className="mr-10 mb-3">
                                 {title}
                             </Heading>
                         </DialogTitle>
-                        <Navigation onNavigate={() => setOpen(false)} />
+                        <Finder rows={navigation} onNavigate={() => setOpen(false)}>
+                            <Navigation onNavigate={() => setOpen(false)} />
+                        </Finder>
                     </SheetContent>
                 </Dialog>
                 <p className="min-w-0 flex-1 truncate">{title}</p>
                 <ColorModeSwitch />
                 <LanguageSwitch />
-                <form method="post" action="/admin/logout">
+                <form method="post" action="/admin/logout" onSubmit={forgetWriting}>
                     <input type="hidden" name="_token" value={csrfToken()} />
                     <input type="hidden" name="_page_member" value={pageMember ?? ''} />
                     <Button type="submit" variant="ghost" size="sm" aria-label={t('Log out')}>
@@ -77,8 +101,10 @@ export function AdminLayout({ children }: { children?: ReactNode }) {
                 </form>
             </header>
             <div className="lg:flex">
-                <aside className="sticky top-14 h-[calc(100dvh-3.5rem)] w-64 shrink-0 overflow-y-auto border-r border-border p-3 max-lg:hidden">
-                    <Navigation />
+                <aside className="sticky top-14 h-[calc(100dvh-3.5rem)] w-64 shrink-0 scroll-pt-20 overflow-y-auto border-r border-border p-3 max-lg:hidden">
+                    <Finder rows={navigation}>
+                        <Navigation />
+                    </Finder>
                 </aside>
                 <main id="main" className="group/main min-w-0 flex-1 space-y-4 px-3 py-5 pb-safe-4 outline-none sm:px-6 lg:px-8">
                     <ReadOnlyNotice />
@@ -135,7 +161,7 @@ function Notice({ flash }: { flash: PageProps['flash'] }) {
 function Navigation({ onNavigate }: { onNavigate?: () => void }) {
     const t = useT();
     const { props, url } = usePage<AdminPageProps>();
-    const here = url.replace(/\?.*/, '');
+    const here = url.replace(/[?#].*/, '');
     const list = useRef<HTMLElement>(null);
 
     // The list is longer than most windows, and a page loaded in full starts it from its top.
@@ -169,12 +195,10 @@ const pathOf = (row: ScreenRow): string | null => {
 const isCurrent = (row: ScreenRow, here: string): boolean => {
     const path = pathOf(row);
 
-    return path === here || (path !== null && path !== '/admin' && here.startsWith(`${path}/`));
+    return row.current === true || path === here || (path !== null && path !== '/admin' && here.startsWith(`${path}/`));
 };
 
 function Rows({ rows, here, onNavigate }: { rows: ScreenRow[]; here: string; onNavigate?: () => void }) {
-    const t = useT();
-
     return (
         <ul>
             {rows.map((row) => {
@@ -192,12 +216,7 @@ function Rows({ rows, here, onNavigate }: { rows: ScreenRow[]; here: string; onN
                             onClick={onNavigate}
                         >
                             <span className="min-w-0 flex-1 wrap-anywhere">{row.label}</span>
-                            {row.badge !== undefined && (
-                                <span className="ml-2 shrink-0 rounded-full bg-primary/15 px-2 text-xs text-foreground">
-                                    {row.badge}
-                                    <span className="sr-only"> {t('waiting')}</span>
-                                </span>
-                            )}
+                            <RowBadge screen={row} />
                         </ScreenLink>
                     </li>
                 );

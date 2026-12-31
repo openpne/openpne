@@ -23,6 +23,7 @@ import { TimelineFeedList } from '../timeline/feed-list';
 import { timelineReactionEndpoints } from '../timeline/reactions';
 import type { TimelinePostEntry } from '../timeline/types';
 import type { ReactionOption } from '@/lib/reactions/types';
+import type { IdentityColor } from '@/components/sections/identity-visual';
 
 interface FoundText {
     id: number;
@@ -49,7 +50,7 @@ interface FoundCalendarEntry {
     repeats: Repeat | null;
     place: string | null;
     excerpt: string | null; // of the note
-    group: { id: number; name: string; imageUrl: string | null } | null; // null → the viewer's own
+    group: { id: number; name: string; imageUrl: string | null; color: IdentityColor | null } | null; // null → the viewer's own
     author: MemberRef | null; // the viewer, on their own
 }
 

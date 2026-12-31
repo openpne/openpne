@@ -6,14 +6,25 @@ Time: {{ login.at }}
 Device: {{ login.device }}
 
 If this was you:
-There is nothing you need to do. This mail is sent when you use a new device or browser. It can also come for the browser you always use: at your first sign-in since this site began sending these notices, after you clear its cookies, or after a password change.
+There is nothing you need to do. This mail is sent when you use a new device or browser. It can also come for the browser you always use: at your first sign-in since this site began sending these notices, {% if external_only %}or after you clear its cookies.{% else %}after you clear its cookies, or after a password change.{% endif %}
+
 
 If this was not you:
+{% if external_only %}
+Someone else may be able to use the account you sign in with{% if provider %} ({{ provider }}){% endif %}. Secure that account first, on its own site. Then log out your other devices, under "Logged-in devices" in the settings.
+{% elseif provider %}
+Someone else may be able to use the account you sign in with ({{ provider }}). Secure that account first, on its own site. Then set a password here, which logs out all your other devices.
+{% else %}
 Someone else may have signed in. Change your password now. That logs out all your other devices.
+{% endif %}
+{% if not external_only %}
 {{ password_url }}
+{% endif %}
+{% if not provider and not external_only %}
 
 If you cannot sign in, reset your password:
 {{ reset_url }}
+{% endif %}
 
 Then check your settings for a passkey you do not recognize or a changed email address.
 {{ config_url }}

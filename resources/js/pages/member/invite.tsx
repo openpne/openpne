@@ -10,6 +10,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { RegistrationPaused } from '@/components/registration-paused';
 import { useT } from '@/lib/i18n';
 import { returnFocus } from '@/lib/return-focus';
+import { useKeptWriting } from '@/lib/use-kept-writing';
 import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 
 type Props = { paused: boolean; dayOptions: number[]; maxUsesOptions: (number | null)[]; links: InviteLink[]; mail: boolean; withoutEmail: { dayOptions: number[]; maxUsesOptions: number[] } | null };
@@ -17,11 +18,10 @@ type Props = { paused: boolean; dayOptions: number[]; maxUsesOptions: (number | 
 export default function MemberInvite({ paused, dayOptions, maxUsesOptions, links, mail, withoutEmail }: Props) {
     const t = useT();
     // Flashed after a send: "invitation sent" or "already has an account".
-    const { data, setData, post, processing, errors, isDirty } = useForm<Record<string, string>>({
-        email: '',
-        message: '',
-    });
+    const begun: Record<string, string> = { email: '', message: '' };
+    const { data, setData, post, processing, errors, isDirty } = useForm(begun);
     useUnsavedGuard(isDirty);
+    useKeptWriting('/invite', begun, data, isDirty, setData, 'new');
 
     function submit(e: FormEvent<HTMLFormElement>) {
         e.preventDefault();
@@ -76,7 +76,7 @@ export default function MemberInvite({ paused, dayOptions, maxUsesOptions, links
             {withoutEmail && (
                 <Panel title={mail ? t('Invite someone without an email address') : t('Invite link')} bodyClassName="space-y-5">
                     <p className="text-sm text-muted-foreground">
-                        {t('Opening the link registers a person at once with a login ID and a password, so give it only to those you invite.')}
+                        {t('Opening the link lets a person register at once, with no email address, so give it only to those you invite.')}
                     </p>
                     {registeringList}
                     <DirectLinkForm {...withoutEmail} />

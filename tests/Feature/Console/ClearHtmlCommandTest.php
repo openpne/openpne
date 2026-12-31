@@ -6,6 +6,7 @@ namespace Tests\Feature\Console;
 
 use App\Models\AdminOperation;
 use App\Services\SnsSettingService;
+use App\Support\OperatorTextFormat;
 use App\Support\SnsSettingKey;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -47,6 +48,18 @@ class ClearHtmlCommandTest extends TestCase
         $this->artisan('openpne:clear-html', ['item' => 'pc_html_head'])->expectsOutputToContain('already empty')->assertSuccessful();
 
         $this->assertSame('', $settings->get(SnsSettingKey::PcHtmlHead));
+    }
+
+    /** A style in it can hide the form an administrator signs in with. */
+    public function test_it_empties_the_login_screen_message(): void
+    {
+        $settings = app(SnsSettingService::class);
+        $settings->put(SnsSettingKey::LoginMessage, '<style>form{display:none}</style>');
+        $settings->put(SnsSettingKey::LoginMessageFormat, OperatorTextFormat::Html);
+
+        $this->artisan('openpne:clear-html', ['item' => 'login_message'])->expectsOutputToContain('form{display:none}')->assertSuccessful();
+
+        $this->assertSame('', $settings->get(SnsSettingKey::LoginMessage));
     }
 
     public function test_it_touches_no_other_setting(): void

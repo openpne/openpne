@@ -21,6 +21,9 @@ final class ReadTodos
     /** Of what nobody has taken on in all the groups of a member, the most urgent. */
     public const FREE = 20;
 
+    /** Of the lists of all the groups of a member, the newest. */
+    public const LISTS = 100;
+
     private const WITH = ['member.avatar.file', 'assignee.avatar.file', 'doneBy.avatar.file'];
 
     /** @return Collection<int, TodoList> each with its open to-dos in `todos`, its latest done ones in `latestDone` and `done_count` */
@@ -34,6 +37,13 @@ final class ReadTodos
             ->withCount(['todos as done_count' => fn (Builder $todos) => $todos->whereNotNull('done_at')])
             ->orderBy('id')
             ->get();
+    }
+
+    /** @return Collection<int, TodoList> of every group of the member, with no to-dos */
+    public function listsOf(Member $member): Collection
+    {
+        return TodoList::query()->whereIn('group_id', $member->groupMemberships()->select('group_id'))
+            ->with('group')->orderByDesc('id')->limit(self::LISTS)->get();
     }
 
     /**
@@ -81,7 +91,7 @@ final class ReadTodos
     }
 
     /**
-     * The late ones first, then by day, then what has none.
+     * The starred first. In each half the late ones, then by day, then what has none.
      *
      * @template T of BuilderContract
      *
@@ -90,7 +100,7 @@ final class ReadTodos
      */
     private static function ordered(BuilderContract $todos): BuilderContract
     {
-        return $todos->orderByRaw('case when due_date is null then 1 else 0 end')->orderBy('due_date')->orderBy('id');
+        return $todos->orderByDesc('is_starred')->orderByRaw('case when due_date is null then 1 else 0 end')->orderBy('due_date')->orderBy('id');
     }
 
     /** @param  Builder<Todo>  $todos */

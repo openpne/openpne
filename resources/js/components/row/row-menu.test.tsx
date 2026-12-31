@@ -143,3 +143,18 @@ test('without a clipboard the link is not offered, nor a menu that would hold no
 
     expect(screen.queryByRole('button')).toBeNull();
 });
+
+test('a copy answered after the menu has gone schedules nothing', async () => {
+    vi.useFakeTimers();
+    let settle = () => {};
+    clipboard(() => new Promise<void>((resolve) => (settle = resolve)));
+    const view = renderWithProviders(<RowMenu link={() => 'https://sns.test/groups/3/talk?m=7'} items={[]} />);
+    open();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Copy link' }));
+    view.unmount();
+    vi.clearAllTimers();
+    settle();
+    await act(() => Promise.resolve());
+
+    expect(vi.getTimerCount()).toBe(0);
+});

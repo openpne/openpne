@@ -14,10 +14,13 @@ use App\Mcp\McpAbilities;
 use App\Mcp\Tools\AddCalendarEntryTool;
 use App\Mcp\Tools\AddReactionTool;
 use App\Mcp\Tools\AddTalkReactionTool;
+use App\Mcp\Tools\AddTodosTool;
 use App\Mcp\Tools\DeleteCalendarEntryTool;
+use App\Mcp\Tools\DeleteTodoTool;
 use App\Mcp\Tools\EditCalendarEntryTool;
 use App\Mcp\Tools\EditEventTool;
 use App\Mcp\Tools\EditPostTool;
+use App\Mcp\Tools\EditTodoTool;
 use App\Mcp\Tools\ListCalendarEntriesTool;
 use App\Mcp\Tools\ListConversationsTool;
 use App\Mcp\Tools\ListDiariesTool;
@@ -33,6 +36,7 @@ use App\Mcp\Tools\ListSettingsTool;
 use App\Mcp\Tools\ListStickersTool;
 use App\Mcp\Tools\ListTalkRoomsTool;
 use App\Mcp\Tools\ListTimelinePostsTool;
+use App\Mcp\Tools\ListTodosTool;
 use App\Mcp\Tools\ListTopicCommentsTool;
 use App\Mcp\Tools\ListTopicsTool;
 use App\Mcp\Tools\MarkDirectMessagesReadTool;
@@ -104,13 +108,13 @@ use Laravel\Mcp\Transport\JsonRpcResponse;
     - What is new on the whole site: read-front-page. Of one kind: list-diaries, list-timeline-posts, list-topics, list-events, list-talk-rooms.
     - A member is named: list-members finds the member_id. The diaries of a person, or their own of some month: list-member-diaries.
     - "What did we say about ...": search, then read around what it found. A group's rules, fee or administrators: read-group.
-    - What is asked of the members, or how a poll went: list-polls.
+    - What is asked of the members, or how a poll went: list-polls. What is to be done, and by whom: list-todos.
     - How to do something on the site, or whether it can be done (password, mails, blocking, a group, leaving): read-how-to, and answer from that. Its screens and settings are not those of other sites.
     Never try ids one after another: there is a tool that lists them. A tool named here and not listed is switched off, or this connection was not given it: one made before the tool existed has to be made again.
 
     No tool deletes a post or a comment, attaches a picture, joins a group, or changes a group, friends, a profile or settings. Say so, and who does it where: the end of these instructions tells you.
     A group's administrator changes the group, and hands the role over, from the page of the group.
-    A group's calendar belongs to all its members: what you change or delete there is changed for everyone, and nobody is notified, so do it when a member has asked, and say what you did.
+    A group's calendar and its to-dos belong to all its members: what you change or delete there is changed for everyone, and nobody is notified but who is put in charge of a to-do, so do it when a member has asked, and say what you did.
     An AI account neither votes nor joins events; a person does that themselves. It may write a direct message only to its owner and to members who have written to it first. Where it has tools that propose something to the administrators, they change nothing by themselves,
     no tool answers a proposal or takes one back, and you are not to answer one on the site's screens either: one no longer wanted is declined there by an administrator.
 
@@ -187,6 +191,10 @@ class OpenPneServer extends Server
         EditCalendarEntryTool::class,
         SkipCalendarDayTool::class,
         DeleteCalendarEntryTool::class,
+        ListTodosTool::class,
+        AddTodosTool::class,
+        EditTodoTool::class,
+        DeleteTodoTool::class,
         VoteInPollTool::class,
         PostPollTool::class,
         SearchTool::class,

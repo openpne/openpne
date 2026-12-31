@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\SiteCheck;
 
+use App\Auth\External\ExternalSignInOnly;
 use App\Auth\PassportKeys;
 use App\Console\ScheduleOffset;
 use App\Database\DatabaseServer;
@@ -225,7 +226,7 @@ final class InstalledCheck
                 : Finding::fail('db.initial', 'db_initial_missing', ['php' => $this->php->word()]);
             // The tables these read are whole only then.
             if ($seeded && $pending === 0) {
-                $findings = [...$findings, $this->settings->siteName(), $this->settings->administratorAddress(), $this->administrator(), $health->key(), ...$this->signInKeys(), $this->unprepared()];
+                $findings = [...$findings, $this->settings->siteName(), $this->settings->administratorAddress(), $this->administrator(), $health->key(), ...$this->signInKeys(), ...array_filter([$this->settings->proxySignIn()]), ...$this->settings->signInProviders(), ...$this->settings->registeringProviders(), ...$this->settings->watchedProviders(), $this->settings->externalSignInOnly(), $this->unprepared()];
             }
         } catch (Throwable $e) {
             $findings[] = DatabaseHealth::locked($e) ?? Finding::unknown('db.migrations', 'db_unreadable', ['reason' => self::reason($e)]);
@@ -238,7 +239,7 @@ final class InstalledCheck
     private function unprepared(): ?Finding
     {
         $count = PasswordHelp::unpreparedMembers();
-        if (SiteMail::enabled() && $count === 0) {
+        if ((SiteMail::enabled() || ExternalSignInOnly::inForce()) && $count === 0) {
             return null;
         }
 

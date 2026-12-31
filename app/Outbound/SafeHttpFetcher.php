@@ -42,7 +42,18 @@ final class SafeHttpFetcher
         private readonly int $maxRedirects,
         /** Whether a host that has used up its time is passed over (WaitAllowance::holdsUpMails()). */
         private readonly bool $restsSlowHosts,
+        private readonly bool $operatorAddress = false,
     ) {}
+
+    /**
+     * For an address whoever runs the server wrote into its settings, or that the identity provider they named there gives:
+     * it may be inside their own network and on any port, by https alone and followed nowhere else. Never for a member's
+     * (OutboundEgressBoundaryTest names the callers).
+     */
+    public function toOperatorAddress(): self
+    {
+        return clone($this, ['operatorAddress' => true, 'maxRedirects' => 0, 'restsSlowHosts' => false]);
+    }
 
     /**
      * GET $url, following redirects under the guard, and read at most $maxBytes of decoded body.
@@ -189,7 +200,11 @@ final class SafeHttpFetcher
 
         $port = $parts['port'] ?? ($scheme === 'https' ? 443 : 80);
 
-        if (! in_array($port, self::ALLOWED_PORTS, true)) {
+        if ($this->operatorAddress && $scheme !== 'https') {
+            throw OutboundException::blocked('Refused to ask without https.');
+        }
+
+        if (! $this->operatorAddress && ! in_array($port, self::ALLOWED_PORTS, true)) {
             throw OutboundException::blocked("Refused port [{$port}].");
         }
 
@@ -278,7 +293,7 @@ final class SafeHttpFetcher
         $literal = @inet_pton($host);
 
         if ($literal !== false) {
-            if (! $this->guard->isGlobal($host)) {
+            if (! $this->operatorAddress && ! $this->guard->isGlobal($host)) {
                 throw OutboundException::blocked("Refused address [{$host}].");
             }
 
@@ -296,7 +311,7 @@ final class SafeHttpFetcher
         }
 
         foreach ($addresses as $address) {
-            if (! $this->guard->isGlobal($address)) {
+            if (! $this->operatorAddress && ! $this->guard->isGlobal($address)) {
                 throw OutboundException::blocked("Host [{$host}] resolves to the non-global address [{$address}].");
             }
         }

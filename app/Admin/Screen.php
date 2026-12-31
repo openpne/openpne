@@ -16,7 +16,27 @@ abstract class Screen
     /** The title of the page as well. */
     abstract public static function getNavigationLabel(): string;
 
-    /** Null for a row above the groups. */
+    /**
+     * What this screen holds that is looked for by a name of its own.
+     *
+     * @return list<array{label: string, within?: string, url: string, words: string}> `within` is the part of the screen, where that tells two apart
+     */
+    public function places(): array
+    {
+        return [];
+    }
+
+    /**
+     * What the page of the settings says of this one, under its name.
+     *
+     * @return list<string>
+     */
+    public function holds(): array
+    {
+        return array_values(array_unique(array_column($this->places(), 'label')));
+    }
+
+    /** One of {@see AdminApp::GROUPS}, or for a screen of settings one of {@see AdminApp::TOPICS}. Null for a row above the groups. */
     abstract public static function getNavigationGroup(): ?string;
 
     /** The last part of the address: `diary-settings` for DiarySettings. */
@@ -41,7 +61,7 @@ abstract class Screen
         return true;
     }
 
-    /** How many things wait here for an administrator, beside the row in the sidebar. */
+    /** How many things wait here for an administrator, beside its row in the sidebar or on the page of the settings. */
     public static function badge(): int
     {
         return 0;
@@ -71,6 +91,7 @@ abstract class Screen
         return [
             'title' => static::getNavigationLabel(),
             'url' => static::getUrl(),
+            'back' => AdminApp::isSetting(static::class) ? AdminApp::link(SettingsIndex::class) : null,
             'note' => $this->note(),
             'links' => array_values(array_map(
                 AdminApp::link(...),

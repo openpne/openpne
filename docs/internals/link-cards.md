@@ -70,6 +70,10 @@ edit that touches the body or format also detaches the current card *in the same
 fields the card depends on): until the job runs the page still renders, and the new text must not
 appear under the previous body's card.
 
+A body with this site's host in it is not queued: the same job runs in the request, right after the commit
+(`SyncLinkCard::for`). A link to this site needs no fetch, and its author, whose page is drawn from the answer to
+the write, would otherwise see the card or the poll only after a reload. Where that fails, the job is queued after all.
+
 **On read**, [`LinkCardSync`](../../app/LinkCard/LinkCardSync.php) starts the work from the controller
 of a detail page (talk's conversation page included), never from a feed, where one view would queue a
 page's worth of jobs. Nothing runs inline; a page view never waits on the network.

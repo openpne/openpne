@@ -23,7 +23,7 @@ class TakeTodo
         $groupId = (int) $todo->list->group_id;
 
         return DB::transaction(function () use ($actor, $todo, $groupId): ?Todo {
-            TodoRules::holdGroup($groupId);
+            TodoRules::holdGroup($groupId, $actor);
             TodoRules::assertInGroup((int) $actor->getKey(), $groupId);
             $now = Todo::query()->lockForUpdate()->find($todo->getKey());
             if ($now !== null && $now->assignee_id === null) {

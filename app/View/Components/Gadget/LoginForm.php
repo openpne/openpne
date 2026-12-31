@@ -24,6 +24,9 @@ class LoginForm extends Component
 
     public bool $loginId;
 
+    /** @var list<array{key: string, name: string}> */
+    public array $providers;
+
     /** @param array<string, mixed> $config */
     public function __construct(
         public ?Member $subject = null,
@@ -36,6 +39,7 @@ class LoginForm extends Component
         $this->challengeUrl = $data['challengeUrl'];
         $this->mail = $data['mail'];
         $this->loginId = $data['loginId'];
+        $this->providers = $data['providers'];
     }
 
     public function render(): View

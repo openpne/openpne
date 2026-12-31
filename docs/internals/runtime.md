@@ -43,8 +43,9 @@ rebuild that is cut off leaves the table as it was.
 
 ### Updating an open site
 
-`docs/updating.md` takes the site down for every update. `php artisan openpne:migrate-before-switch`, run from the
-new release's directory while the last release still serves the site, is the first half of an update that does not:
+`docs/updating.md` takes the site down for every update, and [updating-without-a-stop.md](../updating-without-a-stop.md) does not. `php artisan
+openpne:migrate-before-switch`, run from the new release's directory while the last release still serves the site, is
+the first half of the second way:
 
 1. `openpne:migrate-before-switch` runs every migration without a mark: most add a table, a column or an index.
    `--check` only says whether the update can be made this way. Where the SQLite database is inside the site's
@@ -369,7 +370,8 @@ response (`TickHousekeeping`, one cache lock per day), and the first of each hou
 notifications for at most five seconds, until it has reached the end of the table that day. Nor does
 the daily home issue ([home-issues.md](home-issues.md#publish-on-read)).
 
-One sweep has no scheduled task and runs on that first request of the day alone, with cron or without: the rows
+Two sweeps have no scheduled task and run on that first request of the day alone, with cron or without. One takes what is left of an
+identity provider that is asked no more (`AccountWatch::forgetUnasked()`). The other takes the rows
 of the database cache store, where it is the site's default store, that expired more than a day ago ([`PruneExpiredCache`](../../app/Support/PruneExpiredCache.php)).
 The store itself drops one only when its key is asked for again, which never happens to a rate limit counted
 for an address that does not return.
@@ -550,7 +552,7 @@ with the release's top `.htaccess` in it.
 
 `php artisan openpne:report` prints what someone who helps with the site needs, to be pasted to an AI by an operator who does not
 want it to see the members' data: versions, drivers, the settings that differ from the standard, the lines of the check, and the
-errors of the last week. *System → Report for an AI* in the admin panel shows the same without what needs a program, a file's mode or the web.
+errors of the last week. *Site administration → Report for an AI* in the admin panel shows the same without what needs a program, a file's mode or the web.
 [`SiteReport`](../../app/SiteReport/SiteReport.php) builds it. Everything is left out unless something decided to show it:
 
 - **A line of the check** keeps its words, and each of its values is shown as [`Shown::PLACEHOLDERS`](../../app/SiteReport/Shown.php) says:

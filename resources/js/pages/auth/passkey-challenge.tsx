@@ -11,7 +11,7 @@ import { useT } from '@/lib/i18n';
 import { PASSKEY_ROUTES, passkeyErrorKey } from '@/lib/passkeys';
 
 // The challenged member is carried in the session, so there is no identifier field.
-export default function PasskeyChallenge() {
+export default function PasskeyChallenge({ via }: { via: string | null }) {
     const t = useT();
     const [failure, setFailure] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
@@ -40,7 +40,11 @@ export default function PasskeyChallenge() {
 
             <div className="space-y-6">
                 <div className="space-y-3">
-                    <p className="text-sm text-foreground">{t('Your password is confirmed. Next, confirm it is you with a passkey you registered.')}</p>
+                    <p className="text-sm text-foreground">
+                        {via === null
+                            ? t('Your password is confirmed. Next, confirm it is you with a passkey you registered.')
+                            : t('You signed in with :name. Next, confirm it is you with a passkey you registered.', { name: via })}
+                    </p>
                     {passkey.isSupported ? (
                         <div className="space-y-1">
                             <Button

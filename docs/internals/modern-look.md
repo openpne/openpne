@@ -31,6 +31,9 @@ and what a notice looks like ([notices.md](notices.md)).
   outline on a member's own calendar entries, a lock had to come with it.
 - A header without a picture is a pale tint of the color of its group or member. The deep color is for small areas: a
   badge, an entry that fills its day.
+- A group has the color its managers picked ([`IdentityColor`](../../app/Support/IdentityColor.php)): its header and its
+  badge where they have no picture, and what it has on the calendar. With none picked, the name gives the
+  color of the header and the calendar (`groupColor()`), and the badge is gray.
 - White stands on the deep colors (`IDENTITY_COLORS`), and normal text on their tints. Text keeps 4.5:1, on what is
   drawn back too.
 - What only a background fills vanishes in forced colors. Where the color is the content, as on a swatch, it is kept with

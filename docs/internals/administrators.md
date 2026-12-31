@@ -38,7 +38,7 @@ redirects to `/admin`.
   settings, and one holding a factor but no usable recovery code to make some. Nothing in the panel polls, so a dashboard left open does not
   keep [the panel's entry](#the-panels-entry) open.
 - **Registering through an administrator invite** lands on the panel, whatever URL the visitor
-  asked for before.
+  asked for before. One who registers with an external account passes the panel's entry first.
 
 ## Links between the realms
 
@@ -130,7 +130,7 @@ longer an administrator by the time it takes its locks (the `actor` argument of 
 
 ## Locks
 
-Every grant and revoke, and an administrator's removal of a member's second factors, locks all
+Every grant and revoke, and an administrator's removal of a member's second factors or external accounts, locks all
 administrator rows (`AdministratorLock`), then the target member's row, in one transaction, so a revoke
 committed first refuses the revoked administrator's next one. A registration's grant takes neither: it writes the row it has just inserted,
 and an administrator added can break no rule a revoke checks. A withdrawal's mark and a login rejection lock the member's row and
@@ -165,7 +165,8 @@ address ([security.md](security.md#registering-without-an-address)), and the lin
   by asking again. Whoever completes a newer link read the address's mailbox or was handed a link an
   operator printed, so they are the address's holder all the same. Changing a member's address never grants the role.
   For the same reason the panel's list of pending links leaves such an address out and will not
-  revoke its link until the invite is used or expires.
+  revoke its link until the invite is used or expires; `openpne:admin:invite <address> --cancel` ends
+  the invite and the link together.
 - **Closed sites.** The invite is issued in every registration mode, `closed` included, as the way
   back in when no one can reach the panel. Its link has a source of its own,
   `admin_role_invite`, which completes in any mode only while the address's invite is live. In
@@ -234,3 +235,15 @@ and set up a new one; the requirement can stay on); one who lost the mailbox nee
 reaches, without a password reset code, `openpne:member:password-page`. When no member who can open the panel is left,
 `openpne:admin:grant` gives the role to one, and `openpne:admin:invite` to an address that is not
 a member yet.
+
+## When someone leaves
+
+`openpne:member:cut-off <member>` (`CutOffMember`) ends every way one member has into the site: the role, the sign-in, open
+devices, the tokens of the member and of their AI accounts, where those AI accounts send calls, and the invite links and invitations
+they made. The account and its posts stay, and the member list can allow the login again.
+
+- **The last administrator is refused**, before anything changes.
+- **Member 1 can be cut off**, and have login rejected in the panel, once they hold no role: it is most often who set the site up. As in OpenPNE 3, they cannot be withdrawn.
+- **What nothing ties to the member is shown, not touched**: the other administrators, pending administrator invites and invitations sent from the panel (which record no maker), and
+  inserted HTML, a home notice, login message or policy written as HTML included.
+- **It does not reach what they know.** Whoever had the server or a backup has the keys: [security.md](security.md#replacing-the-sites-keys).

@@ -93,9 +93,9 @@ class ModernOnlyCoverageTest extends TestCase
         'member.search', 'member.config', 'member.profile.edit', 'member.avatar.edit',
         'member.config.email.edit', 'member.config.password.edit', 'member.config.password-help', 'member.config.withdrawal.edit',
         'upload_file.index',
-        'member.config.mfa.edit', 'member.config.recovery-codes.edit', 'member.config.passkeys.edit', 'member.config.devices.edit', 'member.config.connections.guide', 'member.config.notifications.edit', 'member.config.ai',
+        'member.config.mfa.edit', 'member.config.recovery-codes.edit', 'member.config.passkeys.edit', 'member.config.external-accounts.edit', 'member.config.devices.edit', 'member.config.connections.guide', 'member.config.notifications.edit', 'member.config.ai',
         'group.search', 'group.list_mine', 'group.edit', 'group.members', 'group.members.pending',
-        'group.recent', 'group.calendar.mine', 'group.todo.mine', 'group.topics.recent', 'group.events.recent',
+        'group.recent', 'group.calendar.mine', 'group.todo.mine', 'group.talk.saved.index', 'group.topics.recent', 'group.events.recent',
         'message.chat.index', 'message.chat.new', 'message.chat.withdrawn',
         'member.invite',
         'notifications.index',
@@ -106,6 +106,7 @@ class ModernOnlyCoverageTest extends TestCase
     {
         parent::setUp();
         config()->set('openpne.surface_mode', 'modern_only');
+        config()->set('openpne.sign_in_providers.google', ['client_id' => 'x', 'client_secret' => 'y']);
         $this->setSnsSetting(Feature::UploadFile->settingKey(), true);
     }
 
@@ -145,6 +146,7 @@ class ModernOnlyCoverageTest extends TestCase
             'files' => ['/files'],
             'ai accounts' => ['/member/config/ai'],
             'passkeys' => ['/member/config/passkeys'],
+            'external accounts' => ['/member/config/external-accounts'],
             'password help' => ['/member/config/password-help'],
             'recovery codes' => ['/member/config/recovery-codes'],
             'devices' => ['/member/config/devices'],

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Mcp\Tools;
 
 use App\Features\Diary\Actions\CreateDiary;
-use App\Features\Diary\Data\DiaryFormData;
+use App\Features\Diary\DiaryInput;
 use App\Features\Diary\DiaryVisibility;
 use App\Features\Diary\Serializers\McpDiarySerializer;
 use App\Mcp\Attributes\Spends;
@@ -58,13 +58,10 @@ class PostDiaryTool extends DiaryTool
                 ...$request->only(['visibility', 'format']),
             ],
             [
-                'title' => ['nullable', 'string', new MaxBytes(self::BODY_MAX_BYTES)],
-                'body' => ['required', 'string', new MaxBytes(self::BODY_MAX_BYTES)],
+                ...DiaryInput::rules(),
                 // A refused audience names the field: it is the caller's own choice, and says nothing
                 // about what exists.
                 'visibility' => ['sometimes', 'required', 'string', Rule::in(array_keys($offered))],
-                // op3 is never author-able: it exists only on bodies migrated from OpenPNE 3.
-                'format' => ['sometimes', 'string', Rule::in([BodyFormat::Plain->value, BodyFormat::Markdown->value])],
             ],
         )->validate();
 
@@ -72,14 +69,7 @@ class PostDiaryTool extends DiaryTool
             ? $offered[$validated['visibility']]
             : DiaryVisibility::defaultUnseenFor($member);
 
-        $data = new DiaryFormData(
-            title: $validated['title'] ?? '',
-            body: $validated['body'],
-            visibility: $visibility,
-            format: isset($validated['format']) ? BodyFormat::from($validated['format']) : null,
-        );
-
-        $diary = $create($member, $data);
+        $diary = $create($member, DiaryInput::data($validated, $visibility));
 
         $diary->setRelation('member', $member);
 
@@ -105,7 +95,7 @@ class PostDiaryTool extends DiaryTool
     /** @return array<string, int> */
     public function limits(): array
     {
-        return ['Bytes in the title' => self::BODY_MAX_BYTES, 'Bytes in the body' => self::BODY_MAX_BYTES];
+        return ['Bytes in the title' => MaxBytes::TEXT_COLUMN, 'Bytes in the body' => MaxBytes::TEXT_COLUMN];
     }
 
     /**
@@ -116,12 +106,12 @@ class PostDiaryTool extends DiaryTool
     {
         return [
             'title' => $schema->string()
-                ->description('The entry\'s title, at most '.self::BODY_MAX_BYTES.' bytes. Give one.'),
+                ->description('The entry\'s title, at most '.MaxBytes::TEXT_COLUMN.' bytes. Give one.'),
             'body' => $schema->string()->required()
-                ->description('The entry\'s text, at most '.self::BODY_MAX_BYTES.' bytes.'),
+                ->description('The entry\'s text, at most '.MaxBytes::TEXT_COLUMN.' bytes.'),
             'visibility' => $schema->string()->enum($audiences)
                 ->description('Who may read it. Omitted, your account\'s own default is used (all members unless you have set another); a default of friends on a site without friends is written as private. open: anyone on the web. members: everyone signed in. friends: your friends. private: only you.'),
-            'format' => $schema->string()->enum([BodyFormat::Plain->value, BodyFormat::Markdown->value])->default(BodyFormat::Plain->value)
+            'format' => $schema->string()->enum(BodyFormat::AUTHORABLE)->default(BodyFormat::Plain->value)
                 ->description('How the text is read: plain leaves it as typed, markdown renders it.'),
         ];
     }

@@ -7,9 +7,9 @@ use App\Features\Reactions\Actions\RemoveReaction;
 use App\Features\Reactions\Exceptions\ReactionRefused;
 use App\Features\Reactions\Queries\ReactionAggregates;
 use App\Features\Reactions\Queries\Reactors;
+use App\Features\Reactions\ReactionInput;
 use App\Features\Reactions\ReactionResponse;
 use App\Http\Controllers\Controller;
-use App\Http\Requests\Reactions\StoreReactionRequest;
 use App\Models\Diary;
 use App\Models\DiaryComment;
 use Illuminate\Http\JsonResponse;
@@ -59,7 +59,7 @@ class DiaryReactionController extends Controller
     private function add(Request $request, ?Diary $diary, Diary|DiaryComment $reactable, AddReaction $action, ReactionAggregates $reactions): JsonResponse|RedirectResponse
     {
         $back = $this->authorizeDiary($diary);
-        $emoji = ReactionResponse::emoji($request, (new StoreReactionRequest)->rules(), $reactable, $back);
+        $emoji = ReactionResponse::emoji($request, ReactionInput::rules(), $reactable, $back);
 
         return $this->answer($request, fn () => $action($this->viewer(), $reactable, $emoji, new DiaryReactionSurface), $reactable, $reactions, $back);
     }
@@ -67,7 +67,7 @@ class DiaryReactionController extends Controller
     private function remove(Request $request, ?Diary $diary, Diary|DiaryComment $reactable, RemoveReaction $action, ReactionAggregates $reactions): JsonResponse|RedirectResponse
     {
         $back = $this->authorizeDiary($diary);
-        $emoji = ReactionResponse::emoji($request, StoreReactionRequest::removeRules(), $reactable, $back);
+        $emoji = ReactionResponse::emoji($request, ReactionInput::removeRules(), $reactable, $back);
 
         return $this->answer($request, fn () => $action($this->viewer(), $reactable, $emoji, new DiaryReactionSurface), $reactable, $reactions, $back);
     }

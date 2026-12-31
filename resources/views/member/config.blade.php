@@ -363,13 +363,15 @@
             @endif
             <x-classic.parts id="member_config_passkeys" name="box" :title="__('Passkeys')">
                 <div class="body">
-                    <p>{{ __('A passkey is a simple, safe way to sign in without your password.') }}</p>
+                    @unless (\App\Auth\External\ExternalSignInOnly::inForce())
+                        <p>{{ __('A passkey is a simple, safe way to sign in without your password.') }}</p>
+                    @endunless
                     <ul>
                         <li>{{ __('Nothing to remember, nothing to type.') }}</li>
                         <li>{{ __('You sign in the way you unlock your device: fingerprint, face or PIN.') }}</li>
                         <li>{{ __('The check happens on your device, so your fingerprint and face never reach this site.') }}</li>
                     </ul>
-                    <p>{{ __('Once you register a passkey, signing in with your password also asks you to confirm with a passkey.') }}</p>
+                    <p>{{ $hasPassword ? __('Once you register a passkey, signing in with your password also asks you to confirm with a passkey.') : __('Once you register a passkey, signing in with an external account also asks you to confirm with a passkey.') }}</p>
                     <p class="error">{{ __('Do not register one on a device you share: anyone who can unlock it can sign in as you.') }}</p>
                     <h4>{{ __('Your passkeys') }}</h4>
                     @if (empty($passkeys['passkeys']))
@@ -387,10 +389,14 @@
                                         @endif
                                         {{ $passkey['lastUsedAt'] ? __('Last used :date', ['date' => LocalizedDate::dateTime(Carbon::parse($passkey['lastUsedAt']))]) : __('Never used') }}
                                     </p>
-                                    <form method="GET" action="{{ route('member.reauth.show', ['purpose' => 'passkey-remove']) }}">
-                                        <input type="hidden" name="subject" value="{{ $passkey['id'] }}">
-                                        <input type="submit" class="input_submit" value="{{ __('Remove') }}">
-                                    </form>
+                                    @if ($passkeys['onlyWayIn'])
+                                        <p>{{ \App\Auth\WaysIn::whyKept() }}</p>
+                                    @else
+                                        <form method="GET" action="{{ route('member.reauth.show', ['purpose' => 'passkey-remove']) }}">
+                                            <input type="hidden" name="subject" value="{{ $passkey['id'] }}">
+                                            <input type="submit" class="input_submit" value="{{ __('Remove') }}">
+                                        </form>
+                                    @endif
                                 </li>
                             @endforeach
                         </ul>
@@ -440,8 +446,20 @@
 
         @case(MemberConfigCategory::Password)
             <x-classic.parts id="passwordForm" name="form" :title="__('Password')">
-                @if ($codeWillEnd !== null)
+                @unless ($hasPassword)
+                    <p>{{ __('You sign in without a password now. With one, you can also sign in if you lose the other way.') }}</p>
+                    @if ($codeWillEnd !== null)
+                        <p>{{ __('When you set a password, any password reset code you have stops working, and anyone who helps with your password no longer does. You can prepare them again in the settings.') }}</p>
+                    @endif
+                    @if ($disconnects)
+                        <p>{{ __('Only the external account you confirm with stays connected.') }}</p>
+                    @endif
+                @endunless
+                @if ($hasPassword && $codeWillEnd !== null)
                     <p>{{ $codeWillEnd === 'mail' ? __('When you change your password, the password reset code you have stops working. If you forget the new password, your email address lets you set another.') : __('When you change your password, any password reset code you have stops working, and anyone who helps with your password no longer does. You can prepare them again in the settings.') }}</p>
+                @endif
+                @if ($hasPassword && $disconnects)
+                    <p>{{ __('Your external accounts are disconnected when you change your password. Connect them again afterwards.') }}</p>
                 @endif
                 @if ($passwordGrant !== null)
                     <form method="POST" action="{{ route('member.config.password') }}">
@@ -474,7 +492,7 @@
                     <form method="GET" action="{{ route('member.reauth.show', ['purpose' => 'password-change']) }}">
                         <div class="operation">
                             <ul class="moreInfo button">
-                                <li><input type="submit" class="input_submit" value="{{ __('Change your password') }}"></li>
+                                <li><input type="submit" class="input_submit" value="{{ $hasPassword ? __('Change your password') : __('Set a password') }}"></li>
                             </ul>
                         </div>
                     </form>
@@ -489,7 +507,7 @@
                     @include('member.partials.recovery-codes-notice', ['message' => __('Removing the authenticator app made your recovery codes unusable as well.'), 'action' => __('Create recovery codes')])
                 @endif
                 <x-classic.parts id="member_config_mfa" name="form" :title="__('Authenticator app')">
-                    <p>{{ __('Once set up, signing in with your password also asks for a code from your authenticator app.') }}</p>
+                    <p>{{ $hasPassword ? __('Once set up, signing in with your password also asks for a code from your authenticator app.') : __('Once set up, signing in with an external account also asks for a code from your authenticator app.') }}</p>
                     <form method="GET" action="{{ route('member.reauth.show', ['purpose' => 'mfa-setup']) }}">
                         <input type="hidden" name="subject" value="{{ $mfa['version'] }}">
                         <div class="operation">
@@ -501,7 +519,7 @@
                 </x-classic.parts>
             @elseif ($mfa['state'] === 'pending')
                 <x-classic.parts id="member_config_mfa" name="form" :title="__('Authenticator app')">
-                    <p>{{ __('Once set up, signing in with your password also asks for a code from your authenticator app.') }}</p>
+                    <p>{{ $hasPassword ? __('Once set up, signing in with your password also asks for a code from your authenticator app.') : __('Once set up, signing in with an external account also asks for a code from your authenticator app.') }}</p>
                     <p>{{ __('The set-up was not finished. Start it again to show a new QR code.') }}</p>
                     <form method="GET" action="{{ route('member.reauth.show', ['purpose' => 'mfa-setup']) }}">
                         <input type="hidden" name="subject" value="{{ $mfa['version'] }}">
@@ -524,12 +542,12 @@
             @else
                 <x-classic.parts id="member_config_mfa" name="box" :title="__('Authenticator app')">
                     <div class="body">
-                        <p>{{ __('Once set up, signing in with your password also asks for a code from your authenticator app.') }}</p>
+                        <p>{{ $hasPassword ? __('Once set up, signing in with your password also asks for a code from your authenticator app.') : __('Once set up, signing in with an external account also asks for a code from your authenticator app.') }}</p>
                         <p>{{ __('The authenticator app is set up.') }}</p>
                     </div>
                 </x-classic.parts>
                 <x-classic.parts id="member_config_mfa_disable" name="form" :title="__('Remove the authenticator app')">
-                    <p>{{ $mfa['hasPasskey'] ? __('Signing in with your password will still ask for your passkey. Your recovery codes will stop working.') : __('Your password alone will sign you in again. Your recovery codes will stop working too.') }}</p>
+                    <p>{{ ! $hasPassword ? __('Your recovery codes will stop working too.') : ($mfa['hasPasskey'] ? __('Signing in with your password will still ask for your passkey. Your recovery codes will stop working.') : __('Your password alone will sign you in again. Your recovery codes will stop working too.')) }}</p>
                     <form method="GET" action="{{ route('member.reauth.show', ['purpose' => 'mfa-disable']) }}">
                         <div class="operation">
                             <ul class="moreInfo button">
@@ -539,6 +557,41 @@
                     </form>
                 </x-classic.parts>
             @endif
+            @break
+
+        @case(MemberConfigCategory::ExternalAccounts)
+            <x-classic.parts id="member_config_external_accounts" name="form" :title="__('External accounts')">
+                <div class="block">{{ __('You can sign in here with an account of another service once you connect it.') }}</div>
+                @if ($externalAccounts['held'])
+                    <div class="block">{{ __('Your password was set with the help of another member, so nothing can be connected or disconnected for now.') }}</div>
+                @endif
+                <table>
+                    @foreach ($externalAccounts['rows'] as $row)
+                        <tr>
+                            <th>{{ $row['name'] }}</th>
+                            <td>
+                                @if ($row['account'] === null)
+                                    {{ __('Not connected') }}
+                                    @unless ($externalAccounts['held'])
+                                        <a href="{{ route('member.reauth.show', ['purpose' => 'external-account-connect', 'subject' => $row['provider']]) }}">{{ __('Connect :name', ['name' => $row['name']]) }}</a>
+                                    @endunless
+                                @else
+                                    {{ $row['account']['label'] ?? __('Connected') }}
+                                    @unless ($externalAccounts['held'] || $row['account']['onlyWayIn'])
+                                        <a href="{{ route('member.reauth.show', ['purpose' => 'external-account-disconnect', 'subject' => $row['account']['id']]) }}">{{ __('Disconnect :name', ['name' => $row['name']]) }}</a>
+                                    @endunless
+                                    <br>
+                                    {{ __('Connected :date', ['date' => LocalizedDate::dateTime(Carbon::parse($row['account']['connectedAt']))]) }} ·
+                                    {{ $row['account']['lastUsedAt'] ? __('Last used :date', ['date' => LocalizedDate::dateTime(Carbon::parse($row['account']['lastUsedAt']))]) : __('Never used') }}
+                                    @if ($row['account']['onlyWayIn'])
+                                        <br>{{ \App\Auth\WaysIn::whyKept() }}
+                                    @endif
+                                @endif
+                            </td>
+                        </tr>
+                    @endforeach
+                </table>
+            </x-classic.parts>
             @break
 
         @case(MemberConfigCategory::PasswordHelp)
@@ -629,7 +682,7 @@
                             @if ($first)
                                 <p class="error">{{ __('You have no usable recovery codes. Create some in case you can no longer use your two-factor authentication.') }}</p>
                             @endif
-                            <p>{{ __('Use one with your password when you cannot use your two-factor authentication. Each code works once.') }}</p>
+                            <p>{{ $hasPassword ? __('Use one with your password when you cannot use your two-factor authentication. Each code works once.') : __('Use one when you cannot use your two-factor authentication. Each code works once.') }}</p>
                             <p>{{ __('In case you lose a device, set up two-factor authentication on another device too, and keep your recovery codes somewhere safe.') }}</p>
                         @endif
                     </div>
@@ -657,7 +710,7 @@
         @case(MemberConfigCategory::Devices)
             <x-classic.parts id="member_config_devices" name="form" :title="__('Logged-in devices')">
                 <p>{{ $devices === null ? __('This site cannot show which devices are logged in, but you can log out all of them except this one.') : __('The browsers and apps logged in to your account.') }}</p>
-                <p>{{ __('If you see one you do not recognize, log it out and change your password.') }}</p>
+                <p>{{ \App\Auth\External\ExternalSignInOnly::inForce() ? __('If you see one you do not recognize, log it out and secure the account you sign in with.') : __('If you see one you do not recognize, log it out and change your password.') }}</p>
                 @if ($devices !== null)
                     <table>
                         @foreach ($devices as $device)

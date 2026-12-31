@@ -9,6 +9,7 @@ use App\Features\GroupTalk\GroupTalkCursor;
 use App\Features\GroupTalk\Queries\GroupTalkMessages;
 use App\Features\GroupTalk\Queries\ReplyReferences;
 use App\Features\GroupTalk\Serializers\McpTalkSerializer;
+use App\Features\GroupTodo\GroupTodoAccess;
 use App\Features\Reactions\Queries\ReactionAggregates;
 use App\Models\GroupMessage;
 use App\Rules\FourDigitYear;
@@ -85,7 +86,7 @@ class ReadTalkMessagesTool extends TalkTool
 
         // No relations asked for: this wire reports the answered author as an id, which is a column of
         // the parent row.
-        return Response::structured(McpTalkSerializer::page($page, $group->members()->count(), $replies($group, $page->messages, with: []), $member, $chips));
+        return Response::structured(McpTalkSerializer::page($page, $group->members()->count(), $replies($group, $page->messages, with: []), $member, $chips, GroupTodoAccess::canUse($group, $member)));
     }
 
     /** @return array<string, int> */

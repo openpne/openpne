@@ -6,7 +6,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Controllers\Concerns\RespondsWithSurface;
 use App\Services\SnsSettingService;
-use App\Support\MarkdownText;
+use App\Support\OperatorText;
 use App\Support\SnsSettingKey;
 use App\Support\SurfaceResolver;
 use Illuminate\Http\Request;
@@ -39,7 +39,7 @@ class PolicyController extends Controller
      */
     private function show(Request $request, SnsSettingKey $key, string $boxId, string $kind): View|InertiaResponse
     {
-        $body = (string) app(SnsSettingService::class)->get($key);
+        $text = OperatorText::stored(app(SnsSettingService::class), $key);
         $title = $key->label();
 
         return $this->respondWith($request, 'policy', [
@@ -48,12 +48,11 @@ class PolicyController extends Controller
             SurfaceResolver::CLASSIC => fn () => view('policy.show', [
                 'title' => $title,
                 'boxId' => $boxId,
-                'body' => $body,
+                'body' => $text->classic(),
             ])->with('pageClass', 'insecure_page'),
             SurfaceResolver::MODERN => fn () => Inertia::render('policy/show', [
                 'kind' => $kind,
-                'body' => $body === '' ? null : $body,
-                'bodyHtml' => $body === '' ? null : MarkdownText::render($body)->toHtml(),
+                ...($text->printed() ?? ['body' => null, 'bodyHtml' => null]),
             ]),
         ]);
     }

@@ -8,6 +8,7 @@ use App\Features\GroupTopic\TopicPostAuthority;
 use App\Features\GroupTopic\TopicReadAccess;
 use App\Http\Requests\Concerns\PostImageRules;
 use App\Rules\MaxBytes;
+use App\Support\IdentityColor;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -18,10 +19,6 @@ use Illuminate\Validation\Rule;
  */
 class GroupRequest extends FormRequest
 {
-    // Bytes, not characters, equal to the TEXT column MySQL enforces at insert, so no migrated value
-    // is locked out of re-editing.
-    private const TEXT_MAX_BYTES = 65535;
-
     /** @return array<string, mixed> */
     public function rules(): array
     {
@@ -31,7 +28,7 @@ class GroupRequest extends FormRequest
         return [
             // OpenPNE 3 community.name is varchar(64) UNIQUE.
             'name' => ['required', 'string', 'max:64', Rule::unique('groups', 'name')->ignore($id)],
-            'description' => ['nullable', 'string', new MaxBytes(self::TEXT_MAX_BYTES)],
+            'description' => ['nullable', 'string', MaxBytes::ofText()],
             // Enum fields travel as slugs (the enums' own rule: never the raw int) and are
             // REQUIRED: an absent-means-default here would let a partial payload silently reopen
             // a group that was members-only — both forms always submit all three.
@@ -40,6 +37,7 @@ class GroupRequest extends FormRequest
             'topic_post_authority' => ['required', 'string', Rule::in(array_map(static fn (TopicPostAuthority $a): string => $a->slug(), TopicPostAuthority::cases()))],
             'group_category_id' => ['nullable', 'integer', 'exists:group_categories,id'],
             'is_join_notification_enabled' => ['boolean'],
+            'color' => ['nullable', Rule::enum(IdentityColor::class)],
             // Single top image (OpenPNE 3 CommunityFileForm); the bytes are handled in the action, not the DTO.
             'image' => PostImageRules::single(),
             'remove_image' => ['boolean'],
@@ -49,7 +47,7 @@ class GroupRequest extends FormRequest
     /** @return array<string, string> */
     public function attributes(): array
     {
-        return ['group_category_id' => __('Category')];
+        return ['group_category_id' => __('Category'), 'color' => __('Color')];
     }
 
     public function toData(): GroupFormData
@@ -66,6 +64,8 @@ class GroupRequest extends FormRequest
             isJoinNotificationEnabled: $this->boolean('is_join_notification_enabled', true),
             topicReadAccess: TopicReadAccess::fromSlug($validated['topic_read_access']),
             topicPostAuthority: TopicPostAuthority::fromSlug($validated['topic_post_authority']),
+            color: IdentityColor::tryFrom($validated['color'] ?? ''),
+            keepsColor: ! $this->has('color'),
         );
     }
 }

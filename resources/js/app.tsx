@@ -12,6 +12,7 @@ import '@/lib/color-mode';
 import { installBackNav } from '@/lib/back-nav';
 import { currentXsrfCookieName } from '@/lib/csrf';
 import { installDocumentLocale } from '@/lib/document-locale';
+import { installByPointer } from '@/lib/by-pointer';
 import { installDragSelect } from '@/lib/drag-select';
 import { conversationVisitOptions } from '@/lib/chat/opening-scroll';
 import { installFileHandOver } from '@/lib/file-hand-over';
@@ -19,6 +20,7 @@ import { installFocusFirstError } from '@/lib/focus-first-error';
 import { installHistoryRestore } from '@/lib/history-restore';
 import { installHttpExceptionHandling } from '@/lib/http-exception';
 import { installKeepFocus } from '@/lib/keep-focus';
+import { installKeptWriting } from '@/lib/kept-writing';
 import { installLinkPreview } from '@/lib/link-preview';
 import { installNotificationOpen } from '@/lib/notification-open';
 import { trackPageLanding } from '@/lib/page-landing';
@@ -57,6 +59,8 @@ const offFirstNavigate = router.on('navigate', () => {
 
 // Before Inertia starts, so a popstate reaches the guard's listener ahead of the router's.
 installUnsavedGuard(router);
+// Before the first page mounts, which reads what is kept.
+installKeptWriting(router);
 
 void createInertiaApp({
     // The head manager owns the title write (docs/internals/notifications.md, "Liveness"); auth
@@ -94,6 +98,7 @@ void createInertiaApp({
         installPageMember(router, http, props.initialPage);
         installHttpExceptionHandling();
         installFileHandOver();
+        installByPointer();
         installDragSelect();
         installKeepFocus();
         installPutKeyboardAway();

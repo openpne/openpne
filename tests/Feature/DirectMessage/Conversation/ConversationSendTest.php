@@ -2,7 +2,7 @@
 
 namespace Tests\Feature\DirectMessage\Conversation;
 
-use App\Http\Requests\DirectMessage\StoreChatMessageRequest;
+use App\Features\DirectMessage\ChatBody;
 use App\Models\DirectMessage;
 use App\Models\DirectMessageRecipient;
 use App\Models\Group;
@@ -189,7 +189,7 @@ class ConversationSendTest extends ConversationTestCase
     {
         Notification::fake();
         [$viewer, $counterpart] = Member::factory()->count(2)->create();
-        $max = StoreChatMessageRequest::MAX_BODY;
+        $max = ChatBody::MAX;
 
         $this->actingAs($viewer)
             ->postJson("/messages/{$counterpart->getKey()}", ['body' => str_repeat('a', $max)])
@@ -207,7 +207,7 @@ class ConversationSendTest extends ConversationTestCase
     {
         Notification::fake();
         [$viewer, $counterpart] = Member::factory()->count(2)->create();
-        $emoji = str_repeat('🙂', StoreChatMessageRequest::MAX_BODY);
+        $emoji = str_repeat('🙂', ChatBody::MAX);
 
         $this->actingAs($viewer)
             ->postJson("/messages/{$counterpart->getKey()}", ['body' => $emoji])
@@ -234,7 +234,7 @@ class ConversationSendTest extends ConversationTestCase
 
         $this->assertSame("one\ntwo\nthree", DirectMessage::findOrFail($id)->body);
 
-        $max = StoreChatMessageRequest::MAX_BODY;
+        $max = ChatBody::MAX;
         $this->actingAs($viewer)
             ->post("/messages/{$counterpart->getKey()}", ['body' => str_repeat("a\r\n", intdiv($max, 2))])
             ->assertCreated();

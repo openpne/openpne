@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Notifications;
 
+use App\Auth\External\ExternalSignInOnly;
 use App\Features\AiAccount\OwnerDisclosure;
 use App\Features\GroupEvent\EventArrangementChange;
 use App\Features\GroupEvent\Notifications\EventParticipationNews;
@@ -11,6 +12,7 @@ use App\Features\Profile\AdministratorEdits;
 use App\Notifications\CommentReason;
 use App\Notifications\GroupEvent\EventArrangementsChangedNotification;
 use App\Notifications\GroupEvent\EventPlaceGivenNotification;
+use App\Notifications\GroupTodo\PutInChargeNotification;
 use App\Support\LocalizedDate;
 use Illuminate\Support\Str;
 
@@ -30,7 +32,7 @@ final class NotificationKindLabel
         $name = $actorName ?? __('%Withdrawn_member%');
         $cause = $reason === null ? null : CommentReason::tryFrom($reason);
 
-        $inGroup = $groupName === null ? null : self::inGroup($kind, $cause, ['name' => $name, 'group' => $groupName]);
+        $inGroup = $groupName === null ? null : self::inGroup($kind, $reason, $cause, ['name' => $name, 'group' => $groupName]);
         if ($inGroup !== null) {
             return $inGroup;
         }
@@ -70,12 +72,15 @@ final class NotificationKindLabel
             'timeline_replied' => $cause === CommentReason::Related
                 ? __(':name commented on a %activity% post you commented on.', ['name' => $name])
                 : __(':name commented on your %activity% post.', ['name' => $name]),
+            PutInChargeNotification::KIND => $reason === PutInChargeNotification::SEVERAL
+                ? __(':name put you in charge of several to-dos.', ['name' => $name])
+                : __(':name put you in charge of a to-do.', ['name' => $name]),
             default => __('New notification'),
         };
     }
 
     /** @param array{name: string, group: string} $names */
-    private static function inGroup(?string $kind, ?CommentReason $cause, array $names): ?string
+    private static function inGroup(?string $kind, ?string $reason, ?CommentReason $cause, array $names): ?string
     {
         return match ($kind) {
             'group_topic_commented' => match ($cause) {
@@ -100,6 +105,9 @@ final class NotificationKindLabel
                 ? __(':name replied to your message in the talk of :group.', $names)
                 : __(':name mentioned you in the talk of :group.', $names),
             'group_talk_new_message' => __(':name posted in the talk of :group.', $names),
+            PutInChargeNotification::KIND => $reason === PutInChargeNotification::SEVERAL
+                ? __(':name put you in charge of several to-dos in :group.', $names)
+                : __(':name put you in charge of a to-do in :group.', $names),
             default => null,
         };
     }
@@ -158,10 +166,20 @@ final class NotificationKindLabel
         $device = is_string($data['device'] ?? null) ? $data['device'] : __('Unknown device');
         $name = is_string($data['name'] ?? null) ? $data['name'] : '-';
 
+        if (ExternalSignInOnly::inForce() && ($told = self::withoutPassword($data['reason'] ?? null, $name, $device)) !== null) {
+            return $told.' '.(in_array($data['reason'] ?? null, ['joined_by_link', 'address_added'], true)
+                ? __('Also secure the account you sign in with, and log out your other devices in the settings.')
+                : __('If it was not you, secure the account you sign in with, then log out your other devices in the settings.'));
+        }
+
         return match ($data['reason'] ?? null) {
             'new_login' => __('A new device (:device) logged in to your account. If it was not you, change your password.', ['device' => $device]),
+            'new_login_external' => __('A new device (:device) logged in to your account. If it was not you, secure your :name account, then log that device out in the settings.', ['name' => $name, 'device' => $device]),
             'password_changed' => __('Your password was changed on :device. If it was not you, please ask whoever runs this site.', ['device' => $device]),
             'second_step_failed' => __('Someone entered your password on :device but did not pass the two-factor check. If it was not you, change your password.', ['device' => $device]),
+            'second_step_failed_external' => __('Someone signed in with your :name account on :device but did not pass the two-factor check. If it was not you, secure that account. If you also have a password here, disconnect it in the settings.', ['name' => $name, 'device' => $device]),
+            'external_connected_by_address' => __('Your :name account was connected, and it can sign you in. If it was not you, secure that account first, then change your password.', ['name' => $name]),
+            'external_connected' => __('Your :name account was connected, and it can sign you in. If it was not you, change your password, which disconnects it.', ['name' => $name]),
             'app_added' => __('An authenticator app was added to your account. If it was not you, please ask whoever runs this site.'),
             'app_removed' => __('A two-factor authentication method was removed from your account.'),
             'passkey_added' => __('A passkey was added to your account. If it was not you, please ask whoever runs this site.'),
@@ -178,8 +196,25 @@ final class NotificationKindLabel
             'joined_by_link' => __(':name registered with the invite link you made for one person, and is now your %friend%. If you did not make one, end the %friend% link and change your password.', ['name' => $name]),
             'address_asked' => __('A confirmation link was sent to add an email address to your account. If it was not you, change your password.'),
             'address_added' => __('An email address was added to your account. If it was not you, change your password, and then the address in the settings.'),
+            'codes_paused_external' => __('Authenticator app codes are paused after too many wrong ones, entered after a sign-in with your :name account. If it was not you, secure that account. If you also have a password here, disconnect it in the settings.', ['name' => $name]),
             'codes_paused' => __('Authenticator app codes are paused after too many wrong ones. If it was not you, change your password.'),
             default => __('New notification'),
+        };
+    }
+
+    /** What happened alone, for those whose advice is about a password. */
+    private static function withoutPassword(mixed $reason, string $name, string $device): ?string
+    {
+        return match ($reason) {
+            'new_login', 'new_login_external' => __('A new device (:device) logged in to your account.', ['device' => $device]),
+            'second_step_failed' => __('Someone entered your password on :device but did not pass the two-factor check.', ['device' => $device]),
+            'second_step_failed_external' => __('Someone signed in with your :name account on :device but did not pass the two-factor check.', ['name' => $name, 'device' => $device]),
+            'external_connected_by_address', 'external_connected' => __('Your :name account was connected, and it can sign you in.', ['name' => $name]),
+            'joined_by_link' => __(':name registered with the invite link you made for one person, and is now your %friend%. If you did not make one, end the %friend% link.', ['name' => $name]),
+            'address_asked' => __('A confirmation link was sent to add an email address to your account.'),
+            'address_added' => __('An email address was added to your account. If it was not you, change the address in the settings.'),
+            'codes_paused_external', 'codes_paused' => __('Authenticator app codes are paused after too many wrong ones.'),
+            default => null,
         };
     }
 

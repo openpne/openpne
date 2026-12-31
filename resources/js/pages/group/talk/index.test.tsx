@@ -19,7 +19,7 @@ const message = (id: number): TalkMessage => ({
     images: [],
     files: [],
     reactions: [],
-    calendarEntry: null, todo: null, keptTopics: [],
+    calendarEntry: null, todo: null, keptTopics: [], saved: false,
     inReplyTo: null,
     linkCard: null, linkCardControl: null, videos: [], poll: null, linkedPoll: null,
     createdAt: '2026-08-16T10:00:00+09:00',
@@ -75,6 +75,7 @@ beforeEach(() => {
         react,
     };
     world.props = {
+        auth: { user: { id: 1 } },
         enabledFeatures: { polls: true },
         group: { id: 9, name: 'Climbers' },
         page: {},
@@ -83,6 +84,7 @@ beforeEach(() => {
         isMember: true,
         talkUnreadSnapshot: null,
         reactionsVersion: 0,
+        savedAsOf: 0,
         reactionVocabulary: offering('👍'),
         rowActionsHint: 'seen',
         locale: 'en',

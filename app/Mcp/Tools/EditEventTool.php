@@ -6,12 +6,11 @@ namespace App\Mcp\Tools;
 
 use App\Features\GroupEvent\Actions\UpdateEvent;
 use App\Features\GroupEvent\Data\GroupEventFormData;
-use App\Features\GroupEvent\Data\SlotData;
+use App\Features\GroupEvent\EventInput;
 use App\Features\GroupEvent\Exceptions\GroupEventActionException;
 use App\Features\GroupEvent\GroupEventAccess;
 use App\Features\GroupEvent\Serializers\McpGroupEventSerializer;
 use App\Files\ImageEdit;
-use App\Http\Requests\GroupEvent\UpdateEventRequest;
 use App\Mcp\Attributes\AsMember;
 use App\Mcp\Attributes\Spends;
 use App\Mcp\Attributes\Writes;
@@ -57,27 +56,14 @@ class EditEventTool extends GroupEventTool
             return $this->refused();
         }
 
-        $form = self::arrangements($request, new UpdateEventRequest, [], ['name', 'body', 'open_date', 'area', 'open_date_comment']);
+        $form = self::arrangements($request, false, [], ['name', 'body', 'open_date', 'area', 'open_date_comment']);
         if ($form === []) {
             return Response::error('Nothing to change was sent.');
         }
 
         // From the event under the lock: another change may have moved the day the deadline is measured against.
         $whole = function (GroupEvent $event) use ($form): GroupEventFormData {
-            $now = GroupEventFormData::of($event);
-            $data = new GroupEventFormData(
-                name: $now->name,
-                body: $now->body,
-                open_date: $form['open_date'] ?? $now->open_date,
-                open_date_comment: $form['open_date_comment'] ?? $now->open_date_comment,
-                area: $form['area'] ?? $now->area,
-                application_deadline: array_key_exists('application_deadline', $form) ? $form['application_deadline'] : $now->application_deadline,
-                capacity: array_key_exists('capacity', $form) ? ($form['capacity'] === null ? null : (int) $form['capacity']) : $now->capacity,
-                // '' takes the time away, where null would leave it.
-                open_time: (string) (array_key_exists('open_time', $form) ? $form['open_time'] : $event->open_time),
-                slots: array_key_exists('slots', $form) ? SlotData::listOf($form['slots'] ?? []) : null,
-                accepts_waiting: isset($form['accepts_waiting']) ? (bool) $form['accepts_waiting'] : null,
-            );
+            $data = EventInput::over($event, $form);
             if (($form['capacity'] ?? null) !== null && ($data->slots ?? $event->slots->all()) !== []) {
                 throw ValidationException::withMessages(['capacity' => [__('This event has slots, each with a capacity of its own.')]]);
             }

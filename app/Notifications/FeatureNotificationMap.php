@@ -25,6 +25,7 @@ use App\Notifications\GroupEvent\EventReactedNotification;
 use App\Notifications\GroupTalk\GroupTalkMentionedNotification;
 use App\Notifications\GroupTalk\GroupTalkMessagePostedNotification;
 use App\Notifications\GroupTalk\GroupTalkReactedNotification;
+use App\Notifications\GroupTodo\PutInChargeNotification;
 use App\Notifications\GroupTopic\TopicCommentBroadcastNotification;
 use App\Notifications\GroupTopic\TopicCommentedNotification;
 use App\Notifications\GroupTopic\TopicPostedNotification;
@@ -59,6 +60,7 @@ final class FeatureNotificationMap
         GroupTalkMentionedNotification::class,
         GroupTalkMessagePostedNotification::class,
         GroupTalkReactedNotification::class,
+        PutInChargeNotification::class,
         TopicCommentBroadcastNotification::class,
         TopicCommentedNotification::class,
         TopicPostedNotification::class,

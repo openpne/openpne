@@ -169,7 +169,7 @@ export function DayBlock({ day }: { day: DaySummary }) {
                         <NameLink
                             key={group.id}
                             href={group.href}
-                            face={<CommunityImage name={group.name} src={group.imageUrl} className="size-6" textClassName="text-3xs" decorative />}
+                            face={<CommunityImage name={group.name} src={group.imageUrl} color={group.color} className="size-6" textClassName="text-3xs" decorative />}
                         >
                             {group.name}
                         </NameLink>

@@ -9,6 +9,7 @@ use App\Features\GroupEvent\Actions\SetParticipation;
 use App\Features\GroupEvent\Actions\SetWaiting;
 use App\Features\GroupEvent\EventWaitingList;
 use App\Features\Member\Actions\WithdrawMember;
+use App\Features\Notifications\NotificationPreview;
 use App\Models\Group;
 use App\Models\GroupEvent;
 use App\Models\GroupEventMember;
@@ -18,6 +19,7 @@ use App\Models\Member;
 use App\Notifications\Settings\NotificationChannel;
 use App\Notifications\Settings\NotificationKind;
 use App\Support\Feature;
+use App\Support\LocalizedDate;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
@@ -216,6 +218,16 @@ class EventWaitingListTest extends TestCase
         $this->assertStringContainsString('Place: Hall', $sent($aki)[0]);
         $this->assertSame([], $sent($ben));
         $this->assertSame(['Fay', 'Aki', 'Ben'], $this->in());
+    }
+
+    public function test_one_who_is_in_now_reads_no_place_of_an_event_that_has_none(): void
+    {
+        $aki = $this->waiter('Aki');
+        $this->event->update(['area' => '', 'open_date_comment' => '']);
+
+        $this->actingAs($this->first)->post(route('group.events.participation.delete', $this->event));
+
+        $this->assertSame("Meetup\n".LocalizedDate::date($this->event->open_date), NotificationPreview::for($aki->notifications()->sole()->data, $aki)->excerpt());
     }
 
     public function test_a_higher_capacity_takes_as_many_as_it_adds_and_none_takes_all(): void

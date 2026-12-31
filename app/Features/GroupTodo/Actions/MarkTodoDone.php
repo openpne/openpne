@@ -27,8 +27,8 @@ class MarkTodoDone
         }
 
         return DB::transaction(function () use ($actor, $todo, $done): ?Todo {
-            if (! $done && $todo->list !== null) {
-                TodoRules::holdGroup((int) $todo->list->group_id);
+            if ($todo->list !== null) {
+                TodoRules::holdGroup((int) $todo->list->group_id, $actor);
             }
             $now = Todo::query()->lockForUpdate()->find($todo->getKey());
             // Who was first stays the one who did it.

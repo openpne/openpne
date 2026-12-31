@@ -16,6 +16,8 @@ enum NotificationTargetType
     case GroupJoinRequests;
     case TalkMessage;
     case TalkRoom;
+    /** A group's to-dos, by the group's id. */
+    case Todos;
     case TimelinePost;
     case AiAccounts;
     case OwnProfileForm;

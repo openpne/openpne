@@ -16,6 +16,7 @@ use App\Features\Member\Actions\AdministratorRoleHeld;
 use App\Features\Member\Actions\AdministratorRoleResult;
 use App\Features\Member\Actions\AllowMemberLogin;
 use App\Features\Member\Actions\DisableMemberMfaByAdministrator;
+use App\Features\Member\Actions\DisconnectAccountsByAdministrator;
 use App\Features\Member\Actions\GrantAdministrator;
 use App\Features\Member\Actions\RejectMemberLogin;
 use App\Features\Member\Actions\RevokeAdministrator;
@@ -111,7 +112,7 @@ final class MembersController extends Controller
         if ($operation->needsFreshProof() && ($entry = FreshProof::missing($request, $actor)) !== null) {
             return $entry;
         }
-        if (! $operation->isOfferedOn($member->loadExists('passkeys'), $actor)) {
+        if (! $operation->isOfferedOn($member->loadExists(MemberOperation::exists()), $actor)) {
             return redirect(self::list($request), 303)->with('error', __('The member has changed since this list was shown. Check the list and try again.'));
         }
 
@@ -129,6 +130,7 @@ final class MembersController extends Controller
             MemberOperation::LetProposeSettings => self::propose($member, $actor, ProposalLeave::Settings, true),
             MemberOperation::StopProposingSettings => self::propose($member, $actor, ProposalLeave::Settings, false),
             MemberOperation::RemoveSecondFactor => self::secondFactor(app(DisableMemberMfaByAdministrator::class)($member, $actor)),
+            MemberOperation::DisconnectAccounts => self::accounts(app(DisconnectAccountsByAdministrator::class)($member, $actor)),
             MemberOperation::Withdraw => self::unlessAdministrator(
                 fn () => app(WithdrawMember::class)($member, $actor),
                 __('The member was withdrawn'),
@@ -196,6 +198,16 @@ final class MembersController extends Controller
             AdministratorRoleResult::OwnRole => __('You cannot remove your own administrator role'),
             AdministratorRoleResult::ActorNotAdministrator => __('You are no longer an administrator'),
         }];
+    }
+
+    /** @return array{bool, string} */
+    private static function accounts(?int $count): array
+    {
+        return match ($count) {
+            null => [false, __('You are no longer an administrator')],
+            0 => [false, __('The member has changed since this list was shown. Check the list and try again.')],
+            default => [true, __('The external accounts of the member were disconnected')],
+        };
     }
 
     /** @return array{bool, string} */

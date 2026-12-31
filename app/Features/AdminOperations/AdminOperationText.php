@@ -49,6 +49,7 @@ final class AdminOperationText
             AdminOperationType::MemberWithdrawn => __('Withdrew :member', ['member' => $member]),
             AdminOperationType::PasswordPagePrinted => __('Printed a page where :member sets a new password', ['member' => $member]),
             AdminOperationType::MemberMfaDisabled => __('Removed the two-factor authentication of :member', ['member' => $member]),
+            AdminOperationType::AccountsDisconnected => __('Disconnected the external accounts of :member', ['member' => $member]),
             AdminOperationType::MemberEmailChanged => __('Changed the email address of :member', ['member' => $member]),
             AdminOperationType::MemberEdited => __('Edited what :member entered', ['member' => $member]),
             AdminOperationType::MembersEdited => __('Edited what members entered (members: :count)', ['count' => $count]),
@@ -61,7 +62,9 @@ final class AdminOperationText
             AdminOperationType::InvitationLinkPrinted => ($details['administrator'] ?? false)
                 ? __('Issued a registration link for a new administrator')
                 : __('Issued a registration link'),
-            AdminOperationType::InvitationsRevoked => __('Revoked registration links (links: :count)', ['count' => $count]),
+            AdminOperationType::InvitationsRevoked => ($details['administrator'] ?? false)
+                ? __('Cancelled the invite of a new administrator')
+                : __('Revoked registration links (links: :count)', ['count' => $count]),
             AdminOperationType::InviteLinkStopped => __('Stopped an invite link made by :member', ['member' => $member]),
             AdminOperationType::ContentDeleted => match (true) {
                 $member !== null => __('Deleted :subject by :member', ['subject' => $subject, 'member' => $member]),

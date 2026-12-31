@@ -9,11 +9,10 @@ use App\Features\GroupTalk\Exceptions\GroupTalkActionException;
 use App\Features\GroupTalk\TalkBody;
 use App\Features\GroupTopic\Exceptions\GroupTopicActionException;
 use App\Features\Polls\PollDraft;
+use App\Features\Polls\PollInput;
 use App\Features\Polls\Serializers\McpPollSerializer;
+use App\Features\Timeline\TimelineBody;
 use App\Http\Middleware\ScrubMalformedInput;
-use App\Http\Requests\Concerns\MentionRules;
-use App\Http\Requests\Concerns\PollRules;
-use App\Http\Requests\Timeline\StoreReplyRequest;
 use App\Mcp\Attributes\AsMember;
 use App\Mcp\Attributes\Spends;
 use App\Mcp\Attributes\Writes;
@@ -22,6 +21,7 @@ use App\Mcp\Tools\Concerns\WritesInAPlace;
 use App\Mcp\WritingPlace;
 use App\Rules\MaxBytes;
 use App\Support\Feature;
+use App\Support\LineBreaks;
 use App\Support\MemberBudget;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -47,8 +47,6 @@ class PostPollTool extends McpTool
     use WritesInAPlace;
 
     protected const REFUSED = 'No such place — or it is not yours to write in.';
-
-    private const BODY_MAX_BYTES = 65535;
 
     /** A direct message takes no poll. */
     private const PLACES = [WritingPlace::TalkRoom, WritingPlace::Topic, WritingPlace::Event, WritingPlace::Diary, WritingPlace::TimelinePost];
@@ -85,20 +83,20 @@ class PostPollTool extends McpTool
         $place = WritingPlace::from($to['to']);
 
         $options = $request->get('options');
-        $poll = PollRules::trimmed([
+        $poll = PollInput::trimmed([
             'question' => self::text($request, 'question'),
             'options' => is_array($options) ? array_map(fn (mixed $label): mixed => is_string($label) ? ScrubMalformedInput::scrub($label) : $label, $options) : $options,
             ...$request->only(['multiple', 'names', 'closes_at']),
         ]);
         $body = self::text($request, 'body');
-        $body = is_string($body) ? MentionRules::normalizeNewlines($body) : $body;
+        $body = is_string($body) ? LineBreaks::toLf($body) : $body;
 
         $validated = Validator::make(['poll' => $poll, 'body' => $body], [
-            ...PollRules::rules(),
+            ...PollInput::rules(),
             'body' => ['nullable', 'string', match ($place) {
                 WritingPlace::TalkRoom => 'max:'.TalkBody::MAX,
-                WritingPlace::TimelinePost => 'max:'.StoreReplyRequest::BODY_MAX,
-                default => new MaxBytes(self::BODY_MAX_BYTES),
+                WritingPlace::TimelinePost => 'max:'.TimelineBody::MAX,
+                default => MaxBytes::ofText(),
             }],
         ], attributes: [
             'poll.question' => 'question', 'poll.options' => 'options', 'poll.options.*' => 'option',
@@ -107,7 +105,7 @@ class PostPollTool extends McpTool
 
         // As on the screens, a post written with no words has the question for its body.
         $body = ($validated['body'] ?? '') === '' ? $validated['poll']['question'] : $validated['body'];
-        $draft = PollRules::draft($validated);
+        $draft = PollInput::draft($validated);
 
         try {
             $posted = self::writeIn($member, $place, (int) $to['to_id'], static fn (): array => ['body' => $body, 'poll' => $draft]);
@@ -171,7 +169,7 @@ class PostPollTool extends McpTool
             'question' => $schema->string()->required()->max(PollDraft::MAX_QUESTION),
             'options' => $schema->array()->items($schema->string()->max(PollDraft::MAX_LABEL))->min(PollDraft::MIN_OPTIONS)->max(PollDraft::MAX_OPTIONS)->required()
                 ->description('The choices, each different.'),
-            'body' => $schema->string()->description('What to say above the question, in plain text. On a timeline post at most '.StoreReplyRequest::BODY_MAX.' characters.'),
+            'body' => $schema->string()->description('What to say above the question, in plain text. On a timeline post at most '.TimelineBody::MAX.' characters.'),
             'multiple' => $schema->boolean()->default(false)->description('Whether a member may choose more than one.'),
             'names' => $schema->boolean()->default(true)->description('Whether members see who chose what. Without names you do not learn it either.'),
             'closes_at' => $schema->string()->description('When answers stop being taken, in ISO 8601 with an offset. Without it the poll stays open until its author, or the owner of the AI account that asked, ends it on the site; an AI account gives a time in a group its owner is not in.'),

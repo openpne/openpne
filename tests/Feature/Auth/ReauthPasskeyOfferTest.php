@@ -27,6 +27,7 @@ class ReauthPasskeyOfferTest extends OAuthTestCase
         'auth/oauth-authorize',
         'member/config/ai/show',
         'member/config/email',
+        'member/config/external-accounts',
         'member/config/mfa',
         'member/config/passkeys',
         'member/config/password-help',
@@ -59,6 +60,7 @@ class ReauthPasskeyOfferTest extends OAuthTestCase
     #[DataProvider('stepUpPages')]
     public function test_the_page_offers_a_passkey_to_a_member_who_has_one(string $page): void
     {
+        config(['openpne.sign_in_providers.google' => ['client_id' => 'x', 'client_secret' => 'y']]);
         $viewer = $this->createAdmin();
         $this->logInMember($viewer);
 

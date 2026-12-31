@@ -37,3 +37,15 @@ test("the author's control goes and stays with the card, and the edit's own answ
     assert.equal(after('still https://example.com/a', { linkCardControl: hidden }).linkCard, null);
     assert.deepEqual(after('still https://example.com/a', { linkCardControl: hidden }).linkCardControl, hidden);
 });
+
+test('a linked poll comes and goes with the edit', () => {
+    const poll = { id: 5 } as TimelinePostEntry['linkedPoll'];
+    const after = (from: TimelinePostEntry['linkedPoll'], to: TimelinePostEntry['linkedPoll']) => withEditedPost({ posts: { data: [{ ...post('before', null), linkedPoll: from }] } }, { ...post('after', null), linkedPoll: to }).posts.data[0]?.linkedPoll;
+    const kept = (body: string) => withEditedPost({ post: { ...post('see https://sns.example.com/polls/5', null), linkedPoll: poll } }, { ...post(body, null), linkedPoll: null }).post.linkedPoll;
+
+    assert.equal(after(null, poll), poll);
+    assert.equal(after(poll, null), null);
+    // Not attached yet on the server, and its link is still there.
+    assert.equal(kept('look at https://sns.example.com/polls/5 now'), poll);
+    assert.equal(kept('see https://sns.example.com/polls/6'), null);
+});

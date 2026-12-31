@@ -396,7 +396,7 @@ class HomeIssueSerializerTest extends TestCase
 
         $story = $this->page()['issue']['stories'][0];
 
-        $this->assertSame(['id' => $group->getKey(), 'name' => $group->name, 'imageUrl' => null], $story['group']);
+        $this->assertSame(['id' => $group->getKey(), 'name' => $group->name, 'imageUrl' => null, 'color' => null], $story['group']);
         $this->assertSame('What the topic is called', $story['headline']);
         $this->assertSame('what the topic says', $story['dek']);
         $this->assertSame(3, $story['commentCount']);
@@ -726,7 +726,7 @@ class HomeIssueSerializerTest extends TestCase
             [
                 'kind' => 'talk',
                 'href' => "/groups/{$group->getKey()}/talk?m={$last->getKey()}",
-                'group' => ['id' => $group->getKey(), 'name' => $group->name, 'imageUrl' => null],
+                'group' => ['id' => $group->getKey(), 'name' => $group->name, 'imageUrl' => null, 'color' => null],
                 'speaker' => [
                     'id' => $speaker->getKey(),
                     'name' => $speaker->name,
@@ -838,6 +838,7 @@ class HomeIssueSerializerTest extends TestCase
                 'id' => $newGroup->getKey(),
                 'name' => $newGroup->name,
                 'imageUrl' => $newGroup->load('image')->image->thumbnailUrl(120, 120, square: true),
+                'color' => null,
                 'href' => "/groups/{$newGroup->getKey()}",
             ]],
             $day['newGroups'],

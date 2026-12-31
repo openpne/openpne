@@ -1,10 +1,11 @@
-import { router } from '@inertiajs/react';
+import { router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import { useConfirm } from '@/components/confirm-dialog';
 import { SettingsSubpage } from '@/components/settings-subpage';
 import { Button } from '@/components/ui/button';
 import { useT } from '@/lib/i18n';
 import { useDateFormat } from '@/lib/use-date-format';
+import type { PageProps } from '@/types';
 
 interface Device {
     key: string;
@@ -26,6 +27,7 @@ const OTHERS = 'others';
 
 export default function ConfigDevices({ devices }: Props) {
     const t = useT();
+    const { externalOnly } = usePage<PageProps>().props;
     const confirm = useConfirm();
     const { absolute } = useDateFormat();
     const [ending, setEnding] = useState<string | null>(null);
@@ -50,7 +52,7 @@ export default function ConfigDevices({ devices }: Props) {
                             : t('The browsers and apps logged in to your account.')}
                     </p>
                     <p className="text-sm text-muted-foreground">
-                        {t('If you see one you do not recognize, log it out and change your password.')}
+                        {externalOnly ? t('If you see one you do not recognize, log it out and secure the account you sign in with.') : t('If you see one you do not recognize, log it out and change your password.')}
                     </p>
                 </div>
 

@@ -45,7 +45,7 @@ class ListSettingsTool extends McpTool
             return $refused;
         }
         $name = $request->validate(['key' => ['sometimes', 'nullable', 'string', 'max:64']])['key'] ?? null;
-        $setting = $name === null ? null : ProposableSetting::find($name);
+        $setting = $name === null ? null : ProposableSetting::withinReach($name);
         if ($name !== null && $setting === null) {
             return Response::error("No such setting, or not one an AI may read: {$name}.");
         }

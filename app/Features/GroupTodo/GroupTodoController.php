@@ -19,9 +19,12 @@ use App\Features\GroupTodo\Actions\MarkTodoDone;
 use App\Features\GroupTodo\Actions\SaveTodoList;
 use App\Features\GroupTodo\Actions\TakeTodo;
 use App\Features\GroupTodo\Actions\UpdateTodo;
+use App\Features\GroupTodo\Data\TodoData;
 use App\Features\GroupTodo\Queries\AssignablePeople;
 use App\Features\GroupTodo\Queries\ReadTodos;
 use App\Features\GroupTodo\Serializers\TodoSerializer;
+use App\Features\Notifications\ConsumeNotificationRows;
+use App\Features\Notifications\NotificationTarget;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\GroupTodo\ImportTodosRequest;
 use App\Http\Requests\GroupTodo\TodoListRequest;
@@ -46,9 +49,11 @@ class GroupTodoController extends Controller
 {
     public function __construct(private readonly ReadTodos $todos) {}
 
-    public function mine(): Response
+    public function mine(ConsumeNotificationRows $feedRows): Response
     {
-        $mine = $this->todos->mine($this->viewer());
+        $viewer = $this->viewer();
+        $mine = $this->todos->mine($viewer);
+        $feedRows->markTargetsRead((int) $viewer->getKey(), ...array_map(NotificationTarget::todos(...), $mine['assigned']->map(static fn (Todo $todo): int => (int) $todo->list->group_id)->unique()->values()->all()));
 
         return Inertia::render('group/todo/mine', [
             'assigned' => TodoSerializer::todos($mine['assigned']),
@@ -58,13 +63,15 @@ class GroupTodoController extends Controller
         ]);
     }
 
-    public function show(Request $request, Group $group): Response|RedirectResponse
+    public function show(Request $request, Group $group, ConsumeNotificationRows $feedRows): Response|RedirectResponse
     {
         $viewer = $this->viewer();
         abort_unless(GroupTodoAccess::canUse($group, $viewer), 404);
         if (SurfaceResolver::resolve($request, 'group') === SurfaceResolver::CLASSIC) {
             return redirect()->route('group.show', $group);
         }
+
+        $feedRows->markTargetsRead((int) $viewer->getKey(), NotificationTarget::todos((int) $group->getKey()));
 
         return Inertia::render('group/todo/index', [
             'group' => GroupSerializer::summary($group),
@@ -128,21 +135,21 @@ class GroupTodoController extends Controller
     {
         $viewer = $this->viewer();
         if ($request->validated('list') === null) {
-            $count = $import->intoNewList($viewer, $group, $request->validated('name'), $request->todos());
+            $made = $import->intoNewList($viewer, $group, $request->validated('name'), $request->todos());
         } else {
             $list = $group->todoLists()->find($request->validated('list'))
                 ?? throw ValidationException::withMessages(['list' => __('Someone has deleted this list.')]);
-            $count = $import($viewer, $list->setRelation('group', $group), $request->todos());
+            $made = $import($viewer, $list->setRelation('group', $group), $request->todos());
         }
 
-        return $this->toWhereItWasSentFrom($request, $group)->with('status', self::imported($count));
+        return $this->toWhereItWasSentFrom($request, $group)->with('status', self::imported(count($made)));
     }
 
     public function importOwn(ImportTodosRequest $request, ImportTodos $import): RedirectResponse
     {
-        $count = $import($this->viewer(), null, $request->todos());
+        $made = $import($this->viewer(), null, $request->todos());
 
-        return $this->toWhereItWasSentFrom($request)->with('status', self::imported($count));
+        return $this->toWhereItWasSentFrom($request)->with('status', self::imported(count($made)));
     }
 
     private static function imported(int $count): string
@@ -184,6 +191,17 @@ class GroupTodoController extends Controller
             (int) $now->assignee_id !== (int) $viewer->getKey() => $back->with('error', __('Someone else has just taken this on.')),
             default => $back,
         };
+    }
+
+    /** The state is said and not turned round, as a tick's is. */
+    public function star(Request $request, int $todo, UpdateTodo $update): RedirectResponse
+    {
+        $starred = $request->boolean('starred');
+        $found = self::usable($todo, $this->viewer());
+        $now = $found === null ? null : $update($this->viewer(), $found, static fn (Todo $now): TodoData => TodoInput::over($now, ['starred' => $starred]));
+        $back = $this->toWhereItWasSentFrom($request);
+
+        return $now === null ? $back->with('error', __('This to-do has been deleted.')) : $back;
     }
 
     /** One already gone is what was asked for: a second press, or another member's, is no error. */

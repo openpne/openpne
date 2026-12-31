@@ -8,9 +8,9 @@ use App\Features\Reactions\Actions\RemoveReaction;
 use App\Features\Reactions\Exceptions\ReactionRefused;
 use App\Features\Reactions\Queries\ReactionAggregates;
 use App\Features\Reactions\Queries\Reactors;
+use App\Features\Reactions\ReactionInput;
 use App\Features\Reactions\ReactionResponse;
 use App\Http\Controllers\Controller;
-use App\Http\Requests\Reactions\StoreReactionRequest;
 use App\Models\GroupTopic;
 use App\Models\GroupTopicComment;
 use Illuminate\Http\JsonResponse;
@@ -62,7 +62,7 @@ class GroupTopicReactionController extends Controller
         $board = $this->board($topic);
         abort_unless(GroupTopicAccess::canComment($board, $this->viewer()), 404);
         $back = route('group.topics.show', $board);
-        $emoji = ReactionResponse::emoji($request, (new StoreReactionRequest)->rules(), $reactable, $back);
+        $emoji = ReactionResponse::emoji($request, ReactionInput::rules(), $reactable, $back);
 
         return $this->answer($request, fn () => $action($this->viewer(), $reactable, $emoji, new BoardReactionSurface), $reactable, $reactions, $back);
     }
@@ -72,7 +72,7 @@ class GroupTopicReactionController extends Controller
         $board = $this->board($topic);
         abort_unless(GroupTopicAccess::canComment($board, $this->viewer()), 404);
         $back = route('group.topics.show', $board);
-        $emoji = ReactionResponse::emoji($request, StoreReactionRequest::removeRules(), $reactable, $back);
+        $emoji = ReactionResponse::emoji($request, ReactionInput::removeRules(), $reactable, $back);
 
         return $this->answer($request, fn () => $action($this->viewer(), $reactable, $emoji, new BoardReactionSurface), $reactable, $reactions, $back);
     }

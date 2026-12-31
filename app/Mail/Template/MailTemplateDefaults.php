@@ -140,6 +140,10 @@ final class MailTemplateDefaults
             'en' => 'A passkey was removed from your account',
             'ja' => 'パスキーが削除されました',
         ],
+        'external-account-connected' => [
+            'en' => 'Your {{ provider }} account was connected',
+            'ja' => '{{ provider }}のアカウントが接続されました',
+        ],
         'second-factor-undone' => [
             'en' => 'A registration on your account was cancelled',
             'ja' => '登録が取り消されました',

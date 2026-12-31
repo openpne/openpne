@@ -154,9 +154,9 @@ class ItemsScreensTest extends TestCase
             $this->delete("/admin/{$slug}/{$item->id}")->assertForbidden();
             $this->assertModelExists($item);
         }
-        $this->get('/admin/diary-settings')->assertInertia(fn (AssertableInertia $page) => $this->assertSame(
+        $this->get('/admin/settings')->assertInertia(fn (AssertableInertia $page) => $this->assertSame(
             ! $isClassic,
-            str_contains(json_encode($page->toArray()['props']['navigation'], JSON_UNESCAPED_SLASHES), '"'.url("/admin/{$slug}").'"'),
+            str_contains(json_encode($page->toArray()['props']['topics'], JSON_UNESCAPED_SLASHES), '"'.url("/admin/{$slug}").'"'),
         ));
     }
 }

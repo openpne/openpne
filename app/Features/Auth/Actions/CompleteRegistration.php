@@ -3,9 +3,12 @@
 namespace App\Features\Auth\Actions;
 
 use App\Actions\Fortify\CreateNewMember;
+use App\Auth\External\Identity;
 use App\Features\AdminOperations\Actions\RecordAdminOperation;
 use App\Features\AdminOperations\AdminOperationType;
 use App\Features\Auth\Events\MemberRegistered;
+use App\Features\Auth\ExternalAccountTaken;
+use App\Features\Auth\ExternalRegistration;
 use App\Features\Auth\MemberCapacity;
 use App\Features\Auth\MemberCapacityReached;
 use App\Features\Auth\RegistrationLinkUnusable;
@@ -35,18 +38,20 @@ class CompleteRegistration
 
     /**
      * @param  array<string, mixed>  $input  the posted form (name, password, profile); email is ignored
+     * @param  Identity|null  $account  signs the member in, who then has no password
      *
+     * @throws ExternalAccountTaken
      * @throws ValidationException name/password/profile failed validation
      * @throws QueryException the email was claimed between check and insert, or another write failed
      * @throws MemberCapacityReached no seat left; the token is kept so the link works once one frees up
      * @throws RegistrationLinkUnusable the link was replaced, expired or is refused by the mode since the caller read it
      */
-    public function __invoke(RegistrationToken $pending, array $input): Member
+    public function __invoke(RegistrationToken $pending, array $input, ?Identity $account = null): Member
     {
         // Before the transaction, which holds the site's capacity row, and on SQLite the only write lock.
-        $passwordHash = $this->create->hashPassword($input);
+        $passwordHash = $account === null ? $this->create->hashPassword($input) : null;
 
-        $member = $this->capacity->reserveMember(fn (): Member => DB::transaction(function () use ($pending, $input, $passwordHash): Member {
+        $member = $this->capacity->reserveMember(fn (): Member => DB::transaction(function () use ($pending, $input, $passwordHash, $account): Member {
             // Ahead of the token, the order StopInviteLink locks them in.
             $inviteLink = $this->lockInviteLink($pending);
 
@@ -66,8 +71,9 @@ class CompleteRegistration
             $inviteLink?->increment('uses');
 
             $member = $link->namesLoginId()
-                ? $this->create->createWithLoginId(['login_id' => $link->email] + $input, $passwordHash)
-                : $this->create->create(['email' => $link->email] + $input, $passwordHash);
+                ? $this->create->createWithLoginId(['login_id' => $link->email] + $input, $passwordHash, $account !== null)
+                : $this->create->create(['email' => $link->email] + $input, $passwordHash, $account !== null);
+            ExternalRegistration::connect($member, $account);
             if ($inviteLive) {
                 $member->forceFill(['admin_granted_at' => now(), 'admin_generation' => 1])->save();
                 $invite->delete();

@@ -18,7 +18,7 @@ the place deletes the post, and the poll goes with it: `pollable` has no foreign
 [`PollSweep`](../../app/Features/Polls/PollSweep.php) beside its sweep of the reactions.
 
 **A post written with no words has the question for its body**, set before validation
-([`PollRules`](../../app/Http/Requests/Concerns/PollRules.php)), as plain text. Search, excerpts, notifications and mails
+([`PollRules`](../../app/Http/Requests/Concerns/PollRules.php); what a poll takes is [`PollInput`](../../app/Features/Polls/PollInput.php)), as plain text. Search, excerpts, notifications and mails
 quote a body and so need no case for a poll. The poll does not repeat a question that is the body (`isAsked`).
 
 What was asked is fixed once posted: neither the question, the choices nor whether names are shown can be

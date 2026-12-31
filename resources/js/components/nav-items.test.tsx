@@ -28,8 +28,8 @@ const allOn = Object.fromEntries(
 // Ids 1 and 12 on purpose: one is a string prefix of the other.
 const rooms: TalkNavRooms = {
     rooms: [
-        { id: 1, name: 'Book club', imageUrl: null, unread: 0, muted: false },
-        { id: 12, name: 'Tennis', imageUrl: null, unread: 0, muted: false },
+        { id: 1, name: 'Book club', imageUrl: null, color: null, unread: 0, muted: false },
+        { id: 12, name: 'Tennis', imageUrl: null, color: null, unread: 0, muted: false },
     ],
     hasMore: false,
 };

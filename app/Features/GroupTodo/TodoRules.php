@@ -9,6 +9,7 @@ use App\Models\GroupMember;
 use App\Models\Member;
 use App\Models\Todo;
 use App\Models\TodoList;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Validation\ValidationException;
 
 /** What a write is measured against, inside its transaction. */
@@ -21,24 +22,30 @@ final class TodoRules
 
     /**
      * Held by whatever puts somebody in charge, before the to-do's own lock, as leaving a group holds the group's row and
-     * then takes the to-dos from who leaves.
+     * then takes the to-dos from who leaves. The actor may have left while this waited.
+     *
+     * @throws AuthorizationException
      */
-    public static function holdGroup(int $groupId): void
+    public static function holdGroup(int $groupId, Member $actor): void
     {
         Group::query()->whereKey($groupId)->sharedLock()->first(['id']);
+        if (! self::isInGroup((int) $actor->getKey(), $groupId)) {
+            throw new AuthorizationException;
+        }
     }
 
     /**
      * Held while something is put on a list: the group, as above, and the list, which another member may be deleting.
      *
+     * @throws AuthorizationException
      * @throws ValidationException
      */
-    public static function holdList(?TodoList $list): void
+    public static function holdList(?TodoList $list, Member $actor): void
     {
         if ($list === null) {
             return;
         }
-        self::holdGroup((int) $list->group_id);
+        self::holdGroup((int) $list->group_id, $actor);
         if (! TodoList::query()->whereKey($list->getKey())->sharedLock()->exists()) {
             throw ValidationException::withMessages(['title' => __('Someone has deleted this list.')]);
         }
@@ -52,9 +59,10 @@ final class TodoRules
         }
     }
 
+    /** A locking read: in a transaction begun before the wait for the group, a plain one shows MySQL's older state. */
     public static function isInGroup(int $memberId, int $groupId): bool
     {
-        return GroupMember::query()->where('group_id', $groupId)->where('member_id', $memberId)->exists();
+        return GroupMember::query()->where('group_id', $groupId)->where('member_id', $memberId)->sharedLock()->exists();
     }
 
     /** @throws ValidationException */

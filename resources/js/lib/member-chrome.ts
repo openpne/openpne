@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react';
 import { FolderOpen, House, Pencil, Plus, Rss, Search, Settings, UserPlus } from 'lucide-react';
 import { CONTENT_KINDS } from './content-kinds.ts';
+import type { IdentityColor } from '../components/sections/identity-visual.ts';
 import type { GroupOpenSections, GroupSection, MemberSection } from './place-sections.ts';
 import { MENU_ICONS } from './menu-icons.ts';
 import type { FeatureKey, ModernHomeId, SiteMenu, UnreadCounts } from '@/types';
@@ -52,7 +53,7 @@ export interface ChromeAction {
 }
 
 export type ChromeScope =
-    | { kind: 'group'; id: number; name: string; imageUrl: string | null; section: GroupSection; open: GroupOpenSections }
+    | { kind: 'group'; id: number; name: string; imageUrl: string | null; color: IdentityColor | null; section: GroupSection; open: GroupOpenSections }
     | { kind: 'member'; id: number; name: string; imageUrl: string | null; avatarColor: string | null; isAi: boolean; section: MemberSection | null };
 
 export interface Chrome {
@@ -321,7 +322,7 @@ const timelineTabs = (active: 'all' | 'friends', friend: boolean): Partial<Chrom
         : {};
 
 // Joined leads because it is where the nav lands; each board tab goes with its unit while the hub stays.
-const communityTabs = (active: 'browse' | 'joined' | 'topics' | 'events', units: { topic: boolean; event: boolean }): ChromeTab[] => [
+const communityTabs = (active: 'browse' | 'joined' | 'topics' | 'events' | 'saved', units: { topic: boolean; event: boolean; talk: boolean }): ChromeTab[] => [
     {
         href: '/groups/mine',
         label: t('Joined'),
@@ -332,9 +333,10 @@ const communityTabs = (active: 'browse' | 'joined' | 'topics' | 'events', units:
     { href: '/groups', label: t('All'), active: active === 'browse' },
     ...(units.topic ? [{ href: '/topics', label: t('%Topics%'), active: active === 'topics' }] : []),
     ...(units.event ? [{ href: '/events', label: t('Events'), active: active === 'events' }] : []),
+    ...(units.talk ? [{ href: '/groups/saved', label: t('Read later'), active: active === 'saved' }] : []),
 ];
 
-const boardUnits = (props: Record<string, unknown>) => ({ topic: enabled(props, 'groupTopic'), event: enabled(props, 'groupEvent') });
+const boardUnits = (props: Record<string, unknown>) => ({ topic: enabled(props, 'groupTopic'), event: enabled(props, 'groupEvent'), talk: enabled(props, 'groupTalk') });
 
 export type SearchKind = 'diary' | 'timeline' | 'topic' | 'event' | 'calendar' | 'group' | 'talk' | 'message';
 
@@ -377,6 +379,7 @@ interface CommunityRef {
     id: number;
     name: string;
     imageUrl: string | null;
+    color: IdentityColor | null;
 }
 
 const communityContext = (group: CommunityRef): Chrome['context'] => [
@@ -389,7 +392,7 @@ const CLOSED_BOARDS: GroupOpenSections = { talk: false, calendar: false, todo: f
 const groupScope = (props: Record<string, unknown>, section: GroupSection): ChromeScope => {
     const { group, openSections } = props as { group: CommunityRef; openSections?: GroupOpenSections };
 
-    return { kind: 'group', id: group.id, name: group.name, imageUrl: group.imageUrl, section, open: openSections ?? CLOSED_BOARDS };
+    return { kind: 'group', id: group.id, name: group.name, imageUrl: group.imageUrl, color: group.color, section, open: openSections ?? CLOSED_BOARDS };
 };
 
 const topicBoardContext = (group: CommunityRef): Chrome['context'] => [
@@ -510,6 +513,13 @@ const HUB_CHROME: Record<string, (props: Record<string, unknown>) => Partial<Chr
         title: COMMUNITIES,
         tabsLabel: COMMUNITIES,
         tabs: communityTabs('events', boardUnits(props)),
+        action: CREATE_COMMUNITY,
+    }),
+    'group/saved': (props) => ({
+        mode: 'section',
+        title: COMMUNITIES,
+        tabsLabel: COMMUNITIES,
+        tabs: communityTabs('saved', boardUnits(props)),
         action: CREATE_COMMUNITY,
     }),
     // The dashboard digest's full list, not a hub tab: the set it shows is the digest's, mixed.
@@ -666,6 +676,7 @@ const STATIC_CHROME: Record<string, Partial<Chrome>> = {
     'member/config/email': { form: true, context: CONFIG_CONTEXT },
     'member/config/password': { form: true, context: CONFIG_CONTEXT },
     'member/config/mfa': { form: true, context: CONFIG_CONTEXT },
+    'member/config/external-accounts': { form: true, context: CONFIG_CONTEXT },
     'member/config/password-help': { form: true, context: CONFIG_CONTEXT },
     'member/config/passkeys': { form: true, context: CONFIG_CONTEXT },
     'member/config/recovery-codes': { form: true, context: CONFIG_CONTEXT },
@@ -699,6 +710,7 @@ export const NO_CONTEXT_COMPONENTS: readonly string[] = [
     'community/search',
     'group/topic/recent',
     'group/event/recent',
+    'group/saved',
     'group/show',
     'group/todo/mine',
     'timeline/index',

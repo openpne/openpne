@@ -177,18 +177,19 @@ test("the owner's diary archive carries the same tab strip", () => {
 });
 
 test('the group hub leads with the joined list on every tab', () => {
-    const joinedFirst = ['/groups/mine', '/groups', '/topics', '/events'];
+    const joinedFirst = ['/groups/mine', '/groups', '/topics', '/events', '/groups/saved'];
 
     assert.deepEqual(tabHrefs('community/list', allOn, { owner, isOwner: true }), joinedFirst);
     assert.deepEqual(tabHrefs('community/search', allOn, {}), joinedFirst);
     assert.deepEqual(tabHrefs('group/topic/recent', allOn, {}), joinedFirst);
     assert.deepEqual(tabHrefs('group/event/recent', allOn, {}), joinedFirst);
+    assert.deepEqual(tabHrefs('group/saved', allOn, {}), joinedFirst);
 });
 
 test('each board tab goes with its own unit while the hub stays', () => {
-    assert.deepEqual(tabHrefs('community/search', { ...allOn, groupTopic: false }, {}), ['/groups/mine', '/groups', '/events']);
-    assert.deepEqual(tabHrefs('community/search', { ...allOn, groupEvent: false }, {}), ['/groups/mine', '/groups', '/topics']);
-    assert.deepEqual(tabHrefs('community/search', { ...allOn, groupTopic: false, groupEvent: false }, {}), ['/groups/mine', '/groups']);
+    assert.deepEqual(tabHrefs('community/search', { ...allOn, groupTopic: false }, {}), ['/groups/mine', '/groups', '/events', '/groups/saved']);
+    assert.deepEqual(tabHrefs('community/search', { ...allOn, groupEvent: false }, {}), ['/groups/mine', '/groups', '/topics', '/groups/saved']);
+    assert.deepEqual(tabHrefs('community/search', { ...allOn, groupTopic: false, groupEvent: false, groupTalk: false }, {}), ['/groups/mine', '/groups']);
 });
 
 test("the mixed activity page is the digest's full list, not a hub tab", () => {
@@ -208,7 +209,7 @@ test('the joined tab carries the unread-talk count', () => {
 
     assert.deepEqual(
         tabs.map((tab) => tab.badge?.count),
-        ['groupTalks', undefined, undefined, undefined],
+        ['groupTalks', undefined, undefined, undefined, undefined],
     );
     // This phrase, with the live count, is the link's only announcement of the number — the digits
     // the pill prints are hidden — so it must exist and must be the nav's own wording.
@@ -276,7 +277,7 @@ test('a month of issues and a past day are titled as a hub alike', () => {
 });
 
 test('a community-scoped page is scoped to the group, in the section it stands in', () => {
-    const group = { id: 7, name: 'Cyclists', imageUrl: '/f/7' };
+    const group = { id: 7, name: 'Cyclists', imageUrl: '/f/7', color: 'green' };
     const openSections = { talk: true, calendar: true, todo: true, topic: true, event: false };
 
     assert.deepEqual(chrome('group/topic/index', { group, canPost: true, openSections }).scope, {
@@ -284,6 +285,7 @@ test('a community-scoped page is scoped to the group, in the section it stands i
         id: 7,
         name: 'Cyclists',
         imageUrl: '/f/7',
+        color: 'green',
         section: 'topic',
         open: openSections,
     });

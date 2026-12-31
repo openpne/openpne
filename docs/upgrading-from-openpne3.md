@@ -5,7 +5,7 @@ diaries, groups, messages, files, and the site's own settings. In this guide Ope
 called that: OpenPNE alone, or the new site, is the one you are moving to.
 
 You will do this twice. First as a **rehearsal** against a dump, while OpenPNE 3 keeps serving — that
-is where you find out what your source needs fixed, and it costs nothing to repeat. Then as the
+is where you find out what your source needs fixed, and you can repeat it as often as you need. Then as the
 **cutover** (stage 6), against a source no one is writing to any more. The rehearsal is not the
 migration: anything members write to OpenPNE 3 after you take its dump is not in that dump.
 
@@ -384,7 +384,7 @@ Every run builds the site from OpenPNE 3's data alone. Whether you run it again 
 or into a fresh database, as the cutover does, what was done on the new site since the last run is gone:
 
 - **What was set in the admin panel**, or by a command such as `openpne:surface-mode`: everything under
-  *Settings* and *Appearance (Classic)*. That is the site's name and terms, who may register, the mail
+  *Settings*. That is the site's name and terms, who may register, the mail
   templates, the home notice, the colors and logos, the profile items, the custom CSS, the navigation,
   the gadgets and the banners. What OpenPNE 3 has a counterpart for comes back as it is there, the rest at
   its default. Only the reactions are left as you set them by `--force-restart`; a fresh database starts
@@ -596,7 +596,7 @@ change from a problem when you go through it.
   not a copied row either: a pass after the walk reads which skin plugins OpenPNE 3 had enabled (from
   its `plugin` table; an activation written in `data/config/plugin.yml` is not seen), and only when the
   theme plugin was the one enabled skin does `Theme_used` become `classic_theme`; change it afterwards
-  on *Appearance (Classic) → Theme*. A site that never saved that page has no `Theme_used`, and
+  on *Settings → Theme*. A site that never saved that page has no `Theme_used`, and
   OpenPNE 3 wore the first theme package on its disk, which the upgrade cannot see: the default skin is
   set and the report says to copy that package in and choose it. A theme of your own, one
   not among the vendored packages, is kept by name with a warning and shows the default skin until you
@@ -765,7 +765,7 @@ and run again.
 Only `bootstrap`, `cerulean` and `cerulean-light` ship here. To keep any other `opSkinThemePlugin`
 theme your site wore, copy its whole directory from OpenPNE 3's `web/opSkinThemePlugin/<name>/` to
 `public/opSkinThemePlugin/<name>/` on the new site, then run `openpne:verify-upgrade` again (or
-pick it on *Appearance (Classic) → Theme*). A directory counts as a theme when its `css/main.css`
+pick it on *Settings → Theme*). A directory counts as a theme when its `css/main.css`
 opens with the `Theme Name:` / `Author:` comment header, and its `css/*.css` are linked in name
 order; its `js/` is not loaded. What the package carries is yours to check before you publish it.
 
@@ -782,13 +782,14 @@ once, from the OpenPNE 3 smartphone home's boxes or
 else the information boxes at the top of its PC home (not needed on a `classic_only` site, where
 phones get the PC layout).
 While a site serves both surfaces, the login message is separate from the login page's Free Area
-gadget under *Appearance (Classic) → Gadgets*, as the home notice is from the home's gadgets: edit
+gadget under *Settings → Gadgets*, as the home notice is from the home's gadgets: edit
 the other each time you change one. Links added to the Classic navigation have no Modern
 counterpart; put one that signed-in phone visitors need in the home notice, and one guests need in
 the login message. A script or other HTML the OpenPNE 3 smartphone layout carried in a free area can
 go in *Settings → HTML insertion settings*, which prints it at the end of `<head>` or of `<body>` on
 every Modern screen; the page is there only while the site prints administrators' HTML as written
-(`OPENPNE_OPERATOR_RAW_HTML`).
+(`OPENPNE_OPERATOR_RAW_HTML`). On such a site the home notice, the login message, the terms of service and
+the privacy policy can be written as HTML too: choose *HTML* above the text.
 
 Tell the members, on OpenPNE 3 while they still read it, what they will meet on the first day:
 

@@ -12,6 +12,8 @@ operation: [upgrading-from-openpne3.md](upgrading-from-openpne3.md).)
   [From a git checkout](#from-a-git-checkout). There is a `.git` in the site's directory.
 - **On a shared host**, by [installing-on-a-shared-host.md](installing-on-a-shared-host.md): do what
   [that guide says](installing-on-a-shared-host.md#updating), and nothing here.
+- **Arranged for [updating without a stop](updating-without-a-stop.md)**, where `ls -ld /srv/openpne/site` shows a link
+  (`->`) to a release beside it: do what that page says. The steps here would move the link.
 
 An AI agent doing the update starts from [updating-with-an-agent.md](updating-with-an-agent.md), and so
 does anyone whose site changed the source: it says how to bring the changes onto the release first.
@@ -20,7 +22,8 @@ The site is down from the first of the numbered steps to the last. A release can
 neither version of the code can run across
 ([runtime.md](internals/runtime.md#migrations-and-maintenance-mode)), and these steps do not ask
 whether this one does: every update is done in maintenance mode. From an archive,
-[another way](#keeping-the-site-open-for-reading) leaves the site open for reading meanwhile.
+[another way](#keeping-the-site-open-for-reading) leaves the site open for reading meanwhile, and
+[a third](updating-without-a-stop.md) open altogether where the release allows it, once the directories are arranged for it.
 
 ## Before you start
 
@@ -28,13 +31,13 @@ whether this one does: every update is done in maintenance mode. From an archive
   crossing several. `cat RELEASE` in the site's directory names the release an archive is of, and
   `git describe --tags` the one a checkout is on. Several releases are crossed in one update, straight
   to the last: the steps below are done once, and a manual step of a release in between is done at the
-  point its notes name. While the version carries `-alpha`, a release may ask for a manual step.
+  point its notes name. Any release may ask for a manual step.
 - **A migration is not undone by going back.** The way back from a failed update is the backup you
   take in step 2, restored under the release you came from. The older release on a database the newer
   one has migrated is old code running on a schema it does not know.
 - **Check the PHP**: the release you move to names the PHP it runs on in
   [What the server needs](installing.md#what-the-server-needs). From v4.0.0-alpha.2 that is 8.5 or
-  8.6: a site on 8.3 or 8.4 moves to 8.5 first, for the web server, on the command line and for the
+  later: a site on 8.3 or 8.4 moves to 8.5 first, for the web server, on the command line and for the
   queue worker, which v4.0.0-alpha.1 also runs on. Below, `8.3` stands for the version the site
   is on. First check that the new version has the extensions that section lists (`php8.5 -m`).
   Ubuntu's packages keep PHP's settings under the version, in `/etc/php/<version>/`: the new version
@@ -82,7 +85,7 @@ An archive replaces the site's whole directory. The new release is made ready be
 place, and the old directory stays until you remove it.
 
 Below, the site is at `/srv/openpne/site`, as [installing.md](installing.md) sets one up, runs `OLD` and
-moves to `NEW`: write your own path, and versions such as `4.0.0-alpha.N`. Run the commands without
+moves to `NEW`: write your own path, and versions such as `2027.01.01`. Run the commands without
 `sudo` as the user the site runs as (`sudo -iu openpne`; with `mod_php`, `sudo -u www-data bash`), and the
 ones with `sudo` as yourself. The site's user has to be able to write to the directory above the site
 (`/srv/openpne`), and the disk needs room there for a second release and a copy of `storage/` and of the
@@ -415,7 +418,7 @@ if that release contains the commit the site is on. With the tag you are about t
 
 ```bash
 git fetch --tags origin
-git merge-base --is-ancestor "$(git merge-base HEAD origin/main)" v4.0.0-alpha.N && echo ok
+git merge-base --is-ancestor "$(git merge-base HEAD origin/main)" vYYYY.MM.DD && echo ok
 ```
 
 No `ok` means the release does not contain your commit (or `origin/main` is not the branch the
@@ -428,7 +431,7 @@ In place of steps 4 to 6:
 
    ```bash
    git fetch --tags origin
-   git checkout v4.0.0-alpha.N
+   git checkout vYYYY.MM.DD
    ```
 
    The checkout leaves any commit of your own behind. A site that changed the source has them
@@ -439,7 +442,7 @@ In place of steps 4 to 6:
    anything runs under the new code (`vX` is the release you came from). Keep a copy of `.env` first.
 
    ```bash
-   git diff vX v4.0.0-alpha.N -- .env.example
+   git diff vX vYYYY.MM.DD -- .env.example
    ```
 
 6. **Install what it needs and build the frontend.**

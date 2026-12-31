@@ -102,3 +102,18 @@ export function unreadable(page: Page, fewest = FEWEST_CHARACTERS): Promise<stri
         return [...faults];
     }, [fewest, WIDEST_GAP] as const);
 }
+
+/**
+ * What scrolls at the top edge of the screen, the window aside. In an app on the Home Screen iOS blurs what is there, a header
+ * stuck in it included, and no browser here draws that (docs/internals/modern-frame.md, "The bottom tabs").
+ */
+export function scrollersAtTheTop(page: Page): Promise<string[]> {
+    return page.evaluate(() => {
+        const there = document.elementsFromPoint(innerWidth / 2, 1).flatMap((of) => {
+            const line: Element[] = [];
+            for (let at: Element | null = of; at !== null && at !== document.body && at !== document.documentElement; at = at.parentElement) line.push(at);
+            return line;
+        });
+        return [...new Set(there)].filter((of) => /auto|scroll/.test(getComputedStyle(of).overflowY)).map((of) => `<${of.tagName.toLowerCase()} class="${of.className}">`);
+    });
+}

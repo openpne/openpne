@@ -16,6 +16,7 @@ use App\Models\GroupTopicComment;
 use App\Models\McpWrite;
 use App\Models\Member;
 use App\Models\TimelinePost;
+use App\Models\Todo;
 use Closure;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Database\Eloquent\Model;
@@ -38,7 +39,7 @@ final class WrittenOnce
     /** What the tools marked #[WritesOnce] make. */
     private const MADE = [
         Diary::class, DiaryComment::class, TimelinePost::class, GroupTopic::class, GroupTopicComment::class,
-        GroupEvent::class, GroupEventComment::class, GroupMessage::class, DirectMessage::class, GroupCalendarEntry::class,
+        GroupEvent::class, GroupEventComment::class, GroupMessage::class, DirectMessage::class, GroupCalendarEntry::class, Todo::class,
     ];
 
     /** @var array{member_id: int, call_hash: string}|null the call under way */
@@ -85,6 +86,32 @@ final class WrittenOnce
         }
     }
 
+    /**
+     * A limit the first call filled refuses the second before anything is made: that is still a call carried out, and no
+     * reason to delete something and try again.
+     *
+     * @template T
+     *
+     * @param  Closure(): T  $write
+     * @return T
+     *
+     * @throws ValidationException
+     */
+    public function orWhatItMade(Closure $write): mixed
+    {
+        try {
+            return $write();
+        } catch (ValidationException $refused) {
+            $before = $this->call === null ? null : McpWrite::query()->where($this->call)->first();
+            throw $before !== null && $this->stands($before) ? ValidationException::withMessages([self::REPEAT_OF => [self::told($before)]]) : $refused;
+        }
+    }
+
+    private function stands(McpWrite $before): bool
+    {
+        return $before->created_at->gt(now()->subMinutes(self::MINUTES)) && $before->made_id !== $this->repeatOf && self::isThere($before);
+    }
+
     /** @throws ValidationException where the call was carried out already, which rolls this one back */
     private function keep(Model $made): void
     {
@@ -101,7 +128,7 @@ final class WrittenOnce
         $before = McpWrite::query()->where($this->call)->lockForUpdate()->firstOrFail();
 
         if ($before->made_id !== $record->made_id || $before->made !== $record->made) {
-            if ($before->created_at->gt(now()->subMinutes(self::MINUTES)) && $before->made_id !== $this->repeatOf && self::isThere($before)) {
+            if ($this->stands($before)) {
                 throw ValidationException::withMessages([self::REPEAT_OF => [self::told($before)]]);
             }
             $before->update($record->only(['made', 'made_id', 'created_at']));

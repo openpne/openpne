@@ -148,6 +148,7 @@ class GroupTalkController extends Controller
     private function modernScreen(Group $group, Member $viewer, GroupTalkPermissions $permissions, ?GroupMessage $anchor, ?string $day, GroupTalkMessages $query, TalkUnreadSnapshot $unread, ReactionAggregates $reactions, TalkAbsenceDigest $digest, ReplyReferences $replies, LinkCardSync $linkCards): InertiaResponse
     {
         $reactionsVersion = TalkReactionVersion::of($group);
+        $savedAsOf = SavedMessages::clock();
         $anchor ??= $day === null ? null : $query->firstFrom($group, $day);
         $page = $anchor === null ? $query->latest($group) : $query->around($group, GroupTalkCursor::of($anchor));
         // Talk has no detail page, so its reads are where a card is asked for, and only for the rows
@@ -179,6 +180,7 @@ class GroupTalkController extends Controller
             'openSections' => GroupPlace::openSections($group, $viewer),
             // Sent whether or not reactions are on: a late link card is reported through it too.
             'reactionsVersion' => $reactionsVersion,
+            'savedAsOf' => $savedAsOf,
             'live' => LiveHub::ticket(LiveHub::room((int) $group->getKey()), $viewer),
         ];
 
@@ -333,6 +335,7 @@ class GroupTalkController extends Controller
         $rows = $rows->take(GroupTalkMessages::PER_PAGE);
         $chips = $reactions($permissions->member, GroupMessage::class, $rows->map(fn (GroupMessage $message): int => (int) $message->getKey())->all());
         $parents = $replies($group, $rows);
+        app(SavedMessages::class)->warm($permissions->member, $rows->map(fn (GroupMessage $message): int => (int) $message->getKey())->all());
 
         return [
             'touched' => $rows->map(fn (GroupMessage $message): array => GroupMessageSerializer::message($message, $permissions, $chips[$message->getKey()] ?? [], $parents))->values()->all(),

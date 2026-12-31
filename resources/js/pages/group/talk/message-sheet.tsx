@@ -1,4 +1,4 @@
-import { RowSheet, canCopyLink, canCopyText } from '@/components/row/row-sheet';
+import { type KeepAction, RowSheet, canCopyLink, canCopyText } from '@/components/row/row-sheet';
 import type { SelectableText } from '@/components/row/select-text-sheet';
 import type { ChatReactionChip } from '@/lib/chat/types';
 import { useT } from '@/lib/i18n';
@@ -30,6 +30,7 @@ export function TalkMessageSheet({
     onToggle,
     onShowReactors,
     onReply,
+    save,
     onAddToCalendar,
     onAddToTodos,
     keep,
@@ -49,9 +50,10 @@ export function TalkMessageSheet({
     onToggle: (emoji: string, mine: boolean) => void;
     onShowReactors: (returnFocusTo: HTMLElement | null) => void;
     onReply: () => void;
+    save: { saved: boolean; onToggle: () => void };
     onAddToCalendar?: () => void;
     onAddToTodos?: () => void;
-    keep?: { label: string; onKeep: () => void };
+    keep?: KeepAction;
     onEdit: (returnFocusTo: HTMLElement | null) => void;
     onDelete: (returnFocusTo: HTMLElement | null) => void;
     returnFocusTo: HTMLElement | null;
@@ -73,6 +75,7 @@ export function TalkMessageSheet({
             onToggle={onToggle}
             onShowReactors={onShowReactors}
             onReply={canReply ? onReply : undefined}
+            save={save}
             onAddToCalendar={onAddToCalendar}
             onAddToTodos={onAddToTodos}
             keep={keep}

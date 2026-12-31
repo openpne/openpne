@@ -8,6 +8,8 @@ interface CopyLinkItemProps {
     /** Read at the press, for the address of a page that may have changed since the item was drawn. */
     link: () => string;
     label: string;
+    /** What a screen reader hears where the label is short. */
+    name?: string;
     /** Closes what holds the item, which stays open until its answer has been shown. */
     onCopied: () => void;
     className?: string;
@@ -29,14 +31,14 @@ function useAckText(ack: CopyAck): string | null {
 }
 
 /** For a sheet or a drawer. */
-export function CopyLinkButton({ link, label, onCopied, className, iconClassName = 'size-5 shrink-0' }: CopyLinkItemProps) {
+export function CopyLinkButton({ link, label, name, onCopied, className, iconClassName = 'size-5 shrink-0' }: CopyLinkItemProps) {
     const { ack, copy } = useCopyLink(onCopied);
     const said = useAckText(ack);
 
     return (
         // One box, so that the spoken line does not count as a row of the list the button stands in.
         <div>
-            <button type="button" className={className} onClick={() => copy(link())}>
+            <button type="button" aria-label={said ?? name} className={className} onClick={() => copy(link())}>
                 <AckIcon ack={ack} className={iconClassName} />
                 {said ?? label}
             </button>

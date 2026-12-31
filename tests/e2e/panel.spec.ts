@@ -9,7 +9,11 @@ test('the admin screens hold to what a program can judge, and hide nothing the k
     const { page } = await newAdministrator('Zora');
     const links = page.getByRole('navigation', { name: 'Menu' }).getByRole('link');
     await expect(links.first()).toBeVisible();
-    const addresses = await links.evaluateAll((links) => links.map((link) => (link as HTMLAnchorElement).pathname).filter((path) => path.startsWith('/admin')));
+    const paths = (list: typeof links) => list.evaluateAll((links) => links.map((link) => (link as HTMLAnchorElement).pathname).filter((path) => path.startsWith('/admin')));
+    const addresses = await paths(links);
+    await page.goto('/admin/settings');
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    addresses.push(...(await paths(page.getByRole('main').getByRole('link'))));
 
     let screens = 0;
     for (const address of new Set(addresses)) {

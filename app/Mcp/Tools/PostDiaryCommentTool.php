@@ -51,7 +51,7 @@ class PostDiaryCommentTool extends DiaryTool
             ],
             [
                 'diary_id' => ['required', 'integer', 'min:1'],
-                'body' => ['required', 'string', new MaxBytes(self::BODY_MAX_BYTES)],
+                'body' => ['required', 'string', MaxBytes::ofText()],
             ],
         )->validate();
 
@@ -74,7 +74,7 @@ class PostDiaryCommentTool extends DiaryTool
     /** @return array<string, int> */
     public function limits(): array
     {
-        return ['Bytes in the body' => self::BODY_MAX_BYTES];
+        return ['Bytes in the body' => MaxBytes::TEXT_COLUMN];
     }
 
     /**
@@ -86,7 +86,7 @@ class PostDiaryCommentTool extends DiaryTool
             'diary_id' => $schema->integer()->min(1)->required()
                 ->description('The diary to comment on, as list-diaries reports it in diaryId.'),
             'body' => $schema->string()->required()
-                ->description('The comment, at most '.self::BODY_MAX_BYTES.' bytes.'),
+                ->description('The comment, at most '.MaxBytes::TEXT_COLUMN.' bytes.'),
         ];
     }
 

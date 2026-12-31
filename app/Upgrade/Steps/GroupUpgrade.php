@@ -47,7 +47,7 @@ class GroupUpgrade extends UpgradeStep
      */
     public function targetDefaults(): array
     {
-        return ['talk_reaction_seq', 'pending_admin_note'];
+        return ['talk_reaction_seq', 'pending_admin_note', 'color'];
     }
 
     public function audiences(): array

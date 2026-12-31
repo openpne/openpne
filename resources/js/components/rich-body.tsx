@@ -5,8 +5,8 @@ import { useT } from '@/lib/i18n';
 import { inAppHref, isBytesHref, isPlainClick } from '@/lib/link-target';
 
 /**
- * `bodyHtml` is exclusively the output of the server-side sanitizer pipeline, never constructed
- * client-side, and this is the one dangerouslySetInnerHTML site. A null `bodyHtml` means a plain
+ * `bodyHtml` is exclusively the output of the server-side sanitizer pipeline or, for a text of an administrator on a site
+ * whose host allows it, their own HTML (App\Support\OperatorText); it is never constructed client-side, and this is the one dangerouslySetInnerHTML site. A null `bodyHtml` means a plain
  * body, which takes the same path as <UserText>.
  */
 export function RichBody({ body, bodyHtml }: { body: string; bodyHtml: string | null }) {

@@ -43,6 +43,7 @@ enum MailTemplate: string
     case MfaDisabled = 'mfa-disabled';
     case PasskeyRegistered = 'passkey-registered';
     case PasskeyRemoved = 'passkey-removed';
+    case ExternalAccountConnected = 'external-account-connected';
     case SecondFactorUndone = 'second-factor-undone';
     case MfaCodesPaused = 'mfa-codes-paused';
     case MfaLoginCodesPaused = 'mfa-login-codes-paused';
@@ -373,6 +374,7 @@ enum MailTemplate: string
                 isConfigurable: false,
                 caption: 'Authenticator app set up',
                 variables: [
+                    'external_only' => ['help' => 'Whether only an account of another service signs members in to this site.', 'sample' => false],
                     'undo_url' => ['help' => 'The link that cancels the registration.', 'sample' => 'https://example.test/member/config/second-factor/undo/token'],
                 ],
             ),
@@ -387,6 +389,7 @@ enum MailTemplate: string
                 isConfigurable: false,
                 caption: 'Passkey registered',
                 variables: [
+                    'external_only' => ['help' => 'Whether only an account of another service signs members in to this site.', 'sample' => false],
                     'undo_url' => ['help' => 'The link that cancels the registration.', 'sample' => 'https://example.test/member/config/second-factor/undo/token'],
                 ],
             ),
@@ -396,11 +399,24 @@ enum MailTemplate: string
                 caption: 'Passkey removed',
                 variables: [],
             ),
+            self::ExternalAccountConnected => new MailTemplateDefinition(
+                op3SourceName: null,
+                isConfigurable: false,
+                caption: 'External account connected',
+                variables: [
+                    'external_only' => ['help' => 'Whether only an account of another service signs members in to this site.', 'sample' => false],
+                    'config_url' => ['help' => 'The URL of the member’s settings.', 'sample' => 'https://example.test/config'],
+                    'provider' => ['help' => 'The name of the service the account is of.', 'sample' => 'Google'],
+                    'by_address' => ['help' => 'Whether the address alone connects an account of the service.', 'sample' => false],
+                    'reset_url' => ['help' => 'The URL for resetting a forgotten password.', 'sample' => 'https://example.test/reset'],
+                ],
+            ),
             self::SecondFactorUndone => new MailTemplateDefinition(
                 op3SourceName: null,
                 isConfigurable: false,
                 caption: 'Registration cancelled from a mailed link',
                 variables: [
+                    'external_only' => ['help' => 'Whether only an account of another service signs members in to this site.', 'sample' => false],
                     'reset_url' => ['help' => 'The URL for resetting a forgotten password.', 'sample' => 'https://example.test/reset'],
                 ],
             ),
@@ -408,21 +424,30 @@ enum MailTemplate: string
                 op3SourceName: null,
                 isConfigurable: false,
                 caption: 'Authenticator app codes paused',
-                variables: [],
+                variables: [
+                    'external_only' => ['help' => 'Whether only an account of another service signs members in to this site.', 'sample' => false],
+                    'config_url' => ['help' => 'The URL of the member’s settings.', 'sample' => 'https://example.test/config'],
+                    'provider' => ['help' => 'The names of the services whose accounts sign in a member who has no password; empty for one who has.', 'sample' => ''],
+                ],
             ),
             self::MfaLoginCodesPaused => new MailTemplateDefinition(
                 op3SourceName: null,
                 isConfigurable: false,
                 caption: 'Authenticator app codes paused at sign-in',
-                variables: [],
+                variables: [
+                    'external_only' => ['help' => 'Whether only an account of another service signs members in to this site.', 'sample' => false],
+                    'provider' => ['help' => 'The name of the service whose account was the first step; empty after a password.', 'sample' => ''],
+                ],
             ),
             self::NewBrowserLogin => new MailTemplateDefinition(
                 op3SourceName: null,
                 isConfigurable: false,
                 caption: 'Login notice',
                 variables: [
+                    'external_only' => ['help' => 'Whether only an account of another service signs members in to this site.', 'sample' => false],
                     'login.at' => ['help' => 'The date and time of the sign-in.', 'sample' => '2026-01-01 12:00 (Asia/Tokyo)'],
                     'login.device' => ['help' => 'The browser and the system it says it runs on.', 'sample' => 'Chrome (Windows)'],
+                    'provider' => ['help' => 'The names of the services whose accounts sign in a member who has no password; empty for one who has.', 'sample' => ''],
                     'password_url' => ['help' => 'The URL of the page for changing the password.', 'sample' => 'https://example.test/password'],
                     'reset_url' => ['help' => 'The URL for resetting a forgotten password.', 'sample' => 'https://example.test/reset'],
                     'config_url' => ['help' => 'The URL of the member’s settings.', 'sample' => 'https://example.test/config'],
@@ -433,6 +458,8 @@ enum MailTemplate: string
                 isConfigurable: false,
                 caption: 'Two-factor check failed after the right password',
                 variables: [
+                    'external_only' => ['help' => 'Whether only an account of another service signs members in to this site.', 'sample' => false],
+                    'provider' => ['help' => 'The name of the service whose account was the first step; empty after a password.', 'sample' => ''],
                     'login.at' => ['help' => 'The date and time of the sign-in.', 'sample' => '2026-01-01 12:00 (Asia/Tokyo)'],
                     'login.device' => ['help' => 'The browser and the system it says it runs on.', 'sample' => 'Chrome (Windows)'],
                     'password_url' => ['help' => 'The URL of the page for changing the password.', 'sample' => 'https://example.test/password'],

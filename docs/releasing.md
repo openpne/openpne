@@ -1,15 +1,31 @@
 # Releasing
 
-A release is a tag `v<version>` (`v4.0.0-alpha.3`) with a GitHub prerelease. Sites run releases,
+A release is a tag `v<version>` (`v2027.01.01`) with a GitHub release. Sites run releases,
 not `main`, and move from one to the next ([updating.md](updating.md)), so a release has
 to be an update of the one before it. The checks below hold it to that.
+
+The version is the day the release is planned for, `YYYY.MM.DD` with both zeros, in Japan's time. It is
+fixed when the branch is cut, and stays when publishing slips by a few days. Another release of a day
+that has one adds `.1`, then `.2`. Every version is one of a single line: none is called alpha, beta or
+stable, and none is marked as a prerelease on GitHub.
 
 The tag name matters: the checks count a tag as a release only when it starts with `v` and a
 digit. A release tagged any other way is invisible to them.
 
 ## The release branch
 
-1. **Bring [upgrade-notes.md](upgrade-notes.md) up to the release** on `main`: a section for
+1. **Look for documents the release left behind**, on `main`. A pull request brings the documents of
+   its own feature along; what it misses is a sentence about that feature somewhere else.
+   - Go through the pull requests since the last tag (`git log --oneline <last tag>..main`; for a branch cut
+     earlier, what it holds). For each, ask what changes for whoever runs a site, has changed its source,
+     connects an AI or develops OpenPNE, and whether the document they read says so.
+   - For each behavior that changed, search for what was said of it before: in `docs/`, the README in both
+     languages, `AGENTS.md`, the descriptions of the AI tools (`app/Mcp`), and the installation guide on
+     www.openpne.jp.
+   - See that the commands, options and `.env` names in the guides exist in the release.
+
+   Put right what is found on `main` before the cut. For what comes onto the branch later, do the same for that change alone.
+2. **Bring [upgrade-notes.md](upgrade-notes.md) up to the release** on `main`: a section for
    the version, with what a site's own code may use and this release removed, renamed or replaced.
    `git diff -M --name-status --diff-filter=DR <last tag> main -- app config lang resources routes`
    lists the files; a public method that went or changed its arguments counts too. The paths of
@@ -18,20 +34,22 @@ digit. A release tagged any other way is invisible to them.
    In the same commit, `RELEASED_NAMES_OF=<version> php artisan test --filter=ReleasedNamesTest` adds the
    addresses, AI tools, Classic ids and classes, commands and settings the release has to
    `tests/Fixtures/released-names`. From then on, a change that removes one has to say why in its `removed.txt`.
-2. **Cut `release/<version>` from `main`** at the commit the release should contain. `main` moves
+3. **Cut `release/<version>` from `main`** at the commit the release should contain. `main` moves
    on; the branch is what gets reviewed and released. One release is in progress at a time. The
    branch takes changes only through pull requests: cutting it again means deleting it first.
-3. **A fix found during review goes to `main` first**, then onto the branch as a copy:
+4. **A fix found during review goes to `main` first**, then onto the branch as a copy:
    `git cherry-pick -x <commit on main>`, opened as a pull request against the branch. The
    `(cherry picked from commit …)` line has to survive into the commit that lands. A copy does not
    touch `database/migrations`: a migration added on the branch would run on updated sites in
    another order than on a fresh install. A fix that needs one means cutting the branch again.
-4. **While the branch is open, leave `.github/workflows` on `main` alone**, or copy the change to
+5. **While the branch is open, leave `.github/workflows` on `main` alone**, or copy the change to
    the branch as well: a release cannot be drafted across a difference there.
 
 An urgent fix to the last release is the same thing with another starting point: cut
 `release/<next version>` from the last release's tag and copy the fix onto it. If a release is
-already being reviewed under that version, rename its branch to the version after, release the fix,
+already being reviewed under that version or an earlier one, a release that slipped, rename its branch to
+a version after the fix's before you cut the fix's branch: once the fix is out, a lower version cannot be
+released, and until then `main` is held to the higher branch alone. Release the fix,
 then copy the fix from `main` onto the renamed branch as well (the checks ask for it).
 
 ## Draft, then publish
@@ -51,8 +69,8 @@ then copy the fix from `main` onto the renamed branch as well (the checks ask fo
    report carries one). A package on Composer's malware list cannot be accepted this way, because
    Composer does not install it: a list that is wrong about a package is overruled for that package
    in `composer.json` (`config.policy.malware.ignore`).
-2. **Publish the draft** it leaves under Releases, without changing its tag or its files, and
-   keeping the `<!-- release: … -->` line when you edit the notes. Publishing creates the tag. A
+2. **Publish the draft** it leaves under Releases, as the latest release, without changing its tag or
+   its files, and keeping the `<!-- release: … -->` line when you edit the notes. Publishing creates the tag. A
    check then compares the tag and the attached files with what was drafted. If it fails, the
    last error it reports says what to do: delete the release and the tag and draft again, or, when
    GitHub did not answer, run the check again. A failure that reports no such error is not about
@@ -83,7 +101,7 @@ rehearsal and the audit are not run at all. The body has to carry the line the w
 write, or the check after publishing fails:
 
 ```bash
-gh release create v<version> --target <sha> --draft --prerelease --title v<version> \
+gh release create v<version> --target <sha> --draft --title v<version> \
   --notes '<!-- release: tag=v<version> commit=<sha> baseline=<last tag, or none> baseline_commit=<its commit, or none> sums=none -->'
 ```
 

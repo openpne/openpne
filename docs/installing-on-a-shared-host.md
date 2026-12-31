@@ -1,10 +1,11 @@
 # Installing on a shared host
 
-Sets up a site on a rental server whose system and web server the host runs, over SSH, and keeps it
+Sets up a site on a shared host, whose system and web server the host runs, over SSH, and keeps it
 up to date. A server you administer yourself is [installing.md](installing.md).
 
 What this guide asks of you: to sign in over SSH and paste the commands it shows, and to choose a
 domain's document root and its PHP version in the host's control panel. Installing needs no editor.
+An AI agent can do it: [installing-with-an-agent.md](installing-with-an-agent.md).
 
 ## What the host needs
 
@@ -13,14 +14,14 @@ Compare these with the host's own pages, or ask the host. On a host with a trial
 anything, and the web's once the document root is set.
 
 - SSH, to run commands.
-- PHP 8.5 or 8.6, for the web and on the command line, with the extensions
+- PHP 8.5 or later, for the web and on the command line, with the extensions
   [installing.md](installing.md#what-the-server-needs) lists.
 - A database: SQLite, or a MySQL or MariaDB database the host makes for you, each from the version
   [installing.md](installing.md#what-the-server-needs) names. MySQL and MariaDB need `mysqldump` or
   `mariadb-dump` on the command line, and a database for the site alone: its backup and going
   back take the whole database.
-- Apache honouring `.htaccess`, and a domain whose document root you choose yourself, or whose
-  folder can be [replaced by a link](#where-the-host-fixes-the-document-root).
+- A web server that honours `.htaccess`, such as Apache, and a domain whose document root you choose
+  yourself, or whose folder can be [replaced by a link](#where-the-host-fixes-the-document-root).
 - That domain for the site alone, with the site at its root: setup refuses an address with a path
   after the host name, such as `https://example.com/sns/`, as the Modern pages do not work under a
   path. Where the domain already serves something else, add a subdomain for the site in the
@@ -29,7 +30,7 @@ anything, and the web's once the document root is set.
   [installing.md](installing.md#moving-from-an-address-under-a-path) says.
 - PHP for the web running as your own account, as it does over SSH.
 
-Cron, a process kept running and `sudo` are not needed.
+Cron, a process kept running and `sudo` are not required.
 
 ## 1. Check the PHP of the command line
 
@@ -37,8 +38,8 @@ Cron, a process kept running and `sudo` are not needed.
 php -v
 ```
 
-At 8.5 or 8.6, go on. Where it is another version, or not found, look in the host's guide for PHP
-8.5 or 8.6, by a name such as `php8.5` or by its full path: write that wherever this guide says `php`.
+At 8.5 or later, go on. Where it is an older version, or not found, look in the host's guide for PHP
+8.5 or later, by a name such as `php8.5` or by its full path: write that wherever this guide says `php`.
 
 ## 2. Put the release in place
 
@@ -46,15 +47,15 @@ Make a folder for the site, outside the folders the host already serves where it
 (`~/openpne` here). Where a document root has to be inside a served folder, make it there, and read
 its path for `~/openpne` throughout. Where the host serves the domain from a folder it names and
 offers no other, make it beside that folder, as [the section after this
-step](#where-the-host-fixes-the-document-root) says. `4.0.0-alpha.N` is the release: write its
-version, from the top of [Releases](https://github.com/openpne/openpne/releases) although GitHub marks it as a pre-release, in each line. For the `.zip`,
+step](#where-the-host-fixes-the-document-root) says. `YYYY.MM.DD` is the release: write its
+version, with the `.1` of one such as `2027.01.01.1`, from the top of [Releases](https://github.com/openpne/openpne/releases), in each line. For the `.zip`,
 write `.zip` for `.tar.gz` and unpack it with `unzip`.
 
 ```
 mkdir ~/openpne
 cd ~/openpne
-curl -LO https://github.com/openpne/openpne/releases/download/v4.0.0-alpha.N/openpne-4.0.0-alpha.N.tar.gz
-curl -LO https://github.com/openpne/openpne/releases/download/v4.0.0-alpha.N/SHA256SUMS
+curl -LO https://github.com/openpne/openpne/releases/download/vYYYY.MM.DD/openpne-YYYY.MM.DD.tar.gz
+curl -LO https://github.com/openpne/openpne/releases/download/vYYYY.MM.DD/SHA256SUMS
 sha256sum --check --ignore-missing SHA256SUMS
 ```
 
@@ -62,16 +63,16 @@ The last line has to say `OK`, or that word in the shell's language, for the arc
 without `sha256sum` checks it with this line instead:
 
 ```
-grep openpne-4.0.0-alpha.N.tar.gz SHA256SUMS | shasum -a 256 --check
+grep openpne-YYYY.MM.DD.tar.gz SHA256SUMS | shasum -a 256 --check
 ```
 
 Then unpack it as `site`, and remove what was downloaded, which a served folder would hand to
 anyone who asks:
 
 ```
-tar -xzf openpne-4.0.0-alpha.N.tar.gz
-mv openpne-4.0.0-alpha.N site
-rm openpne-4.0.0-alpha.N.tar.gz SHA256SUMS
+tar -xzf openpne-YYYY.MM.DD.tar.gz
+mv openpne-YYYY.MM.DD site
+rm openpne-YYYY.MM.DD.tar.gz SHA256SUMS
 ```
 
 On a host that fixes the document root, the next section comes before step 3.
@@ -130,7 +131,7 @@ Then it shows what to set in the control panel, and waits:
 
 1. the domain's document root: the full path of `~/openpne/site/public`, as setup prints it, which a
    [link in the host's folder](#where-the-host-fixes-the-document-root) has already seen to;
-2. PHP 8.5 or 8.6 for the web;
+2. PHP 8.5 or later for the web;
 3. HTTPS for the domain.
 
 A change there can take tens of minutes to show. Setup can be stopped while you wait: the same two
@@ -160,8 +161,8 @@ comes first, shown only this once: write it down, then open `/admin`.
   the control panel's file manager or an editor over SSH. Until then the site sends none, and what
   needs it, a forgotten password and an invitation by mail among them, does not work.
 - **Keep the site safe**: go through [the list in installing.md](installing.md#keep-the-site-safe) before
-  the first members come. If an AI helped you over SSH, [take its access away](ai-help-without-members-data.md#installing) before
-  that. Requiring two-factor authentication of administrators, a line in `.env`, is
+  the first members come. If an AI helped you over SSH, we recommend [taking its access away](ai-help-steps.md#installing) before
+  that: afterwards it could read what members write. Requiring two-factor authentication of administrators, a line in `.env`, is
   there too.
 - **Make every page cheaper** with `php artisan optimize`, in `~/openpne/site`. Run it again after each edit of
   `.env` and each update: the site notices such a change and goes on without it, a little slower
@@ -227,7 +228,7 @@ To hand the update to an AI agent, give it the text at the top of
   for a step of its own, done at the point it names. `cat ~/openpne/site/RELEASE` names the release the
   site runs. Several releases are crossed in one update, straight to the last.
 - **Check the PHP**: the release you move to names the PHP it runs on in
-  [What the host needs](#what-the-host-needs). From v4.0.0-alpha.2 that is 8.5 or 8.6: a site on
+  [What the host needs](#what-the-host-needs). From v4.0.0-alpha.2 that is 8.5 or later: a site on
   8.3 or 8.4 moves to 8.5 first, for the web, on the command line and in the cron jobs, whose lines
   name the PHP by its path. v4.0.0-alpha.1 also runs on 8.5.
 - **Make room**: the update needs space for a second release (about 130 MB and 19,000 files), a copy of `site/storage` and
@@ -240,7 +241,7 @@ To hand the update to an AI agent, give it the text at the top of
 - **Members can go on reading during the update** where the release the site runs has `php artisan openpne:read-only`:
   the steps are in [updating.md](updating.md#keeping-the-site-open-for-reading), with the paths of this guide.
 
-`4.0.0-alpha.N` below is the release you are moving to.
+`YYYY.MM.DD` below is the release you are moving to, with the `.1` of one such as `2027.01.01.1`.
 
 ### 1. Download the release
 
@@ -248,8 +249,8 @@ The site keeps running.
 
 ```
 cd ~/openpne
-curl -LO https://github.com/openpne/openpne/releases/download/v4.0.0-alpha.N/openpne-4.0.0-alpha.N.tar.gz
-curl -LO https://github.com/openpne/openpne/releases/download/v4.0.0-alpha.N/SHA256SUMS
+curl -LO https://github.com/openpne/openpne/releases/download/vYYYY.MM.DD/openpne-YYYY.MM.DD.tar.gz
+curl -LO https://github.com/openpne/openpne/releases/download/vYYYY.MM.DD/SHA256SUMS
 sha256sum --check --ignore-missing SHA256SUMS
 ```
 
@@ -257,10 +258,10 @@ As in [step 2](#2-put-the-release-in-place), it has to say `OK`, a host without 
 the archive with `shasum`, and a `.zip` is unpacked with `unzip`. Then unpack it beside the site:
 
 ```
-tar -xzf openpne-4.0.0-alpha.N.tar.gz
+tar -xzf openpne-YYYY.MM.DD.tar.gz
 ```
 
-Where it prints an error, delete what it unpacked at once, with `rm -rf openpne-4.0.0-alpha.N`: with no room left, the
+Where it prints an error, delete what it unpacked at once, with `rm -rf openpne-YYYY.MM.DD`: with no room left, the
 site stops too, and works again as soon as there is.
 
 ### 2. Stop the site and back it up
@@ -273,15 +274,15 @@ php artisan down --render="errors::503"
 For SQLite:
 
 ```
-php artisan openpne:backup-sqlite ../openpne-data/before-4.0.0-alpha.N.sqlite
+php artisan openpne:backup-sqlite ../openpne-data/before-YYYY.MM.DD.sqlite
 ```
 
 For MySQL or MariaDB, write the database's name, `DB_DATABASE` in `.env`, for `DATABASE`, and
 `mariadb-dump` for `mysqldump` where setup's backup line runs `mariadb-dump`:
 
 ```
-(umask 077 && mysqldump --defaults-extra-file=../openpne-data/mysql-backup.cnf --single-transaction --no-tablespaces DATABASE > ../openpne-data/before-4.0.0-alpha.N.sql)
-tail -n 1 ../openpne-data/before-4.0.0-alpha.N.sql
+(umask 077 && mysqldump --defaults-extra-file=../openpne-data/mysql-backup.cnf --single-transaction --no-tablespaces DATABASE > ../openpne-data/before-YYYY.MM.DD.sql)
+tail -n 1 ../openpne-data/before-YYYY.MM.DD.sql
 ```
 
 The SQLite line prints nothing when it has worked. For MySQL, `tail` prints a line that begins with
@@ -295,11 +296,11 @@ with `umask 077`, the MySQL copy is readable by your account alone, as the SQLit
 cd ~/openpne/site
 php artisan view:clear
 cd ~/openpne
-cp -a site/.env openpne-4.0.0-alpha.N/.env
-rm -rf openpne-4.0.0-alpha.N/storage
-cp -a site/storage openpne-4.0.0-alpha.N/storage
-rm -rf openpne-4.0.0-alpha.N/storage/app/private/livewire-tmp
-chmod o-rwx openpne-4.0.0-alpha.N/bootstrap/cache
+cp -a site/.env openpne-YYYY.MM.DD/.env
+rm -rf openpne-YYYY.MM.DD/storage
+cp -a site/storage openpne-YYYY.MM.DD/storage
+rm -rf openpne-YYYY.MM.DD/storage/app/private/livewire-tmp
+chmod o-rwx openpne-YYYY.MM.DD/bootstrap/cache
 ```
 
 `livewire-tmp` can hold pictures picked in the admin panel of 4.0.0-alpha.5 and older. Later releases have none.
@@ -312,12 +313,12 @@ archive that has it, before step 1.
 
 ### 4. Put it in place and open the site
 
-`site-before-4.0.0-alpha.N` must not exist beforehand: `mv` would put the site inside it.
+`site-before-YYYY.MM.DD` must not exist beforehand: `mv` would put the site inside it.
 
 ```
 cd ~/openpne
-mv site site-before-4.0.0-alpha.N
-mv openpne-4.0.0-alpha.N site
+mv site site-before-YYYY.MM.DD
+mv openpne-YYYY.MM.DD site
 cd site
 php artisan migrate --force
 ```
@@ -335,7 +336,7 @@ long (`opcache.revalidate_freq`), so parts of the old release still run; it ends
 
 The web server and cron go on pointing at `site`, which is now the new release. Open the site, and
 run `php artisan openpne:check`, whose first line names the release now in place. Once the site works,
-`~/openpne/site-before-4.0.0-alpha.N`, the archive, `SHA256SUMS` and the copy of the database can be
+`~/openpne/site-before-YYYY.MM.DD`, the archive, `SHA256SUMS` and the copy of the database can be
 removed.
 
 ### If a step fails
@@ -348,27 +349,27 @@ Nothing has changed but that. Delete the release that was made ready, for the ro
 open the site again.
 
 ```
-rm -rf ~/openpne/openpne-4.0.0-alpha.N
+rm -rf ~/openpne/openpne-YYYY.MM.DD
 cd ~/openpne/site
 php artisan up
 ```
 
 #### From step 4 on
 
-Where there is no `~/openpne/site-before-4.0.0-alpha.N`, the site was not moved: open it as
+Where there is no `~/openpne/site-before-YYYY.MM.DD`, the site was not moved: open it as
 [before step 4](#before-step-4), and move nothing.
 
-Otherwise put the release you came from back in place, and the database as it was. `site-failed-4.0.0-alpha.N`
+Otherwise put the release you came from back in place, and the database as it was. `site-failed-YYYY.MM.DD`
 must not exist yet: rename one an earlier attempt left. Where the second `mv` of step 4 was what failed,
 there is no `site` to move: the first `mv` here says so, and the rest goes on. For SQLite, the database is
 `openpne-data/database.sqlite` unless setup gave it another name:
 
 ```
 cd ~/openpne
-mv site site-failed-4.0.0-alpha.N
-mv site-before-4.0.0-alpha.N site
+mv site site-failed-YYYY.MM.DD
+mv site-before-YYYY.MM.DD site
 rm -f openpne-data/database.sqlite-wal openpne-data/database.sqlite-shm
-cp openpne-data/before-4.0.0-alpha.N.sqlite openpne-data/database.sqlite
+cp openpne-data/before-YYYY.MM.DD.sqlite openpne-data/database.sqlite
 cd site
 ```
 
@@ -379,11 +380,11 @@ backup line runs `mariadb-dump`:
 
 ```
 cd ~/openpne
-mv site site-failed-4.0.0-alpha.N
-mv site-before-4.0.0-alpha.N site
+mv site site-failed-YYYY.MM.DD
+mv site-before-YYYY.MM.DD site
 cd site
 php artisan db:wipe --force
-mysql --defaults-extra-file=../openpne-data/mysql-backup.cnf DATABASE < ../openpne-data/before-4.0.0-alpha.N.sql
+mysql --defaults-extra-file=../openpne-data/mysql-backup.cnf DATABASE < ../openpne-data/before-YYYY.MM.DD.sql
 ```
 
 For either database, where no line printed an error, open the site:
@@ -401,13 +402,13 @@ What can happen on any server, such as a full disk or mail that does not arrive,
 [installing.md](installing.md#when-something-goes-wrong).
 
 - **`Composer detected issues in your platform`**: the command ran on a PHP older than 8.5. Use 8.5 or
-  8.6, as [step 1](#1-check-the-php-of-the-command-line) says.
+  later, as [step 1](#1-check-the-php-of-the-command-line) says.
 - **Every page answers 403**: the document root is `site`, not `site/public`, or the web server does
   not follow a [link in its place](#where-the-host-fixes-the-document-root).
 - **Only the front page opens, and the others answer 404**: `site/public/.htaccess` is missing. Some FTP programs leave out files whose
   name starts with a dot. Copy it from the release archive.
 - **Every page answers 500**: `php artisan openpne:check` says why where it can, and
-  `site/storage/logs/` holds the error. A web PHP older than 8.5 is one cause: choose 8.5 or 8.6 in
+  `site/storage/logs/` holds the error. A web PHP older than 8.5 is one cause: choose 8.5 or later in
   the control panel.
 - **Every page answers 404, while `/robots.txt` comes**: the web server does not apply `site/public/.htaccess`.
   Some servers read it only when they start, and a new site waits for that restart: restart the web server where the

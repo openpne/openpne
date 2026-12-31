@@ -6,6 +6,7 @@ use App\Features\AiAccount\AiAccountSettings;
 use App\Features\Block\BlockLookup;
 use App\Features\Diary\DiaryVisibility;
 use App\Features\Home\Queries\YearReview;
+use App\Features\Member\ExternalAccounts;
 use App\Features\PasswordHelp\PasswordHelp;
 use App\Features\Profile\ProfilePageVisibility;
 use App\Files\ImageProcessor;
@@ -37,6 +38,7 @@ class MemberConfigSerializer
                 'changeable' => SiteMail::enabled(),
             ],
             'loginId' => $member->login_id,
+            'hasPassword' => filled($member->getAuthPassword()),
             'passwordHelp' => PasswordHelp::hasPage($member),
             // Status only; secret material stays on the MFA detail page's own serializer.
             'mfa' => [
@@ -85,6 +87,10 @@ class MemberConfigSerializer
                     LookBackPosts::cases(),
                 ),
             ];
+        }
+
+        if (ExternalAccounts::hasPage($member)) {
+            $form['externalAccounts'] = ['names' => array_column(array_filter(ExternalAccounts::rows($member), static fn (array $row): bool => $row['account'] !== null), 'name')];
         }
 
         // A member with no second factor has no codes to keep, so the row is absent rather than empty.

@@ -11,6 +11,7 @@ use App\Features\GroupEvent\EventArrangements;
 use App\Features\GroupEvent\EventSlots;
 use App\Features\GroupEvent\GroupEventAccess;
 use App\Features\GroupTalk\GroupTalkAccess;
+use App\Features\GroupTodo\GroupTodoAccess;
 use App\Features\GroupTopic\GroupTopicAccess;
 use App\Features\Timeline\TimelineAccess;
 use App\Models\Diary;
@@ -25,13 +26,16 @@ use App\Models\GroupTopic;
 use App\Models\GroupTopicComment;
 use App\Models\Member;
 use App\Models\TimelinePost;
+use App\Models\Todo;
 use App\Notifications\GroupEvent\EventArrangementsChangedNotification;
 use App\Notifications\GroupEvent\EventParticipationNotification;
 use App\Notifications\GroupEvent\EventPlaceGivenNotification;
+use App\Notifications\GroupTodo\PutInChargeNotification;
 use App\Notifications\Reactions\ReactionReceivedNotification;
 use App\Support\BodyRenderer;
 use App\Support\BodyText;
 use App\Support\ChatPreview;
+use App\Support\LocalizedDate;
 use App\Support\ViewerRelations;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
@@ -127,7 +131,7 @@ final readonly class NotificationPreview
                 // Any member may read a group's own page, so its name needs no check a board's content does.
                 groupName: $group?->name,
                 content: $record !== null && self::canView($record, $recipient) ? $record : null,
-                change: self::changeOf($data),
+                change: self::changeOf($data, $record),
                 slot: $record instanceof GroupEvent && ($data['kind'] ?? null) === EventPlaceGivenNotification::KIND ? $slots[$record->getKey()] ?? null : null,
             );
         }
@@ -151,6 +155,7 @@ final readonly class NotificationPreview
             'group_topic_commented' => [GroupTopicComment::class, 'comment_id'],
             'group_event_commented' => [GroupEventComment::class, 'comment_id'],
             'timeline_posted', 'timeline_mentioned', 'timeline_replied' => [TimelinePost::class, 'post_id'],
+            PutInChargeNotification::KIND => [Todo::class, 'todo_id'],
             ReactionReceivedNotification::KIND => [match ($data['reactable_type'] ?? null) {
                 'timelinePost' => TimelinePost::class,
                 'diary' => Diary::class,
@@ -211,6 +216,7 @@ final readonly class NotificationPreview
             GroupEvent::class => GroupEvent::with('group'),
             GroupTopicComment::class => GroupTopicComment::with('topic.group')->withExists(['pictures', 'images']),
             GroupEventComment::class => GroupEventComment::with('event.group')->withExists(['pictures', 'images']),
+            Todo::class => Todo::with('list.group'),
             TimelinePost::class => TimelinePost::with(['member', 'parent.member'])->withExists(['pictures', 'images']),
         };
 
@@ -252,6 +258,7 @@ final readonly class NotificationPreview
             $record instanceof GroupMessage, $record instanceof GroupTopic, $record instanceof GroupEvent => $record->group,
             $record instanceof GroupTopicComment => $record->topic?->group,
             $record instanceof GroupEventComment => $record->event?->group,
+            $record instanceof Todo => $record->list?->group,
             default => null,
         };
     }
@@ -273,6 +280,7 @@ final readonly class NotificationPreview
             $record instanceof GroupMessage => GroupTalkAccess::canView($group, $recipient),
             $record instanceof GroupTopic, $record instanceof GroupTopicComment => GroupTopicAccess::canViewBoard($group, $recipient),
             $record instanceof GroupEvent, $record instanceof GroupEventComment => GroupEventAccess::canViewBoard($group, $recipient),
+            $record instanceof Todo => GroupTodoAccess::canUse($group, $recipient),
             default => false,
         };
     }
@@ -282,17 +290,18 @@ final readonly class NotificationPreview
         return match (true) {
             $record instanceof Diary => self::titled(DiaryTitle::own($record), BodyRenderer::excerpt($record->body, $record->format)),
             $record instanceof GroupTopic, $record instanceof GroupEvent => self::titled($record->name, BodyRenderer::excerpt($record->body, $record->format)),
+            $record instanceof Todo => self::todo($record),
             $record instanceof DirectMessage => self::plain($record->body, $record->pictures_exists, $record->files_exists, $record->subject),
             default => self::plain($record->body, $record->pictures_exists, $record->images_exists),
         };
     }
 
     /** @param array<string, mixed> $data */
-    private static function changeOf(array $data): ?EventArrangementChange
+    private static function changeOf(array $data, ?Model $record): ?EventArrangementChange
     {
         if (($data['kind'] ?? null) === EventPlaceGivenNotification::KIND) {
-            // When and where to be, for one who is in now.
-            return EventArrangementChange::DateAndPlace;
+            // When and where to be, for one who is in now. No place is no news to them, unlike to one told that it changed.
+            return $record instanceof GroupEvent && $record->area === '' ? EventArrangementChange::Date : EventArrangementChange::DateAndPlace;
         }
         if (($data['kind'] ?? null) !== EventArrangementsChangedNotification::KIND) {
             return null;
@@ -308,13 +317,22 @@ final readonly class NotificationPreview
     {
         $arrangements = EventArrangements::of($event);
         $date = $arrangements->dateLine(App::getLocale()).($slot === null ? '' : ' '.$slot);
+        $place = $arrangements->area === '' ? __('No place is set.') : BodyText::truncateToRows($arrangements->area);
         $oneLine = static fn (string $text): string => mb_strimwidth($text, 0, self::PHONE_LINE_WIDTH, '…');
 
         return implode("\n", [$oneLine(BodyText::truncateToRows($event->name)), ...match ($change) {
             EventArrangementChange::Date => [BodyText::truncateToRows($date)],
-            EventArrangementChange::Place => [BodyText::truncateToRows($arrangements->area)],
-            EventArrangementChange::DateAndPlace => [$oneLine($date), BodyText::truncateToRows($arrangements->area)],
+            EventArrangementChange::Place => [$place],
+            EventArrangementChange::DateAndPlace => [$oneLine($date), $place],
         }]);
+    }
+
+    /** The deadline has the third line of a row, so the title gets two of a phone's. */
+    private static function todo(Todo $todo): string
+    {
+        $title = mb_strimwidth(BodyText::truncateToRows($todo->title), 0, 2 * self::PHONE_LINE_WIDTH, '…');
+
+        return $todo->due_date === null ? $title : $title."\n".__('Due: :date', ['date' => LocalizedDate::date($todo->due_date)]);
     }
 
     private static function titled(?string $title, string $excerpt): ?string

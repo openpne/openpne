@@ -5,12 +5,11 @@ declare(strict_types=1);
 namespace App\Mcp\Tools;
 
 use App\Features\DirectMessage\Actions\SendDirectMessage;
+use App\Features\DirectMessage\ChatBody;
 use App\Features\DirectMessage\DirectMessageAccess;
 use App\Features\DirectMessage\Exceptions\DirectMessageActionException;
 use App\Features\DirectMessage\Queries\ChatReplyLineage;
 use App\Features\DirectMessage\Serializers\McpConversationSerializer;
-use App\Http\Requests\Concerns\MentionRules;
-use App\Http\Requests\DirectMessage\StoreChatMessageRequest;
 use App\Mcp\Attributes\Spends;
 use App\Mcp\Attributes\Writes;
 use App\Mcp\Attributes\WritesOnce;
@@ -43,7 +42,7 @@ class SendDirectMessageTool extends DirectMessageTool
 
         $body = self::text($request, 'body');
         // Before the cap is measured, as the chat screen's request does.
-        $body = is_string($body) ? MentionRules::normalizeNewlines($body) : $body;
+        $body = is_string($body) ? ChatBody::normalize($body) : $body;
 
         /** @var array{member_id: int, body: string} $validated */
         $validated = Validator::make(
@@ -51,7 +50,7 @@ class SendDirectMessageTool extends DirectMessageTool
             [
                 'member_id' => ['required', 'integer', 'min:1'],
                 // No attachments on this wire, so words are what a message has to carry.
-                'body' => ['required', 'string', 'max:'.StoreChatMessageRequest::MAX_BODY],
+                'body' => ['required', 'string', 'max:'.ChatBody::MAX],
             ],
         )->validate();
 
@@ -90,7 +89,7 @@ class SendDirectMessageTool extends DirectMessageTool
         return [
             'member_id' => $schema->integer()->min(1)->required()
                 ->description('The member to write to, as list-conversations reports it in memberId (or a message reports in authorId).'),
-            'body' => $schema->string()->required()->max(StoreChatMessageRequest::MAX_BODY)
+            'body' => $schema->string()->required()->max(ChatBody::MAX)
                 ->description('The message. Plain text; line breaks are kept.'),
         ];
     }

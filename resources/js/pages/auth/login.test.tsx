@@ -15,14 +15,15 @@ vi.mock('@inertiajs/react', () => ({
     Link: ({ href, children }: { href: string; children?: ReactNode }) => <a href={href}>{children}</a>,
     router: { post: vi.fn() },
     useForm: () => ({ data: { email: '', password: '', altcha: '' }, setData: vi.fn(), post: page.post, processing: false, errors: {}, reset: vi.fn() }),
-    usePage: () => ({ props: { flash: page.flash, locale: 'en', name: 'OpenPNE', snsLogo: { color: '#1d4ed8', square: null, wide: null }, terms: {} } }),
+    usePage: () => ({ props: { flash: page.flash, locale: 'en', name: 'OpenPNE', snsLogo: { color: '#1d4ed8', square: null, wide: null }, terms: {}, externalOnly: page.externalOnly } }),
 }));
 
-const page = vi.hoisted(() => ({ flash: {} as { status?: string; error?: string }, post: vi.fn() }));
+const page = vi.hoisted(() => ({ flash: {} as { status?: string; error?: string }, post: vi.fn(), externalOnly: false }));
 
 afterEach(() => {
     cleanup();
     page.flash = {};
+    page.externalOnly = false;
     page.post.mockReset();
     vi.unstubAllGlobals();
     vi.useRealTimers();
@@ -40,6 +41,15 @@ test('the form offers no remember-me choice', () => {
 
     expect(screen.getByLabelText('Password')).toBeTruthy();
     expect(screen.queryByRole('checkbox')).toBeNull();
+});
+
+test('a site signed in to by its providers alone shows them and no field', () => {
+    page.externalOnly = true;
+    renderWithProviders(<Login loginMessage={null} providers={[{ key: 'company', name: 'Example' }]} />);
+
+    expect(screen.getByRole('link', { name: 'Sign in with Example' }).getAttribute('href')).toContain('/login/with/company');
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(screen.queryByLabelText('Password')).toBeNull();
 });
 
 test('an error flash reads as an alert, not as a success', () => {

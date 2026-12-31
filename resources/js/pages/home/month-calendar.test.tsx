@@ -50,7 +50,7 @@ const story = (id: number, headline: string, rest: Partial<DayStory> = {}): DayS
 const talk = (rest: Partial<DayTalk> = {}): DayTalk => ({
     kind: 'talk',
     href: '/groups/3/talk?m=40',
-    group: { id: 3, name: 'Hikers', imageUrl: '/cache/img/group.png' },
+    group: { id: 3, name: 'Hikers', imageUrl: '/cache/img/group.png', color: null },
     speaker: { id: 5, name: 'Hanako', imageUrl: null, avatarColor: null, isAi: false },
     line: 'Photos are up',
     count: 23,
@@ -177,8 +177,8 @@ test('names take the room the items leave, and none when there is none', () => {
     const names = {
         newcomers: [{ id: 8, name: 'Robo', imageUrl: null, avatarColor: null, isAi: true, href: '/member/8' }],
         newGroups: [
-            { id: 3, name: 'Hikers', imageUrl: null, href: '/groups/3' },
-            { id: 4, name: 'Readers', imageUrl: null, href: '/groups/4' },
+            { id: 3, name: 'Hikers', imageUrl: null, color: null, href: '/groups/3' },
+            { id: 4, name: 'Readers', imageUrl: null, color: null, href: '/groups/4' },
         ],
     };
 

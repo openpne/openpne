@@ -40,9 +40,10 @@ final readonly class Step
         return new self('Open', $route, $parameters, note: $note);
     }
 
-    public static function press(string $word, string $note = ''): self
+    /** @param  array<string, string|int>  $filled  what the screen puts in the word */
+    public static function press(string $word, string $note = '', array $filled = []): self
     {
-        return new self('Press', word: $word, note: $note);
+        return new self('Press', word: $word, note: $note, filled: $filled);
     }
 
     public static function fill(string $word, string $note = ''): self

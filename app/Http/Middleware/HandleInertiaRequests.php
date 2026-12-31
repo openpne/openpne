@@ -4,7 +4,9 @@ namespace App\Http\Middleware;
 
 use App\Admin\AdminApp;
 use App\Admin\Look\LookScreen;
+use App\Auth\External\ExternalSignInOnly;
 use App\Auth\MemberSessions;
+use App\Auth\ProxySignIn\ProxySignIn;
 use App\Features\GroupTalk\Queries\NavTalkRooms;
 use App\Features\Home\UnreadCounts;
 use App\Features\PasswordHelp\PasswordHelp;
@@ -22,6 +24,7 @@ use App\Support\ClassicOnlyHandoff;
 use App\Support\Feature;
 use App\Support\LayoutHooks;
 use App\Support\ModernMenu;
+use App\Support\PushDelivery;
 use App\Support\ReadOnlySite;
 use App\Support\SnsSettingKey;
 use Closure;
@@ -121,6 +124,7 @@ class HandleInertiaRequests extends Middleware
                     'error' => fn () => $request->session()->get('error'),
                 ],
                 'readOnly' => fn () => ReadOnlySite::declared(),
+                'externalOnly' => fn () => ExternalSignInOnly::inForce(),
                 'locale' => $locale,
                 'timezone' => config('app.timezone'),
                 'imageUpload' => fn () => ImageUploadPolicy::shared(),
@@ -153,6 +157,8 @@ class HandleInertiaRequests extends Middleware
                 ] : null,
             ],
             'readOnly' => fn () => ReadOnlySite::declared(),
+            'externalOnly' => fn () => ExternalSignInOnly::inForce(),
+            'passwordRecovery' => fn () => $user === null ? null : ProxySignIn::passwordRecoveryUrl($request),
             'passwordHelpNotice' => fn () => $user === null ? null : PasswordHelpers::notice($user),
             // On the first page alone, as it stays until they do something.
             'passwordUnprepared' => fn () => $user !== null && $request->routeIs('home') && PasswordHelp::unprepared($user),
@@ -181,7 +187,7 @@ class HandleInertiaRequests extends Middleware
             // Null for a guest or a site without a VAPID keypair; the UI hides push on null, so nothing
             // else re-derives availability.
             'push' => fn () => $user !== null && WebPushConfig::configured()
-                ? ['vapidPublicKey' => (string) config('webpush.vapid.public_key'), 'login' => MemberSessions::currentKey($request->session())]
+                ? ['vapidPublicKey' => (string) config('webpush.vapid.public_key'), 'login' => MemberSessions::currentKey($request->session()), 'paused' => $user->pushDelivery() === PushDelivery::Disabled]
                 : null,
             // Without a square logo the mark is a color badge with the site's initial; without a wide one, the mark and the site name.
             'snsLogo' => fn () => [

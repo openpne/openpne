@@ -23,7 +23,7 @@ proposes can be the owner's wish; the screen names the owner.
 [`MakeProposal`](../../app/Features/AiProposals/Actions/MakeProposal.php) checks it and tells the AI why it refuses:
 
 - Every post named exists and the account may read it. To stop a login, one to five posts, all by that member; an
-  administrator and the first member cannot be named.
+  administrator cannot be named.
 - A quote is found in the post, character for character.
 - The reason is one of a fixed list. The explanation is one line of 300 characters at most, without control,
   reordering or invisible characters.
@@ -39,7 +39,7 @@ wait, and the tool answers with the address for the AI to pass on.
 [`ProposableSetting`](../../app/Features/AiProposals/ProposableSetting.php) decides for every key whether an AI may read it and propose to change it; a new key
 stops with an error until somebody decides. A connection can be made for these two and `list-proposals` alone,
 which reaches no post ([mcp.md](mcp.md#the-settings-alone)). Out of reach are the mail address of the administrators and the CAPTCHA, all that
-AI may do on the site, the limits the host sets, HTML and CSS, and what is chosen by looking at it (theme, logos, colors, layouts, the surface mode), and what its screen does not show on this site.
+AI may do on the site, the limits the host sets, HTML and CSS (the home notice, the login message and the policies while they are written as HTML among them), and what is chosen by looking at it (theme, logos, colors, layouts, the surface mode), and what its screen does not show on this site.
 
 - A value is checked by the rules of its settings screen, as it is proposed and again as it is approved. A text has at most 10,000
   characters, and none that cannot be seen but those that make up an emoji: an administrator compares the two by eye.

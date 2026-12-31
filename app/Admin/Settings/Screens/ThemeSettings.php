@@ -28,7 +28,7 @@ final class ThemeSettings extends FormScreen
 
     private const string REMOVE_LOGO = 'remove_classic_logo';
 
-    protected static int $navigationSort = 0;
+    protected static int $navigationSort = 1;
 
     public static function getNavigationLabel(): string
     {
@@ -38,6 +38,15 @@ final class ThemeSettings extends FormScreen
     public function component(): string
     {
         return 'theme-settings';
+    }
+
+    public function places(): array
+    {
+        return [...parent::places(), [
+            'label' => SnsSettingKey::ClassicLogoFile->label(),
+            'url' => self::getUrl().'#'.SnsSettingKey::ClassicLogoFile->value,
+            'words' => '',
+        ]];
     }
 
     public function toProps(): array

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Features\GroupTodo\Actions;
 
 use App\Features\GroupTodo\Data\TodoData;
+use App\Features\GroupTodo\Events\PutInCharge;
 use App\Features\GroupTodo\GroupTodoAccess;
 use App\Features\GroupTodo\TodoRules;
 use App\Models\Member;
@@ -31,16 +32,16 @@ class UpdateTodo
         }
         $groupId = $todo->list === null ? null : (int) $todo->list->group_id;
 
-        return DB::transaction(function () use ($todo, $data, $groupId): ?Todo {
+        return DB::transaction(function () use ($actor, $todo, $data, $groupId): ?Todo {
             if ($groupId !== null) {
-                TodoRules::holdGroup($groupId);
+                TodoRules::holdGroup($groupId, $actor);
             }
             $now = Todo::query()->lockForUpdate()->find($todo->getKey());
             if ($now === null) {
                 return null;
             }
             $sent = $data instanceof Closure ? $data($now) : $data;
-            $now->fill(['title' => $sent->title, 'note' => $sent->note]);
+            $now->fill(['title' => $sent->title, 'note' => $sent->note, 'is_starred' => $sent->starred]);
 
             if ($groupId === null) {
                 $now->due_date = $sent->due;
@@ -58,6 +59,9 @@ class UpdateTodo
                 }
             }
             $now->save();
+            if ($groupId !== null && $now->wasChanged('assignee_id')) {
+                PutInCharge::tell($actor, $groupId, [$now]);
+            }
 
             return $now;
         }, attempts: 3);

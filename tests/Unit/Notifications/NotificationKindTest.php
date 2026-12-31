@@ -101,6 +101,7 @@ class NotificationKindTest extends TestCase
                 NotificationKind::GroupTalkMention,
                 NotificationKind::GroupTalkReply,
                 NotificationKind::GroupTalkNewMessage,
+                NotificationKind::GroupTodoPutInCharge,
                 NotificationKind::FriendLinkConfirm,
                 NotificationKind::FriendLinkComplete,
                 NotificationKind::DirectMessageNew,

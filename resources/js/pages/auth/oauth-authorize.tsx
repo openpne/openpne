@@ -1,7 +1,7 @@
 import { Head, router, usePage } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
 import { FlashMessage } from '@/components/flash-message';
-import { ReauthDialog, type ReauthGrant } from '@/components/reauth-dialog';
+import { ReauthDialog, type ReauthGrant, type ReauthReturned } from '@/components/reauth-dialog';
 import { Button } from '@/components/ui/button';
 import { CheckboxField, Field, FormActions, RadioCardGroup } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
@@ -33,11 +33,36 @@ type Props = {
 
 const NEW = 'new';
 
+/** The choice as the member left it for the identity check of another service; taken once. */
+const LEFT = 'openpne:consent-choice';
+
+function leave(request: string, choice: Props['choice']) {
+    try {
+        sessionStorage.setItem(LEFT, JSON.stringify({ request, choice }));
+    } catch {
+        // Without storage the page they come back to asks for the choice again.
+    }
+}
+
+function takeLeft(request: string): Props['choice'] | null {
+    try {
+        const left = JSON.parse(sessionStorage.getItem(LEFT) ?? 'null') as { request: string; choice: Props['choice'] } | null;
+        sessionStorage.removeItem(LEFT);
+
+        return left?.request === request ? left.choice : null;
+    } catch {
+        return null;
+    }
+}
+
 // Two native forms rather than useForm: both answers are a redirect to the client's own origin,
 // which the page must follow as a navigation.
-export default function OAuthAuthorize({ client, actors, authToken, consentRequest, grant: passed, reauth, choice, offersMessages, offersSettingsOnly, csrfToken }: Props) {
+export default function OAuthAuthorize({ client, actors, authToken, consentRequest, grant: passed, reauth, choice: drawn, offersMessages, offersSettingsOnly, csrfToken }: Props) {
     const t = useT();
-    const { flash, errors } = usePage<PageProps>().props;
+    const { props, flash: once } = usePage<PageProps>();
+    const { flash, errors } = props;
+    const [returned] = useState(() => ((once?.reauthReturned as ReauthReturned | undefined)?.purpose === 'oauth-consent' ? takeLeft(consentRequest) : null));
+    const choice = returned ?? drawn;
     const hasAccounts = actors.aiAccounts.length > 0;
     const offersAi = hasAccounts || actors.canCreate;
     const offered = [...actors.aiAccounts.map((a) => `ai:${a.id}`), ...(actors.canCreate ? [NEW] : [])];
@@ -56,7 +81,7 @@ export default function OAuthAuthorize({ client, actors, authToken, consentReque
     const firstField = useRef<HTMLInputElement>(null);
     const approve = useRef<HTMLFormElement>(null);
     // The form is sent once the check passes, unless the choice it was refused with is no longer on offer.
-    const resend = useRef(refusal !== null && (choice.actor === null || choice.actor === 'self' || chosen !== null));
+    const resend = useRef((refusal !== null || returned !== null) && (choice.actor === null || choice.actor === 'self' || chosen !== null));
 
     useEffect(() => {
         if (grant !== null && resend.current) {
@@ -220,6 +245,7 @@ export default function OAuthAuthorize({ client, actors, authToken, consentReque
                 lead={t('Before you connect, we will confirm it is you.')}
                 state={reauth}
                 notice={dialog.notice}
+                onLeave={() => leave(consentRequest, { actor: actor === 'self' || offersAi ? actor : null, name, readOnly, messages, settingsOnly })}
                 onConfirmed={(issued) => {
                     setGrant(issued);
                     setDialog({ open: false, notice: null });

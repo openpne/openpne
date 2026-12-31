@@ -42,7 +42,7 @@ class InputOfTheWrongShapeTest extends TestCase
         $this->withoutVite();
         $this->setSnsSetting(SnsSettingKey::SurfaceMode, SurfaceMode::ModernDefault);
         $names = self::inputNames();
-        foreach (['open_date', 'purpose', 'box', 'body', 'poll'] as $sentinel) {
+        foreach (['open_date', 'purpose', 'box', 'body', 'poll', 'area', 'due', 'until', 'emoji'] as $sentinel) {
             $this->assertContains($sentinel, $names);
         }
         $input = array_fill_keys($names, $value);
@@ -90,14 +90,14 @@ class InputOfTheWrongShapeTest extends TestCase
         ];
     }
 
-    /** @return list<string> the names handed to a request's readers and those a FormRequest has rules for. */
+    /** @return list<string> the names handed to a request's readers and those a FormRequest, or what it takes them from in the feature, has rules for. */
     private static function inputNames(): array
     {
         $names = [];
         foreach (Finder::create()->files()->name('*.php')->in([app_path('Http'), app_path('Features')]) as $file) {
             $code = $file->getContents();
             preg_match_all("/(?:input|query|string|integer|boolean|has|filled|date|enum|only|validated)\\('(\\w+)/", $code, $read);
-            preg_match_all("/^ {12}'(\\w+)(?:\\.[\\w.*]+)?' => /m", str_ends_with($file->getFilename(), 'Request.php') ? $code : '', $ruled);
+            preg_match_all("/^(?: {12}| {8}return \\[)'(\\w+)(?:\\.[\\w.*]+)?' => /m", preg_match('/(Request|Input)\.php$/', $file->getFilename()) === 1 ? $code : '', $ruled);
             $names = [...$names, ...$read[1], ...$ruled[1]];
         }
 

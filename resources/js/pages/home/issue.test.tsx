@@ -43,7 +43,7 @@ const allOn = Object.fromEntries(
 const user: AuthUser = { id: 1, name: 'Viewer', email: 'viewer@example.com', imageUrl: null, avatarColor: null, isAi: false };
 
 const author = { id: 3, name: 'Rin', imageUrl: null, avatarColor: null, isAi: false };
-const group = { id: 5, name: 'Book club', imageUrl: null };
+const group = { id: 5, name: 'Book club', imageUrl: null, color: null };
 
 const picture = (id: number): GridImage => ({
     id,
@@ -265,14 +265,14 @@ const said = (id: number, overrides: Partial<TalkExcerptMessage> = {}): TalkExce
 });
 
 const burst = (id: number): TalkBurst => ({
-    group: { id, name: `Room ${id}`, imageUrl: null },
+    group: { id, name: `Room ${id}`, imageUrl: null, color: null },
     count: 7,
     messages: [1, 2, 3, 4, 5].map((n) => said(id * 100 + n)),
     href: `/groups/${id}/talk`,
 });
 
 const newcomer: PersonTile = { id: 31, name: 'Aki', imageUrl: null, avatarColor: null, isAi: false, href: '/member/31' };
-const newGroup: HomeGroup = { id: 41, name: 'Film club', imageUrl: null, href: '/groups/41' };
+const newGroup: HomeGroup = { id: 41, name: 'Film club', imageUrl: null, color: null, href: '/groups/41' };
 const upcoming: UpcomingEvent = { ...brief('event', 51), openDate: '2026-09-01' };
 
 test('the sections are named in the order the page reads, a talk room by its own name', () => {

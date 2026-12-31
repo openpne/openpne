@@ -1,4 +1,6 @@
 import { SaveBar } from '@/admin/components/save-bar';
+import { foundPlace } from '@/admin/found-place';
+import { cn } from '@/lib/utils';
 import { ScreenHead, type ScreenProps } from '@/admin/components/screen-head';
 import { useSettingsForm, type FormValue } from '@/admin/use-settings-form';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -32,7 +34,7 @@ interface Props extends ScreenProps {
     placements: Placement[];
 }
 
-export default function BannerSettingsPage({ title, url, note, links, raw, images, placements }: Props) {
+export default function BannerSettingsPage({ title, url, back, note, links, raw, images, placements }: Props) {
     const t = useT();
     const textField = (name: string) => `${name}_${raw ? 'html' : 'markdown'}`;
     const form = useSettingsForm(
@@ -48,7 +50,7 @@ export default function BannerSettingsPage({ title, url, note, links, raw, image
 
     return (
         <div className="max-w-3xl space-y-4">
-            <ScreenHead title={title} note={note} links={links} />
+            <ScreenHead title={title} back={back} note={note} links={links} />
             <form className="space-y-4" {...form.props}>
                 {placements.map(({ name, label, previousHtml }) => {
                     const mode = form.valueOf(`${name}_mode`);
@@ -56,7 +58,7 @@ export default function BannerSettingsPage({ title, url, note, links, raw, image
 
                     return (
                         <Panel key={name}>
-                            <div className="space-y-6">
+                            <div id={name} className={cn('space-y-6', foundPlace)}>
                                 <Heading as="h2" variant="section">
                                     {label}
                                 </Heading>

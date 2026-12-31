@@ -9,8 +9,8 @@ use Tests\TestCase;
 
 /**
  * Pins the boundary rules from docs/internals/feature-modules.md that the folder layout alone cannot
- * enforce: HTTP stays at the adapter boundary, transactions live in Actions, and no feature file
- * imports another feature's controller.
+ * enforce: HTTP stays at the adapter boundary, transactions live in Actions, no feature file imports
+ * another feature's controller, and only a controller knows a form.
  */
 class FeatureModuleBoundaryTest extends TestCase
 {
@@ -97,6 +97,16 @@ class FeatureModuleBoundaryTest extends TestCase
         $this->assertNotEmpty($controllers, 'Found no feature controllers to scan — the walk is broken.');
         $this->assertSame([], $overBaseline, 'A feature controller must not own a DB::transaction — transactional side effects live in an Action (docs/internals/feature-modules.md, "Boundary rules"). New occurrences over the pinned baseline are a regression.');
         $this->assertSame([], $belowBaseline, 'A baselined controller dropped below its pinned DB::transaction count — the burn-down landed; lower or remove its TRANSACTION_BASELINE entry to keep the baseline honest.');
+    }
+
+    public function test_only_a_controller_reads_a_form(): void
+    {
+        $files = array_merge(...array_map(fn (string $dir): array => $this->phpFilesUnder(app_path($dir)), ['Features', 'Mcp', 'Support']));
+        $forms = array_filter($files, fn (string $file): bool => str_contains((string) file_get_contents($file), 'App\Http\Requests\\'));
+        $others = array_filter($forms, fn (string $file): bool => ! str_ends_with($file, 'Controller.php'));
+
+        $this->assertNotEmpty($forms, 'Found no controller that reads a form — the walk is broken.');
+        $this->assertSame([], array_values($others), 'What a form and an AI tool both take is written in the feature, and each reads it there (docs/internals/feature-modules.md, "What a feature takes").');
     }
 
     public function test_no_cross_feature_controller_imports(): void

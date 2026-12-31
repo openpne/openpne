@@ -4,6 +4,7 @@ namespace App\Auth;
 
 use App\Auth\Reauth\ReauthGrants;
 use App\Auth\Reauth\ReauthLogin;
+use App\Http\Middleware\SignInThroughProxy;
 use App\Models\Member;
 use App\Models\ReauthEnding;
 use App\Session\MemberSessionLifetime;
@@ -119,12 +120,19 @@ class SessionGuard extends BaseSessionGuard
         // Stamped even with no absolute lifetime here: ReauthLogin::holds() judges a grant's login by it.
         $this->session->put($this->signedInAtKey(), now()->getTimestamp());
         $this->session->put($this->loginKeyName(), bin2hex(random_bytes(16)));
-        $this->session->forget([ReauthGrants::SLOT, $this->withdrawalStartedKey()]);
+        $this->session->forget([ReauthGrants::SLOT, $this->withdrawalStartedKey(), SignInThroughProxy::SESSION_KEY]);
         if ($this->name === 'member') {
             KnownBrowsers::beginLogin($this->session);
         }
 
         parent::login($user, $remember && $this->recallerEnabled);
+    }
+
+    /** Nobody is signed in for the rest of this request, while the session keeps its login for the next. */
+    public function actAsGuest(): void
+    {
+        $this->user = null;
+        $this->loggedOut = true;
     }
 
     /** Set in a session whose login ended because its member's withdrawal started. */

@@ -102,6 +102,22 @@ final class AiReach
         'group.calendar.skip' => ['skip-calendar-day'],
         'group.calendar.delete' => ['delete-calendar-entry'],
 
+        'group.todo.mine' => ['list-todos'],
+        'group.todo.show' => ['list-todos'],
+        'group.todo.people' => ['list-members'],
+        'group.todo.lists' => ['list-todos'],
+        'group.todo.store' => ['add-todos'],
+        'group.todo.own.store' => ['add-todos'],
+        'group.todo.store_from_message' => ['add-todos'],
+        'group.todo.import' => ['add-todos'],
+        'group.todo.own.import' => ['add-todos'],
+        'group.todo.lists.store' => ['add-todos'],
+        'group.todo.update' => ['edit-todo'],
+        'group.todo.done' => ['edit-todo'],
+        'group.todo.take' => ['edit-todo'],
+        'group.todo.star' => ['edit-todo'],
+        'group.todo.delete' => ['delete-todo'],
+
         'group.recent' => ['list-talk-rooms', 'list-topics', 'list-events'],
         'group.stickers.index' => ['list-stickers'],
 
@@ -138,24 +154,11 @@ final class AiReach
         'diary.comment.history' => 'the diaries the caller commented on',
         'timeline.friend' => 'the posts of friends alone, which list-timeline-posts mixes with everyone\'s',
         'group.photos' => 'the pictures of a group in one list',
+        'group.talk.saved.index' => 'the messages the person put aside to read later',
+        'group.talk.saved.store' => 'putting a message there',
+        'group.talk.saved.delete' => 'taking a message out of there',
         'message.chat.withdrawn' => 'the conversation with members who left, which list-conversations names and no tool opens',
         'message.chat.withdrawn.read' => 'marking that conversation read',
-        'group.todo.mine' => 'what the caller has to do in all groups, and their own to-dos',
-        'group.todo.own.store' => 'a to-do of the caller\'s own',
-        'group.todo.show' => 'the to-dos of a group, list by list',
-        'group.todo.people' => 'whom a to-do of a group can be given to',
-        'group.todo.store' => 'a to-do put on a list of a group',
-        'group.todo.store_from_message' => 'a to-do made from a talk message',
-        'group.todo.import' => 'to-dos from another app put on a list at once',
-        'group.todo.own.import' => 'to-dos from another app put among the caller\'s own at once',
-        'group.todo.update' => 'a to-do changed, or given to another member',
-        'group.todo.done' => 'a to-do marked as done, or as still to be done',
-        'group.todo.take' => 'a to-do nobody had taken on until now',
-        'group.todo.delete' => 'a to-do deleted',
-        'group.todo.lists' => 'the names of a group\'s lists',
-        'group.todo.lists.store' => 'a list of to-dos added to a group',
-        'group.todo.lists.update' => 'a list of to-dos renamed',
-        'group.todo.lists.delete' => 'a list of to-dos deleted with what is on it',
     ];
 
     /**
@@ -169,12 +172,14 @@ final class AiReach
             'login*', 'logout', 'two-factor.*', 'passkey.*', 'password.*', 'password_help*', 'register*', 'invite_link.*', 'passport.*', 'mcp.*',
             'member.reauth.*', 'member.second-factor.*', 'member.admin_entry*',
             'member.config.ai*', 'member.config.connections.*', 'member.config.devices.*', 'member.config.email*', 'member.config.mfa.*',
-            'member.config.passkeys.*', 'member.config.password*', 'member.config.recovery-codes.*', 'member.config.withdrawal*',
+            'member.config.external-accounts.*', 'member.config.passkeys.*', 'member.config.password*', 'member.config.recovery-codes.*', 'member.config.withdrawal*',
         ]],
         [WithoutAi::LeftToThePerson, [
             // Deleting.
             'diary.delete', 'diary.comment.delete', 'timeline.delete', 'group.delete', 'group.topics.delete', 'group.topics.comment.delete',
             'group.events.delete', 'group.events.comment.delete', 'group.talk.delete', 'message.chat.delete', 'message.chat.withdrawn.delete', 'polls.delete',
+            // With every to-do on it.
+            'group.todo.lists.delete',
             'message.receive.trash', 'message.send.trash', 'message.trash', 'message.trash.*', 'message.bulk',
             // What the person has begun to write and not sent.
             'message.draft', 'message.draft.edit', 'message.draft.update',
@@ -182,6 +187,7 @@ final class AiReach
             'friend.accept', 'friend.cancel', 'friend.link', 'friend.reject', 'friend.unlink.submit', 'friend.requests',
             'notifications.center.friendAccept', 'notifications.center.friendReject', 'block.*', 'member.invite*',
             'group.save', 'group.cover.*', 'group.join', 'group.join.cancel', 'group.quit', 'group.stickers.store', 'group.stickers.update', 'group.stickers.delete',
+            'group.todo.lists.update',
             'group.members.manage', 'group.members.pending', 'group.members.approve', 'group.members.decline',
             'group.members.appoint', 'group.members.appoint.*', 'group.members.demote', 'group.members.demote.*',
             'group.members.drop', 'group.members.drop.*', 'group.members.transfer', 'group.members.transfer.*',
@@ -270,6 +276,14 @@ final class AiReach
         'group.calendar.store_from_message' => self::CALENDAR_FIELDS,
         'group.calendar.update' => self::CALENDAR_FIELDS,
         'group.calendar.change_day' => self::CALENDAR_FIELDS,
+        'group.todo.store' => self::NEW_TODO_FIELDS,
+        'group.todo.own.store' => self::NEW_TODO_FIELDS,
+        'group.todo.store_from_message' => self::NEW_TODO_FIELDS,
+        'group.todo.import' => self::IMPORTED_TODO_FIELDS,
+        'group.todo.own.import' => self::IMPORTED_TODO_FIELDS,
+        'group.todo.update' => ['note' => 'note', 'due' => 'due', 'assignee' => 'assignee_id', 'list' => 'list_id', 'starred' => 'starred'],
+        // Lines to tick alone: a list made by a tool is an ordinary one, and a member makes it plain.
+        'group.todo.lists.store' => ['name' => 'new_list', 'plain' => WithoutAi::LeftToThePerson],
         // An edit changes words. Who may read a post is a choice about people, and a format stays as it is.
         'diary.update' => ['visibility' => WithoutAi::LeftToThePerson, 'format' => WithoutAi::PartOfAnother],
         // The form of a reply, whose sticker an edit does not read.
@@ -278,6 +292,16 @@ final class AiReach
         'group.talk.store' => ['send_key' => WithoutAi::PartOfAnother],
         'group.topics.update' => ['format' => WithoutAi::PartOfAnother],
         'group.events.update' => ['format' => WithoutAi::PartOfAnother],
+    ];
+
+    private const NEW_TODO_FIELDS = [
+        'title' => 'todos', 'note' => 'todos', 'due' => 'todos', 'assignee' => 'todos', 'list' => 'list_id', 'starred' => 'todos',
+    ];
+
+    private const IMPORTED_TODO_FIELDS = [
+        'list' => 'list_id', 'name' => 'new_list', 'todos.title' => 'todos', 'todos.note' => 'todos', 'todos.due' => 'todos',
+        // What is done already is not brought.
+        'todos.done' => WithoutAi::LeftToThePerson,
     ];
 
     private const CALENDAR_FIELDS = [
@@ -361,7 +385,7 @@ final class AiReach
         ],
         'diary' => ['id' => 'diaryId'],
         // authorId says it.
-        'talk message' => ['isOwn' => WithoutAi::PartOfAnother, 'calendarEntry' => 'calendarEntry', 'keptTopics' => 'keptTopics'],
+        'talk message' => ['isOwn' => WithoutAi::PartOfAnother, 'calendarEntry' => 'calendarEntry', 'todo' => 'todo', 'keptTopics' => 'keptTopics'],
         'timeline post' => ['id' => 'timelinePostId'],
         'topic' => ['id' => 'topicId', 'talk' => 'talkMessageId'],
         'event' => ['id' => 'eventId'],
@@ -389,7 +413,7 @@ final class AiReach
      * @var array<string, string> kind and key with a colon between => what is missing
      */
     public const MISSING_SHOWN = [
-        'talk message:todo' => 'the to-do made from it',
+        'talk message:saved' => 'whether the person put it aside to read later, which goes with the list of them',
     ];
 
     /**
@@ -406,6 +430,7 @@ final class AiReach
         'Event' => 'read-event',
         'TalkMessage' => 'read-talk-messages',
         'TalkRoom' => 'read-talk-messages',
+        'Todos' => 'list-todos',
         'TimelinePost' => 'read-timeline-post',
         'Group' => 'read-group',
         // Answered on the site's own screens.
