@@ -214,7 +214,7 @@ scroll up brings all of it back. Only the reader's own scrolling counts — a sc
 the browser makes on its own (a history restore, iOS reporting a stale position
 after Inertia's scroll to the top) leaves both bars standing until the reader's
 first touch, wheel or key on the page. A bar the keyboard stands on keeps them all until the
-focus has moved on; one a finger tapped does not. A page the registry marks `form` keeps its chrome
+focus has moved on or a finger takes over. A page the registry marks `form` keeps its chrome
 throughout, which makes that flag a behavior contract — a full-page edit / create /
 settings / confirmation screen is a form; an inline comment box, a search row or a
 hub's instant-save controls are not.

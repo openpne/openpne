@@ -1,8 +1,7 @@
 import type { Route } from '@playwright/test';
 import { deflateSync } from 'node:zlib';
 import { coveredStops } from './accessibility';
-import { expect, signIn, test } from './fixtures';
-import { longNames } from './long-names';
+import { expect, newGroup, test } from './fixtures';
 
 /** A black PNG. */
 function picture(width: number, height: number): Buffer {
@@ -57,14 +56,13 @@ test('nothing that floats over a phone screen hides what the keyboard stands on'
 test.describe('on a phone', () => {
     test.use({ contextOptions: { viewport: { width: 390, height: 520 }, isMobile: true, hasTouch: true } });
 
-    test('a phone bar stays while the keyboard stands on it, and leaves under a finger', async ({ newVisitor }) => {
-        const { records, ...reader } = await longNames();
-        const page = await newVisitor();
-        await signIn(page, reader);
+    test('a phone bar stays while the keyboard stands on it, and leaves under a finger', async ({ newMember }) => {
+        const { page, ...reader } = await newMember('Wendy');
+        const calendar = `/groups/${newGroup('Bar walkers', reader)}/calendar`;
         const bar = page.locator('nav[data-recedes]');
         const scrolledTo = () => page.evaluate(() => window.scrollY);
 
-        await page.goto(`/groups/${records.group}/calendar`);
+        await page.goto(calendar);
         await page.keyboard.press('Tab');
         for (const link of [bar.getByRole('link').first(), page.locator('header[data-recedes]').getByRole('link').first()]) {
             await link.focus();
@@ -78,18 +76,27 @@ test.describe('on a phone', () => {
             await expect.poll(scrolledTo).toBe(0);
         }
 
-        // The focus a tap leaves on the tab comes along to the page it leads to.
-        await bar.locator('a[href="/notifications"]').tap();
+        // The keyboard was on the tab before the finger, and the focus stays there from page to page.
+        const tab = bar.locator('a[href="/notifications"]');
+        await tab.focus();
+        await tab.tap();
         await page.waitForURL('**/notifications');
+        await page.goBack();
+        await page.waitForURL(`**${calendar}`);
+        await expect(tab).toBeFocused();
         await expect(bar).toBeInViewport();
         const touch = await page.context().newCDPSession(page);
         const finger = (type: 'touchStart' | 'touchMove', y: number) => touch.send('Input.dispatchTouchEvent', { type, touchPoints: [{ x: 375, y }] });
-        await finger('touchStart', 400);
-        for (let y = 380; y >= 100; y -= 20) {
-            await finger('touchMove', y);
-        }
-        await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-        await expect(bar).not.toBeInViewport();
+        // A read that ends just after a touch at the top counts as an arrival, and the bars stay for that swipe.
+        await expect(async () => {
+            await page.evaluate(() => window.scrollTo(0, 0));
+            await finger('touchStart', 400);
+            for (let y = 380; y >= 100; y -= 20) {
+                await finger('touchMove', y);
+            }
+            await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+            await expect(bar).not.toBeInViewport({ timeout: 1_000 });
+        }).toPass({ timeout: 10_000 });
     });
 });
 

@@ -9,6 +9,7 @@ import { PushAsk } from '@/components/push-ask';
 import { SkipLink } from '@/components/skip-link';
 import { TopNav } from '@/components/top-nav';
 import { UnreadSync } from '@/components/unread-sync';
+import { BY_POINTER } from '@/lib/by-pointer';
 import { carriesFiles, carriesPick, takesText } from '@/lib/file-drop';
 import { type Chrome, chromeRecedes, hasBottomNav, hasPlaceBar, headerOf } from '@/lib/member-chrome';
 import { keepFromBeingPutBack, scrollByKey, tellBoxPlace } from '@/lib/page-box';
@@ -25,10 +26,11 @@ const PAGE_BOX_HEAD = '[--page-box-head:calc(3rem+4px+env(safe-area-inset-top))]
 const PAGE_TOP = '[--page-top:var(--seen-top,var(--viewport-pan,0px))]';
 
 /**
- * Whether the keyboard stands on a bar that would leave. `:focus-visible`, because a tapped tab keeps the
- * plain focus on the page it leads to, and the bars would then never leave there.
+ * Whether the keyboard stands on a bar that would leave. Not the plain focus: a tapped tab keeps that on the
+ * page it leads to, and the bars would then never leave there. And not once a finger has taken over.
  */
-const barHoldsKeyboard = () => document.querySelector('[data-recedes] :focus-visible') !== null;
+const barHoldsKeyboard = () =>
+    !document.documentElement.hasAttribute(BY_POINTER) && document.querySelector('[data-recedes] :focus-visible') !== null;
 
 /**
  * Nav chrome only, around a page that keeps its own <main> and flash
