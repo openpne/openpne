@@ -23,7 +23,7 @@ const classes = (s: string) => new Set(s.split(/\s+/).filter(Boolean));
 
 describe('each variant renders the class set its call sites used to add by hand', () => {
     test.each([
-        ['a search field', cn(FIELD, 'rounded-full pr-11 pl-5'), cn(inputVariants({ variant: 'search' }))],
+        ['a search field', cn(FIELD, 'rounded-full pr-11 pointer-coarse:pr-15 pl-5'), cn(inputVariants({ variant: 'search' }))],
         ['a pill field', cn(FIELD, 'rounded-full px-5'), cn(inputVariants({ variant: 'pill' }))],
         ['a read-only field', cn(FIELD, 'bg-muted text-muted-foreground'), cn(inputVariants({ variant: 'readonly' }))],
         ['the default field', FIELD, cn(inputVariants())],

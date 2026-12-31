@@ -109,6 +109,9 @@ the app added to the Home Screen.
   is attached goes between the two, only once there is any.
 - A text link or a checkbox that stands by itself takes `touch-room-*` (`app.css`), which widens where it can
   be pressed and moves nothing. One inside a running text does not.
+- Two buttons that undo or refuse what the other does (accept and reject, delete and cancel) are 44px high and stand 20px
+  apart, and links one under the other are 36px high each (`pointer-coarse:`): with a finger that lands 4 mm off on average,
+  the wrong one is hit far less often.
 
 ## While a page is on its way
 
