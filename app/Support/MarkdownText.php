@@ -2,6 +2,8 @@
 
 namespace App\Support;
 
+use Closure;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\HtmlString;
 use League\CommonMark\Environment\Environment;
 use League\CommonMark\Event\DocumentParsedEvent;
@@ -51,9 +53,30 @@ final class MarkdownText
     /** Source bytes an excerpt is drawn from, so a feed row costs a bounded parse whatever the body's length. */
     private const EXCERPT_SOURCE_BYTES = 4096;
 
-    public static function render(?string $text): HtmlString
+    /**
+     * A body this long or longer has its rendered HTML kept in the cache, so a stored body drawn on
+     * every page view costs a lookup rather than a fresh parse. Below it a parse is already a handful
+     * of milliseconds, so a shorter body skips the cache and renders exactly as before — no cache row,
+     * no lookup, byte-for-byte the same output.
+     */
+    private const CACHE_FROM_BYTES = 2048;
+
+    /**
+     * An output larger than this is not kept, so one entry cannot fill the cache store: the cap is far
+     * above any HTML this pipeline makes from the 65,535-byte body limit, a ceiling that stays true if
+     * that limit is ever raised.
+     */
+    private const CACHE_MAX_OUTPUT_BYTES = 2_097_152;
+
+    /** A day; `App\Support\PruneExpiredCache` sweeps rows expired this long, so the kept set stays bounded. */
+    private const CACHE_TTL_SECONDS = 86400;
+
+    /** Bumped by hand when this file's output could change for the same input, so an old release's HTML is never served (docs/internals/body-text.md, "Caching the rendered HTML"). */
+    private const CACHE_GENERATION = 1;
+
+    public static function render(?string $text, bool $cache = true): HtmlString
     {
-        return new HtmlString(self::retarget(self::sanitized($text)));
+        return self::rendered((string) $text, false, $cache, fn (): string => self::retarget(self::sanitized($text)));
     }
 
     /**
@@ -62,7 +85,44 @@ final class MarkdownText
      */
     public static function renderOperator(?string $text): HtmlString
     {
-        return new HtmlString(self::retarget(self::sanitized($text, operator: true), operator: true));
+        return self::rendered((string) $text, true, true, fn (): string => self::retarget(self::sanitized($text, operator: true), operator: true));
+    }
+
+    /**
+     * render() and renderOperator() are a pure function of the text, the operator flag and `app.url`
+     * (which retarget() reads), so a content hash is a safe cache key: an edited body hashes to a new
+     * key and the old entry, never looked up again, falls out at the TTL; a render-pipeline or release
+     * change rotates the key through CACHE_GENERATION and the release sha, so stale HTML is never
+     * served. A miss, an over-cap output, or any cache fault renders directly, so a page never depends
+     * on the cache being up. See docs/internals/body-text.md, "Caching the rendered HTML".
+     *
+     * @param  Closure(): string  $make
+     */
+    private static function rendered(string $text, bool $operator, bool $cache, Closure $make): HtmlString
+    {
+        if (! $cache || strlen($text) < self::CACHE_FROM_BYTES) {
+            return new HtmlString($make());
+        }
+
+        $key = 'md-html:'.self::CACHE_GENERATION.':'.(ReleaseMarker::sha() ?? 'dev').':'.($operator ? 'o' : 'm')
+            .':'.hash('xxh128', (string) config('app.url')."\0".$text);
+
+        try {
+            $store = Cache::store();
+            $cached = $store->get($key);
+            if (is_string($cached)) {
+                return new HtmlString($cached);
+            }
+
+            $html = $make();
+            if (strlen($html) <= self::CACHE_MAX_OUTPUT_BYTES) {
+                $store->put($key, $html, self::CACHE_TTL_SECONDS);
+            }
+
+            return new HtmlString($html);
+        } catch (\Throwable) {
+            return new HtmlString($make());
+        }
     }
 
     /** An administrator's HTML where the host does not allow it: its text and the shape of it, links and pictures, and no script, style or form. */
