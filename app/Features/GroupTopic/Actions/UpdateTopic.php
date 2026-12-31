@@ -13,6 +13,7 @@ use App\Features\Polls\PollDraft;
 use App\Files\ImageEdit;
 use App\Files\PostImages;
 use App\Jobs\SyncLinkCard;
+use App\Models\File;
 use App\Models\GroupTopic;
 use App\Models\Member;
 use App\Support\BodyFormat;
@@ -74,6 +75,7 @@ class UpdateTopic
             // This topic's images only — an id from another topic is ignored — and their Files are
             // purged after commit.
             $removed = $topic->images()->whereKey($images->removals)->with('file')->get();
+            File::disown(...$removed->pluck('file')->filter());
             $topic->images()->whereKey($removed->modelKeys())->delete();
 
             // Recheck the count under the lock: the request validated against the pre-lock state,

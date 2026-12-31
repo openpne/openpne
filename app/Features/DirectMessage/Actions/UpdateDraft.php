@@ -9,6 +9,7 @@ use App\Files\ImageEdit;
 use App\Files\PostImages;
 use App\Live\LiveHub;
 use App\Models\DirectMessage;
+use App\Models\File;
 use App\Models\Member;
 use App\Notifications\DirectMessage\DirectMessageReceivedNotification;
 
@@ -54,6 +55,7 @@ class UpdateDraft
 
             // Only this draft's own image rows match, so a removal id naming another message drops nothing.
             $removed = $draft->files()->whereKey($images->removals)->with('file')->get();
+            File::disown(...$removed->pluck('file')->filter());
             $draft->files()->whereKey($removed->modelKeys())->delete();
 
             // The free slots are recomputed under the same lock, so two concurrent adds cannot claim one.

@@ -6,6 +6,7 @@ use App\Features\Group\Exceptions\GroupActionException;
 use App\Features\Group\Exceptions\GroupActionFailure;
 use App\Features\Group\GroupMembership;
 use App\Files\PostImages;
+use App\Models\File;
 use App\Models\Group;
 use App\Models\GroupCover;
 use App\Models\Member;
@@ -27,6 +28,7 @@ class SetGroupCover
             }
 
             $replaced = $locked->cover()->with('file')->first();
+            File::disown($replaced?->file);
             // By primary key: a delete that finds no row would gap-lock the unique index and deadlock two owners' first uploads (MySQL).
             $replaced?->delete();
 

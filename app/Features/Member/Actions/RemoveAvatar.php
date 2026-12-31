@@ -2,6 +2,7 @@
 
 namespace App\Features\Member\Actions;
 
+use App\Models\File;
 use App\Models\Member;
 use Illuminate\Support\Facades\DB;
 
@@ -17,6 +18,7 @@ class RemoveAvatar
             $member->newQuery()->whereKey($member->getKey())->lockForUpdate()->first();
 
             $replaced = $member->avatar()->with('file')->first();
+            File::disown($replaced?->file);
             $replaced?->delete();
 
             return $replaced;

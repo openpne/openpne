@@ -34,6 +34,7 @@ class UpdateBannerImage
             }
 
             $replaced = $locked->file()->first();
+            File::disown($replaced);
             $file = $store($upload, 'bannerImage', $locked->getKey());
             $locked->update(['file_id' => $file->getKey()]);
 

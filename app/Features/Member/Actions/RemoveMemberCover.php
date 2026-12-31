@@ -2,6 +2,7 @@
 
 namespace App\Features\Member\Actions;
 
+use App\Models\File;
 use App\Models\Member;
 use Illuminate\Support\Facades\DB;
 
@@ -13,6 +14,7 @@ class RemoveMemberCover
             $locked = Member::whereKey($member->getKey())->lockForUpdate()->firstOrFail();
 
             $removed = $locked->cover()->with('file')->first();
+            File::disown($removed?->file);
             $removed?->delete();
 
             return $removed;

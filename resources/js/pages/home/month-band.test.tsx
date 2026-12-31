@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { afterEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { MonthBand } from './month-band';
 import { fakeT } from '@/lib/test-i18n';
 import { renderWithProviders } from '@/lib/test-render';
@@ -17,7 +17,12 @@ vi.mock('@inertiajs/react', () => ({
     ),
 }));
 
-afterEach(cleanup);
+// The grid opens on the newest years up to this one, so the oldest month here would be folded away once the year has changed.
+beforeEach(() => vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-09-10T03:00:00Z') }));
+afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+});
 
 const month = (year: number, number: number): MonthRef => ({
     year,

@@ -11,6 +11,7 @@ use App\Files\ImageEdit;
 use App\Files\PostImages;
 use App\Jobs\SyncLinkCard;
 use App\Models\Diary;
+use App\Models\File;
 use App\Models\Member;
 use App\Support\BodyFormat;
 use Closure;
@@ -63,6 +64,7 @@ class UpdateDiary
             // This diary's images only — an id from another diary is ignored — and their Files are
             // purged after commit.
             $removed = $diary->images()->whereKey($images->removals)->with('file')->get();
+            File::disown(...$removed->pluck('file')->filter());
             $diary->images()->whereKey($removed->modelKeys())->delete();
 
             // Recheck the count under the lock: the request validated against the pre-lock state,
