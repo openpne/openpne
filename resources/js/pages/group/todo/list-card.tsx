@@ -117,7 +117,8 @@ function AddLine({ list, groupId }: Pick<Props, 'list' | 'groupId'>) {
     const sendNext = () => {
         const first = queue.current[0];
         if (first === undefined) {
-            setSending(false);
+            // Drawn first, so that leaving is asked about for what is in the field alone.
+            flushSync(() => setSending(false));
             if (updated.current) {
                 window.location.reload();
             }
