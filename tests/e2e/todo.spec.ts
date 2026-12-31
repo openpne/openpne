@@ -232,7 +232,7 @@ test('lines written faster than they are saved are each a to-do of their own', a
 test('lines written on two lists at once, and one that comes back with who does it, are each saved once', async ({ newMember }) => {
     const { page, ...nia } = await newMember('Nia');
     const oto = await newMember('Oto');
-    const group = newGroup('Kite flyers', nia, oto);
+    const group = newGroup('Kite makers', nia, oto);
     await page.goto(`/groups/${group}/todo`);
     for (const name of ['Food', 'Games']) {
         await page.getByRole('button', { name: 'Add a list' }).click();
