@@ -293,14 +293,21 @@ final class PasswordHelpers
 
     /**
      * Whoever was in this account may have given its word to someone, or have made a link that lets somebody in and makes
-     * them its friend. After the commit, as neither the members who asked nor the links are locked; tried again when another
-     * request is in the way, and never a failure of the change that has been made.
+     * them its friend. In the caller's transaction; but neither the members who asked nor the links are locked, so a row
+     * that another request holds is passed by and taken after the commit. That is tried again when a request is in the way,
+     * and never a failure of the change that has been made.
      */
     public static function takeBackGiven(int $memberId): void
     {
-        DB::afterCommit(static function () use ($memberId): void {
-            rescue(static fn () => DB::transaction(static fn () => PasswordHelpRequest::where('helper_id', $memberId)->whereNull('used_at')->whereNull('stopped_at')->update(['stopped_at' => now()]), attempts: 5));
-            rescue(static fn () => DB::transaction(static fn () => InviteLink::where('member_id', $memberId)->where('without_email', true)->delete(), attempts: 5));
+        $words = static fn () => PasswordHelpRequest::where('helper_id', $memberId)->whereNull('used_at')->whereNull('stopped_at');
+        $links = static fn () => InviteLink::where('member_id', $memberId)->where('without_email', true);
+
+        PasswordHelpRequest::whereKey($words()->lock('for update skip locked')->pluck('id'))->update(['stopped_at' => now()]);
+        InviteLink::whereKey($links()->lock('for update skip locked')->pluck('id'))->delete();
+
+        DB::afterCommit(static function () use ($words, $links): void {
+            rescue(static fn () => DB::transaction(static fn () => $words()->update(['stopped_at' => now()]), attempts: 5));
+            rescue(static fn () => DB::transaction(static fn () => $links()->delete(), attempts: 5));
         });
     }
 }

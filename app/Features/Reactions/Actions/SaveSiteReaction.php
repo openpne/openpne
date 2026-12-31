@@ -30,6 +30,7 @@ class SaveSiteReaction
             }
 
             $replaced = $reaction->file()->first();
+            File::disown($replaced);
             $reaction->update(['file_id' => $store($upload, 'siteReaction', (int) $reaction->getKey())->getKey()]);
 
             return $replaced;

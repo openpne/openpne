@@ -30,6 +30,7 @@ class SaveSiteSticker
             }
 
             $replaced = $sticker->file()->first();
+            File::disown($replaced);
             $sticker->update(['file_id' => $store($upload, 'sticker', (int) $sticker->getKey())->getKey()]);
 
             return $replaced;

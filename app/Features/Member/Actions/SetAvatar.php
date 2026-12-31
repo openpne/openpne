@@ -3,6 +3,7 @@
 namespace App\Features\Member\Actions;
 
 use App\Files\PostImages;
+use App\Models\File;
 use App\Models\Member;
 use App\Models\MemberImage;
 use Illuminate\Http\UploadedFile;
@@ -23,6 +24,7 @@ class SetAvatar
             Member::whereKey($member->getKey())->lockForUpdate()->firstOrFail();
 
             $replaced = $member->avatar()->with('file')->first();
+            File::disown($replaced?->file);
             // By primary key: a delete that finds no row would gap-lock the unique index and deadlock two members' first uploads (MySQL).
             $replaced?->delete();
 

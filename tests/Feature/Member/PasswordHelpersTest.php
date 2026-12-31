@@ -539,6 +539,22 @@ class PasswordHelpersTest extends TestCase
         $this->assertDatabaseCount('password_helpers', 1);
     }
 
+    public function test_what_was_given_is_taken_back_in_the_transaction_of_the_change(): void
+    {
+        $this->helped();
+        $this->ask('taro');
+        PasswordHelpRequest::sole()->update(['helper_id' => $this->hanako->id, 'approved_at' => now(), 'usable_at' => now()->addDay()]);
+        InviteLink::create(['member_id' => $this->hanako->id, 'token' => Str::random(24), 'without_email' => true, 'max_uses' => 1, 'expires_at' => now()->addDay(), 'created_at' => now()]);
+        $mailed = InviteLink::create(['member_id' => $this->hanako->id, 'token' => Str::random(24), 'expires_at' => now()->addDay(), 'created_at' => now()]);
+
+        DB::transaction(function () use ($mailed): void {
+            PasswordHelpers::takeBackGiven($this->hanako->id);
+
+            $this->assertNotNull(PasswordHelpRequest::sole()->stopped_at);
+            $this->assertTrue(InviteLink::sole()->is($mailed));
+        });
+    }
+
     public function test_the_login_id_is_shown_to_nobody_before_they_may_see_it(): void
     {
         $this->useSurface('modern');
