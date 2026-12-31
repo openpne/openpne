@@ -36,9 +36,18 @@ Whoever is put in charge by another member is notified on the site and by push, 
 A member can turn it off. What was done, deleted or given on before it is sent is not told. On Classic it opens the member's own page, as the group's is Modern alone. Opening the group's to-dos, or one's own page where it is listed, marks it read.
 Nobody else is notified, of anything.
 
+## A star
+
+A to-do that comes before the others can be given a star, on any list and on a member's own. It is the
+to-do's and not the reader's: **every member of the group sees the same stars**, and any may give or take one, as they may change anything else.
+It says to the group what comes first, which a mark for oneself would not. Nobody is notified of it, and who gave it is not kept.
+
+The starred stand above the rest wherever to-dos are listed, also above what is late, and by day among themselves. Pressed, the row
+goes to its new place at once, unlike a tick.
+
 ## Two at once
 
-- A tick says the state it wants and does not turn it round, so two members ticking at once do not undo each other. The first is who did it.
+- A tick says the state it wants and does not turn it round, so two members ticking at once do not undo each other. The first is who did it. A star is said the same way.
 - The forms, of a to-do and of a list, send the fields that were changed, and do not write back what another member has changed since they were opened. Of the same
   field the later save stands.
 - Deleting what is already gone succeeds. Editing or ticking it says that it has been deleted.

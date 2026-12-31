@@ -139,3 +139,35 @@ test('what is asked for in talk is made into a to-do, which leads back to it', a
     await page.getByRole('link', { name: 'To-do, done: Please book the hall' }).click();
     await expect(page.getByRole('checkbox', { name: 'Done: Please book the hall' })).toBeChecked();
 });
+
+test('a star puts a to-do first for everyone, and a slip is taken back', async ({ newMember }) => {
+    const { page, ...rie } = await newMember('Rie');
+    const { page: theirs, ...sam } = await newMember('Sam');
+    const group = newGroup('Hikers', rie, sam);
+    await page.goto(`/groups/${group}/todo`);
+    await page.getByRole('button', { name: 'Add a list' }).click();
+    await page.getByLabel('Name of the list').fill('Spring walk');
+    await page.getByRole('dialog').getByRole('button', { name: 'Add' }).click();
+    const line = page.getByRole('textbox', { name: 'Add to Spring walk' });
+    for (const title of ['Buy a map', 'Book the hut']) {
+        await line.fill(title);
+        await line.press('Enter');
+        await expect(page.getByRole('button', { name: title, exact: true })).toBeVisible();
+    }
+    const first = page.getByRole('checkbox').first();
+    await expect(first).toHaveAccessibleName('Done: Buy a map');
+
+    const star = page.getByRole('button', { name: 'Star: Book the hut' });
+    const saved = page.waitForResponse((response) => response.url().endsWith('/star'));
+    await star.dblclick();
+    await expect(star).toHaveAttribute('aria-pressed', 'true');
+    await expect(first).toHaveAccessibleName('Done: Book the hut');
+    await expect(star).toBeFocused();
+    await expect(page.getByRole('button', { name: 'Star: Buy a map' })).toHaveAttribute('aria-pressed', 'false');
+    await saved;
+
+    await theirs.goto(`/groups/${group}`);
+    await expect(theirs.getByRole('checkbox').first()).toHaveAccessibleName('Done: Book the hut');
+    await theirs.getByRole('button', { name: 'Star: Book the hut' }).click();
+    await expect(theirs.getByRole('checkbox').first()).toHaveAccessibleName('Done: Buy a map');
+});

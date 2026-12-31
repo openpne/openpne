@@ -1,4 +1,4 @@
-import { Check, Hand } from 'lucide-react';
+import { Check, Hand, Star } from 'lucide-react';
 import { useState } from 'react';
 import { Avatar } from '@/components/avatar';
 import { Button } from '@/components/ui/button';
@@ -77,6 +77,23 @@ function Tick({ todo, onPress }: { todo: Todo; onPress: () => void }) {
     );
 }
 
+function StarButton({ todo, onPress }: { todo: Todo; onPress: () => void }) {
+    const t = useT();
+
+    return (
+        <button
+            type="button"
+            aria-pressed={todo.starred}
+            aria-label={t('Star: :title', { title: todo.title })}
+            // The row moves under the finger, and the second click of a double click would take the star back.
+            onClick={(event) => event.detail < 2 && onPress()}
+            className="group/star relative z-10 -my-2.5 -mr-2.5 -ml-1.5 flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        >
+            <Star className={cn('size-5 text-muted-foreground transition-colors group-hover/star:text-foreground', todo.starred && 'fill-warning')} aria-hidden />
+        </button>
+    );
+}
+
 interface RowProps {
     todo: Todo;
     /** On a list without people and days. */
@@ -89,7 +106,7 @@ interface RowProps {
 /** One line of a list. The tick is a control of its own, and the rest of the row opens it. */
 export function TodoRow({ todo, plain = false, personSaid = false, onOpen }: RowProps) {
     const t = useT();
-    const { tick, take } = usePress();
+    const { tick, take, star } = usePress();
     const me = useMe();
     const [taken, setTaken] = useState(Number.NEGATIVE_INFINITY);
     const free = !plain && !todo.done && todo.assignee === null && todo.listId !== null;
@@ -119,10 +136,13 @@ export function TodoRow({ todo, plain = false, personSaid = false, onOpen }: Row
                         setTaken(event.timeStamp);
                         take(todo);
                     }}>
-                    <Hand className="size-4" aria-hidden />
+                    {/* On a phone the title needs the room. */}
+                    <Hand className="hidden size-4 sm:block" aria-hidden />
                     {t('I will do it')}
                 </Button>
             )}
+            {/* Of what is done nothing comes first any more; a star it has can still be taken off. */}
+            {(!todo.done || todo.starred) && <StarButton todo={todo} onPress={() => star(todo)} />}
         </li>
     );
 }

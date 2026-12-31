@@ -41,7 +41,7 @@ class UpdateTodo
                 return null;
             }
             $sent = $data instanceof Closure ? $data($now) : $data;
-            $now->fill(['title' => $sent->title, 'note' => $sent->note]);
+            $now->fill(['title' => $sent->title, 'note' => $sent->note, 'is_starred' => $sent->starred]);
 
             if ($groupId === null) {
                 $now->due_date = $sent->due;

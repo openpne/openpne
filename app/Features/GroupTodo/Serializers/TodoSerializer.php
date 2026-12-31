@@ -36,6 +36,7 @@ final class TodoSerializer
             'title' => $todo->title,
             'note' => $todo->note,
             'due' => $todo->due_date?->format('Y-m-d'),
+            'starred' => $todo->is_starred,
             'assignee' => self::ref($todo->assignee),
             'done' => $todo->done_at !== null,
             'doneBy' => self::ref($todo->doneBy),

@@ -14,5 +14,6 @@ final readonly class ImportedTodo
         public bool $done = false,
         /** Names from another app are nobody's here, so only a caller that knows the members of the group says this. */
         public ?int $assigneeId = null,
+        public bool $starred = false,
     ) {}
 }

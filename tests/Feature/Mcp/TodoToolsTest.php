@@ -181,6 +181,24 @@ class TodoToolsTest extends McpTestCase
         $this->assertTrue($this->answer($this->calling(EditTodoTool::class, ['todo_id' => $own->getKey(), 'done' => true]))['todo']['done']);
     }
 
+    public function test_a_star_is_given_and_taken_only_when_it_is_sent(): void
+    {
+        $made = $this->answer($this->calling(AddTodosTool::class, ['group_id' => $this->group->getKey(), 'todos' => [['title' => 'Food', 'due' => '2026-12-29'], ['title' => 'Hall', 'starred' => true], ['title' => 'Drinks', 'starred' => '']]]))['todos'];
+        $this->assertSame([false, true, false], array_column($made, 'starred'));
+        $this->assertSame(['Hall', 'Food', 'Drinks'], array_column($this->answer($this->calling(ListTodosTool::class, ['group_id' => $this->group->getKey()]))['todos'], 'title'));
+
+        $edit = fn (array $sent): bool => $this->answer($this->calling(EditTodoTool::class, ['todo_id' => $made[1]['todoId'], ...$sent]))['todo']['starred'];
+        $this->assertTrue($edit(['title' => 'The hall', 'starred' => '']));
+        $this->assertFalse($edit(['starred' => false]));
+        $this->assertTrue($edit(['starred' => true]));
+        $this->calling(EditTodoTool::class, ['todo_id' => $made[1]['todoId'], 'starred' => ''])->assertHasErrors(['Nothing to change']);
+        $this->calling(EditTodoTool::class, ['todo_id' => $made[1]['todoId'], 'starred' => 'high'])->assertHasErrors();
+
+        $this->setSnsSetting(Feature::GroupTalk->settingKey(), true);
+        $message = $this->say($this->group, $this->other, 'Please book the bus first');
+        $this->assertTrue($this->answer($this->calling(AddTodosTool::class, ['group_id' => $this->group->getKey(), 'talk_message_id' => $message->getKey(), 'todos' => [['title' => 'Bus', 'starred' => true]]]))['todos'][0]['starred']);
+    }
+
     public function test_someone_outside_reaches_nothing_and_a_members_own_is_nobody_elses(): void
     {
         $outsider = Member::factory()->create();

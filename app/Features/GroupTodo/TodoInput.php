@@ -21,6 +21,7 @@ final class TodoInput
             'note' => new InputField('note', __('Note'), ['nullable'], max: 2000),
             'due' => new InputField('due_date', __('Due'), ['bail', 'nullable', 'date_format:Y-m-d', new FourDigitYear, 'after_or_equal:'.CalendarWindow::FIRST_DAY, 'before_or_equal:'.CalendarWindow::LAST_DAY]),
             'assignee' => new InputField('assignee_id', __('Assigned to'), ['nullable', 'integer', 'min:1']),
+            'starred' => new InputField('is_starred', __('Star'), ['nullable', 'boolean']),
         ];
     }
 
@@ -55,6 +56,7 @@ final class TodoInput
             due: $valid['due'] ?? null,
             assigneeId: isset($valid['assignee']) ? (int) $valid['assignee'] : null,
             listId: isset($valid['list']) ? (int) $valid['list'] : null,
+            starred: (bool) ($valid['starred'] ?? false),
         );
     }
 }

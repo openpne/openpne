@@ -71,6 +71,7 @@ class ImportTodos
                     'note' => $todo->note,
                     'due_date' => $list?->is_plain ? null : $todo->due,
                     'assignee_id' => $list === null || $list->is_plain ? null : $todo->assigneeId,
+                    'is_starred' => $todo->starred,
                     // Who did it is not known here: the names of another app are nobody's on this site.
                     'done_at' => $todo->done ? $now : null,
                 ]);

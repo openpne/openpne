@@ -116,11 +116,11 @@ class GroupTodoTest extends TestCase
         $this->assertSame([], $this->props($this->outsider, '/todo')['free']);
 
         $missing = $todo->getKey() + 1000;
-        foreach (['edit', 'done', 'take', 'delete'] as $press) {
-            $real = $this->from('/todo')->send($this->outsider, "/todo/{$todo->getKey()}/{$press}", ['title' => 'Mine now', 'done' => true]);
+        foreach (['edit', 'done', 'take', 'star', 'delete'] as $press) {
+            $real = $this->from('/todo')->send($this->outsider, "/todo/{$todo->getKey()}/{$press}", ['title' => 'Mine now', 'done' => true, 'starred' => true]);
             $realSays = [session('error'), json_encode(session('errors'))];
             session()->flush();
-            $none = $this->from('/todo')->send($this->outsider, "/todo/{$missing}/{$press}", ['title' => 'Mine now', 'done' => true]);
+            $none = $this->from('/todo')->send($this->outsider, "/todo/{$missing}/{$press}", ['title' => 'Mine now', 'done' => true, 'starred' => true]);
             $this->assertSame([$none->getStatusCode(), $none->headers->get('Location')], [$real->getStatusCode(), $real->headers->get('Location')], $press);
             $this->assertSame([session('error'), json_encode(session('errors'))], $realSays, $press);
             session()->flush();
@@ -170,6 +170,42 @@ class GroupTodoTest extends TestCase
         $this->send($this->member, "/todo/{$todo->getKey()}/take")->assertSessionMissing('error');
         $this->send($this->other, "/todo/{$todo->getKey()}/take")->assertSessionHas('error', __('Someone else has just taken this on.'));
         $this->assertSame($this->member->getKey(), $todo->refresh()->assignee_id);
+    }
+
+    public function test_a_star_is_everyones_and_puts_it_above_the_rest_wherever_to_dos_are_listed(): void
+    {
+        $this->todo(['title' => 'Late', 'due_date' => '2026-12-20']);
+        $this->todo(['title' => 'Near', 'due_date' => '2026-12-29']);
+        $this->todo(['title' => 'Soon', 'due_date' => '2027-01-02']);
+        $far = $this->todo(['title' => 'Far', 'due_date' => '2027-03-01', 'note' => 'Ask first']);
+        $none = $this->todo(['title' => 'No day']);
+        $own = Todo::factory()->ownOf($this->member)->create(['title' => 'Own, later']);
+        Todo::factory()->ownOf($this->member)->create(['title' => 'Own, late', 'due_date' => '2026-12-20']);
+        foreach ([$none, $far, $own] as $one) {
+            // Said twice, it stays.
+            foreach ([1, 2] as $ignored) {
+                $this->send($this->member, "/todo/{$one->getKey()}/star", ['starred' => true])->assertRedirect()->assertSessionMissing('error');
+            }
+        }
+        $this->assertSame(['Far', '2027-03-01', 'Ask first', null], [$far->refresh()->title, $far->due_date->format('Y-m-d'), $far->note, $far->assignee_id]);
+
+        $all = ['Far', 'No day', 'Late', 'Near', 'Soon'];
+        $listed = $this->props($this->other, $this->path())['lists'][0]['todos'];
+        $this->assertSame($all, array_column($listed, 'title'));
+        $this->assertSame([true, true, false, false, false], array_column($listed, 'starred'));
+        // Of which the group's page has the first three alone.
+        $this->assertSame(array_slice($all, 0, 3), array_column($this->props($this->other, "/groups/{$this->group->getKey()}")['todos']['todos'], 'title'));
+        $mine = $this->props($this->member, '/todo');
+        $this->assertSame($all, array_column($mine['free'], 'title'));
+        $this->assertSame(['Own, later', 'Own, late'], array_column($mine['own'], 'title'));
+
+        // A form opened before says nothing of it.
+        $this->send($this->other, "/todo/{$far->getKey()}/edit", ['title' => 'Farther'])->assertSessionHasNoErrors();
+        $this->assertTrue($far->refresh()->is_starred);
+        $this->send($this->other, "/todo/{$far->getKey()}/star", ['starred' => false]);
+        $this->assertFalse($far->refresh()->is_starred);
+        $far->delete();
+        $this->send($this->member, "/todo/{$far->getKey()}/star", ['starred' => true])->assertSessionHas('error', __('This to-do has been deleted.'));
     }
 
     /** @return array<string, array{array<string, mixed>, string}> */
@@ -296,10 +332,10 @@ class GroupTodoTest extends TestCase
         $this->assertSame([$this->member->getKey(), null, null], [$own->owner_id, $own->todo_list_id, $own->assignee_id]);
         $this->assertSame(['Dentist'], array_column($this->props($this->member, '/todo')['own'], 'title'));
 
-        foreach (['edit', 'done', 'take', 'delete'] as $press) {
-            $this->send($this->other, "/todo/{$own->getKey()}/{$press}", ['title' => 'Seen', 'done' => true]);
+        foreach (['edit', 'done', 'take', 'star', 'delete'] as $press) {
+            $this->send($this->other, "/todo/{$own->getKey()}/{$press}", ['title' => 'Seen', 'done' => true, 'starred' => true]);
         }
-        $this->assertSame(['Dentist', null, null], [$own->refresh()->title, $own->done_at, $own->assignee_id]);
+        $this->assertSame(['Dentist', null, null, false], [$own->refresh()->title, $own->done_at, $own->assignee_id, $own->is_starred]);
         $this->assertSame([], $this->props($this->other, '/todo')['own']);
         $this->assertStringNotContainsString('Dentist', $this->actingAs($this->member)->get($this->path())->getContent());
 

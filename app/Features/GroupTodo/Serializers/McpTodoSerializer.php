@@ -44,6 +44,7 @@ final class McpTodoSerializer
             // A plain list shows neither.
             'due' => $list?->is_plain ? null : $todo->due_date?->format('Y-m-d'),
             'late' => ! $list?->is_plain && $todo->done_at === null && $todo->due_date !== null && $todo->due_date->lessThan(now()->startOfDay()),
+            'starred' => $todo->is_starred,
             ...self::person('assignee', $list?->is_plain ? null : $todo->assignee),
             'done' => $todo->done_at !== null,
             ...self::person('doneBy', $todo->doneBy),
@@ -79,6 +80,7 @@ final class McpTodoSerializer
             'note' => $schema->string()->nullable()->required()->description('In a list of them its first '.self::NOTE.' characters.'),
             'due' => $schema->string()->nullable()->required()->description('The last day for it, as YYYY-MM-DD.'),
             'late' => $schema->boolean()->required()->description('Whether that day is over and it is not done.'),
+            'starred' => $schema->boolean()->required()->description('To be done before the others, whatever their days.'),
             ...self::personSchema($schema, 'assignee', 'Who does it; null while nobody has it.'),
             'done' => $schema->boolean()->required(),
             ...self::personSchema($schema, 'doneBy', 'Who marked it as done.'),
