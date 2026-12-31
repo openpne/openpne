@@ -9,6 +9,8 @@ use App\Features\Auth\Actions\CreateInviteLink;
 use App\Features\Auth\Actions\IssueRegistrationToken;
 use App\Features\Auth\Actions\StopInviteLink;
 use App\Features\Auth\RegistrationTokenSource;
+use App\Features\PasswordHelp\PasswordHelpers;
+use App\Models\InviteLink;
 use App\Models\Member;
 use App\Models\RegistrationToken;
 use App\Support\SnsSettingKey;
@@ -65,6 +67,44 @@ class InviteLinkLockTest extends TestCase
 
         $this->assertSame(1, $link->fresh()->uses);
         $this->assertDatabaseHas('members', ['email' => 'first@example.com', 'inviter_id' => $maker->id]);
+    }
+
+    public function test_a_password_change_waits_for_no_registration_and_still_takes_the_link_back(): void
+    {
+        $maker = Member::factory()->create();
+        $make = static fn (string $token): InviteLink => InviteLink::create(['member_id' => $maker->id, 'token' => $token, 'without_email' => true, 'max_uses' => 1, 'expires_at' => now()->addDay(), 'created_at' => now()]);
+        [$used, $free] = [$make('used'), $make('free')];
+        $second = DB::connection(self::SECOND);
+        $second->beginTransaction();
+        $second->table('invite_links')->where('id', $used->id)->lockForUpdate()->first();
+
+        DB::transaction(function () use ($maker, $used, $second): void {
+            PasswordHelpers::takeBackGiven($maker->id);
+            $this->assertSame([$used->id], InviteLink::admitting()->pluck('id')->all());
+            $second->commit();
+        });
+
+        $this->assertNull($used->fresh());
+        $this->assertNull($free->fresh());
+    }
+
+    public function test_a_password_change_does_not_wait_for_a_registration_begun_through_a_link(): void
+    {
+        $maker = Member::factory()->create();
+        $link = InviteLink::create(['member_id' => $maker->id, 'token' => 'link', 'without_email' => true, 'max_uses' => 1, 'expires_at' => now()->addDay(), 'created_at' => now()]);
+        $begun = RegistrationToken::create(['email' => 'new@example.com', 'token' => 'begun', 'source' => RegistrationTokenSource::InviteLink, 'inviter_id' => $maker->id, 'invite_link_id' => $link->id, 'created_at' => now()]);
+        $second = DB::connection(self::SECOND);
+        $second->beginTransaction();
+        $second->table('registration_tokens')->where('id', $begun->id)->lockForUpdate()->first();
+
+        DB::transaction(function () use ($maker, $second): void {
+            PasswordHelpers::takeBackGiven($maker->id);
+            $this->assertFalse(InviteLink::admitting()->exists());
+            $second->commit();
+        });
+
+        $this->assertNull($link->fresh());
+        $this->assertNull($begun->fresh());
     }
 
     private function assertWaits(callable $write): void

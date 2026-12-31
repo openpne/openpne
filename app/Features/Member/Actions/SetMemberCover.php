@@ -3,6 +3,7 @@
 namespace App\Features\Member\Actions;
 
 use App\Files\PostImages;
+use App\Models\File;
 use App\Models\Member;
 use App\Models\MemberCover;
 use Illuminate\Http\UploadedFile;
@@ -19,6 +20,7 @@ class SetMemberCover
             $locked = Member::whereKey($member->getKey())->lockForUpdate()->firstOrFail();
 
             $replaced = $locked->cover()->with('file')->first();
+            File::disown($replaced?->file);
             // By primary key: a delete that finds no row would gap-lock the unique index and deadlock two owners' first uploads (MySQL).
             $replaced?->delete();
 

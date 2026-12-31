@@ -42,6 +42,18 @@ class File extends Model
     }
 
     /**
+     * What a save takes off its owner, in the transaction that does so: the rows and bytes go after the commit, and
+     * openpne:prune-ownerless-files finds what a process stopped in between has left.
+     */
+    public static function disown(?self ...$files): void
+    {
+        if (($files = array_filter($files)) !== []) {
+            self::query()->whereKey(array_map(static fn (self $file): int => (int) $file->getKey(), array_values($files)))
+                ->update(['related_entity_type' => null, 'related_entity_id' => null]);
+        }
+    }
+
+    /**
      * Always an in-app URL, never a disk URL, so every fetch passes the policy.
      */
     public function url(): string

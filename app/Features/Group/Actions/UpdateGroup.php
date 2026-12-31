@@ -60,6 +60,7 @@ class UpdateGroup
             // A new upload wins over a remove flag.
             if ($image !== null) {
                 $previous = $locked->image()->first();
+                File::disown($previous);
                 $file = $store($image, 'group', (int) $locked->getKey());
                 $locked->update(['file_id' => $file->getKey()]);
 
@@ -68,6 +69,7 @@ class UpdateGroup
 
             if ($removeImage) {
                 $previous = $locked->image()->first();
+                File::disown($previous);
                 $locked->update(['file_id' => null]);
 
                 return $previous;

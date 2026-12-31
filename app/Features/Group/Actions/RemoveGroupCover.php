@@ -5,6 +5,7 @@ namespace App\Features\Group\Actions;
 use App\Features\Group\Exceptions\GroupActionException;
 use App\Features\Group\Exceptions\GroupActionFailure;
 use App\Features\Group\GroupMembership;
+use App\Models\File;
 use App\Models\Group;
 use App\Models\Member;
 use Illuminate\Support\Facades\DB;
@@ -22,6 +23,7 @@ class RemoveGroupCover
             }
 
             $removed = $locked->cover()->with('file')->first();
+            File::disown($removed?->file);
             $removed?->delete();
 
             return $removed;
