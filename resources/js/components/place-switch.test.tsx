@@ -79,7 +79,7 @@ const cyclists = (section: 'talk' | 'topic' | 'event' | 'members' = 'talk', open
     kind: 'group',
     id: 7,
     name: 'Cyclists',
-    imageUrl: null,
+    imageUrl: null, color: null,
     section,
     open,
 });

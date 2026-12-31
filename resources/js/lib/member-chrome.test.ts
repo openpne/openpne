@@ -277,7 +277,7 @@ test('a month of issues and a past day are titled as a hub alike', () => {
 });
 
 test('a community-scoped page is scoped to the group, in the section it stands in', () => {
-    const group = { id: 7, name: 'Cyclists', imageUrl: '/f/7' };
+    const group = { id: 7, name: 'Cyclists', imageUrl: '/f/7', color: 'green' };
     const openSections = { talk: true, calendar: true, todo: true, topic: true, event: false };
 
     assert.deepEqual(chrome('group/topic/index', { group, canPost: true, openSections }).scope, {
@@ -285,6 +285,7 @@ test('a community-scoped page is scoped to the group, in the section it stands i
         id: 7,
         name: 'Cyclists',
         imageUrl: '/f/7',
+        color: 'green',
         section: 'topic',
         open: openSections,
     });

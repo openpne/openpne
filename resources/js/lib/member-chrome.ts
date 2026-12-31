@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react';
 import { FolderOpen, House, Pencil, Plus, Rss, Search, Settings, UserPlus } from 'lucide-react';
 import { CONTENT_KINDS } from './content-kinds.ts';
+import type { IdentityColor } from '../components/sections/identity-visual.ts';
 import type { GroupOpenSections, GroupSection, MemberSection } from './place-sections.ts';
 import { MENU_ICONS } from './menu-icons.ts';
 import type { FeatureKey, ModernHomeId, SiteMenu, UnreadCounts } from '@/types';
@@ -52,7 +53,7 @@ export interface ChromeAction {
 }
 
 export type ChromeScope =
-    | { kind: 'group'; id: number; name: string; imageUrl: string | null; section: GroupSection; open: GroupOpenSections }
+    | { kind: 'group'; id: number; name: string; imageUrl: string | null; color: IdentityColor | null; section: GroupSection; open: GroupOpenSections }
     | { kind: 'member'; id: number; name: string; imageUrl: string | null; avatarColor: string | null; isAi: boolean; section: MemberSection | null };
 
 export interface Chrome {
@@ -378,6 +379,7 @@ interface CommunityRef {
     id: number;
     name: string;
     imageUrl: string | null;
+    color: IdentityColor | null;
 }
 
 const communityContext = (group: CommunityRef): Chrome['context'] => [
@@ -390,7 +392,7 @@ const CLOSED_BOARDS: GroupOpenSections = { talk: false, calendar: false, todo: f
 const groupScope = (props: Record<string, unknown>, section: GroupSection): ChromeScope => {
     const { group, openSections } = props as { group: CommunityRef; openSections?: GroupOpenSections };
 
-    return { kind: 'group', id: group.id, name: group.name, imageUrl: group.imageUrl, section, open: openSections ?? CLOSED_BOARDS };
+    return { kind: 'group', id: group.id, name: group.name, imageUrl: group.imageUrl, color: group.color, section, open: openSections ?? CLOSED_BOARDS };
 };
 
 const topicBoardContext = (group: CommunityRef): Chrome['context'] => [

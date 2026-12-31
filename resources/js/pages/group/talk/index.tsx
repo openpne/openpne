@@ -7,6 +7,7 @@ import { ChatList } from '@/components/chat-list';
 import { ChatScrollDay } from '@/components/chat-scroll-day';
 import { EditBodyDialog } from '@/components/compose/edit-body-dialog';
 import { useConfirm } from '@/components/confirm-dialog';
+import { groupColorName } from '@/components/sections/identity-visual';
 import { Button } from '@/components/ui/button';
 import { Panel } from '@/components/ui/surface';
 import { chipsWithPending, isPending, noPending, withoutPending, withPending, type PendingReactions, type ReactionOp } from '@/lib/reactions/overlay';
@@ -571,6 +572,7 @@ export default function GroupTalkIndex() {
                               }
                     }
                     groupName={() => group.name}
+                    groupColor={() => groupColorName(group)}
                     canWrite={() => true}
                     onClose={() => setArranging(null)}
                 />

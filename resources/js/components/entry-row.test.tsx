@@ -89,7 +89,7 @@ test('the byline holds a line whether or not it carries a marker', () => {
 test('with the meta below on a phone, the note and the separators that would lead the line are left out', () => {
     const { container } = render(
         <ul>
-            <EntryRow href="/topics/1" group={{ name: 'Book club', imageUrl: null }} content="A title" bylineNote="Topic" date="Aug 27" commentCount={2} metaBelowOnPhone />
+            <EntryRow href="/topics/1" group={{ name: 'Book club', imageUrl: null, color: null }} content="A title" bylineNote="Topic" date="Aug 27" commentCount={2} metaBelowOnPhone />
         </ul>,
     );
 

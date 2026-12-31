@@ -17,7 +17,7 @@ use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 class GroupSerializer
 {
     /**
-     * @return array{id: int, name: string, description: string, memberCount: int, imageUrl: string|null, category: array{id: int, name: string}|null}
+     * @return array{id: int, name: string, description: string, memberCount: int, imageUrl: string|null, color: string|null, category: array{id: int, name: string}|null}
      */
     public static function summary(Group $group): array
     {
@@ -28,6 +28,7 @@ class GroupSerializer
             // The fallback keeps a group bound without withCount('members') from reporting zero.
             'memberCount' => $group->members_count ?? $group->loadCount('members')->members_count,
             'imageUrl' => $group->image?->thumbnailUrl(180, 180, square: true),
+            'color' => $group->color?->value,
             'category' => $group->category ? [
                 'id' => $group->category->getKey(),
                 'name' => $group->category->name,
@@ -36,7 +37,7 @@ class GroupSerializer
     }
 
     /**
-     * @return array{id: int, name: string, description: string, memberCount: int, imageUrl: string|null, category: array{id: int, name: string}|null, registerPolicy: string}
+     * @return array{id: int, name: string, description: string, memberCount: int, imageUrl: string|null, color: string|null, category: array{id: int, name: string}|null, registerPolicy: string}
      */
     public static function detail(Group $group): array
     {

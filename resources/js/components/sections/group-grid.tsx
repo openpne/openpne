@@ -1,12 +1,13 @@
 import { Link } from '@inertiajs/react';
 import { InitialBadge } from '@/components/initial-badge';
 import { IdentityCover } from './identity-cover';
-import { derivedIdentityColor } from './identity-visual';
+import { groupColor, type IdentityColor } from './identity-visual';
 
 export interface HomeGroup {
     id: number;
     name: string;
     imageUrl: string | null;
+    color: IdentityColor | null;
     href: string;
     /** One fact about the group under its name, where the grid is a set to choose between. */
     caption?: string;
@@ -31,7 +32,7 @@ export function GroupGrid({ groups }: { groups: HomeGroup[] }) {
                             // Decorative: the name below is the link's own text.
                             <img src={group.imageUrl} alt="" loading="lazy" className="h-full w-full object-cover" />
                         ) : (
-                            <IdentityCover as="span" hex={derivedIdentityColor(group.name)} className="flex h-full w-full items-center justify-center">
+                            <IdentityCover as="span" hex={groupColor(group)} className="flex h-full w-full items-center justify-center">
                                 <InitialBadge aria-hidden name={group.name} className="size-9 rounded-full bg-scrim-foreground/25 text-base text-scrim-foreground" />
                             </IdentityCover>
                         )}

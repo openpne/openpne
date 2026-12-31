@@ -34,12 +34,14 @@ import { useDateFormat } from '@/lib/use-date-format';
 import type { MemberRef } from '@/pages/community/types';
 import type { PageProps } from '@/types';
 import { CallPanel, type Calls } from './call-panel';
+import type { IdentityColor } from '@/components/sections/identity-visual';
 
 interface GroupRow {
     id: number;
     name: string;
     memberCount: number;
     imageUrl: string | null;
+    color: IdentityColor | null;
     /** Present on the browse rows only (GroupSerializer::detail): 'open' | 'approval'. */
     registerPolicy?: string;
 }
@@ -98,7 +100,7 @@ function GroupRowItem({ group, action }: { group: GroupRow; action: React.ReactN
 
     return (
         <ListRow className="flex-wrap">
-            <CommunityImage name={group.name} src={group.imageUrl} className="size-10" decorative />
+            <CommunityImage name={group.name} src={group.imageUrl} color={group.color} className="size-10" decorative />
             <div className="min-w-0 flex-1 basis-32">
                 <p className="min-w-0 truncate text-foreground">
                     <Link href={`/groups/${group.id}`} className="hover:underline">

@@ -1,3 +1,4 @@
+import type { IdentityColor } from '@/components/sections/identity-visual';
 export interface AuthUser {
     id: number;
     name: string;
@@ -48,6 +49,7 @@ export interface TalkNavRoom {
     id: number;
     name: string;
     imageUrl: string | null;
+    color: IdentityColor | null;
     unread: number;
     muted: boolean;
 }

@@ -63,7 +63,7 @@ class SearchSerializer
             'place' => $entry->place,
             'excerpt' => $entry->note === null ? null : SearchExcerpt::of($entry->note, $terms),
             // Null where it is the viewer's own.
-            'group' => $entry->group === null ? null : ['id' => $entry->group->getKey(), 'name' => $entry->group->name, 'imageUrl' => $entry->group->image?->thumbnailUrl(180, 180, square: true)],
+            'group' => $entry->group === null ? null : ['id' => $entry->group->getKey(), 'name' => $entry->group->name, 'imageUrl' => $entry->group->image?->thumbnailUrl(180, 180, square: true), 'color' => $entry->group->color?->value],
             'author' => $entry->group === null && $entry->member !== null ? MemberRefSerializer::ref($entry->member) : null,
         ];
     }

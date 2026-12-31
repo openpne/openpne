@@ -332,6 +332,7 @@ class GroupController extends Controller
                     'topicReadAccess' => $group->topic_read_access->slug(),
                     'topicPostAuthority' => $group->topic_post_authority->slug(),
                     'imageUrl' => $group->image?->thumbnailUrl(180, 180, square: true),
+                    'color' => $group->color?->value,
                     'cover' => ($cover = $group->cover?->file) ? ['thumbnailUrl' => CoverRungs::of($cover)['coverUrl']] : null,
                 ],
                 'categories' => $categories->map(fn (GroupCategory $category): array => [
