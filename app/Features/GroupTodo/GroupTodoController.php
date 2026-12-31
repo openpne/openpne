@@ -199,7 +199,7 @@ class GroupTodoController extends Controller
             // The list is gone from the page this leads to, and the field with it.
             return $this->toWhereItWasSentFrom($request, $group)->with('error', $gone = __('Someone has deleted this list.'))->withErrors(['title' => $gone]);
         }
-        $once->write($request, Todo::class, fn (): Todo => $create($this->viewer(), $list->setRelation('group', $group), $data));
+        $once->write($request, Todo::class, fn (): Todo => $create($this->viewer(), $list->setRelation('group', $group), $data), fn (Todo $made): bool => $made->done_at === null);
 
         return $this->toWhereItWasSentFrom($request, $group);
     }
@@ -223,7 +223,7 @@ class GroupTodoController extends Controller
 
     public function storeOwn(TodoRequest $request, CreateTodo $create, SentOnce $once): RedirectResponse
     {
-        $once->write($request, Todo::class, fn (): Todo => $create($this->viewer(), null, $request->todo()));
+        $once->write($request, Todo::class, fn (): Todo => $create($this->viewer(), null, $request->todo()), fn (Todo $made): bool => $made->done_at === null);
 
         return $this->toWhereItWasSentFrom($request);
     }

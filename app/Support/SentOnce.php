@@ -35,6 +35,9 @@ final class SentOnce
     /** @var class-string<Model>|null */
     private ?string $makes = null;
 
+    /** What the same form made before and is no longer as it asks for. */
+    private ?int $passedOver = null;
+
     /** @var array<class-string<Model>, true> */
     private array $listening = [];
 
@@ -51,15 +54,16 @@ final class SentOnce
      *
      * @param  class-string<T>  $makes
      * @param  Closure(): T  $write
+     * @param  (Closure(T): bool)|null  $stands  see unlessWritten()
      * @return T what was written, now or when the same was sent before
      */
-    public function write(Request $request, string $makes, Closure $write): Model
+    public function write(Request $request, string $makes, Closure $write, ?Closure $stands = null): Model
     {
         $made = null;
 
         return $this->unlessWritten($request, $makes, function () use (&$made, $write): void {
             $made = $write();
-        }) ?? $made ?? throw new LogicException("No {$makes} was made.");
+        }, $stands) ?? $made ?? throw new LogicException("No {$makes} was made.");
     }
 
     /**
@@ -69,9 +73,10 @@ final class SentOnce
      *
      * @param  class-string<T>  $makes  written in a transaction, which the second of two at once is rolled back with
      * @param  Closure(): mixed  $write  not run, or undone, where the same was written before
+     * @param  (Closure(T): bool)|null  $stands  whether what was written before is still as the form asks for, where it can change and leave its row
      * @return T|null what was written before; null when it was written now
      */
-    public function unlessWritten(Request $request, string $makes, Closure $write): ?Model
+    public function unlessWritten(Request $request, string $makes, Closure $write, ?Closure $stands = null): ?Model
     {
         $member = $request->user('member');
         $key = $request->attributes->get(self::FIELD);
@@ -83,9 +88,12 @@ final class SentOnce
         $sending = ['member_id' => (int) $member->getKey(), 'call_hash' => self::hashOf($request, $key)];
         $before = McpWrite::query()->where($sending)->first();
         // Ahead of the write, which might refuse the second for what the first one filled or used up.
-        if ($before !== null && $this->stands($before)) {
-            return $makes::query()->findOrFail($before->made_id);
+        $made = $before === null ? null : $this->made($before, $makes);
+        if ($made !== null && ($stands === null || $stands($made))) {
+            return $made;
         }
+        // Judged here and not again after the write, which may have brought about what $stands asks.
+        $this->passedOver = $made?->getKey();
 
         if (! isset($this->listening[$makes])) {
             $this->events->listen('eloquent.created: '.$makes, $this->keep(...));
@@ -99,7 +107,7 @@ final class SentOnce
         } catch (AlreadySent $e) {
             return $makes::query()->findOrFail($e->madeId);
         } finally {
-            $this->sending = $this->makes = null;
+            $this->sending = $this->makes = $this->passedOver = null;
         }
     }
 
@@ -118,9 +126,15 @@ final class SentOnce
         return hash_hmac('sha256', 'form '.json_encode([$key, $request->path(), $request->except(['_token', ...array_keys($request->allFiles())]), $files], JSON_INVALID_UTF8_SUBSTITUTE | JSON_PARTIAL_OUTPUT_ON_ERROR), (string) config('app.key'));
     }
 
-    private function stands(McpWrite $before): bool
+    /**
+     * @template T of Model
+     *
+     * @param  class-string<T>  $makes
+     * @return T|null
+     */
+    private function made(McpWrite $before, string $makes): ?Model
     {
-        return $before->created_at->gt(now()->subMinutes(self::MINUTES)) && $before->made() !== null;
+        return $before->created_at->gt(now()->subMinutes(self::MINUTES)) ? $before->made([$makes]) : null;
     }
 
     /** @throws AlreadySent which rolls this one back */
@@ -134,7 +148,7 @@ final class SentOnce
         }
 
         $sending = $this->sending;
-        $before = McpWrite::claim($sending, $made, $this->stands(...));
+        $before = McpWrite::claim($sending, $made, fn (McpWrite $before): bool => $before->made_id !== $this->passedOver && $this->made($before, $made::class) !== null);
         if ($before !== null) {
             throw new AlreadySent($before->made_id);
         }

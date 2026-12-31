@@ -36,13 +36,6 @@ class McpWrite extends Model
 
     protected $casts = ['member_id' => 'integer', 'made_id' => 'integer', 'created_at' => 'datetime'];
 
-    /** What {@see WrittenOnce} and {@see SentOnce} keep from being made twice, by the name in `made`. */
-    public const MADE = [
-        Diary::class, DiaryComment::class, TimelinePost::class, GroupTopic::class, GroupTopicComment::class,
-        GroupEvent::class, GroupEventComment::class, GroupMessage::class, DirectMessage::class, GroupCalendarEntry::class,
-        Todo::class, TodoList::class,
-    ];
-
     /**
      * Says, in the transaction that makes $made, that this call made it. Of two at once the second waits here for the first.
      *
@@ -67,10 +60,14 @@ class McpWrite extends Model
         return null;
     }
 
-    /** Null for what was deleted since. A locking read, as a plain one may not see on MySQL what was just committed. */
-    public function made(): ?Model
+    /**
+     * Null for what was deleted since. A locking read, as a plain one may not see on MySQL what was just committed.
+     *
+     * @param  list<class-string<Model>>  $among
+     */
+    public function made(array $among): ?Model
     {
-        $class = array_find(self::MADE, fn (string $made): bool => self::nameOf($made) === $this->made);
+        $class = array_find($among, fn (string $made): bool => self::nameOf($made) === $this->made);
 
         return $class === null ? null : $class::query()->whereKey($this->made_id)->sharedLock()->first();
     }

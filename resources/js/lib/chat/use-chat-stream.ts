@@ -400,12 +400,15 @@ export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndp
     const returnToLatest = useCallback(() => readLatest(fetchPressed), [readLatest, fetchPressed]);
 
     // Messages whose answer never came, which may have been written all the same.
-    const unanswered = useRef<Unanswered[]>([]);
+    const place = `${UNANSWERED}${endpoints.send ?? ''}`;
+    const [fromBefore] = useState(() => readUnanswered(place));
+    const unanswered = useRef<Unanswered[]>(fromBefore);
 
     /** What is sent next from there is a message of its own, even in the same words. */
     const startOver = useCallback((from: 'field' | 'stickers') => {
-        unanswered.current = unanswered.current.filter(({ content }) => content.some(([name]) => name === 'sticker') !== (from === 'stickers'));
-    }, []);
+        unanswered.current = unanswered.current.filter(({ content }) => (typeof content !== 'string' && content.some(([name]) => name === 'sticker')) !== (from === 'stickers'));
+        keepUnanswered(place, unanswered.current);
+    }, [place]);
 
     /** Null for one that was written before and has been deleted since. */
     const send = useCallback(
@@ -425,11 +428,13 @@ export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndp
             const attempt = unanswered.current.find((one) => sameContent(one.content, content)) ?? { content, key: newSendKey() };
             const settled = () => {
                 unanswered.current = unanswered.current.filter((one) => one !== attempt);
+                keepUnanswered(place, unanswered.current);
             };
             // Talk reads the field (docs/internals/group-talk.md, "Sent once"), direct messages the header.
             form.append('send_key', attempt.key);
             settled();
             unanswered.current.push(attempt);
+            keepUnanswered(place, unanswered.current);
 
             const response = await fetch(endpoints.send, {
                 method: 'POST',
@@ -469,7 +474,7 @@ export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndp
 
             return message.id;
         },
-        [endpoints, fold, fetchPage, readLatest],
+        [endpoints, place, fold, fetchPage, readLatest],
     );
 
     const remove = useCallback(
@@ -561,12 +566,56 @@ export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndp
 type Entry = [name: string, value: FormDataEntryValue];
 
 interface Unanswered {
-    content: Entry[];
+    /** From before a reload, its fingerprint. */
+    content: Entry[] | string;
     key: string;
 }
 
+const UNANSWERED = 'openpne.unanswered:';
+
+/** Tells whether the text brought back after a reload is the one sent, without a copy of it. Null for what does not come back: pictures and stickers. */
+function fingerprint(content: Entry[]): string | null {
+    if (content.some(([name, value]) => name === 'sticker' || typeof value !== 'string')) {
+        return null;
+    }
+    let [one, other] = [0xdeadbeef, 0x41c6ce57];
+    for (const char of JSON.stringify(content)) {
+        one = Math.imul(one ^ char.codePointAt(0)!, 2654435761);
+        other = Math.imul(other ^ char.codePointAt(0)!, 1597334677);
+    }
+
+    return `${(one >>> 0).toString(36)}-${(other >>> 0).toString(36)}`;
+}
+
+function readUnanswered(place: string): Unanswered[] {
+    try {
+        return JSON.parse(window.sessionStorage.getItem(place) ?? '[]') as Unanswered[];
+    } catch {
+        return [];
+    }
+}
+
+function keepUnanswered(place: string, unanswered: Unanswered[]): void {
+    const kept = unanswered
+        .map(({ content, key }) => ({ content: typeof content === 'string' ? content : fingerprint(content), key }))
+        .filter(({ content }) => content !== null);
+    try {
+        if (kept.length === 0) {
+            window.sessionStorage.removeItem(place);
+        } else {
+            window.sessionStorage.setItem(place, JSON.stringify(kept));
+        }
+    } catch {
+        // It still holds for as long as the page is open.
+    }
+}
+
 /** Pictures by identity: the composer hands over the same ones when the same message is sent again. */
-function sameContent(one: Entry[], other: Entry[]): boolean {
+function sameContent(one: Entry[] | string, other: Entry[]): boolean {
+    if (typeof one === 'string') {
+        return one === fingerprint(other);
+    }
+
     return one.length === other.length && one.every(([name, value], at) => name === other[at]![0] && value === other[at]![1]);
 }
 

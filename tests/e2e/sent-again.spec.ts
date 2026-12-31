@@ -48,10 +48,14 @@ test('a message, and a reply on Classic, sent again after a lost answer are ther
     await message.press('Control+Enter');
     await expect(page.getByRole('alert').first()).toBeVisible();
     await expect(message).toHaveValue('Are you there?');
+    await page.reload();
+    await expect(message).toHaveValue('Are you there?');
     await message.press('Control+Enter');
     await expect(message).toHaveValue('');
-    await page.reload();
     await expect(page.locator('[data-conversation-message-id]')).toHaveCount(1);
+    await message.fill('Are you there?');
+    await message.press('Control+Enter');
+    await expect(page.locator('[data-conversation-message-id]')).toHaveCount(2);
 
     await page.goto('/member/config');
     await page.evaluate(async () => {
@@ -60,8 +64,9 @@ test('a message, and a reply on Classic, sent again after a lost answer are ther
         await fetch('/timeline/create', { method: 'POST', headers: { 'X-XSRF-TOKEN': token, 'Content-Type': 'application/json' }, body: JSON.stringify({ body: 'Seven boats.', visibility: 1 }) });
     });
     await page.goto('/timeline');
-    const row = page.locator('.timeline-post').first();
-    const id = await row.getAttribute('data-timeline-id');
+    // Other tests write there as well.
+    const id = await page.locator('.timeline-post').filter({ hasText: 'Oda' }).filter({ hasText: 'Seven boats.' }).first().getAttribute('data-timeline-id');
+    const row = page.locator(`.timeline-post[data-timeline-id="${id}"]`);
     const reply = row.locator('[data-timeline-reply] input[name="body"]');
     const send = row.locator('[data-timeline-reply] button[type="submit"]');
     await row.locator('.timeline-comment-link').click();
@@ -75,5 +80,5 @@ test('a message, and a reply on Classic, sent again after a lost answer are ther
     await send.click();
     await expect(reply).toHaveValue('');
     await page.reload();
-    await expect(page.locator('.timeline-post-comment')).toHaveCount(2);
+    await expect(row.locator('.timeline-post-comment')).toHaveCount(2);
 });

@@ -108,7 +108,7 @@ final class WrittenOnce
 
     private function stands(McpWrite $before): bool
     {
-        return $before->created_at->gt(now()->subMinutes(self::MINUTES)) && $before->made_id !== $this->repeatOf && $before->made() !== null;
+        return $before->created_at->gt(now()->subMinutes(self::MINUTES)) && $before->made_id !== $this->repeatOf && $before->made(self::MADE) !== null;
     }
 
     /** @throws ValidationException where the call was carried out already, which rolls this one back */

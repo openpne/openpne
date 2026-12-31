@@ -97,7 +97,7 @@ class ConversationController extends Controller
                 $lineage($viewer, $counterpart, $picture->name ?? $request->validated('body'), $picture ?? $request->sticker()),
                 asDraft: false,
                 images: $request->pickedImages(),
-            ));
+            ), fn (DirectMessage $made): bool => $made->sender_deleted_at === null && $made->sender_purged_at === null);
         } catch (DirectMessageActionException) {
             // Reported against `body` so the composer keeps the whole draft it is still holding.
             throw ValidationException::withMessages(['body' => __('Cannot send the message.')]);

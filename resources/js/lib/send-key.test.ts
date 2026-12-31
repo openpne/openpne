@@ -1,7 +1,7 @@
 import './../components/compose/test-dom.ts';
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
-import { installSendKey, SEND_KEY_HEADER } from './send-key.ts';
+import { installSendKey, SEND_KEY_HEADER, sendKeyComesBack } from './send-key.ts';
 
 type Visit = { method: string; url: URL; headers: Record<string, string>; onSuccess?: (page: unknown) => unknown; onError?: (errors: unknown) => unknown };
 
@@ -47,6 +47,11 @@ test('a refusal is an answer, and another address has a key of its own', () => {
     assert.equal(keyOf(site.send('/diary/create', { method: 'get' })), undefined);
 });
 
+test('after a reload the key counts only where the text came back', () => {
+    const lost = keyOf(app().send('/todo'));
+    assert.notEqual(keyOf(app().send('/todo')), lost);
+});
+
 test('the key outlasts a reload, but not another page or an answer that loads the page anew', () => {
     const before = app();
     before.show('/diary/1');
@@ -54,6 +59,7 @@ test('the key outlasts a reload, but not another page or an answer that loads th
 
     const reloaded = app();
     reloaded.show('/diary/1');
+    sendKeyComesBack('/diary/1/comment/create?quoted');
     assert.equal(keyOf(reloaded.send('/diary/1/comment/create')), lost);
     reloaded.show('/diary/1?page=2#c');
     assert.equal(keyOf(reloaded.send('/diary/1/comment/create')), lost);

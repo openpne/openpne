@@ -1,6 +1,7 @@
 import { usePage } from '@inertiajs/react';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { changed, isStale, keep, letGo, placeOf, restored, takeUp } from '@/lib/kept-writing';
+import { sendKeyComesBack } from '@/lib/send-key';
 import type { PageProps } from '@/types';
 
 const PAUSE_MS = 400;
@@ -40,6 +41,7 @@ export function useKeptWriting<T extends object>(form: string | null, was: T, no
             return;
         }
         name.current = found.name;
+        sendKeyComesBack(form ?? '');
         keep(found.name, found.kept);
         replace(restored(now, found.kept.fields));
         setReplaced((times) => times + 1);

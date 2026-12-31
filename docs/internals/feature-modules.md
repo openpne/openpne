@@ -82,15 +82,17 @@ through [`SentOnce`](../../app/Support/SentOnce.php), which writes it once and a
 
 - **The page names each form it sends** with a random key. On Classic `@csrf` prints it into the form. On Modern
   [`lib/send-key.ts`](../../resources/js/lib/send-key.ts) puts it in a header of what the router sends, and keeps it for that
-  address until an answer comes: over a reload, but not on another page, where the same words written anew are meant.
+  address until an answer comes. On another page, or after a reload that does not bring the text back, the same words written anew are meant.
   [`TakeSendKey`](../../app/Http/Middleware/TakeSendKey.php) takes it out of the input.
 - **The key counts together with what was sent**, pictures included. Back brings a Classic form back with its old key,
   and other words written in it then are another post.
 - **The record is written in the transaction that makes the post**, on the model's `created` event, in the table of the AI tools'
   guard ([mcp.md](mcp.md#written-once)). Of two at once, the second waits on the unique index for the first. It counts for an hour,
-  and no longer once the post is deleted.
+  and no longer once the post is deleted. Where a form's outcome can change and leave the row, as a draft in the trash or a place given up,
+  the caller says so with `$stands`.
 - **What it looks for comes before the write**, so that a limit the first one filled does not refuse the second. The checks of the
   request and of access come earlier still, and may refuse it: nothing is written then either.
+- Another answered send to the same address, such as a sticker beside a comment, ends the wait: what was unanswered there gets a new key.
 - What a second press cannot double needs none of this: an edit, a place at an event, the one to-do of a message.
   `FormSentAgainTest` lists these, and sends every other form twice.
 - What follows the commit, such as a notice, is lost where the server stops in between, and the second time does not make up for it.

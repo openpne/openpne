@@ -44,7 +44,7 @@ class GroupEventCommentController extends Controller
             // Sent again, the roster is left alone too: a button that flips would take back what the first press did.
             $once->unlessWritten($request, GroupEventComment::class, function () use (&$joined, $submit, $found, $body, $images, $toggleRoster, $request, $sticker, $asked): void {
                 $joined = $submit($this->viewer(), $found, $body, $images, $toggleRoster, $request->pollDraft(), $sticker, $asked);
-            });
+            }, fn (): bool => $asked === null || $found->isParticipant($this->viewer()) === $asked);
         } catch (GroupEventActionException $e) {
             // Without a roster message it is the membership gate (defensive; the request already enforces it).
             return $this->redirectToEvent($request, $found)->with('error', $e->reason->rosterMessage() ?? abort(404));

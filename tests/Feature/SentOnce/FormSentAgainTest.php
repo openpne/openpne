@@ -168,7 +168,7 @@ class FormSentAgainTest extends TestCase
         [$address, $sent, $makes] = $this->form($route);
         $key = bin2hex(random_bytes(16));
         $this->send($address, $sent, $key);
-        $rows = fn (): array => array_map(static fn (string $class): int => $class::query()->count(), McpWrite::MADE);
+        $rows = fn (): array => array_map(static fn (string $class): int => $class::query()->count(), [Diary::class, DiaryComment::class, TimelinePost::class, GroupTopic::class, GroupTopicComment::class, GroupEvent::class, GroupEventComment::class, GroupMessage::class, DirectMessage::class, GroupCalendarEntry::class, Todo::class, TodoList::class]);
         $once = $rows();
 
         // The look before the write saw nothing yet: only the record made with the post is left to tell.
@@ -236,6 +236,51 @@ class FormSentAgainTest extends TestCase
         $this->send($address, $sent, $key);
 
         $this->assertTrue(GroupEvent::query()->sole()->isParticipant($this->me));
+    }
+
+    /** What the member did with it since leaves the row there. */
+    public function test_a_draft_deleted_changed_or_sent_since_is_saved_again(): void
+    {
+        $form = ['to' => $this->other->getKey(), 'subject' => 's', 'body' => 'first', 'action' => 'draft'];
+        foreach ([
+            fn (DirectMessage $draft) => $this->post('/message/bulk', ['box' => 'draft', 'action' => 'delete', 'ids' => [$draft->getKey()]]),
+            fn (DirectMessage $draft) => $this->post("/message/edit/{$draft->getKey()}", ['subject' => 's', 'body' => 'other', 'action' => 'draft']),
+            fn (DirectMessage $draft) => $this->post("/message/edit/{$draft->getKey()}", ['subject' => 's', 'body' => 'first']),
+        ] as $since) {
+            $key = bin2hex(random_bytes(16));
+            $this->send('/message/sendToFriend', $form, $key);
+            $since(DirectMessage::query()->latest('id')->firstOrFail())->assertRedirect()->assertSessionHasNoErrors();
+            $before = DirectMessage::query()->count();
+            $this->send('/message/sendToFriend', $form, $key);
+
+            $this->assertSame($before + 1, DirectMessage::query()->count());
+            $this->assertTrue(DirectMessage::query()->latest('id')->firstOrFail()->is_draft);
+        }
+    }
+
+    public function test_joining_by_the_form_of_before_after_leaving_joins(): void
+    {
+        [$address] = $this->form('group.events.comment.store');
+        $key = bin2hex(random_bytes(16));
+        $event = GroupEvent::query()->sole();
+
+        $this->send($address, ['body' => 'in', 'participate' => 1], $key);
+        $this->send($address, ['body' => 'out', 'cancel' => 1], bin2hex(random_bytes(16)));
+        $this->assertFalse($event->isParticipant($this->me));
+        $this->send($address, ['body' => 'in', 'participate' => 1], $key);
+
+        $this->assertTrue($event->isParticipant($this->me));
+    }
+
+    public function test_a_to_do_done_since_is_written_anew(): void
+    {
+        $key = bin2hex(random_bytes(16));
+        $this->send('/todo', ['title' => 'Milk'], $key);
+        $this->post('/todo/'.Todo::query()->sole()->getKey().'/done', ['done' => true]);
+        $this->assertNotNull(Todo::query()->sole()->done_at);
+        $this->send('/todo', ['title' => 'Milk'], $key);
+
+        $this->assertSame(2, Todo::query()->count());
     }
 
     public function test_a_form_without_a_key_or_with_an_odd_one_is_written_as_ever(): void
