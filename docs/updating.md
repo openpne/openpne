@@ -37,7 +37,7 @@ whether this one does: every update is done in maintenance mode. From an archive
   one has migrated is old code running on a schema it does not know.
 - **Check the PHP**: the release you move to names the PHP it runs on in
   [What the server needs](installing.md#what-the-server-needs). From v4.0.0-alpha.2 that is 8.5 or
-  8.6: a site on 8.3 or 8.4 moves to 8.5 first, for the web server, on the command line and for the
+  later: a site on 8.3 or 8.4 moves to 8.5 first, for the web server, on the command line and for the
   queue worker, which v4.0.0-alpha.1 also runs on. Below, `8.3` stands for the version the site
   is on. First check that the new version has the extensions that section lists (`php8.5 -m`).
   Ubuntu's packages keep PHP's settings under the version, in `/etc/php/<version>/`: the new version

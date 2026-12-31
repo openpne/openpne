@@ -5,7 +5,7 @@ diaries, groups, messages, files, and the site's own settings. In this guide Ope
 called that: OpenPNE alone, or the new site, is the one you are moving to.
 
 You will do this twice. First as a **rehearsal** against a dump, while OpenPNE 3 keeps serving — that
-is where you find out what your source needs fixed, and it costs nothing to repeat. Then as the
+is where you find out what your source needs fixed, and you can repeat it as often as you need. Then as the
 **cutover** (stage 6), against a source no one is writing to any more. The rehearsal is not the
 migration: anything members write to OpenPNE 3 after you take its dump is not in that dump.
 

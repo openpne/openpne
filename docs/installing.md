@@ -8,10 +8,10 @@ this guide it takes and which it changes.
 
 The commands are the ones for Ubuntu 26.04 LTS, and a site at `https://sns.example.com`. That
 system is the example, not a requirement: whatever meets
-[What the server needs](#what-the-server-needs) runs a site, and other systems differ in package
-names and in where the web server keeps its configuration, not in the steps. Where a path or a
-service name below carries `8.5`, it is the version of PHP the system packages. Ubuntu 24.04 LTS
-packages PHP 8.3, which the site does not run on.
+[What the server needs](#what-the-server-needs) runs a site. On another system, adapt the package
+names, service commands and configuration paths to that system. Where a path or a service name
+below carries `8.5`, it is the version of PHP the system packages. Ubuntu 24.04 LTS packages PHP
+8.3, which the site does not run on.
 
 **Not every command below is for you.** Where a step can be done in more than one way, the ways
 are headed **Either** and **Or**: do one of them and skip the others. The **Either** is the way
@@ -29,20 +29,21 @@ A server you administer is what the steps assume. A host where you cannot is cov
 
 ## What the server needs
 
-- **PHP 8.5 or 8.6**, for the web server and on the command line, with the extensions `ctype`,
+- **PHP 8.5 or later**, for the web server and on the command line, with the extensions `ctype`,
   `curl`, `dom`, `exif`, `fileinfo`, `filter`, `gd`, `hash`, `iconv`, `intl`, `libxml`, `mbstring`,
   `openssl`, `pcre`, `session`, `tokenizer`, `xml`, `zlib`, and
-  `pdo_sqlite` or `pdo_mysql` for the database. Have `gmp` or `bcmath` as well, `gmp` the faster:
-  without either, reading the passkey data anyone can post to sign in can take seconds of CPU a
-  request, and [push notifications](#8-push-notifications-optional) are slower. The queue worker's
-  job timeouts need `pcntl` on the command line.
+  `pdo_sqlite` or `pdo_mysql` for the database. The tests run on 8.5 and 8.6. Have
+  `gmp` or `bcmath` as well, `gmp` the faster: without either, reading the passkey data anyone can
+  post to sign in can take seconds of CPU a request, and
+  [push notifications](#8-push-notifications-optional) are slower. The queue worker's job timeouts
+  need `pcntl` on the command line.
 - **A database**: SQLite 3.26.0 or later, as the library `pdo_sqlite` runs on, or MySQL 8.4. Any
   MySQL from 8.0.17 works too: that is the first with the `utf8mb4_0900_bin` collation the tables
   use. MariaDB 10.11 or later works as well, through a connection of its own
   ([Or: MySQL or MariaDB](#or-mysql-or-mariadb)); its search and name order differ from MySQL's
   ([MariaDB](internals/text-comparison.md#mariadb)). A SQLite site also needs the `sqlite3`
   extension on the command line, which takes the backup [updating.md](updating.md) asks for.
-- **A web server** that hands requests to PHP: nginx with PHP-FPM, or Apache.
+- **A web server** that hands requests to PHP, such as nginx with PHP-FPM or Apache.
 - **A host name for the site alone**, such as `sns.example.com`, with the site at its root. A
   subdomain of a domain that serves something else does. Under a path, such as
   `https://example.com/sns/`, the Modern pages do not work, and `php artisan openpne:check` refuses
