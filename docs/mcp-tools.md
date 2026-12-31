@@ -1201,7 +1201,7 @@ The timeline as you see it, the newest post first. With member_id, one member's 
 
 **Read what is to be done**
 
-What is still to be done. Without group_id: what you are in charge of in all your groups, what nobody has taken on yet, your own, whose groupId is null (nobody else sees those: where others read never tell of them unless the person you work for asks you to), and the lists of all your groups. With group_id: every to-do of that group, whoever is in charge. The starred come first. Lists are renamed and deleted by a member on the group's page, not here.
+What is still to be done. Without group_id: what you are in charge of in all your groups, what nobody has taken on yet, your own, whose groupId is null (nobody else sees those: where others read never tell of them unless the person you work for asks you to), and the lists of all your groups. With group_id: every to-do of that group, whoever is in charge. Starred first, in each part. Lists are renamed and deleted by a member on the group's page, not here.
 
 - Abilities: `mcp:read`, `mcp:member`
 - Feature switches: `group`, `groupTodo`
