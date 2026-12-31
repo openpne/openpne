@@ -369,14 +369,11 @@ jobs:
           # release-verify.yml reads this line when the draft is published.
           sums=$(sha256sum archive/SHA256SUMS | cut -d' ' -f1)
           marker="<!-- release: tag=v$VERSION commit=$SHA baseline=${BASELINE:-none} baseline_commit=${BASELINE_SHA:-none} sums=$sums -->"
-          # A 4.0.0-alpha is a prerelease, a date is not.
-          kind=()
-          [[ "$VERSION" != *-* ]] || kind=(--prerelease)
           files=("archive/openpne-$VERSION.tar.gz" "archive/openpne-$VERSION.zip" archive/SHA256SUMS)
           if [ -n "$BASELINE" ]; then
-            gh release create "v$VERSION" "${files[@]}" --target "$SHA" --draft "${kind[@]}" --title "v$VERSION" \
+            gh release create "v$VERSION" "${files[@]}" --target "$SHA" --draft --title "v$VERSION" \
               --notes "$marker" --generate-notes --notes-start-tag "$BASELINE"
           else
-            gh release create "v$VERSION" "${files[@]}" --target "$SHA" --draft "${kind[@]}" --title "v$VERSION" \
+            gh release create "v$VERSION" "${files[@]}" --target "$SHA" --draft --title "v$VERSION" \
               --notes "$marker"$'\n\n'"The first release."
           fi
