@@ -44,7 +44,8 @@ rather than to the release lies beside them:
 Swapping whole directories under an open site, as the usual steps do under a stopped one, does not do: a request
 under way then meets files of both releases.
 
-This stops the site for a moment. Stop the worker and cron's lines as in [step 1](updating.md#steps) of the usual update, then:
+This stops the site for a moment, so that no request runs while the site's directory, its `storage/` and its `.env` are
+being moved. Stop the worker and cron's lines as in [step 1](updating.md#steps) of the usual update, then:
 
 ```bash
 cd /srv/openpne/site

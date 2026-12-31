@@ -112,7 +112,7 @@ The other tests in `tests/Feature/Architecture` hold a rule each, and say why at
 
 ## Without Docker
 
-Requires PHP 8.5 or 8.6, Composer 2.x, and Node.js 26+ on the host:
+Requires PHP 8.5 or later, Composer 2.x, and Node.js 26+ on the host:
 
 ```bash
 composer install

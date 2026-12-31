@@ -18,7 +18,7 @@ commands a step at a time, and asks what each printed.
 | The server | The guide |
 | --- | --- |
 | One the person administers, with `sudo` | [installing.md](installing.md) |
-| A rental server without it | [installing-on-a-shared-host.md](installing-on-a-shared-host.md) |
+| A shared host without it | [installing-on-a-shared-host.md](installing-on-a-shared-host.md) |
 
 Read the guide to its end before you start. A site moved from OpenPNE 3 follows
 [upgrading-from-openpne3.md](upgrading-from-openpne3.md) instead, and holds members' data from the
