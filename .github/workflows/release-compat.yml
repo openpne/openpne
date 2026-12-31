@@ -17,6 +17,10 @@ on:
         description: Branch the change is going onto, when it is a pull request.
         type: string
         default: ''
+      rehearse:
+        description: Whether to walk the update too, and not only look at the migrations.
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -73,7 +77,7 @@ jobs:
   rehearse:
     name: Update from the last release (${{ matrix.db }})
     needs: baseline
-    if: needs.baseline.outputs.from != ''
+    if: needs.baseline.outputs.from != '' && inputs.rehearse
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:

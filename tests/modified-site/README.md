@@ -3,7 +3,8 @@
 A sample of what [docs/changing-the-source.md](../../docs/changing-the-source.md) says a site may do. CI
 (`.github/scripts/modified-site.sh`) makes this site on the release named in `BASE`, moves it to the
 commit under test by the commands of
-[docs/updating-with-an-agent.md](../../docs/updating-with-an-agent.md), and asks it for its pages.
+[docs/updating-with-an-agent.md](../../docs/updating-with-an-agent.md), and asks it for its pages. It
+does so once a day on `main`, and on a pull request that changes the sample or that document.
 
 - `files/` is what the site added, laid over the release.
 - `edits.patch` is what it changed in the release's own files.

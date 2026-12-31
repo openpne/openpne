@@ -81,7 +81,7 @@ then copy the fix from `main` onto the renamed branch as well (the checks ask fo
 ## After publishing
 
 A published release keeps its `<!-- release: … -->` line and the files attached to it as they
-are, with none added. The runs for the releases after it read both, and so does CI on every change:
+are, with none added. The runs for the releases after it read both, and so does the daily CI run:
 they download the files, check them against the line, and update a site from them, so a line or a file
 that changed stops those runs until it is put right.
 

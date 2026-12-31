@@ -30,6 +30,11 @@ They take about half a minute, so run them before handing over any change:
 docker compose exec app vendor/bin/phpunit tests/Unit tests/Feature/Architecture tests/Feature/I18nCoverageTest.php tests/Feature/Mcp/AiReachTest.php
 ```
 
+A pull request runs the PHP tests on MySQL alone. SQLite, MariaDB, PHP 8.6, ARM64, imgproxy and the update from an
+earlier release run once a day on `main`, before a release, and on a pull request that changes what only they test (`full_re` in
+`.github/workflows/ci.yml`); to run them on a branch, start the CI workflow on it by hand. `php artisan test --parallel`
+runs the tests on SQLite.
+
 `ReleasedNamesTest` fails when something the last release had is gone: a page's address, an AI tool or one of its
 arguments, an id or class of Classic, a command or option, a setting read from `.env`. Members' links, sites' CSS and
 other programs may hold those names. The message says how to remove one on purpose.
