@@ -2,6 +2,7 @@
     "(and :count more errors)": "(and :count more error)|(and :count more errors)|(and :count more errors)",
     "1 day's worth": "1 day",
     ":count days' worth": ":count days",
+    "Calendar entry": "Calendar",
     "Next update at 06:00": "Next: 06:00",
     "Read (adjective)": "Read",
     "Show next": "Next",

@@ -37,7 +37,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 class EditTodoTool extends TodoTool
 {
     /** The tool's argument => the form's field. */
-    private const FIELDS = ['title' => 'title', 'note' => 'note', 'due' => 'due', 'assignee_id' => 'assignee', 'list_id' => 'list'];
+    private const FIELDS = ['title' => 'title', 'note' => 'note', 'due' => 'due', 'assignee_id' => 'assignee', 'list_id' => 'list', 'starred' => 'starred'];
 
     public function __construct(private readonly UpdateTodo $update, private readonly MarkTodoDone $mark) {}
 
@@ -54,7 +54,10 @@ class EditTodoTool extends TodoTool
         }
         $sent = [];
         foreach (array_keys($request->only(array_keys(self::FIELDS))) as $argument) {
-            $sent[self::FIELDS[$argument]] = $request->get($argument);
+            // As of done, none sent is no change.
+            if ($argument !== 'starred' || $request->get($argument) !== null) {
+                $sent[self::FIELDS[$argument]] = $request->get($argument);
+            }
         }
         $rules = TodoInput::rules();
         $valid = Validator::make($sent, [
@@ -102,6 +105,7 @@ class EditTodoTool extends TodoTool
             'due' => $schema->string()->nullable()->description('The last day for it, as YYYY-MM-DD. Null takes it away.'),
             'assignee_id' => $schema->integer()->min(1)->nullable()->description('Who does it, a member of the group. Null leaves it open.'),
             'list_id' => $schema->integer()->min(1)->description('Another list of the same group to move it to.'),
+            'starred' => $schema->boolean()->description('A star puts it first, for the whole group. Only if asked for.'),
         ];
     }
 

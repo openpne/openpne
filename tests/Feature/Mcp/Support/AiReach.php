@@ -115,6 +115,7 @@ final class AiReach
         'group.todo.update' => ['edit-todo'],
         'group.todo.done' => ['edit-todo'],
         'group.todo.take' => ['edit-todo'],
+        'group.todo.star' => ['edit-todo'],
         'group.todo.delete' => ['delete-todo'],
 
         'group.recent' => ['list-talk-rooms', 'list-topics', 'list-events'],
@@ -280,7 +281,7 @@ final class AiReach
         'group.todo.store_from_message' => self::NEW_TODO_FIELDS,
         'group.todo.import' => self::IMPORTED_TODO_FIELDS,
         'group.todo.own.import' => self::IMPORTED_TODO_FIELDS,
-        'group.todo.update' => ['note' => 'note', 'due' => 'due', 'assignee' => 'assignee_id', 'list' => 'list_id'],
+        'group.todo.update' => ['note' => 'note', 'due' => 'due', 'assignee' => 'assignee_id', 'list' => 'list_id', 'starred' => 'starred'],
         // Lines to tick alone: a list made by a tool is an ordinary one, and a member makes it plain.
         'group.todo.lists.store' => ['name' => 'new_list', 'plain' => WithoutAi::LeftToThePerson],
         // An edit changes words. Who may read a post is a choice about people, and a format stays as it is.
@@ -294,7 +295,7 @@ final class AiReach
     ];
 
     private const NEW_TODO_FIELDS = [
-        'title' => 'todos', 'note' => 'todos', 'due' => 'todos', 'assignee' => 'todos', 'list' => 'list_id',
+        'title' => 'todos', 'note' => 'todos', 'due' => 'todos', 'assignee' => 'todos', 'list' => 'list_id', 'starred' => 'todos',
     ];
 
     private const IMPORTED_TODO_FIELDS = [

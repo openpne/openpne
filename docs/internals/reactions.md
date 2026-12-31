@@ -120,6 +120,12 @@ primary pointer is a finger, a long press raises the row's sheet
 ([`components/row/row-sheet.tsx`](../../resources/js/components/row/row-sheet.tsx)). A detail item's
 actions sit behind a kebab ([`components/row/row-menu.tsx`](../../resources/js/components/row/row-menu.tsx)).
 
+The sheet has the reactions, a block of what is done with the words, a block of what a talk message is made into, and
+a last line for the row itself: editing it, who reacted, deleting it. A tile has room for a word or two, and its
+accessible name is the whole phrase. A new action goes into the block it belongs to
+([group-talk.md](group-talk.md#the-rows-actions) says how for talk). The bar has a few reactions, the button for the
+others and the reply; talk, which has more to offer, keeps the rest by name in the same kebab at the bar's end.
+
 The sheet rises over the lower part of the screen, where the pressed row may well be, so it names
 the row it acts on and the pressed row is tinted while it is open; the page above it is dimmed
 lightly and not blurred, unlike the header's menu sheet, so a row left in view is also found by
@@ -127,8 +133,9 @@ where it sits. Select text caps the body at 40vh so the copy item under it stays
 unit test cannot see that height, so no test pins it.
 
 Where a cursor can point, the bar is revealed by `:hover` and `:focus-visible` (and held out while
-a control of its own is expanded or acknowledging), never `:focus-within`, since a click leaves
-focus on what was clicked and would keep the bar out over a row nobody is on. It covers the end of the
+a control of its own is expanded), never `:focus-within`, since a click leaves
+focus on what was clicked and would keep the bar out over a row nobody is on. Nor does the focus a menu gives
+back after a press ([`lib/by-pointer.ts`](../../resources/js/lib/by-pointer.ts)). It covers the end of the
 row's first line, so a link there, or a control marked `data-under-bar`, keeps it away while the
 keyboard stands on that and no pointer is on the row; the next Tab into the bar brings it. The bar is a
 toolbar of one Tab stop, with the arrow keys inside it, and the few emoji at its head are for a mouse alone:

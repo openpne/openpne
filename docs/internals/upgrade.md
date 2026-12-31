@@ -6,6 +6,9 @@ The upgrade itself was last in OpenPNE 2027.01.01
 release is [upgrading-from-openpne3.md](../upgrading-from-openpne3.md). This page is what a site that came that way
 holds, and the code here still has to honour.
 
+Running, resuming and verifying an upgrade are all commands of 2027.01.01, so its `openpne:verify-upgrade` has to pass
+before the site is updated. Whoever rehearsed the update as well puts 2027.01.01 back before the cutover.
+
 ## What must stay
 
 A site moved from OpenPNE 3 reaches a new release by an ordinary update, so its rows are ordinary rows to every

@@ -1,16 +1,16 @@
 # Installing on a server
 
 Sets up a site for people to use, from a release. To look at OpenPNE on your own machine first, the
-README's [Docker Compose setup](../README.md#to-try-or-develop-docker-compose) is shorter. Moving a site to a later release is
+README's [Docker Compose setup](../README.md#try-it-on-your-own-machine) is shorter. Moving a site to a later release is
 [updating.md](updating.md); bringing one over from OpenPNE 3 is
 [upgrading-from-openpne3.md](upgrading-from-openpne3.md), which starts from an earlier release and that release's own guides.
 
 The commands are the ones for Ubuntu 26.04 LTS, and a site at `https://sns.example.com`. That
 system is the example, not a requirement: whatever meets
-[What the server needs](#what-the-server-needs) runs a site, and other systems differ in package
-names and in where the web server keeps its configuration, not in the steps. Where a path or a
-service name below carries `8.5`, it is the version of PHP the system packages. Ubuntu 24.04 LTS
-packages PHP 8.3, which the site does not run on.
+[What the server needs](#what-the-server-needs) runs a site. On another system, adapt the package
+names, service commands and configuration paths to that system. Where a path or a service name
+below carries `8.5`, it is the version of PHP the system packages. Ubuntu 24.04 LTS packages PHP
+8.3, which the site does not run on.
 
 **Not every command below is for you.** Where a step can be done in more than one way, the ways
 are headed **Either** and **Or**: do one of them and skip the others. The **Either** is the way
@@ -28,20 +28,21 @@ A server you administer is what the steps assume. A host where you cannot is cov
 
 ## What the server needs
 
-- **PHP 8.5 or 8.6**, for the web server and on the command line, with the extensions `ctype`,
+- **PHP 8.5 or later**, for the web server and on the command line, with the extensions `ctype`,
   `curl`, `dom`, `exif`, `fileinfo`, `filter`, `gd`, `hash`, `iconv`, `intl`, `libxml`, `mbstring`,
   `openssl`, `pcre`, `session`, `tokenizer`, `xml`, `zlib`, and
-  `pdo_sqlite` or `pdo_mysql` for the database. Have `gmp` or `bcmath` as well, `gmp` the faster:
-  without either, reading the passkey data anyone can post to sign in can take seconds of CPU a
-  request, and [push notifications](#8-push-notifications-optional) are slower. The queue worker's
-  job timeouts need `pcntl` on the command line.
+  `pdo_sqlite` or `pdo_mysql` for the database. The tests run on PHP 8.5 and 8.6. Have
+  `gmp` or `bcmath` as well, `gmp` the faster: without either, reading the passkey data anyone can
+  post to sign in can take seconds of CPU a request, and
+  [push notifications](#8-push-notifications-optional) are slower. The queue worker's job timeouts
+  need `pcntl` on the command line.
 - **A database**: SQLite 3.26.0 or later, as the library `pdo_sqlite` runs on, or MySQL 8.4. Any
   MySQL from 8.0.17 works too: that is the first with the `utf8mb4_0900_bin` collation the tables
   use. MariaDB 10.11 or later works as well, through a connection of its own
   ([Or: MySQL or MariaDB](#or-mysql-or-mariadb)); its search and name order differ from MySQL's
   ([MariaDB](internals/text-comparison.md#mariadb)). A SQLite site also needs the `sqlite3`
   extension on the command line, which takes the backup [updating.md](updating.md) asks for.
-- **A web server** that hands requests to PHP: nginx with PHP-FPM, or Apache.
+- **A web server** that hands requests to PHP, such as nginx with PHP-FPM or Apache.
 - **A host name for the site alone**, such as `sns.example.com`, with the site at its root. A
   subdomain of a domain that serves something else does. Under a path, such as
   `https://example.com/sns/`, the Modern pages do not work, and `php artisan openpne:check` refuses
@@ -133,16 +134,16 @@ From here on, the commands without `sudo` are run in that shell, as `www-data`, 
 ### Either: from the release's archive
 
 As the site user, download the [release](https://github.com/openpne/openpne/releases), check it and
-unpack it (`4.0.0-alpha.N` stands for its version in every line; the `.zip` does as well). Take the one at the top of the list, although
-GitHub marks it as a pre-release:
+unpack it (`YYYY.MM.DD` stands for its version in every line, with the `.1` of one such as `2027.01.01.1`; the `.zip` does as well).
+Take the one at the top of the list:
 
 ```bash
 cd /srv/openpne
-curl -LO https://github.com/openpne/openpne/releases/download/v4.0.0-alpha.N/openpne-4.0.0-alpha.N.tar.gz
-curl -LO https://github.com/openpne/openpne/releases/download/v4.0.0-alpha.N/SHA256SUMS
+curl -LO https://github.com/openpne/openpne/releases/download/vYYYY.MM.DD/openpne-YYYY.MM.DD.tar.gz
+curl -LO https://github.com/openpne/openpne/releases/download/vYYYY.MM.DD/SHA256SUMS
 sha256sum --check --ignore-missing SHA256SUMS
-tar -xzf openpne-4.0.0-alpha.N.tar.gz     # or unzip; makes /srv/openpne/openpne-4.0.0-alpha.N
-mv openpne-4.0.0-alpha.N site
+tar -xzf openpne-YYYY.MM.DD.tar.gz     # or unzip; makes /srv/openpne/openpne-YYYY.MM.DD
+mv openpne-YYYY.MM.DD site
 cd site
 ```
 
@@ -154,7 +155,7 @@ place, which needs Composer 2 and Node.js 26 on the server (Ubuntu packages Comp
 but an older Node.js):
 
 ```bash
-git clone --branch v4.0.0-alpha.N https://github.com/openpne/openpne.git /srv/openpne/site
+git clone --branch vYYYY.MM.DD https://github.com/openpne/openpne.git /srv/openpne/site
 cd /srv/openpne/site
 composer install --no-dev --optimize-autoloader
 npm ci

@@ -10,6 +10,7 @@ import { commentsPhrase, participantsPhrase, repliesPhrase } from '@/lib/count-p
 import { useT } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import type { OwnPart } from '@/pages/community/types';
+import type { IdentityColor } from '@/components/sections/identity-visual';
 
 /** Renders nothing at zero. */
 export function CountBadge({ icon: Icon, count, srLabel }: { icon: LucideIcon; count: number; srLabel: string }) {
@@ -35,6 +36,7 @@ type EntryAuthor = {
 
 type EntryCommunity = {
     name: string;
+    color: IdentityColor | null;
     imageUrl: string | null; // null → CommunityImage renders the neutral initial badge
 };
 
@@ -108,7 +110,7 @@ export function EntryRow({ href, author, group, content, contentLines = 1, bylin
     const subjectName = group ? group.name : (author?.name ?? t('%Withdrawn_member%'));
     const subjectImage = group ? (
         // Matches the Avatar's md size — the two alternate in this one byline slot.
-        <CommunityImage name={group.name} src={group.imageUrl} className="size-10" textClassName="text-sm" decorative />
+        <CommunityImage name={group.name} src={group.imageUrl} color={group.color} className="size-10" textClassName="text-sm" decorative />
     ) : (
         // `id === 0` renders the withdrawn blank badge, which is why the fallback passes `author?.id ?? 0`.
         <Avatar id={author?.id ?? 0} name={subjectName} src={author?.imageUrl ?? null} color={author?.avatarColor ?? null} isAi={author?.isAi ?? false} size="md" decorative />

@@ -9,7 +9,7 @@ use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 class TalkRoomSerializer
 {
     /**
-     * @return array{id: int, name: string, imageUrl: string|null, unread: int, muted: bool, latest: array{body: string, authorName: string|null, authorIsAi: bool, createdAt: string}|null}
+     * @return array{id: int, name: string, imageUrl: string|null, color: string|null, unread: int, muted: bool, latest: array{body: string, authorName: string|null, authorIsAi: bool, createdAt: string}|null}
      */
     public static function room(TalkRoom $room): array
     {
@@ -19,6 +19,7 @@ class TalkRoomSerializer
             'id' => $room->group->getKey(),
             'name' => $room->group->name,
             'imageUrl' => $room->group->image?->thumbnailUrl(180, 180, square: true),
+            'color' => $room->group->color?->value,
             'unread' => $room->unread,
             'muted' => $room->muted,
             'latest' => $latest === null ? null : [

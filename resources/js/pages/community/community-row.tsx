@@ -12,7 +12,7 @@ export function CommunityRow({ group }: { group: CommunitySummary }) {
 
     return (
         <ListRow rowLink chevron>
-            <CommunityImage name={group.name} src={group.imageUrl} className="size-12" decorative />
+            <CommunityImage name={group.name} src={group.imageUrl} color={group.color} className="size-12" decorative />
             <div className="min-w-0 flex-1">
                 <p className="wrap-anywhere text-foreground">
                     <Link href={`/groups/${group.id}`} className={stretchedLink}>

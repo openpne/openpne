@@ -26,7 +26,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('list-todos')]
 #[Title('Read what is to be done')]
-#[Description('What is still to be done. Without group_id: what you are in charge of in all your groups, what nobody has taken on yet, your own, whose groupId is null (nobody else sees those: where others read never tell of them unless the person you work for asks you to), and the lists of all your groups. With group_id: every to-do of that group, whoever is in charge. Lists are renamed and deleted by a member on the group\'s page, not here.')]
+#[Description('What is still to be done. Without group_id: what you are in charge of in all your groups, what nobody has taken on yet, your own, whose groupId is null (nobody else sees those: where others read never tell of them unless the person you work for asks you to), and the lists of all your groups. With group_id: every to-do of that group, whoever is in charge. Starred first, in each part. Lists are renamed and deleted by a member on the group\'s page, not here.')]
 #[IsReadOnly]
 #[AsMember]
 class ListTodosTool extends TodoTool

@@ -1331,6 +1331,7 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         Route::post('/todo/{todo}/edit', 'update')->whereNumber('todo')->middleware('throttle:posting')->name('update');
         Route::post('/todo/{todo}/done', 'done')->whereNumber('todo')->middleware('throttle:reaction')->name('done');
         Route::post('/todo/{todo}/take', 'take')->whereNumber('todo')->middleware('throttle:reaction')->name('take');
+        Route::post('/todo/{todo}/star', 'star')->whereNumber('todo')->middleware('throttle:reaction')->name('star');
         Route::post('/todo/{todo}/delete', 'delete')->whereNumber('todo')->name('delete');
         Route::get('/groups/{group}/todo', 'show')->whereNumber('group')->name('show');
         Route::post('/groups/{group}/todo', 'store')->whereNumber('group')->middleware('throttle:posting')->name('store');

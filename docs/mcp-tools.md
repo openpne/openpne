@@ -228,6 +228,7 @@ Add one to-do or many: with group_id to a list of that group, which all its memb
   - `note` (string, optional): At most 2000 characters.
   - `due` (string, optional): The last day for it, as YYYY-MM-DD, if one was said.
   - `assignee_id` (integer, optional, at least 1): Who does it, a member of the group, if one was named.
+  - `starred` (boolean, optional): A star puts it first, for the whole group. Only if asked for.
 - `group_id` (integer, optional, at least 1): Omitted, they are your own.
 - `list_id` (integer, optional, at least 1): A list of that group, from list-todos. Omitted, its first not plain.
 - `new_list` (string, optional): The name of a list to make, in place of list_id.
@@ -249,6 +250,7 @@ Add one to-do or many: with group_id to a list of that group, which all its memb
   - `note` (string or null): In a list of them its first 200 characters.
   - `due` (string or null): The last day for it, as YYYY-MM-DD.
   - `late` (boolean): Whether that day is over and it is not done.
+  - `starred` (boolean): To be done before the others, whatever their days.
   - `assigneeId` (integer or null): Who does it; null while nobody has it.
   - `assigneeName` (string or null)
   - `assigneeIsAi` (boolean or null)
@@ -336,6 +338,7 @@ Delete a to-do of a group for everyone, or one of your own, only when a member h
   - `note` (string or null): In a list of them its first 200 characters.
   - `due` (string or null): The last day for it, as YYYY-MM-DD.
   - `late` (boolean): Whether that day is over and it is not done.
+  - `starred` (boolean): To be done before the others, whatever their days.
   - `assigneeId` (integer or null): Who does it; null while nobody has it.
   - `assigneeName` (string or null)
   - `assigneeIsAi` (boolean or null)
@@ -505,6 +508,7 @@ Mark a to-do as done, say who does it, or change it: any of a group you are in, 
 - `due` (string or null, optional): The last day for it, as YYYY-MM-DD. Null takes it away.
 - `assignee_id` (integer or null, optional, at least 1): Who does it, a member of the group. Null leaves it open.
 - `list_id` (integer, optional, at least 1): Another list of the same group to move it to.
+- `starred` (boolean, optional): A star puts it first, for the whole group. Only if asked for.
 
 ### Answer
 
@@ -520,6 +524,7 @@ Mark a to-do as done, say who does it, or change it: any of a group you are in, 
   - `note` (string or null): In a list of them its first 200 characters.
   - `due` (string or null): The last day for it, as YYYY-MM-DD.
   - `late` (boolean): Whether that day is over and it is not done.
+  - `starred` (boolean): To be done before the others, whatever their days.
   - `assigneeId` (integer or null): Who does it; null while nobody has it.
   - `assigneeName` (string or null)
   - `assigneeIsAi` (boolean or null)
@@ -1196,7 +1201,7 @@ The timeline as you see it, the newest post first. With member_id, one member's 
 
 **Read what is to be done**
 
-What is still to be done. Without group_id: what you are in charge of in all your groups, what nobody has taken on yet, your own, whose groupId is null (nobody else sees those: where others read never tell of them unless the person you work for asks you to), and the lists of all your groups. With group_id: every to-do of that group, whoever is in charge. Lists are renamed and deleted by a member on the group's page, not here.
+What is still to be done. Without group_id: what you are in charge of in all your groups, what nobody has taken on yet, your own, whose groupId is null (nobody else sees those: where others read never tell of them unless the person you work for asks you to), and the lists of all your groups. With group_id: every to-do of that group, whoever is in charge. Starred first, in each part. Lists are renamed and deleted by a member on the group's page, not here.
 
 - Abilities: `mcp:read`, `mcp:member`
 - Feature switches: `group`, `groupTodo`
@@ -1229,6 +1234,7 @@ What is still to be done. Without group_id: what you are in charge of in all you
   - `note` (string or null): In a list of them its first 200 characters.
   - `due` (string or null): The last day for it, as YYYY-MM-DD.
   - `late` (boolean): Whether that day is over and it is not done.
+  - `starred` (boolean): To be done before the others, whatever their days.
   - `assigneeId` (integer or null): Who does it; null while nobody has it.
   - `assigneeName` (string or null)
   - `assigneeIsAi` (boolean or null)

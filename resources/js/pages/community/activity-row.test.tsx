@@ -26,7 +26,7 @@ const entry = (commentCount: number): CommunityActivityEntry => ({
     participantCount: null,
     openDate: null,
     openTime: null,
-    group: { id: 5, name: 'Book club', imageUrl: null },
+    group: { id: 5, name: 'Book club', imageUrl: null, color: null },
     bumpedAt: '2026-08-27T11:00:00+09:00',
 });
 

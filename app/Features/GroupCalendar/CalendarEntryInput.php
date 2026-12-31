@@ -7,6 +7,7 @@ namespace App\Features\GroupCalendar;
 use App\Features\GroupCalendar\Data\CalendarEntryData;
 use App\Models\GroupCalendarEntry;
 use App\Rules\FourDigitYear;
+use App\Support\IdentityColor;
 use App\Support\InputField;
 use Illuminate\Contracts\Validation\Validator as ValidatorContract;
 use Illuminate\Support\Carbon;
@@ -33,7 +34,7 @@ final class CalendarEntryInput
             'repeats' => new InputField('repeats', __('Repeats'), ['nullable'], choices: Repeat::class),
             // The form keeps a last day it no longer shows.
             'until' => new InputField('repeats_until', __('Repeats until (optional)'), ['exclude_without:repeats', 'bail', 'nullable', ...$day, 'after_or_equal:start', $notPast]),
-            'color' => new InputField('color', __('Color'), ['nullable'], choices: EntryColor::class),
+            'color' => new InputField('color', __('Color'), ['nullable'], choices: IdentityColor::class),
         ];
     }
 
@@ -144,7 +145,7 @@ final class CalendarEntryInput
             repeats: Repeat::tryFrom($valid['repeats'] ?? ''),
             repeatsUntil: $valid['until'] ?? null,
             keepsRepeats: $keepsRepeats,
-            color: EntryColor::tryFrom($valid['color'] ?? ''),
+            color: IdentityColor::tryFrom($valid['color'] ?? ''),
             keepsColor: $keepsColor,
         );
     }

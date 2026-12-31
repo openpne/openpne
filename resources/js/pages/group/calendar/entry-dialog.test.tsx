@@ -21,7 +21,7 @@ const from = (quote: string, onSave: () => Promise<void>): Shown => ({
 test('a save answered after its form was closed leaves the form open by then alone', async () => {
     let answer = () => {};
     const onClose = vi.fn();
-    const dialog = (shown: Shown | null) => <EntryDialog shown={shown} groupName={() => 'Home'} canWrite={() => true} onClose={onClose} />;
+    const dialog = (shown: Shown | null) => <EntryDialog shown={shown} groupName={() => 'Home'} groupColor={() => 'blue'} canWrite={() => true} onClose={onClose} />;
     const { rerender } = renderWithProviders(dialog(from('One', () => new Promise((resolve) => (answer = resolve)))));
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
     rerender(dialog(null));
@@ -37,7 +37,7 @@ test('a save answered after its form was closed leaves the form open by then alo
 const weekly = { id: 7, groupId: 3, title: 'Camp', start: '2027-01-05', end: '2027-01-06', time: null, endTime: null, place: null, note: null, repeats: 'week' as const, until: '2027-03-30', color: null, days: ['2027-01-12'], author: null, editor: null };
 
 test('one day of a repeat is changed by its own form, which starts from that day', () => {
-    renderWithProviders(<EntryDialog shown={{ kind: 'entry', entry: weekly, day: '2027-01-12' }} groupName={() => 'Home'} canWrite={() => true} onClose={vi.fn()} />);
+    renderWithProviders(<EntryDialog shown={{ kind: 'entry', entry: weekly, day: '2027-01-12' }} groupName={() => 'Home'} groupColor={() => 'blue'} canWrite={() => true} onClose={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: 'Change this day' }));
 
     expect(screen.getByRole('heading', { name: 'Change 2027-01-12 only' })).toBeTruthy();
@@ -55,7 +55,7 @@ test('one day of a repeat is changed by its own form, which starts from that day
 test('one day of a repeat that was not changed is not sent', () => {
     const post = vi.spyOn(router, 'post').mockClear().mockImplementation(() => {});
     const onClose = vi.fn();
-    renderWithProviders(<EntryDialog shown={{ kind: 'entry', entry: weekly, day: '2027-01-12' }} groupName={() => 'Home'} canWrite={() => true} onClose={onClose} />);
+    renderWithProviders(<EntryDialog shown={{ kind: 'entry', entry: weekly, day: '2027-01-12' }} groupName={() => 'Home'} groupColor={() => 'blue'} canWrite={() => true} onClose={onClose} />);
     fireEvent.click(screen.getByRole('button', { name: 'Change this day' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
@@ -64,7 +64,7 @@ test('one day of a repeat that was not changed is not sent', () => {
 });
 
 test('every day of a repeat is changed by the form of its first time', () => {
-    renderWithProviders(<EntryDialog shown={{ kind: 'entry', entry: weekly, day: '2027-01-12' }} groupName={() => 'Home'} canWrite={() => true} onClose={vi.fn()} />);
+    renderWithProviders(<EntryDialog shown={{ kind: 'entry', entry: weekly, day: '2027-01-12' }} groupName={() => 'Home'} groupColor={() => 'blue'} canWrite={() => true} onClose={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: 'Change every day' }));
 
     expect(screen.getByLabelText<HTMLInputElement>(/^First day/).value).toBe('2027-01-05');
@@ -73,7 +73,7 @@ test('every day of a repeat is changed by the form of its first time', () => {
 
 const added = () => {
     const draft = { title: 'Hike', start: '2027-01-20', end: '2027-01-20', time: null, endTime: null, place: null, note: null, repeats: null, until: null, color: null };
-    renderWithProviders(<EntryDialog shown={{ kind: 'new', draft, groupId: 3, groupName: null, onAdded: vi.fn() }} groupName={() => 'Home'} canWrite={() => true} onClose={vi.fn()} />);
+    renderWithProviders(<EntryDialog shown={{ kind: 'new', draft, groupId: 3, groupName: null, onAdded: vi.fn() }} groupName={() => 'Home'} groupColor={() => 'blue'} canWrite={() => true} onClose={vi.fn()} />);
 
     return vi.spyOn(router, 'post').mockClear().mockImplementation(() => {});
 };

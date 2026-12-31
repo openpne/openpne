@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { coveredStops, goToTheEnd, inaccessible } from './accessibility';
 import { expect, signIn, test } from './fixtures';
-import { unreadable } from './layout';
+import { scrollersAtTheTop, unreadable } from './layout';
 import { longNames, type Records } from './long-names';
 
 // What site/seed.php wrote, as far as it is the same in every row.
@@ -84,7 +84,7 @@ test('every main screen can be read at every width, with long names on it', asyn
     }
 });
 
-test('every main screen can be read on a phone whose text is set to twice the size', async ({ browser, contextOptions }) => {
+test('every main screen can be read on a phone whose text is set to twice the size, and none scrolls under the clock in a box', async ({ browser, contextOptions }) => {
     test.setTimeout(120_000);
     const { records, ...reader } = await longNames();
     // Chromium heeds text-size-adjust on a mobile page alone.
@@ -95,6 +95,7 @@ test('every main screen can be read on a phone whose text is set to twice the si
     for (const [screen, [path, texts]] of Object.entries(SCREENS)) {
         await page.goto(path(records));
         await drawn(page);
+        expect.soft(await scrollersAtTheTop(page), `${screen}: what iOS would blur`).toEqual([]);
         expect.soft(await inaccessible(page, { inTheDark: true }), screen).toEqual([]);
         // Through the CSSOM, since the page's content security policy refuses a style element.
         await page.evaluate(() => {

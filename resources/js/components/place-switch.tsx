@@ -20,7 +20,7 @@ const deskNow = () => typeof window.matchMedia === 'function' && window.matchMed
 /** A place's face, decorative: the name beside it is what is read. */
 function PlaceFace({ scope }: { scope: ChromeScope }) {
     return scope.kind === 'group' ? (
-        <CommunityImage name={scope.name} src={scope.imageUrl} className="size-6" textClassName="text-3xs" decorative />
+        <CommunityImage name={scope.name} src={scope.imageUrl} color={scope.color} className="size-6" textClassName="text-3xs" decorative />
     ) : (
         <Avatar id={scope.id} name={scope.name} src={scope.imageUrl} color={scope.avatarColor} isAi={scope.isAi} size="xs" decorative />
     );

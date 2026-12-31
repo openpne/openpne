@@ -3,6 +3,7 @@ import { CivilDate } from '@/components/timestamp';
 import { BoardStamp, EventBoardStamp } from './board-stamp';
 import type { OwnPart } from './types';
 import { useT } from '@/lib/i18n';
+import type { IdentityColor } from '@/components/sections/identity-visual';
 
 export interface CommunityActivityEntry {
     kind: 'topic' | 'event';
@@ -12,7 +13,7 @@ export interface CommunityActivityEntry {
     participantCount: number | null; // event roster size; null on topics (no roster)
     openDate: string | null; // Y-m-d on events; null on topics
     openTime: string | null; // H:i, on an event that has one
-    group: { id: number; name: string; imageUrl: string | null };
+    group: { id: number; name: string; imageUrl: string | null; color: IdentityColor | null };
     bumpedAt: string;
     part?: OwnPart | null; // in the lists of events alone
 }

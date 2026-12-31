@@ -54,6 +54,22 @@ final class InternalUrl
         return new self(true, $target, $id, $groupId);
     }
 
+    /** Whether $body may link to this site: its host is in it. Cheap, as every post is asked, and sure only of a no. */
+    public static function isMentionedIn(string $body): bool
+    {
+        $base = self::selfBase();
+
+        if ($base === null) {
+            return false;
+        }
+
+        $host = explode(':', $base['authority'])[0];
+
+        // A host kept as punycode may be written in its own letters.
+        return stripos($body, $host) !== false
+            || (str_contains($host, 'xn--') && mb_stripos($body, (string) idn_to_utf8($host)) !== false);
+    }
+
     /**
      * A closed list matched on the whole path, since the URL picks which of eight models is loaded;
      * that is also what keeps `/timeline/new` and `/groups/mine` out of the resolved set without

@@ -14,5 +14,6 @@ final readonly class TodoData
         public ?int $assigneeId = null,
         /** Another list of the same group to move it to; null leaves it where it is. */
         public ?int $listId = null,
+        public bool $starred = false,
     ) {}
 }

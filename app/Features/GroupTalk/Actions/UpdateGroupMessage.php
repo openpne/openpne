@@ -39,7 +39,7 @@ class UpdateGroupMessage
             throw new GroupTalkActionException(GroupTalkActionFailure::CannotEdit);
         }
 
-        return DB::transaction(function () use ($author, $group, $message, $body, $mentions): GroupMessage {
+        $edited = DB::transaction(function () use ($author, $group, $message, $body, $mentions): GroupMessage {
             $this->mentions->holdMembers($mentions);
             if (! TalkWriteLock::hold($message)) {
                 throw new GroupTalkActionException(GroupTalkActionFailure::UnknownMessage);
@@ -64,8 +64,11 @@ class UpdateGroupMessage
             TalkReactionVersion::bump($message);
             $this->bumpQuotes($message);
 
-            return GroupMessage::findOrFail($message->getKey());
+            return $message;
         }, attempts: 3);
+
+        // After the commit, when a link to this site has its card.
+        return GroupMessage::find($edited->getKey()) ?? $edited;
     }
 
     /** An answer draws the edited words in its header, so the screens holding it need it again too. */

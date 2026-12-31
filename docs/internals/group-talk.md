@@ -510,10 +510,21 @@ serialization point. A single-connection test cannot show the order;
 [`TalkReactionLockOrderTest`](../../tests/Feature/GroupTalk/TalkReactionLockOrderTest.php) shows it on
 MySQL and MariaDB.
 
-## The row's action bar
+## The composer's buttons
+
+What goes with a message (a file, a poll) is in the ＋ menu before the field, by name, and a new thing of that kind is
+an item there, not a button beside it. Where a file is all there is, as in a direct message, the file button stands in its
+place. Stickers are sent on their own and often, so their button stands in the field. Send is drawn only while
+there is something to send or what was written is on its way, and the field has its room meanwhile
+([`chat-composer.tsx`](../../resources/js/components/compose/chat-composer.tsx)).
+
+## The row's actions
+
+What a message can be made into (read later, a calendar entry, a to-do, a topic or a diary) stands together in the
+sheet, under "Keep this message", and a new one goes there. On the bar it goes into the kebab.
 
 The bar ([reactions.md](reactions.md#the-row)) is taller than a one-line follow-up row and overhangs it,
-so the row's `z-10` states match the bar's revealing ones, `data-ack` included: without the lift the next
+so the row's `z-10` states match the bar's revealing ones: without the lift the next
 row paints over the overhang and takes its hits. Nothing may reintroduce a row-height floor; the spacing
 between turns is the list's. On the first row with no older history the card's clip shaves 4px off the
 bar's top at every width, accepted over giving the first row a different geometry.

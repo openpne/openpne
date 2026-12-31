@@ -8,6 +8,7 @@ use App\Models\Group;
 use App\Models\GroupCategory;
 use App\Models\GroupMember;
 use App\Models\Member;
+use App\Support\IdentityColor;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Support\PinsOrderBy;
 use Tests\TestCase;
@@ -165,6 +166,31 @@ class GroupManagementRoutesTest extends TestCase
         ])->assertRedirect(route('group.show', $group));
 
         $this->assertDatabaseHas('groups', ['id' => $group->getKey(), 'is_join_notification_enabled' => false]);
+    }
+
+    public function test_a_manager_picks_the_color_of_a_group_and_takes_it_back(): void
+    {
+        $admin = Member::factory()->create();
+        $form = ['name' => 'Hikers', 'register_policy' => 'open', 'topic_read_access' => 'everyone', 'topic_post_authority' => 'members'];
+
+        $this->actingAs($admin)->post('/groups/edit', [...$form, 'color' => 'green'])->assertSessionHasNoErrors();
+        $group = Group::query()->sole();
+        $edit = "/groups/edit?id={$group->getKey()}";
+        $this->assertSame(IdentityColor::Green, $group->color);
+        $this->get($edit)->assertInertia(fn ($page) => $page->where('group.color', 'green'));
+        $this->get("/groups/{$group->getKey()}")->assertInertia(fn ($page) => $page->where('group.color', 'green'));
+        $this->get('/groups')->assertInertia(fn ($page) => $page->where('groups.data.0.color', 'green'));
+
+        // Classic's form, and a page opened before the update, send no color.
+        $this->post($edit, $form)->assertSessionHasNoErrors();
+        $this->assertSame(IdentityColor::Green, $group->refresh()->color);
+
+        $this->post($edit, [...$form, 'color' => '#ff0000'])->assertSessionHasErrors('color');
+        $this->assertSame(IdentityColor::Green, $group->refresh()->color);
+
+        // A form sends null as an empty string.
+        $this->post($edit, [...$form, 'color' => ''])->assertSessionHasNoErrors();
+        $this->assertNull($group->refresh()->color);
     }
 
     public function test_modern_update_keeps_the_same_name_without_a_unique_error(): void

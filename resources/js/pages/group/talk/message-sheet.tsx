@@ -1,4 +1,4 @@
-import { RowSheet, canCopyLink, canCopyText } from '@/components/row/row-sheet';
+import { type KeepAction, RowSheet, canCopyLink, canCopyText } from '@/components/row/row-sheet';
 import type { SelectableText } from '@/components/row/select-text-sheet';
 import type { ChatReactionChip } from '@/lib/chat/types';
 import { useT } from '@/lib/i18n';
@@ -53,7 +53,7 @@ export function TalkMessageSheet({
     save: { saved: boolean; onToggle: () => void };
     onAddToCalendar?: () => void;
     onAddToTodos?: () => void;
-    keep?: { label: string; onKeep: () => void };
+    keep?: KeepAction;
     onEdit: (returnFocusTo: HTMLElement | null) => void;
     onDelete: (returnFocusTo: HTMLElement | null) => void;
     returnFocusTo: HTMLElement | null;

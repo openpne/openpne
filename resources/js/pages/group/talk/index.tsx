@@ -7,6 +7,7 @@ import { ChatList } from '@/components/chat-list';
 import { ChatScrollDay } from '@/components/chat-scroll-day';
 import { EditBodyDialog } from '@/components/compose/edit-body-dialog';
 import { useConfirm } from '@/components/confirm-dialog';
+import { groupColorName } from '@/components/sections/identity-visual';
 import { Button } from '@/components/ui/button';
 import { Panel } from '@/components/ui/surface';
 import { chipsWithPending, isPending, noPending, withoutPending, withPending, type PendingReactions, type ReactionOp } from '@/lib/reactions/overlay';
@@ -271,6 +272,7 @@ export default function GroupTalkIndex() {
     const canDiary = canPost && enabledFeatures.diary;
     const canKeep = canPostTopic || canDiary;
     const keepLabel = !canDiary ? t('Keep in a %topic%') : !canPostTopic ? t('Keep in a %diary%') : t('Keep in a %topic% or %diary%');
+    const keepShort = !canDiary ? t('%Topic%') : !canPostTopic ? t('%Diary%') : t('%Topic% or %diary%');
     // A diary takes only one's own.
     const keepLabelOf = (message: TalkMessage) => (canPostTopic || (canDiary && message.isOwn) ? keepLabel : null);
     // The messages being chosen to be kept; null while none are. Held whole, as the page may move on to another stretch of the talk. A
@@ -522,7 +524,7 @@ export default function GroupTalkIndex() {
                     save={{ saved: isSaved(sheetMessage), onToggle: () => void setSaved(group.id, sheetMessage.id, !isSaved(sheetMessage)) }}
                     onAddToCalendar={canAddToCalendar && sheetMessage.calendarEntry === null && sheetMessage.body.trim() !== '' ? () => setArranging(sheetMessage) : undefined}
                     onAddToTodos={canAddToTodos && sheetMessage.todo === null && sheetMessage.body.trim() !== '' ? () => setAsking(sheetMessage) : undefined}
-                    keep={sheetKeepLabel === null || !keepable(sheetMessage) ? undefined : { label: sheetKeepLabel, onKeep: () => toggleChosen(sheetMessage) }}
+                    keep={sheetKeepLabel === null || !keepable(sheetMessage) ? undefined : { label: sheetKeepLabel, short: keepShort, onKeep: () => toggleChosen(sheetMessage) }}
                     onEdit={(opener) => startEdit(sheetMessage, opener)}
                     onDelete={(opener) => void remove(sheetMessage.id, opener)}
                     returnFocusTo={sheet.press?.row ?? null}
@@ -570,6 +572,7 @@ export default function GroupTalkIndex() {
                               }
                     }
                     groupName={() => group.name}
+                    groupColor={() => groupColorName(group)}
                     canWrite={() => true}
                     onClose={() => setArranging(null)}
                 />

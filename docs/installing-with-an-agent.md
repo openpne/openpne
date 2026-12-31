@@ -6,7 +6,9 @@ in: read them from the same place as this file, and install that release.
 
 To hand the job over, a person gives the agent this, in any language:
 
-> Read https://www.openpne.jp/agents.md and install OpenPNE on my server.
+```text
+Read https://www.openpne.jp/agents.md and install OpenPNE on my server.
+```
 
 Talk to the person in their language. An agent that cannot run commands on the server gives them the
 commands a step at a time, and asks what each printed.
@@ -16,7 +18,7 @@ commands a step at a time, and asks what each printed.
 | The server | The guide |
 | --- | --- |
 | One the person administers, with `sudo` | [installing.md](installing.md) |
-| A rental server without it | [installing-on-a-shared-host.md](installing-on-a-shared-host.md) |
+| A shared host without it | [installing-on-a-shared-host.md](installing-on-a-shared-host.md) |
 
 Read the guide to its end before you start. A site moved from OpenPNE 3 follows
 [upgrading-from-openpne3.md](upgrading-from-openpne3.md) instead, which installs an earlier release first, and holds members' data from the

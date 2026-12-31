@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Casts\CivilDate;
-use App\Features\GroupCalendar\EntryColor;
 use App\Features\GroupCalendar\Repeat;
 use App\Models\Concerns\StoresTimesInUtc;
+use App\Support\IdentityColor;
 use Database\Factories\GroupCalendarEntryFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -26,7 +26,7 @@ use Illuminate\Support\Carbon;
  * @property Repeat|null $repeats the days above are then those of its first time
  * @property Carbon|null $repeats_until
  * @property list<string>|null $skipped_days
- * @property EntryColor|null $color null is the group's, or for a member's own a gray
+ * @property IdentityColor|null $color null is the group's, or for a member's own a gray
  */
 #[Fillable(['group_id', 'member_id', 'owner_id', 'editor_id', 'group_message_id', 'title', 'start_date', 'end_date', 'start_time', 'end_time', 'place', 'note', 'repeats', 'repeats_until', 'skipped_days', 'color'])]
 class GroupCalendarEntry extends Model
@@ -47,7 +47,7 @@ class GroupCalendarEntry extends Model
             'repeats' => Repeat::class,
             'repeats_until' => CivilDate::class,
             'skipped_days' => 'array',
-            'color' => EntryColor::class,
+            'color' => IdentityColor::class,
         ];
     }
 

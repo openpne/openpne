@@ -9,7 +9,8 @@ import { useReleaseSwallow } from '@/lib/use-release-swallow';
 export const SHEET_ITEM =
     'flex min-h-12 w-full items-center gap-3 px-3 text-left text-base transition hover:bg-accent focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring disabled:pointer-events-none disabled:opacity-50';
 
-export const SHEET_GROUP = 'overflow-hidden rounded-xl border border-border bg-card divide-y divide-border';
+/** It keeps its height, or a frame that clips is squeezed to fit and cuts its items off where the sheet should scroll. */
+export const SHEET_GROUP = 'shrink-0 overflow-hidden rounded-xl border border-border bg-card divide-y divide-border';
 
 /** Opened by a press rather than a Radix trigger, so it is told where focus goes back to; `returnFocusTo` must still be in the document when the sheet closes. */
 export function ActionSheet({

@@ -159,6 +159,7 @@ class GroupCalendarController extends Controller
             'groups' => $groups->map(fn (Group $one): array => [
                 'id' => $one->getKey(),
                 'name' => $one->name,
+                'color' => $one->color?->value,
                 'canWrite' => GroupCalendarAccess::canWrite($one, $viewer),
             ])->values()->all(),
             'canKeepOwn' => $own !== null && GroupCalendarAccess::canKeepOwn($viewer),

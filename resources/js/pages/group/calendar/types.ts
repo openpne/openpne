@@ -17,7 +17,7 @@ export interface EntryDraft {
     /** The days above are then those of its first time. */
     repeats: Repeat | null;
     until: string | null;
-    /** App\Features\GroupCalendar\EntryColor; null is that of its place. */
+    /** App\Support\IdentityColor; null is that of its place. */
     color: IdentityColor | null;
 }
 
@@ -52,6 +52,7 @@ export interface CalendarEvent {
 export interface CalendarGroup {
     id: number;
     name: string;
+    color: IdentityColor | null;
     canWrite: boolean;
 }
 

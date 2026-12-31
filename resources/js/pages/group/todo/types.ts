@@ -10,6 +10,8 @@ export interface Todo {
     note: string | null;
     /** `Y-m-d`, as written on the site's clock. */
     due: string | null;
+    /** To be done before the others. Everyone who sees the to-do sees it. */
+    starred: boolean;
     assignee: MemberRef | null;
     done: boolean;
     /** null while it is not done, or once they have withdrawn. */

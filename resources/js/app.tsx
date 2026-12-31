@@ -12,6 +12,7 @@ import '@/lib/color-mode';
 import { installBackNav } from '@/lib/back-nav';
 import { currentXsrfCookieName } from '@/lib/csrf';
 import { installDocumentLocale } from '@/lib/document-locale';
+import { installByPointer } from '@/lib/by-pointer';
 import { installDragSelect } from '@/lib/drag-select';
 import { conversationVisitOptions } from '@/lib/chat/opening-scroll';
 import { installFileHandOver } from '@/lib/file-hand-over';
@@ -97,6 +98,7 @@ void createInertiaApp({
         installPageMember(router, http, props.initialPage);
         installHttpExceptionHandling();
         installFileHandOver();
+        installByPointer();
         installDragSelect();
         installKeepFocus();
         installPutKeyboardAway();

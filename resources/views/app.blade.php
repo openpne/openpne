@@ -76,6 +76,10 @@
 </head>
 {{-- dvh, not vh: 100vh would keep the document taller than the visible viewport on mobile. --}}
 <body class="min-h-dvh bg-background font-sans text-foreground antialiased">
+    {{-- Zero height in a browser. In an app on the Home Screen it holds the area under the clock, so that a page does not
+         run beneath it once the top bar slides off. Outside React, as it has to be there from the first paint until the
+         document goes (docs/internals/modern-frame.md, "The bottom tabs"). In the color of the sign-in pages on those. --}}
+    <div id="under-the-clock" aria-hidden="true" class="pointer-events-none fixed inset-x-0 top-screen z-30 h-[env(safe-area-inset-top)] bg-background in-[html:not(.member-ground)]:bg-(--look-page,var(--muted)) lg:hidden"></div>
     @inertia
     <div id="did-not-load" role="alert" hidden>
         <p>{{ __('Could not load. Try again.') }}</p>

@@ -35,6 +35,7 @@ class CreateGroup
                 'is_join_notification_enabled' => $data->isJoinNotificationEnabled,
                 'topic_read_access' => $data->topicReadAccess,
                 'topic_post_authority' => $data->topicPostAuthority,
+                'color' => $data->color,
             ]);
 
             // forceCreate because the talk read cursor is not mass-assignable: it is set by this

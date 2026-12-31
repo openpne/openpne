@@ -9,7 +9,7 @@ The newest is first. Read every section between the release the site runs and th
 These are the parts a site's own code is likely to use, not a full list: step 4 of the update finds
 the rest. Class names leave out the leading `App\`.
 
-## After 4.0.0-alpha.6
+## After 2027.01.01
 
 - **The upgrade from OpenPNE 3 is gone.** 2027.01.01 is the last release that has it: `app/Upgrade`, `database/upgrade` and the commands
   `openpne:upgrade-from-3`, `openpne:upgrade-status`, `openpne:verify-upgrade` and `openpne:upgrade-matrix`. A site that runs OpenPNE
@@ -27,6 +27,15 @@ the rest. Class names leave out the leading `App\`.
     `__('Appearance (Classic)')` or `__('System')` stands in the last one, under its own label.
   - A screen of the site's own whose `getNavigationGroup()` is `__('Settings')`, as a `FormScreen` has it unless it says otherwise,
     is on that page under *Other settings*. Give one of `AdminApp::TOPICS` to put it beside the release's own.
+- **What a form takes is written in its feature**, where the AI tools read it too: `DiaryInput`, `TopicInput`, `EventInput`,
+  `CalendarEntryInput`, `PollInput` and `ReactionInput`, each in its folder of `Features`. A field or a limit that the site
+  added to the `rules()` of a request in `Http\Requests` goes there.
+  - `Http\Requests\Reactions\StoreReactionRequest` is gone: `ReactionInput::rules()` and `ReactionInput::removeRules()` have its rules.
+  - `GroupEventFormData::of($event)` is gone: `EventInput::over($event, $changes)` gives the event with the changes put over it.
+
+## 2027.01.01
+
+Nothing that a site's own code is likely to use.
 
 ## 4.0.0-alpha.6
 

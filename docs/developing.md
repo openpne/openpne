@@ -1,6 +1,6 @@
 # Developing
 
-`bin/dev-up`, which the README's [installation](../README.md#to-try-or-develop-docker-compose)
+`bin/dev-up`, which [the README](../README.md#try-it-on-your-own-machine)
 starts a site with, is the development stack. On first start the `app` container runs
 `composer install`, creates `.env` with `APP_URL` set to the stack's address, generates `APP_KEY`,
 and runs migrations; the `vite` sidecar runs `npm ci` and starts the Vite dev server on `:5173`.
@@ -84,6 +84,7 @@ stands in the check with its reason. A rule only a reader can keep is the last r
 | A time is stored as `DATETIME`, never `TIMESTAMP` | `DateTimeColumnTypeTest` |
 | Nothing the last release had is gone unannounced | `ReleasedNamesTest` |
 | A test of events neither waits nor reads the machine's clock | `WaitlessTestsTest` |
+| On a phone nothing scrolls at the top edge of the screen under a header that stays, where iOS blurs it in an installed app | `scrollersAtTheTop()` in `tests/e2e/layout.ts`; `app-on-iphone.spec.ts` |
 | What a member can do on a screen is decided for an AI client too | `AiReachTest` ([mcp.md](internals/mcp.md#when-a-feature-is-added)) |
 
 The other tests in `tests/Feature/Architecture` hold a rule each, and say why at the top.
@@ -112,7 +113,7 @@ The other tests in `tests/Feature/Architecture` hold a rule each, and say why at
 
 ## Without Docker
 
-Requires PHP 8.5 or 8.6, Composer 2.x, and Node.js 26+ on the host:
+Requires PHP 8.5 or later, Composer 2.x, and Node.js 26+ on the host:
 
 ```bash
 composer install

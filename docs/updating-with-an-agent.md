@@ -6,12 +6,15 @@ link to, from this release's own tree, not from the site.
 
 To hand the job over, a person gives the agent this:
 
-> Update this OpenPNE site to the newest release. Download it from
-> https://github.com/openpne/openpne/releases, check the archive against `SHA256SUMS`, unpack it
-> beside the site, not over it, and follow `docs/updating-with-an-agent.md` inside it. Keep the changes
-> made to this site's source.
+```text
+Update this OpenPNE site to the newest release.
+Download it from https://github.com/openpne/openpne/releases,
+check the archive against SHA256SUMS, unpack it beside the site, not over it,
+and follow docs/updating-with-an-agent.md inside it.
+Keep the changes made to this site's source.
+```
 
-The newest release may be marked as a pre-release on GitHub, whose "latest" then names an older one or none: take the one at the top of the list.
+The newest release is the one at the top of the list.
 
 Before handing it over, know that an agent that runs commands on the server can read the site's database, and what it reads goes to the
 company that runs it. [Another way](ai-help-steps.md#updating-or-changing-the-source) keeps it off the server.

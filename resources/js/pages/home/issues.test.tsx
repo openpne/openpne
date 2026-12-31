@@ -60,7 +60,7 @@ const story = (id: number, headline: string, rest: Partial<DayStory> = {}): DayS
 const talk = (rest: Partial<DayTalk> = {}): DayTalk => ({
     kind: 'talk',
     href: '/groups/3/talk?m=40',
-    group: { id: 3, name: 'Hikers', imageUrl: null },
+    group: { id: 3, name: 'Hikers', imageUrl: null, color: null },
     speaker: { id: 5, name: 'Hanako', imageUrl: null, avatarColor: null, isAi: false },
     line: 'Photos are up',
     count: 23,
@@ -247,7 +247,7 @@ test('the names of a day lead to who and what they name', () => {
                     { id: 7, name: 'Hanako', imageUrl: '/cache/img/face.png', avatarColor: null, isAi: false, href: '/member/7' },
                     { id: 8, name: 'Robo', imageUrl: null, avatarColor: null, isAi: true, href: '/member/8' },
                 ],
-                newGroups: [{ id: 3, name: 'Hikers', imageUrl: null, href: '/groups/3' }],
+                newGroups: [{ id: 3, name: 'Hikers', imageUrl: null, color: null, href: '/groups/3' }],
             }),
         ],
     });
