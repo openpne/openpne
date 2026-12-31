@@ -4,7 +4,7 @@ import { type UnreadPayload, withUnreadPayload } from './unread-payload.ts';
 
 const counts = { friendRequests: 0, unreadMessages: 0, notifications: 0, groupTalks: 1 };
 
-const room = { id: 7, name: 'Book club', imageUrl: null, unread: 5, muted: false };
+const room = { id: 7, name: 'Book club', imageUrl: null, color: null, unread: 5, muted: false };
 
 const held = { name: 'SNS', unread: counts, talkNavRooms: { rooms: [room], hasMore: false } };
 

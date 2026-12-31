@@ -3,6 +3,8 @@ import { type FormEvent } from 'react';
 import { useConfirm } from '@/components/confirm-dialog';
 import { CoverImageSection } from '@/components/cover-image-section';
 import { WritingBack } from '@/components/compose/writing-back';
+import { GroupColorField } from '@/components/group-color-field';
+import type { IdentityColor } from '@/components/sections/identity-visual';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Field } from '@/components/ui/field';
@@ -32,6 +34,7 @@ interface EditCommunity {
     topicReadAccess: string;
     topicPostAuthority: string;
     imageUrl: string | null;
+    color: IdentityColor | null;
     cover: { thumbnailUrl: string } | null;
 }
 
@@ -66,6 +69,7 @@ export default function CommunityEdit() {
         topic_post_authority: group?.topicPostAuthority ?? topicPostChoices[0]?.slug ?? 'members',
         image: null as File | null,
         remove_image: false,
+        color: group?.color ?? (null as IdentityColor | null),
     };
     const form = useForm(begun);
     useUnsavedGuard(form.isDirty);
@@ -214,6 +218,8 @@ export default function CommunityEdit() {
                             </div>
                         )}
                     </div>
+
+                    <GroupColorField name={form.data.name} value={form.data.color} onChange={(color) => form.setData('color', color)} error={form.errors.color} />
 
                     <Button type="submit" loading={form.processing}>
                         {isEdit ? t('Save') : t('Create')}

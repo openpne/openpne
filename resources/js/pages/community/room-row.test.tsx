@@ -19,7 +19,7 @@ vi.mock('@inertiajs/react', () => ({
 
 afterEach(cleanup);
 
-const room = (latest: TalkRoomRow['latest']): TalkRoomRow => ({ id: 3, name: 'Book club', imageUrl: null, unread: 0, muted: false, latest });
+const room = (latest: TalkRoomRow['latest']): TalkRoomRow => ({ id: 3, name: 'Book club', imageUrl: null, color: null, unread: 0, muted: false, latest });
 
 const spoken = { body: 'see you there', authorName: 'Sato', authorIsAi: false, createdAt: '2026-08-20T10:00:00+09:00' };
 

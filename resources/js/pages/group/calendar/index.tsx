@@ -2,7 +2,7 @@ import { Head, router, usePage } from '@inertiajs/react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { PageTabs } from '@/components/page-tabs';
-import { derivedIdentityColor } from '@/components/sections/identity-visual';
+import { groupColorName, IDENTITY_COLORS } from '@/components/sections/identity-visual';
 import { Button } from '@/components/ui/button';
 import { Heading } from '@/components/ui/heading';
 import { List, Panel } from '@/components/ui/surface';
@@ -68,7 +68,8 @@ export default function GroupCalendar() {
     };
 
     const groupName = (id: number) => groups.find((one) => one.id === id)?.name ?? '';
-    const items = itemsOf(entries, events, (id) => derivedIdentityColor(groupName(id)));
+    const colorName = (id: number) => groupColorName(groups.find((one) => one.id === id) ?? { name: '', color: null });
+    const items = itemsOf(entries, events, (id) => IDENTITY_COLORS[colorName(id)]);
     const selected = picked >= from && picked <= to ? picked : (month === null ? today : `${month}-01`);
     const here = onDay(items, selected);
     const writable = groups.filter((one) => one.canWrite);
@@ -185,7 +186,7 @@ export default function GroupCalendar() {
                     )}
                 </Panel>
             </section>
-            <EntryDialog shown={shown} groupName={groupName} canWrite={(place) => (place === null ? canKeepOwn : groups.some((one) => one.id === place && one.canWrite))} onMoved={goToMoved} onClose={() => setShown(null)} />
+            <EntryDialog shown={shown} groupName={groupName} groupColor={colorName} canWrite={(place) => (place === null ? canKeepOwn : groups.some((one) => one.id === place && one.canWrite))} onMoved={goToMoved} onClose={() => setShown(null)} />
         </>
     );
 }

@@ -83,11 +83,11 @@ final class PageSections
     }
 
     /**
-     * The joined-group cards: their tile lays the name over the cover, and a group carries no avatar
-     * color or AI mark, so the faces grid's keys for those are left out.
+     * The joined-group cards: their tile lays the name over the cover, and a group carries no AI
+     * mark, so the faces grid's key for that is left out.
      *
      * @param  Collection<int, Group>  $groups  `image` eager-loaded by ListMemberGroups
-     * @return list<array{id: int, name: string, imageUrl: string|null, href: string}>
+     * @return list<array{id: int, name: string, imageUrl: string|null, color: string|null, href: string}>
      */
     public static function groups(Collection $groups): array
     {
@@ -101,6 +101,7 @@ final class PageSections
                 'id' => $group->getKey(),
                 'name' => $group->name,
                 'imageUrl' => $group->image?->thumbnailUrl(320, 320, square: true),
+                'color' => $group->color?->value,
                 'href' => "/groups/{$group->getKey()}",
             ];
         })->values()->all();

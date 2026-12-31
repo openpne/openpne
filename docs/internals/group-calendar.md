@@ -73,8 +73,8 @@ cannot stand for both, and so is one with a date beside it ("1/13から毎週水
 
 ## Colors
 
-An entry is drawn in the color of its group, the one its header has without a picture (`derivedIdentityColor()`), and a
-member's own in gray. Whoever writes it may pick one of eight instead ([`EntryColor`](../../app/Features/GroupCalendar/EntryColor.php)):
+An entry is drawn in the color of its group, the one its header has without a picture (`groupColor()`), and a
+member's own in gray. Whoever writes it may pick one of eight instead ([`IdentityColor`](../../app/Support/IdentityColor.php)):
 a family tells its people apart by it, a club its practices from its meetings. `color` is null until then, and picking the
 group's own puts it back to null, so that the entry goes on following the group. An event always has the color of its group.
 

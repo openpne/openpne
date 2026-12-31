@@ -252,7 +252,7 @@ test('a group room row is named by the group and how many are waiting', () => {
             room={{
                 id: 3,
                 name: 'Book club',
-                imageUrl: null,
+                imageUrl: null, color: null,
                 unread: 4,
                 muted: false,
                 latest: { body: 'see you there', authorName: 'Sato', authorIsAi: false, createdAt: '2026-08-20T10:00:00+09:00' },
@@ -270,7 +270,7 @@ test('a group room row with one waiting says so in the singular', () => {
             room={{
                 id: 3,
                 name: 'Book club',
-                imageUrl: null,
+                imageUrl: null, color: null,
                 unread: 1,
                 muted: false,
                 latest: { body: 'see you there', authorName: 'Sato', authorIsAi: false, createdAt: '2026-08-20T10:00:00+09:00' },

@@ -8,6 +8,7 @@ import type { HomeBlock } from './home-blocks';
 import type { IssueMonth } from './issue-months';
 import type { SiteNoticeBody } from './site-notice';
 import type { TodaysBirthdays } from './birthdays';
+import type { IdentityColor } from '@/components/sections/identity-visual';
 
 export interface IssueRef {
     /** The site's calendar day the issue covers, `Y-m-d` — a civil date, never an instant. */
@@ -20,6 +21,7 @@ export interface BoardScope {
     id: number;
     name: string;
     imageUrl: string | null;
+    color: IdentityColor | null;
 }
 
 /**

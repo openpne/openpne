@@ -62,7 +62,7 @@ function CommunityGrid({ groups }: { groups: PaginatedCommunities }) {
                     {groups.data.map((group) => (
                         <li key={group.id}>
                             <Link href={`/groups/${group.id}`} className="flex flex-col gap-1">
-                                <CommunityImage name={group.name} src={group.imageUrl} className="aspect-square w-full" textClassName="text-2xl" decorative />
+                                <CommunityImage name={group.name} src={group.imageUrl} color={group.color} className="aspect-square w-full" textClassName="text-2xl" decorative />
                                 <span className="truncate text-sm">{group.name}</span>
                             </Link>
                         </li>

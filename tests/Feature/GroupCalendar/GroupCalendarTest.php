@@ -6,7 +6,6 @@ namespace Tests\Feature\GroupCalendar;
 
 use App\Features\GroupCalendar\Actions\UpdateCalendarEntry;
 use App\Features\GroupCalendar\Data\CalendarEntryData;
-use App\Features\GroupCalendar\EntryColor;
 use App\Features\GroupCalendar\Queries\CalendarItems;
 use App\Features\GroupCalendar\Repeat;
 use App\Features\GroupEvent\EventWaitingList;
@@ -23,6 +22,7 @@ use App\Models\GroupEventWait;
 use App\Models\GroupMember;
 use App\Models\GroupMessage;
 use App\Models\Member;
+use App\Support\IdentityColor;
 use App\Support\SnsSettingKey;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -440,14 +440,14 @@ class GroupCalendarTest extends TestCase
 
         // A form open since before there were colors sends none.
         $this->actingAs($this->member)->post($this->url($entry, 'edit'), $sent)->assertSessionHasNoErrors();
-        $this->assertSame(EntryColor::Green, $entry->refresh()->color);
+        $this->assertSame(IdentityColor::Green, $entry->refresh()->color);
         $this->get($this->url())->assertInertia(fn (AssertableInertia $page) => $page->where('entries', fn ($entries): bool => collect($entries)->pluck('color', 'title')->sortKeys()->all() === ['Plain' => null, 'Practice' => 'green']));
 
         $day = ['day' => '2027-01-12', 'start' => '2027-01-12', 'end' => '2027-01-12'] + $sent;
         $this->post($this->url($entry, 'change-day'), ['color' => 'green'] + $day)->assertSessionHasNoErrors();
         $this->assertNull($entry->refresh()->skipped_days);
         $this->post($this->url($entry, 'change-day'), ['color' => 'pink'] + $day)->assertSessionHasNoErrors();
-        $this->assertSame([EntryColor::Pink, EntryColor::Green], [GroupCalendarEntry::query()->latest('id')->first()->color, $entry->refresh()->color]);
+        $this->assertSame([IdentityColor::Pink, IdentityColor::Green], [GroupCalendarEntry::query()->latest('id')->first()->color, $entry->refresh()->color]);
 
         $this->post($this->url($entry, 'edit'), ['color' => ''] + $sent)->assertSessionHasNoErrors();
         $this->assertNull($entry->refresh()->color);

@@ -6,6 +6,7 @@ import type { LinkCardControl, LinkCardData } from '@/components/link-card';
 import type { MaybeSticker } from '@/components/stickers/sent-sticker';
 import type { VideoData } from '@/components/youtube-videos';
 import type { ReactionChip } from '@/lib/reactions/types';
+import type { IdentityColor } from '@/components/sections/identity-visual';
 
 export interface CommunityCategory {
     id: number;
@@ -25,7 +26,8 @@ export interface CommunitySummary {
     name: string;
     description: string;
     memberCount: number;
-    imageUrl: string | null; // null → CommunityImage renders the neutral initial badge
+    imageUrl: string | null; // null → CommunityImage renders the initial badge
+    color: IdentityColor | null;
     category: CommunityCategory | null;
 }
 
@@ -75,6 +77,7 @@ export interface TalkRoomRow {
     id: number;
     name: string;
     imageUrl: string | null;
+    color: IdentityColor | null;
     unread: number;
     muted: boolean;
     // authorIsAi rides beside the name rather than inside it: the preview has no member reference

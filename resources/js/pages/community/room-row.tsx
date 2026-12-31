@@ -25,7 +25,7 @@ export function RoomRow({ room, opens }: { room: TalkRoomRow; opens: ModernGroup
 
     return (
         <ListRow rowLink className={hasLine ? 'items-start' : 'items-center'}>
-            <CommunityImage name={room.name} src={room.imageUrl} className="size-12" textClassName="text-base" decorative />
+            <CommunityImage name={room.name} src={room.imageUrl} color={room.color} className="size-12" textClassName="text-base" decorative />
             <div className="flex min-w-0 flex-1 flex-wrap items-start gap-x-3">
                 <div className="min-w-0 flex-1 basis-24">
                     <div className="flex min-w-0 items-center gap-1.5">

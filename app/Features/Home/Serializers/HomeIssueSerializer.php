@@ -526,7 +526,7 @@ final class HomeIssueSerializer
      * The group a board entry or a burst belongs to, as much of it as a byline draws — the avatar
      * size the activity row's byline uses, not the larger tile a group grid serves.
      *
-     * @return array{id: int, name: string, imageUrl: string|null}
+     * @return array{id: int, name: string, imageUrl: string|null, color: string|null}
      */
     private static function scope(Group $group): array
     {
@@ -539,6 +539,7 @@ final class HomeIssueSerializer
             'id' => (int) $group->getKey(),
             'name' => $group->name,
             'imageUrl' => $group->image?->thumbnailUrl(120, 120, square: true),
+            'color' => $group->color?->value,
         ];
     }
 

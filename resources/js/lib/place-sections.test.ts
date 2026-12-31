@@ -11,7 +11,7 @@ const group = (section: 'talk' | 'topic' | 'event' | 'photo' | 'members', open =
     kind: 'group',
     id: 7,
     name: 'Cyclists',
-    imageUrl: null,
+    imageUrl: null, color: null,
     section,
     open,
 });

@@ -3160,6 +3160,7 @@
     "Use the password reset code you wrote down.": "紙に控えた「パスワード再設定コード」を使います。",
     "Use this area": "この範囲にする",
     "Use this if an admin change is not showing on the site.": "管理画面での変更がサイトに反映されない場合に使用します。",
+    "Used for the header and the badge when they have no image, and for the %community% in the calendar.": "ヘッダー画像がないときのヘッダーと、画像がないときの頭文字バッジ、カレンダーの予定に使います。",
     "Used in": "使われている場所",
     "User": "ユーザー",
     "Username": "ユーザー名",
