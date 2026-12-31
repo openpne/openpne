@@ -44,7 +44,8 @@ type Props = Omit<ComponentProps<typeof Select>, 'value' | 'onChange' | 'childre
     value: string;
     /** Who has it now, named even where the list does not reach them. */
     current?: { id: number; name: string; isAi: boolean } | null;
-    onChange: (id: string) => void;
+    /** With who that is, for a form that draws this anew and must still name them. */
+    onChange: (id: string, person: Found['people'][number] | null) => void;
 };
 
 /** Who does it. The members are asked for once this is drawn. */
@@ -67,8 +68,9 @@ export function AssigneeSelect({ groupId, value, current = null, onChange, ...se
                 {...select}
                 value={value}
                 onChange={(e) => {
-                    setPicked([...kept, ...listed].find(({ id }) => String(id) === e.target.value) ?? null);
-                    onChange(e.target.value);
+                    const person = [...kept, ...listed].find(({ id }) => String(id) === e.target.value) ?? null;
+                    setPicked(person);
+                    onChange(e.target.value, person);
                 }}
             >
                 <option value="">{t('Not decided yet')}</option>
