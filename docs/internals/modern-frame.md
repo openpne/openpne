@@ -77,11 +77,11 @@ script that scrolls the page out from behind it moves the visual viewport, not t
 longer to allow for that takes the scroll back once it is made shorter again.
 
 - The phone header stands outside the box, which starts below it. In an app on the Home Screen, iOS blurs what
-  scrolls at the top of the screen, a header that sticks there included. WebKit leaves the blur out where something
-  opaque is fixed at the top edge, but after the first touch it looks for no other: once that element has left the
-  document, or where that touch came before the app had drawn one, every screen is blurred until the app is closed. So
-  `app.blade.php` writes one, `#under-the-clock`, and nothing removes it or covers it as a page opens. It stands
-  below `lg` only, so a wide tablet is not covered.
+  scrolls at the top of the screen, a header that sticks there included. Every screen has also been seen blurred
+  until the app was closed, for a reason not found. By WebKit's source the blur may be left out where something
+  opaque is fixed at the top edge, which it looks for only until the first touch. So `app.blade.php` writes one,
+  `#under-the-clock`, there from the first paint, and nothing removes it or covers it as a page opens; that this
+  helps has not been seen on a device. It stands below `lg` only, so a wide tablet is not covered.
 - While the composer is written in, `viewport-pan.ts` sets `--seen-top` and `--seen-height`, and the box ends
   at the keyboard. The composer is stuck to the foot of the box and knows of no keyboard.
 - [`use-foot-held.ts`](../../resources/js/lib/chat/use-foot-held.ts) keeps a reader near the foot as far from it

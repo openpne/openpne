@@ -131,7 +131,7 @@ test('in the app on an iPhone what is fixed under the clock as a document opens 
     await expect(marked).toBeVisible();
 });
 
-// WebKit stops looking at the first touch, which may come before the app has drawn anything.
+// By its source WebKit stops looking at the first touch, which may come before the app has drawn anything.
 test('in the app on an iPhone what is fixed under the clock is there before the app is drawn', async ({ newMember }) => {
     const { page } = await newMember('Vera');
     await page.setViewportSize({ width: 390, height: 844 });
