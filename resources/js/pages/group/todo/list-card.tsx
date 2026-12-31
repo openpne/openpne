@@ -12,7 +12,7 @@ import { AssigneeSelect } from './assignee-select';
 import { readTodo } from './read-todo';
 import { TodoRow, useDueWords } from './todo-row';
 import type { Todo, TodoList } from './types';
-import { byDue, useStanding, useToday } from './use-todo';
+import { inOrder, useStanding, useToday } from './use-todo';
 
 interface Props {
     /** `id` is null for the member's own. */
@@ -26,7 +26,7 @@ export function ListCard({ list, groupId, onOpen, onEdit }: Props) {
     const t = useT();
     const standing = useStanding(list.todos);
     const here = list.todos.filter(standing);
-    const lines = list.plain ? [...here].sort((a, b) => a.id - b.id) : [...here].sort(byDue);
+    const lines = list.plain ? [...here].sort((a, b) => Number(b.starred) - Number(a.starred) || a.id - b.id) : [...here].sort(inOrder);
     const past = list.todos.filter((one) => !standing(one));
     // A message in the talk leads to what was made of it, done or not.
     const [showsDone, setShowsDone] = useState(() => past.some(({ id }) => window.location.hash === `#todo-${id}`));

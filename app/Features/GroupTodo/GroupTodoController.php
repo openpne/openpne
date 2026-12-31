@@ -19,6 +19,7 @@ use App\Features\GroupTodo\Actions\MarkTodoDone;
 use App\Features\GroupTodo\Actions\SaveTodoList;
 use App\Features\GroupTodo\Actions\TakeTodo;
 use App\Features\GroupTodo\Actions\UpdateTodo;
+use App\Features\GroupTodo\Data\TodoData;
 use App\Features\GroupTodo\Queries\AssignablePeople;
 use App\Features\GroupTodo\Queries\ReadTodos;
 use App\Features\GroupTodo\Serializers\TodoSerializer;
@@ -190,6 +191,17 @@ class GroupTodoController extends Controller
             (int) $now->assignee_id !== (int) $viewer->getKey() => $back->with('error', __('Someone else has just taken this on.')),
             default => $back,
         };
+    }
+
+    /** The state is said and not turned round, as a tick's is. */
+    public function star(Request $request, int $todo, UpdateTodo $update): RedirectResponse
+    {
+        $starred = $request->boolean('starred');
+        $found = self::usable($todo, $this->viewer());
+        $now = $found === null ? null : $update($this->viewer(), $found, static fn (Todo $now): TodoData => TodoInput::over($now, ['starred' => $starred]));
+        $back = $this->toWhereItWasSentFrom($request);
+
+        return $now === null ? $back->with('error', __('This to-do has been deleted.')) : $back;
     }
 
     /** One already gone is what was asked for: a second press, or another member's, is no error. */

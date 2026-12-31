@@ -7,7 +7,7 @@ import { useT } from '@/lib/i18n';
 import { TodoDialog } from './todo-dialog';
 import { TodoRow } from './todo-row';
 import type { Todo } from './types';
-import { byDue, useStanding } from './use-todo';
+import { inOrder, useStanding } from './use-todo';
 
 const ROWS = 3;
 
@@ -23,7 +23,7 @@ export function TodoSection({ groupId, todos, plain }: TodosAhead & { groupId: n
     const t = useT();
     const [open, setOpen] = useState<Todo | null>(null);
     const standing = useStanding(todos);
-    const rows = todos.filter(standing).sort(byDue).slice(0, ROWS);
+    const rows = todos.filter(standing).sort(inOrder).slice(0, ROWS);
     if (rows.length === 0 && plain.length === 0) {
         return null;
     }

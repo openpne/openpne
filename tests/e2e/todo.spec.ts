@@ -139,3 +139,47 @@ test('what is asked for in talk is made into a to-do, which leads back to it', a
     await page.getByRole('link', { name: 'To-do, done: Please book the hall' }).click();
     await expect(page.getByRole('checkbox', { name: 'Done: Please book the hall' })).toBeChecked();
 });
+
+const LONG = 'Ask everyone what they can carry, who has a stove and who has a tent, '.repeat(2).trim();
+
+test('a star puts a to-do first for everyone, and a slip is taken back', async ({ newMember }) => {
+    const { page, ...rie } = await newMember('Rie');
+    const { page: theirs, ...sam } = await newMember('Sam');
+    const group = newGroup('Hikers', rie, sam);
+    await page.goto(`/groups/${group}/todo`);
+    await page.getByRole('button', { name: 'Add a list' }).click();
+    await page.getByLabel('Name of the list').fill('Spring walk');
+    await page.getByRole('dialog').getByRole('button', { name: 'Add' }).click();
+    const line = page.getByRole('textbox', { name: 'Add to Spring walk' });
+    for (const title of ['Buy a map', LONG, 'Book the hut']) {
+        await line.fill(title);
+        await line.press('Enter');
+        await expect(page.getByRole('button', { name: title, exact: true })).toBeVisible();
+    }
+    const first = page.getByRole('checkbox').first();
+    await expect(first).toHaveAccessibleName('Done: Buy a map');
+
+    // Narrow, for the long one to make a tall row.
+    await page.setViewportSize({ width: 480, height: 900 });
+    const star = page.getByRole('button', { name: 'Star: Book the hut' });
+    const saved = page.waitForResponse((response) => response.url().endsWith('/star'));
+    const { x, y, width, height } = (await star.boundingBox())!;
+    const [middle, centre] = [x + width / 2, y + height / 2];
+    // As a hand does it, with time for the row to move away in between.
+    await page.mouse.click(middle, centre);
+    await expect(first).toHaveAccessibleName('Done: Book the hut');
+    await expect(star).toBeFocused();
+    await page.mouse.down({ clickCount: 2 });
+    await page.mouse.up({ clickCount: 2 });
+    await expect(star).toHaveAttribute('aria-pressed', 'true');
+    await expect(first).toHaveAccessibleName('Done: Book the hut');
+    // The second click lands on the tall row that has come in its place, beside its star.
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Star: Buy a map' })).toHaveAttribute('aria-pressed', 'false');
+    await saved;
+
+    await theirs.goto(`/groups/${group}`);
+    await expect(theirs.getByRole('checkbox').first()).toHaveAccessibleName('Done: Book the hut');
+    await theirs.getByRole('button', { name: 'Star: Book the hut' }).click();
+    await expect(theirs.getByRole('checkbox').first()).toHaveAccessibleName('Done: Buy a map');
+});

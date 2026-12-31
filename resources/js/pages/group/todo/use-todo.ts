@@ -5,8 +5,8 @@ import type { MemberRef } from '@/pages/community/types';
 import type { PageProps } from '@/types';
 import type { Todo } from './types';
 
-/** The late ones first, then by day, then what has none. */
-export const byDue = (a: Todo, b: Todo): number => (a.due ?? '9').localeCompare(b.due ?? '9') || a.id - b.id;
+/** The starred first. In each half the late ones, then by day, then what has none. */
+export const inOrder = (a: Todo, b: Todo): number => Number(b.starred) - Number(a.starred) || (a.due ?? '9').localeCompare(b.due ?? '9') || a.id - b.id;
 
 /** The one to-do changed wherever it stands in what the page was sent, which a tick shows before it is answered. */
 export function changed<T>(value: T, id: number, change: (todo: Todo) => Partial<Todo>): T {
@@ -45,7 +45,7 @@ export function useMe(): MemberRef {
 export const useToday = (): string => useDateFormat().siteDay(new Date().toISOString())!;
 
 /** Not one after another as other visits are: a second tick must not stop the first. */
-export function usePress(): { tick: (todo: Todo) => void; take: (todo: Todo) => void } {
+export function usePress(): { tick: (todo: Todo) => void; take: (todo: Todo) => void; star: (todo: Todo) => void } {
     const me = useMe();
     const press = (url: string, data: Record<string, boolean>, id: number, change: Partial<Todo>) => {
         // After an update of the site Inertia loads the page anew, but not for a visit of this kind, whose answer is then never shown.
@@ -60,5 +60,6 @@ export function usePress(): { tick: (todo: Todo) => void; take: (todo: Todo) => 
     return {
         tick: (todo) => press(`/todo/${todo.id}/done`, { done: !todo.done }, todo.id, { done: !todo.done, doneBy: todo.done ? null : me }),
         take: (todo) => press(`/todo/${todo.id}/take`, {}, todo.id, { assignee: me }),
+        star: (todo) => press(`/todo/${todo.id}/star`, { starred: !todo.starred }, todo.id, { starred: !todo.starred }),
     };
 }

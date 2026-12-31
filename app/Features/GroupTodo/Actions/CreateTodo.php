@@ -47,6 +47,7 @@ class CreateTodo
                 'due_date' => $list === null || $shared ? $data->due : null,
                 'assignee_id' => $shared ? $data->assigneeId : null,
                 'group_message_id' => $from?->getKey(),
+                'is_starred' => $data->starred,
             ]);
             if ($shared) {
                 PutInCharge::tell($author, (int) $list->group_id, [$made]);

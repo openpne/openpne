@@ -91,7 +91,7 @@ final class ReadTodos
     }
 
     /**
-     * The late ones first, then by day, then what has none.
+     * The starred first. In each half the late ones, then by day, then what has none.
      *
      * @template T of BuilderContract
      *
@@ -100,7 +100,7 @@ final class ReadTodos
      */
     private static function ordered(BuilderContract $todos): BuilderContract
     {
-        return $todos->orderByRaw('case when due_date is null then 1 else 0 end')->orderBy('due_date')->orderBy('id');
+        return $todos->orderByDesc('is_starred')->orderByRaw('case when due_date is null then 1 else 0 end')->orderBy('due_date')->orderBy('id');
     }
 
     /** @param  Builder<Todo>  $todos */

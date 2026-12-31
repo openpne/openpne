@@ -46,7 +46,7 @@ class AddTodosTool extends TodoTool
 {
     private const MOST = 100;
 
-    private const OF_ONE = ['title', 'note', 'due', 'assignee_id'];
+    private const OF_ONE = ['title', 'note', 'due', 'assignee_id', 'starred'];
 
     public function __construct(private readonly ImportTodos $add, private readonly AddMessageToTodos $addMessage, private readonly WrittenOnce $once) {}
 
@@ -115,9 +115,10 @@ class AddTodosTool extends TodoTool
             'todos.*.note' => $rules['note'],
             'todos.*.due' => $rules['due'],
             'todos.*.assignee_id' => $rules['assignee'],
+            'todos.*.starred' => $rules['starred'],
         ])['todos'];
 
-        return array_map(static fn (array $one): ImportedTodo => new ImportedTodo($one['title'], $one['note'] ?? null, $one['due'] ?? null, assigneeId: isset($one['assignee_id']) ? (int) $one['assignee_id'] : null), $sent);
+        return array_map(static fn (array $one): ImportedTodo => new ImportedTodo($one['title'], $one['note'] ?? null, $one['due'] ?? null, assigneeId: isset($one['assignee_id']) ? (int) $one['assignee_id'] : null, starred: (bool) ($one['starred'] ?? false)), $sent);
     }
 
     private function fromMessage(Member $member, Group $group, int $messageId, ImportedTodo $todo, ?int $listId): Response|ResponseFactory
@@ -126,7 +127,7 @@ class AddTodosTool extends TodoTool
         if ($message === null) {
             return $this->refused();
         }
-        $made = ($this->addMessage)($member, $message->setRelation('group', $group), new TodoData($todo->title, $todo->note, $todo->due, $todo->assigneeId, $listId))?->todo;
+        $made = ($this->addMessage)($member, $message->setRelation('group', $group), new TodoData($todo->title, $todo->note, $todo->due, $todo->assigneeId, $listId, $todo->starred))?->todo;
 
         return $made === null ? $this->refused() : self::answer([$made], [$todo], added: $made->wasRecentlyCreated);
     }
@@ -173,6 +174,7 @@ class AddTodosTool extends TodoTool
                 'note' => $schema->string()->description('At most 2000 characters.'),
                 'due' => $schema->string()->description('The last day for it, as YYYY-MM-DD, if one was said.'),
                 'assignee_id' => $schema->integer()->min(1)->description('Who does it, a member of the group, if one was named.'),
+                'starred' => $schema->boolean()->description('A star puts it first, for the whole group. Only if asked for.'),
             ])),
             'group_id' => $schema->integer()->min(1)->description('Omitted, they are your own.'),
             'list_id' => $schema->integer()->min(1)->description('A list of that group, from list-todos. Omitted, its first not plain.'),
