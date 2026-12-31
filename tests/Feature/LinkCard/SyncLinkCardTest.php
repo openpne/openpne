@@ -17,6 +17,7 @@ use App\Support\SnsSettingKey;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
 use PHPUnit\Framework\Attributes\DataProvider;
+use RuntimeException;
 use Tests\TestCase;
 
 class SyncLinkCardTest extends TestCase
@@ -261,5 +262,41 @@ class SyncLinkCardTest extends TestCase
     private function settings(): LinkCardSettings
     {
         return $this->app->make(LinkCardSettings::class);
+    }
+
+    public function test_a_link_to_this_site_is_queued_when_it_cannot_be_read_at_once(): void
+    {
+        config(['app.url' => 'https://sns.example.com']);
+        Queue::fake();
+        $diary = Diary::factory()->create(['body' => 'https://sns.example.com/member/1']);
+        LinkCard::creating(fn () => throw new RuntimeException('the database went away'));
+
+        SyncLinkCard::for($diary);
+
+        Queue::assertPushed(SyncLinkCard::class, 1);
+        $this->assertNull($diary->fresh()?->link_card_synced_at);
+    }
+
+    public function test_a_site_with_a_host_in_its_own_letters_is_recognized_in_either_spelling(): void
+    {
+        config(['app.url' => 'https://xn--wgv71a119e.example']);
+        Queue::fake();
+
+        foreach (['日本語.example', 'xn--wgv71a119e.example'] as $host) {
+            $diary = Diary::factory()->create(['format' => BodyFormat::Markdown, 'body' => "[a member](https://{$host}/member/1)"]);
+            SyncLinkCard::for($diary);
+            $this->assertNotNull($diary->link_card_id, $host);
+        }
+    }
+
+    public function test_a_post_stands_even_where_the_queue_fails_as_well(): void
+    {
+        config(['app.url' => 'https://sns.example.com', 'queue.default' => 'sync']);
+        $diary = Diary::factory()->create(['body' => 'https://sns.example.com/member/1']);
+        LinkCard::creating(fn () => throw new RuntimeException('the database went away'));
+
+        SyncLinkCard::for($diary);
+
+        $this->assertNull($diary->fresh()?->link_card_synced_at);
     }
 }
