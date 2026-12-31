@@ -27,6 +27,7 @@ use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\DB;
+use Throwable;
 
 /**
  * Keyed by the record where FetchLinkCard is keyed by the URL, and a body's first URL becomes
@@ -54,10 +55,44 @@ class SyncLinkCard implements ShouldBeUnique, ShouldQueue
     /**
      * afterCommit is the point: the job re-reads the record by id, and the writes it follows happen
      * inside a transaction a worker could otherwise read before or during.
+     *
+     * A link to this site needs no fetch, so the answer to the write has its card or poll already
+     * (docs/internals/link-cards.md, "When a card is fetched").
      */
     public static function for(Model $record): void
     {
-        self::dispatch($record::class, (int) $record->getKey())->afterCommit();
+        if (! InternalUrl::isMentionedIn((string) $record->getAttribute('body'))) {
+            self::dispatch($record::class, (int) $record->getKey())->afterCommit();
+
+            return;
+        }
+
+        DB::afterCommit(static function () use ($record): void {
+            try {
+                (new self($record::class, (int) $record->getKey()))->handle(app(LinkCardSettings::class));
+                self::reread($record);
+            } catch (Throwable $e) {
+                // The record is written, so its author is not to be told that it failed.
+                report($e);
+                self::dispatch($record::class, (int) $record->getKey());
+            }
+        });
+    }
+
+    /** Gives $record the card just attached, unless its body has changed since. */
+    private static function reread(Model $record): void
+    {
+        $columns = ['link_card_id', 'hidden_link_card_id', 'link_card_synced_at'];
+        $now = $record->newQuery()->whereKey($record->getKey())->where('body', $record->getAttribute('body'))->first($columns);
+        if ($now === null) {
+            return;
+        }
+
+        foreach ($columns as $column) {
+            $record->setAttribute($column, $now->getAttribute($column));
+        }
+        $record->syncOriginalAttributes($columns);
+        $record->unsetRelation('linkCard')->unsetRelation('linkCards');
     }
 
     public function uniqueId(): string

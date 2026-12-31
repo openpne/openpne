@@ -54,6 +54,14 @@ final class InternalUrl
         return new self(true, $target, $id, $groupId);
     }
 
+    /** Whether $body may link to this site: its host is in it. Cheap, as every post is asked, and sure only of a no. */
+    public static function isMentionedIn(string $body): bool
+    {
+        $base = self::selfBase();
+
+        return $base !== null && stripos($body, explode(':', $base['authority'])[0]) !== false;
+    }
+
     /**
      * A closed list matched on the whole path, since the URL picks which of eight models is loaded;
      * that is also what keeps `/timeline/new` and `/groups/mine` out of the resolved set without

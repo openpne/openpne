@@ -24,7 +24,9 @@ use App\Support\LinkCardStatus;
 use App\Support\SnsSettingKey;
 use App\Support\Visibility;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Queue;
 use Inertia\Testing\AssertableInertia as Assert;
+use PHPUnit\Framework\Attributes\TestWith;
 
 class DrawnPollTest extends PollTestCase
 {
@@ -98,6 +100,40 @@ class DrawnPollTest extends PollTestCase
             ->assertJsonPath('messages.0.linkedPoll.options.0.count', 1)
             ->assertJsonPath('messages.0.linkedPoll.canVote', true)
             ->assertJsonPath('messages.0.linkedPoll.source.place', 'Picnic');
+    }
+
+    public function test_the_answer_to_its_author_draws_it_before_any_worker_runs(): void
+    {
+        Queue::fake();
+        $poll = $this->pollIn(GroupTopic::factory()->create(['group_id' => $this->group->getKey()]));
+        $talk = "/groups/{$this->group->getKey()}/talk";
+        $this->actingAs($this->author)->postJson($talk, ['body' => $this->url($poll)])->assertCreated()->assertJsonPath('linkedPoll.id', $poll->getKey());
+
+        $message = $this->say('later');
+        $this->postJson("{$talk}/messages/{$message->getKey()}/edit", ['body' => $this->url($poll)])->assertOk()->assertJsonPath('message.linkedPoll.id', $poll->getKey());
+
+        $post = TimelinePost::factory()->for($this->author, 'member')->create();
+        $this->postJson("/timeline/update/{$post->getKey()}", ['body' => $this->url($poll)])->assertOk()->assertJsonPath('post.linkedPoll.id', $poll->getKey());
+        $this->postJson("/timeline/update/{$post->getKey()}", ['body' => 'no link'])->assertOk()->assertJsonPath('post.linkedPoll', null);
+    }
+
+    #[TestWith(['topics/%d/comments', 'topics/%d', 'thread.comments.0.linkedPoll.id'])]
+    #[TestWith(['timeline/%d/reply', 'timeline/%d', 'replies.data.0.linkedPoll.id'])]
+    #[TestWith(['diary/%d/comment/create', 'diary/%d', 'thread.comments.0.linkedPoll.id'])]
+    public function test_the_page_after_a_comment_draws_it_before_any_worker_runs(string $write, string $page, string $at): void
+    {
+        Queue::fake();
+        $topic = GroupTopic::factory()->create(['group_id' => $this->group->getKey()]);
+        $poll = $this->pollIn($topic);
+        $on = match (strtok($page, '/')) {
+            'topics' => $topic,
+            'timeline' => TimelinePost::factory()->for($this->author, 'member')->create(),
+            default => Diary::factory()->for($this->author)->create(),
+        };
+
+        $this->actingAs($this->author)->post(sprintf("/{$write}", $on->getKey()), ['body' => $this->url($poll)])->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->get(sprintf("/{$page}", $on->getKey()))->assertInertia(fn (Assert $props) => $props->where($at, $poll->getKey()));
     }
 
     public function test_its_address_leads_to_the_page_its_comment_is_on(): void

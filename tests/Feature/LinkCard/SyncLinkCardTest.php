@@ -17,6 +17,7 @@ use App\Support\SnsSettingKey;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
 use PHPUnit\Framework\Attributes\DataProvider;
+use RuntimeException;
 use Tests\TestCase;
 
 class SyncLinkCardTest extends TestCase
@@ -261,5 +262,18 @@ class SyncLinkCardTest extends TestCase
     private function settings(): LinkCardSettings
     {
         return $this->app->make(LinkCardSettings::class);
+    }
+
+    public function test_a_link_to_this_site_is_queued_when_it_cannot_be_read_at_once(): void
+    {
+        config(['app.url' => 'https://sns.example.com']);
+        Queue::fake();
+        $diary = Diary::factory()->create(['body' => 'https://sns.example.com/member/1']);
+        LinkCard::creating(fn () => throw new RuntimeException('the database went away'));
+
+        SyncLinkCard::for($diary);
+
+        Queue::assertPushed(SyncLinkCard::class, 1);
+        $this->assertNull($diary->fresh()?->link_card_synced_at);
     }
 }
