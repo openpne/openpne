@@ -131,6 +131,18 @@ test('in the app on an iPhone what is fixed under the clock as a document opens 
     await expect(marked).toBeVisible();
 });
 
+// WebKit stops looking at the first touch, which may come before the app has drawn anything.
+test('in the app on an iPhone what is fixed under the clock is there before the app is drawn', async ({ newMember }) => {
+    const { page } = await newMember('Vera');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await (await page.context().newCDPSession(page)).send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 59, bottom: 34 } });
+    await page.route('**/build/**/*.js', (route) => route.fulfill({ contentType: 'text/javascript', body: '' }));
+
+    await page.goto('/');
+    await expect(page.locator('#app')).toBeEmpty();
+    await markTheTopEdge(page);
+});
+
 test('in the app on an iPhone a field of the sign-in pages that is brought into sight is clear of the clock', async ({ newVisitor }) => {
     const page = await newVisitor();
     await page.setViewportSize({ width: 390, height: 300 });
