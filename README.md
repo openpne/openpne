@@ -85,7 +85,7 @@ tag on GitHub.
 A public site runs a [release](https://github.com/openpne/openpne/releases), not `main`. What changed
 is in the release's notes.
 
-- A version is the date the release was planned for, such as `2027.01.01`. A second one of the same
+- Version numbers are based on the release date, such as `2027.01.01`. A second release of the same
   day is `2027.01.01.1`.
 - Fixes, security fixes among them, go into the newest release only.
 
