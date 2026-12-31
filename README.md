@@ -53,8 +53,8 @@ No mail leaves your machine. This setup is for trying and developing OpenPNE, no
 
 A public site is installed from a [release](https://github.com/openpne/openpne/releases).
 
-- **What it needs**: PHP 8.5 or later; SQLite, MySQL or MariaDB; a web server; a domain or subdomain
-  for the site alone
+- **What it needs**: PHP 8.5 or later; SQLite, MySQL or MariaDB; a web server with HTTPS; a domain
+  or subdomain for the site alone
 - **How**: the guides are under "Guides" below.
 
 A site on OpenPNE 3 can move over with its data:

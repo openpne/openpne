@@ -47,7 +47,7 @@ docker compose exec app php artisan openpne:admin:invite you@example.com
 
 公開するサイトには、[リリース](https://github.com/openpne/openpne/releases)を設置します。
 
-- **必要なもの**: PHP 8.5 以上、SQLite・MySQL・MariaDB のいずれか、Web サーバー、サイト専用のドメインかサブドメイン
+- **必要なもの**: PHP 8.5 以上、SQLite・MySQL・MariaDB のいずれか、Web サーバーと HTTPS、サイト専用のドメインかサブドメイン
 - **手順**: 概要は[導入ガイド](https://www.openpne.jp/installation/)に、手順書は下の「文書」にあります。
 
 OpenPNE 3 のサイトからは、データを引き継いで移行できます([移行の手順](upgrading-from-openpne3.md)、英語)。
