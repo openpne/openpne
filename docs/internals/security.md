@@ -635,8 +635,8 @@ ends the member's other sessions.
 
 ## Registration links
 
-A person joins by opening a registration link (`/register/{token}`); an AI account and a member an
-upgrade imports are created without one. `IssueRegistrationToken` writes every link
+A person joins by opening a registration link (`/register/{token}`); an AI account is created without one, as was a
+member brought from OpenPNE 3. `IssueRegistrationToken` writes every link
 (`RegistrationTokenWritersTest`), and `registration_tokens` holds only a hash. A mailed link's raw
 token also passes through [the queue](#mailed-links-in-the-queue). Which source a
 `registration_mode` admits is `RegistrationMode::allows()`.
@@ -831,7 +831,7 @@ validates through `Password::default()`.
 Login response time does not reveal whether an account exists: a credential rejection that skips
 hash verification burns an equivalent bcrypt first (ASVS 5.0 V6.3.8, `AuthenticateMember`). Known
 residual: an account imported from OpenPNE 3 that has not signed in yet verifies at the import-time
-wrap cost (`PasswordWrap`, lower than the default). Fortify pads every failed password login to
+wrap cost (lower than the default). Fortify pads every failed password login to
 `auth.timebox_duration` (200 ms by default), which hides the difference wherever a default-cost
 bcrypt fits inside it; on a slower host a fast wrong-password answer still identifies a
 still-wrapped imported account, revealing that it exists and has not signed in since the upgrade.

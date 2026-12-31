@@ -11,7 +11,7 @@ OpenPNE Project (https://www.openpne.jp/).
   - Apache License 2.0
   - PHP License 3.01 (OpenPNE2)
 
-The carrier-emoji id tables in app/Upgrade/Runner/EmojiMap.php derive
+The carrier-emoji id tables in app/Support/CarrierEmoji.php derive
 from the OpenPNE 2 KtaiEmoji tables distributed with OpenPNE 3
 (lib/vendor/OpenPNE2/KtaiEmoji).
 
@@ -19,7 +19,7 @@ from the OpenPNE 2 KtaiEmoji tables distributed with OpenPNE 3
 Google emoji4unicode
 -------------------------------------------------------------------------
 
-app/Upgrade/Runner/EmojiMap.php derives its carrier-emoji-to-Unicode
+app/Support/CarrierEmoji.php derives its carrier-emoji-to-Unicode
 mappings from the emoji4unicode dataset by Google Inc.
 (https://github.com/google/emoji4unicode, data/emoji4unicode.xml at
 commit 5019c2da8c4fa80286ae9cca7d89e062fb8704be), licensed under the

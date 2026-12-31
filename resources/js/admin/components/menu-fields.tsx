@@ -1,6 +1,6 @@
 import { Eye, EyeOff, Lock, Pencil, Plus, X } from 'lucide-react';
 import { type ReactNode, useEffect, useId, useRef } from 'react';
-import { SortableList } from '@/admin/components/sortable-list';
+import { SortableList } from '@/components/sortable-list';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';

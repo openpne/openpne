@@ -28,7 +28,7 @@ class ClassicOnlyCoverageTest extends TestCase
     /** Canonical GET route names with no Classic twin: 404 under classic_only, by the Inertia render gate. */
     private const MODERN_ONLY = [
         'dashboard', 'home.issues', 'home.latest',
-        'group.recent', 'group.calendar.mine', 'group.todo.mine', 'group.talk.saved.index',
+        'group.recent', 'group.calendar.mine', 'group.todo.mine', 'group.todo.own', 'group.talk.saved.index',
         'message.chat.index', 'message.chat.new', 'message.chat.withdrawn',
         'member.config.email.edit', 'member.config.password.edit', 'member.config.password-help', 'member.config.withdrawal.edit',
         'member.config.mfa.edit', 'member.config.recovery-codes.edit', 'member.config.passkeys.edit', 'member.config.external-accounts.edit', 'member.config.devices.edit', 'member.config.connections.guide', 'member.config.notifications.edit',
@@ -41,6 +41,7 @@ class ClassicOnlyCoverageTest extends TestCase
         'timeline.mention_candidates',
         'timeline.index.rows', 'timeline.friend.rows', 'timeline.member.rows', 'timeline.tag.rows',
         'group.talk.mention_candidates', 'group.talk.rows',
+        'group.todo.mark',
         'message.chat.recipients',
         'message.chat.withdrawn.messages',
         'member.reauth.passkey.options',

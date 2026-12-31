@@ -17,14 +17,14 @@ use PDO;
 use PDOException;
 use PHPUnit\Framework\Attributes\TestWith;
 use RuntimeException;
-use Tests\Concerns\MigratesUpgradeTargetsOnce;
+use Tests\Concerns\MigratesOncePerWorker;
 use Tests\Concerns\OpensSecondConnection;
 use Tests\TestCase;
 use Throwable;
 
 class PostImagesLostConnectionTest extends TestCase
 {
-    use MigratesUpgradeTargetsOnce, OpensSecondConnection;
+    use MigratesOncePerWorker, OpensSecondConnection;
 
     protected function setUp(): void
     {

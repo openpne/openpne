@@ -9,7 +9,6 @@ use App\Features\GroupTalk\GroupTalkNotifyMode;
 use App\Services\SnsSettingService;
 use App\Support\Feature;
 use App\Support\SnsSettingKey;
-use LogicException;
 
 /**
  * The closed registry of member-configurable notification kinds; the case value is the stored
@@ -61,13 +60,11 @@ enum NotificationKind: string
         return match ($this) {
             self::TimelineNewPost => new NotificationKindDefinition(
                 category: NotificationCategory::Timeline,
-                op3Name: 'timelineNewPost',
                 caption: 'New %activity% posts (everyone)',
                 isWired: true,
             ),
             self::TimelineNewPostOnlyFriends => new NotificationKindDefinition(
                 category: NotificationCategory::Timeline,
-                op3Name: 'timelineNewPostOnlyFriends',
                 caption: 'New %activity% posts (%friends% only)',
                 dependOnNot: self::TimelineNewPost,
                 isWired: true,
@@ -77,19 +74,16 @@ enum NotificationKind: string
             // stay, a member's stored choice for it being no consent to a different kind.
             self::TimelineNewPostCommunity => new NotificationKindDefinition(
                 category: NotificationCategory::Timeline,
-                op3Name: 'timelineNewPostCommunity',
                 caption: 'New %community% %activity% posts',
                 isWired: false,
             ),
             self::TimelineReplyPost => new NotificationKindDefinition(
                 category: NotificationCategory::Timeline,
-                op3Name: 'timelineReplyPost',
                 caption: 'Comments on your %activity% posts',
                 isWired: true,
             ),
             self::TimelineRelatedPost => new NotificationKindDefinition(
                 category: NotificationCategory::Timeline,
-                op3Name: 'timelineRelatedPost',
                 caption: 'Comments on %activity% posts you commented on',
                 isWired: true,
             ),
@@ -100,13 +94,11 @@ enum NotificationKind: string
             ),
             self::DiaryNewPost => new NotificationKindDefinition(
                 category: NotificationCategory::Diary,
-                op3Name: 'diaryNewPost',
                 caption: 'New %diaries% (everyone)',
                 isWired: true,
             ),
             self::DiaryNewPostOnlyFriends => new NotificationKindDefinition(
                 category: NotificationCategory::Diary,
-                op3Name: 'diaryNewPostOnlyFriends',
                 caption: 'New %diaries% (%friends% only)',
                 dependOnNot: self::DiaryNewPost,
                 isWired: true,
@@ -114,61 +106,51 @@ enum NotificationKind: string
             ),
             self::DiaryReplyPost => new NotificationKindDefinition(
                 category: NotificationCategory::Diary,
-                op3Name: 'diaryReplyPost',
                 caption: 'Comments on your %diaries%',
                 isWired: true,
             ),
             self::DiaryRelatedPost => new NotificationKindDefinition(
                 category: NotificationCategory::Diary,
-                op3Name: 'diaryRelatedPost',
                 caption: 'Comments on %diaries% you commented on',
                 isWired: true,
             ),
             self::GroupTopicNewPost => new NotificationKindDefinition(
                 category: NotificationCategory::GroupTopic,
-                op3Name: 'communityTopicNewPost',
                 caption: 'New %topics% in your %communities%',
                 isWired: true,
             ),
             self::GroupTopicCommentNewPost => new NotificationKindDefinition(
                 category: NotificationCategory::GroupTopic,
-                op3Name: 'communityTopicCommentNewPost',
                 caption: 'New comments on %topics% in your %communities%',
                 isWired: true,
             ),
             self::GroupTopicReplyNewPost => new NotificationKindDefinition(
                 category: NotificationCategory::GroupTopic,
-                op3Name: 'communityTopicReplyNewPost',
                 caption: 'Comments on %topics% you created',
                 isWired: true,
             ),
             self::GroupTopicRelatedNewPost => new NotificationKindDefinition(
                 category: NotificationCategory::GroupTopic,
-                op3Name: 'communityTopicRelatedNewPost',
                 caption: 'Comments on %topics% you commented on',
                 isWired: true,
             ),
             self::GroupEventNewPost => new NotificationKindDefinition(
                 category: NotificationCategory::GroupEvent,
-                op3Name: 'communityEventNewPost',
                 caption: 'New events in your %communities%',
                 isWired: true,
             ),
             self::GroupEventCommentNewPost => new NotificationKindDefinition(
                 category: NotificationCategory::GroupEvent,
-                op3Name: 'communityEventCommentNewPost',
                 caption: 'New comments on events in your %communities%',
                 isWired: true,
             ),
             self::GroupEventReplyNewPost => new NotificationKindDefinition(
                 category: NotificationCategory::GroupEvent,
-                op3Name: 'communityEventReplyNewPost',
                 caption: 'Comments on events you created',
                 isWired: true,
             ),
             self::GroupEventRelatedNewPost => new NotificationKindDefinition(
                 category: NotificationCategory::GroupEvent,
-                op3Name: 'communityEventRelatedNewPost',
                 caption: 'Comments on events you commented on',
                 isWired: true,
             ),
@@ -215,25 +197,21 @@ enum NotificationKind: string
             ),
             self::FriendLinkConfirm => new NotificationKindDefinition(
                 category: NotificationCategory::FriendLink,
-                op3Name: 'friendLinkConfirm',
                 caption: 'When you receive a %friend% request',
                 isWired: true,
             ),
             self::FriendLinkComplete => new NotificationKindDefinition(
                 category: NotificationCategory::FriendLink,
-                op3Name: 'friendLinkComplete',
                 caption: 'When your %friend% request is accepted',
                 isWired: true,
             ),
             self::DirectMessageNew => new NotificationKindDefinition(
                 category: NotificationCategory::DirectMessage,
-                op3Name: 'messageNew',
                 caption: 'New messages',
                 isWired: true,
             ),
             self::DirectMessageNewOnlyFriends => new NotificationKindDefinition(
                 category: NotificationCategory::DirectMessage,
-                op3Name: 'messageNewOnlyFriends',
                 caption: 'New messages (%friends% only)',
                 dependOnNot: self::DirectMessageNew,
                 isWired: true,
@@ -344,39 +322,10 @@ enum NotificationKind: string
         };
     }
 
-    /**
-     * The member_config key in the exact format the OpenPNE 3 notification extension's settings form
-     * stored.
-     *
-     * @throws LogicException for a native kind — callers select their input with importableCases()
-     */
-    public function op3ConfigName(NotificationChannel $channel): string
-    {
-        $name = $this->definition()->op3Name;
-
-        if ($name === null) {
-            throw new LogicException("{$this->value} is a new kind and has no OpenPNE 3 config name.");
-        }
-
-        return match ($channel) {
-            NotificationChannel::Web => "is_send_{$name}_web",
-            NotificationChannel::Mail => "is_send_pc_{$name}_mail",
-        };
-    }
-
     /** @return list<self> */
     public static function wiredCases(): array
     {
         return array_values(array_filter(self::cases(), static fn (self $kind): bool => $kind->isWired()));
-    }
-
-    /** @return list<self> */
-    public static function importableCases(): array
-    {
-        return array_values(array_filter(
-            self::cases(),
-            static fn (self $kind): bool => $kind->definition()->op3Name !== null,
-        ));
     }
 
     /**

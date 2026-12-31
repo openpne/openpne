@@ -32,8 +32,7 @@ jobs:
   # would instead never report the status, so a required check would wait forever on a docs-only PR.
   # A file is "docs" iff it is a *.md (any depth), under docs/, or LICENSE; anything else is code,
   # as are docs/installing-on-a-shared-host.md, whose commands the release-archive job runs,
-  # docs/mcp-tools.md, which a test compares with what the MCP tools generate,
-  # docs/upgrading-from-openpne3.md, whose commands a test runs in the MySQL lane, and
+  # docs/mcp-tools.md, which a test compares with what the MCP tools generate, and
   # docs/updating-with-an-agent.md, whose commands the modified-site job runs.
   #
   # A change to code runs the lanes with `code`: MySQL, lint, frontend, browser and the released
@@ -75,7 +74,7 @@ jobs:
             exit 0
           }
           docs_re='(^|/)[^/]+\.md$|^docs/|^LICENSE$'
-          read_by_tests_re='^docs/(mcp-tools|upgrading-from-openpne3)\.md$'
+          read_by_tests_re='^docs/mcp-tools\.md$'
           # The workflows and their scripts; imgproxy; what the archive holds; the sample of a modified site;
           # and the two guides whose commands these lanes run.
           full_re='^\.github/(workflows|scripts)/'
@@ -312,7 +311,7 @@ jobs:
   # The mysql suite is the CI long-pole, so its work fans out across a matrix of internal shard jobs
   # and a fixed-name aggregator reports the single required status. paratest's --functional splits
   # work at the method level, making --shard=i/N a disjoint, complete partition; round-robin spreads
-  # the heavy Upgrade methods evenly across shards. The shard matrix is deliberately NOT a required
+  # the heavy methods evenly across shards. The shard matrix is deliberately NOT a required
   # check (see the per-combination trap above) — the aggregator below carries the required name.
   mysql-shard:
     name: mysql shard ${{ matrix.shard }}

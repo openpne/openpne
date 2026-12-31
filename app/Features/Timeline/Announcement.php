@@ -2,7 +2,7 @@
 
 namespace App\Features\Timeline;
 
-use App\Upgrade\Runner\EmojiMap;
+use App\Support\CarrierEmoji;
 
 /**
  * The body of an announcement post: one line about the thing created, then its URL, fitted into
@@ -63,7 +63,7 @@ final class Announcement
 
         $replacements = [];
         foreach ($params as $name => $value) {
-            $replacements[':'.$name] = EmojiMap::convert($value);
+            $replacements[':'.$name] = CarrierEmoji::convert($value);
         }
 
         return strtr($template, $replacements);

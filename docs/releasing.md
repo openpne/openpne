@@ -60,7 +60,7 @@ then copy the fix from `main` onto the renamed branch as well (the checks ask fo
    out, rehearses the update from the last release on SQLite, MySQL and MariaDB, and audits the dependencies the release ships.
    It also builds the release's archives (`openpne-<version>.tar.gz`, `.zip` and `SHA256SUMS`:
    the tree with its dependencies and the built frontend), installs each where Composer and Node
-   fail when called, and updates a site to them from the archives of the last five releases and of
+   fail when called, and updates a site to them from the archives of the last five releases, of 2027.01.01 and of
    the first, as downloaded ([updating.md](updating.md), "From a release archive").
    The draft carries the three files.
    If a copy differs from its original — the fix did not apply as it was — name it in `differs`;

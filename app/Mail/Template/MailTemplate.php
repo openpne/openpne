@@ -62,7 +62,6 @@ enum MailTemplate: string
     {
         return match ($this) {
             self::RegistrationLink => new MailTemplateDefinition(
-                op3SourceName: 'pc_requestRegisterURL',
                 isConfigurable: false,
                 caption: 'Registration link',
                 variables: [
@@ -73,7 +72,6 @@ enum MailTemplate: string
                 ],
             ),
             self::PasswordReset => new MailTemplateDefinition(
-                op3SourceName: null,
                 isConfigurable: false,
                 caption: 'Password reset',
                 variables: [
@@ -81,7 +79,6 @@ enum MailTemplate: string
                 ],
             ),
             self::EmailChangeConfirm => new MailTemplateDefinition(
-                op3SourceName: 'pc_changeMailAddress',
                 isConfigurable: false,
                 caption: 'Email address change (confirmation)',
                 variables: [
@@ -91,7 +88,6 @@ enum MailTemplate: string
                 ],
             ),
             self::EmailChangeNotice => new MailTemplateDefinition(
-                op3SourceName: null,
                 isConfigurable: false,
                 caption: 'Email address change (notice)',
                 variables: [
@@ -100,13 +96,11 @@ enum MailTemplate: string
                 ],
             ),
             self::EmailChangedByOperator => new MailTemplateDefinition(
-                op3SourceName: null,
                 isConfigurable: false,
                 caption: 'Email address changed by an administrator',
                 variables: [],
             ),
             self::FriendRequested => new MailTemplateDefinition(
-                op3SourceName: 'pc_friendLinkRequest',
                 isConfigurable: true,
                 caption: '%Friend% request',
                 variables: [
@@ -116,7 +110,6 @@ enum MailTemplate: string
                 ],
             ),
             self::FriendAccepted => new MailTemplateDefinition(
-                op3SourceName: 'pc_friendLinkComplete',
                 isConfigurable: true,
                 caption: '%Friend% request accepted',
                 variables: [
@@ -125,7 +118,6 @@ enum MailTemplate: string
                 ],
             ),
             self::DirectMessageReceived => new MailTemplateDefinition(
-                op3SourceName: 'pc_notifyNewMessage',
                 isConfigurable: true,
                 caption: 'Message received',
                 variables: [
@@ -140,7 +132,6 @@ enum MailTemplate: string
                 ],
             ),
             self::DiaryCommentReceived => new MailTemplateDefinition(
-                op3SourceName: 'pc_notifyNewDiaryComment',
                 // Not admin-toggleable (matching the source template); the member-level opt-out
                 // lives in the notification settings instead.
                 isConfigurable: false,
@@ -154,7 +145,6 @@ enum MailTemplate: string
                 ],
             ),
             self::DiaryPostedNotified => new MailTemplateDefinition(
-                op3SourceName: 'pc_notifyNewDiary',
                 // Not admin-toggleable (matching the source template); the member-level opt-out
                 // (diary-new-post / friends-only) lives in the notification settings instead.
                 isConfigurable: false,
@@ -169,8 +159,7 @@ enum MailTemplate: string
                 ],
             ),
             self::TimelineMentionNotified => new MailTemplateDefinition(
-                // OpenPNE 3's timeline had no @mentions, so there is no source wording to import.
-                op3SourceName: null,
+                // OpenPNE 3's timeline had no @mentions.
                 isConfigurable: true,
                 caption: 'Mentioned in a %activity% post',
                 variables: [
@@ -181,8 +170,7 @@ enum MailTemplate: string
                 ],
             ),
             self::GroupTalkMentionNotified => new MailTemplateDefinition(
-                // OpenPNE 3 had no group chat, so there is no source wording to import.
-                op3SourceName: null,
+                // OpenPNE 3 had no group chat.
                 isConfigurable: true,
                 caption: 'Mentioned in a %community% talk message',
                 variables: [
@@ -195,7 +183,6 @@ enum MailTemplate: string
                 ],
             ),
             self::GroupTalkReplyNotified => new MailTemplateDefinition(
-                op3SourceName: null,
                 isConfigurable: true,
                 caption: 'Replied to in %community% talk',
                 variables: [
@@ -208,7 +195,6 @@ enum MailTemplate: string
                 ],
             ),
             self::GroupTalkMessageNotified => new MailTemplateDefinition(
-                op3SourceName: null,
                 isConfigurable: true,
                 caption: 'New %community% talk message',
                 variables: [
@@ -220,7 +206,6 @@ enum MailTemplate: string
                 ],
             ),
             self::TimelinePostingNotified => new MailTemplateDefinition(
-                op3SourceName: 'pc_timelineNewPost',
                 isConfigurable: true,
                 // One template for every timeline broadcast (new posts and replies), matching the
                 // source template — a second case could not import the same source row.
@@ -235,7 +220,6 @@ enum MailTemplate: string
                 ],
             ),
             self::GroupPostingNotified => new MailTemplateDefinition(
-                op3SourceName: 'pc_notifyCommunityPosting',
                 isConfigurable: true,
                 // One template for every community-board notification (topic and event comments
                 // and the new-post broadcasts), matching the source template — a second case
@@ -251,8 +235,7 @@ enum MailTemplate: string
                 ],
             ),
             self::GroupEventArrangementsChanged => new MailTemplateDefinition(
-                // OpenPNE 3 told nobody of an edit, so there is no source wording to import.
-                op3SourceName: null,
+                // OpenPNE 3 told nobody of an edit.
                 isConfigurable: true,
                 caption: 'Date or place of an event changed',
                 variables: [
@@ -267,8 +250,7 @@ enum MailTemplate: string
                 ],
             ),
             self::GroupEventParticipation => new MailTemplateDefinition(
-                // An OpenPNE 3 RSVP was told of by its comment's mail, so there is no source wording to import.
-                op3SourceName: null,
+                // An OpenPNE 3 RSVP was told of by its comment's mail.
                 isConfigurable: true,
                 caption: 'Someone joined an event or canceled',
                 variables: [
@@ -282,7 +264,6 @@ enum MailTemplate: string
                 ],
             ),
             self::GroupEventPlaceGiven => new MailTemplateDefinition(
-                op3SourceName: null,
                 isConfigurable: true,
                 caption: 'Place in an event given to someone who waited',
                 variables: [
@@ -295,7 +276,6 @@ enum MailTemplate: string
                 ],
             ),
             self::GroupJoinNotice => new MailTemplateDefinition(
-                op3SourceName: 'pc_joinCommunity',
                 isConfigurable: true,
                 caption: 'Notification of Someone’s Joining Your %Community%',
                 variables: [
@@ -309,7 +289,6 @@ enum MailTemplate: string
             ),
             self::GroupJoinRequestNotice => new MailTemplateDefinition(
                 // OpenPNE 3 sent a message for this (opMessagePlugin), not a notification mail.
-                op3SourceName: null,
                 isConfigurable: true,
                 caption: 'Request to Join Your %Community%',
                 variables: [
@@ -320,7 +299,6 @@ enum MailTemplate: string
             ),
             self::GroupJoinApproved => new MailTemplateDefinition(
                 // OpenPNE 3 told the applicant nothing.
-                op3SourceName: null,
                 isConfigurable: true,
                 caption: 'Request to Join a %Community% Approved',
                 variables: [
@@ -329,7 +307,6 @@ enum MailTemplate: string
                 ],
             ),
             self::RegistrationCompleted => new MailTemplateDefinition(
-                op3SourceName: 'pc_registerEnd',
                 // Non-configurable in OpenPNE 3 (`registerEnd` configurable:false).
                 isConfigurable: false,
                 caption: 'Registration complete',
@@ -338,7 +315,6 @@ enum MailTemplate: string
                 ],
             ),
             self::WithdrawalCompleted => new MailTemplateDefinition(
-                op3SourceName: 'pc_leave',
                 // Non-configurable in OpenPNE 3 (`leave` configurable:false).
                 isConfigurable: false,
                 caption: 'Withdrawal complete',
@@ -348,8 +324,7 @@ enum MailTemplate: string
             ),
             self::WithdrawalAdminNotice => new MailTemplateDefinition(
                 // OpenPNE 3's admin withdrawal notice was a global template rather than a
-                // NotificationMail, so there is no source wording to import.
-                op3SourceName: null,
+                // NotificationMail.
                 isConfigurable: false,
                 caption: 'Member withdrawal (admin notice)',
                 variables: [
@@ -360,7 +335,6 @@ enum MailTemplate: string
             ),
             self::PasswordChanged => new MailTemplateDefinition(
                 // OpenPNE 3 had no such mail.
-                op3SourceName: null,
                 isConfigurable: false,
                 caption: 'Password changed',
                 variables: [
@@ -370,7 +344,6 @@ enum MailTemplate: string
                 ],
             ),
             self::MfaEnabled => new MailTemplateDefinition(
-                op3SourceName: null,
                 isConfigurable: false,
                 caption: 'Authenticator app set up',
                 variables: [
@@ -379,13 +352,11 @@ enum MailTemplate: string
                 ],
             ),
             self::MfaDisabled => new MailTemplateDefinition(
-                op3SourceName: null,
                 isConfigurable: false,
                 caption: 'Two-factor authentication methods removed',
                 variables: [],
             ),
             self::PasskeyRegistered => new MailTemplateDefinition(
-                op3SourceName: null,
                 isConfigurable: false,
                 caption: 'Passkey registered',
                 variables: [
@@ -394,13 +365,11 @@ enum MailTemplate: string
                 ],
             ),
             self::PasskeyRemoved => new MailTemplateDefinition(
-                op3SourceName: null,
                 isConfigurable: false,
                 caption: 'Passkey removed',
                 variables: [],
             ),
             self::ExternalAccountConnected => new MailTemplateDefinition(
-                op3SourceName: null,
                 isConfigurable: false,
                 caption: 'External account connected',
                 variables: [
@@ -412,7 +381,6 @@ enum MailTemplate: string
                 ],
             ),
             self::SecondFactorUndone => new MailTemplateDefinition(
-                op3SourceName: null,
                 isConfigurable: false,
                 caption: 'Registration cancelled from a mailed link',
                 variables: [
@@ -421,7 +389,6 @@ enum MailTemplate: string
                 ],
             ),
             self::MfaCodesPaused => new MailTemplateDefinition(
-                op3SourceName: null,
                 isConfigurable: false,
                 caption: 'Authenticator app codes paused',
                 variables: [
@@ -431,7 +398,6 @@ enum MailTemplate: string
                 ],
             ),
             self::MfaLoginCodesPaused => new MailTemplateDefinition(
-                op3SourceName: null,
                 isConfigurable: false,
                 caption: 'Authenticator app codes paused at sign-in',
                 variables: [
@@ -440,7 +406,6 @@ enum MailTemplate: string
                 ],
             ),
             self::NewBrowserLogin => new MailTemplateDefinition(
-                op3SourceName: null,
                 isConfigurable: false,
                 caption: 'Login notice',
                 variables: [
@@ -454,7 +419,6 @@ enum MailTemplate: string
                 ],
             ),
             self::SecondStepFailed => new MailTemplateDefinition(
-                op3SourceName: null,
                 isConfigurable: false,
                 caption: 'Two-factor check failed after the right password',
                 variables: [
@@ -467,7 +431,6 @@ enum MailTemplate: string
                 ],
             ),
             self::MemberCapacityRequest => new MailTemplateDefinition(
-                op3SourceName: null,
                 isConfigurable: false,
                 caption: 'Member capacity request (admin notice)',
                 variables: [
@@ -475,18 +438,11 @@ enum MailTemplate: string
                 ],
             ),
             self::Signature => new MailTemplateDefinition(
-                op3SourceName: 'pc_signature',
                 isConfigurable: false,
                 caption: 'Signature',
                 variables: [],
             ),
         };
-    }
-
-    /** The OpenPNE 3 `notification_mail.name` (pc_*) this template imports from, or null when there is none. */
-    public function op3SourceName(): ?string
-    {
-        return $this->definition()->op3SourceName;
     }
 
     public function isConfigurable(): bool
@@ -593,22 +549,5 @@ enum MailTemplate: string
     public static function sendable(): array
     {
         return array_values(array_filter(self::cases(), static fn (self $t): bool => $t->isSendable()));
-    }
-
-    /** @return list<self> */
-    public static function importable(): array
-    {
-        return array_values(array_filter(self::cases(), static fn (self $t): bool => $t->op3SourceName() !== null));
-    }
-
-    public static function fromOp3SourceName(string $name): ?self
-    {
-        foreach (self::cases() as $template) {
-            if ($template->op3SourceName() === $name) {
-                return $template;
-            }
-        }
-
-        return null;
     }
 }

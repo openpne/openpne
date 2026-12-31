@@ -29,7 +29,8 @@ class SaveTodoList
         if ($list === null && $group->todoLists()->count() >= TodoRules::MOST_LISTS) {
             throw ValidationException::withMessages(['name' => __('There are :max lists already. Delete one first.', ['max' => TodoRules::MOST_LISTS])]);
         }
-        $list ??= $group->todoLists()->make();
+        // A new one goes to the end.
+        $list ??= $group->todoLists()->make(['position' => (int) $group->todoLists()->max('position') + 1]);
         $list->fill(array_filter(['name' => $name, 'is_plain' => $plain], static fn (string|bool|null $sent): bool => $sent !== null))->save();
 
         return $list;
@@ -43,6 +44,6 @@ class SaveTodoList
      */
     public function usual(Member $actor, Group $group): TodoList
     {
-        return $group->todoLists()->where('is_plain', false)->orderBy('id')->first() ?? $this($actor, $group, null, __('To-dos'), false);
+        return $group->todoLists()->where('is_plain', false)->orderBy('position')->orderBy('id')->first() ?? $this($actor, $group, null, __('To-dos'), false);
     }
 }

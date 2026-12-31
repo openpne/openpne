@@ -23,7 +23,7 @@ export function TodoSection({ groupId, todos, plain }: TodosAhead & { groupId: n
     const t = useT();
     const [open, setOpen] = useState<Todo | null>(null);
     const standing = useStanding(todos);
-    const rows = todos.filter(standing).sort(inOrder).slice(0, ROWS);
+    const rows = todos.filter(standing).sort(inOrder()).slice(0, ROWS);
     if (rows.length === 0 && plain.length === 0) {
         return null;
     }
@@ -33,11 +33,11 @@ export function TodoSection({ groupId, todos, plain }: TodosAhead & { groupId: n
         <HomeSection title={t('To-dos')} icon={CONTENT_KINDS.todo.icon} viewAll={{ label: t('View all'), href }} flush>
             <List>
                 {rows.map((one) => (
-                    <TodoRow key={one.id} todo={one} onOpen={() => setOpen(one)} />
+                    <TodoRow key={one.id} todo={one} groupId={groupId} onOpen={() => setOpen(one)} />
                 ))}
                 {plain.map((one) => (
                     <ListRow key={one.id} rowLink>
-                        <Link href={href} className={`${stretchedLink} min-w-0 flex-1 wrap-anywhere`}>
+                        <Link href={`${href}/lists/${one.id}`} className={`${stretchedLink} min-w-0 flex-1 wrap-anywhere`}>
                             {one.name}
                         </Link>
                         <span className="shrink-0 text-sm text-muted-foreground">{t(':count left', { count: one.left })}</span>

@@ -133,12 +133,10 @@ are served?" and "which surface is the default?" into one setting. It is **DB-au
 read through [`SnsSettingService`](../../app/Services/SnsSettingService.php), with
 `config('openpne.surface_mode')` as the absent-row fallback only (not a competing env
 tier). A fresh install has no row and resolves to the config default; the OpenPNE 3
-upgrade writes a `classic_default` row so a migrated site keeps its Classic look
-([`UpgradeRunner`](../../app/Upgrade/Runner/UpgradeRunner.php)). A live site is switched from the
+upgrade wrote a `classic_default` row so a migrated site keeps its Classic look. A live site is switched from the
 admin panel's Basic SNS settings page or by `openpne:surface-mode`, both through
 [`SnsSettingService`](../../app/Services/SnsSettingService.php): the command writes unconditionally,
-so a row it writes before an upgrade keeps the upgrade's stamp off, and the page writes only while the
-row is still what its dialog read, so a dialog left open never undoes another writer's switch.
+and the page writes only while the row is still what its dialog read, so a dialog left open never undoes another writer's switch.
 
 ### Classic only
 

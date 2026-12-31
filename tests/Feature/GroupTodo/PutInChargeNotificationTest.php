@@ -76,7 +76,7 @@ class PutInChargeNotificationTest extends TestCase
         $shown = $this->actingAs($this->ken)->get('/notifications')->inertiaProps('feed.data.0');
         $this->assertSame('Hana put you in charge of a to-do in Choir.', $shown['label']);
         $this->assertStringStartsWith('Book the big hall', $shown['excerpt']);
-        $this->post("/notifications/{$row->getKey()}/open")->assertRedirect("/groups/{$this->group->getKey()}/todo#todo-{$todo->getKey()}");
+        $this->post("/notifications/{$row->getKey()}/open")->assertRedirect("/groups/{$this->group->getKey()}/todo?todo={$todo->getKey()}#todo-{$todo->getKey()}");
     }
 
     public function test_nobody_is_told_of_what_they_took_on_or_of_being_taken_off(): void
@@ -149,7 +149,7 @@ class PutInChargeNotificationTest extends TestCase
         $this->actingAs($this->ken)->get('/notifications')->assertOk();
         $this->assertSame(str_repeat('あ', 27).'…', NotificationPreview::for($this->ken->notifications()->sole()->data, $this->ken)->excerpt());
         $this->post("/notifications/{$this->ken->notifications()->sole()->getKey()}/open")
-            ->assertRedirect(($surface === 'classic_default' ? '/todo' : "/groups/{$this->group->getKey()}/todo").'#todo-'.Todo::query()->sole()->getKey());
+            ->assertRedirect(($surface === 'classic_default' ? '/todo' : "/groups/{$this->group->getKey()}/todo").'?todo='.($id = Todo::query()->sole()->getKey()).'#todo-'.$id);
     }
 
     public function test_the_page_of_ones_own_marks_it_read(): void

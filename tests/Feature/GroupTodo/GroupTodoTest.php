@@ -91,14 +91,16 @@ class GroupTodoTest extends TestCase
         $shopping = TodoList::factory()->create(['group_id' => $this->group->getKey(), 'name' => 'Shopping', 'is_plain' => true]);
         $this->todo(['title' => 'Milk'], $shopping);
 
-        $lists = $this->props($this->member, $this->path())['lists'];
+        $props = $this->props($this->member, $this->path());
+        $list = $props['list'];
 
-        $this->assertSame(['Festival', 'Shopping'], array_column($lists, 'name'));
-        $this->assertSame(['Late', 'Later', 'No day', 'Done '.ReadTodos::DONE], array_slice(array_column($lists[0]['todos'], 'title'), 0, 4));
-        $this->assertCount(3 + ReadTodos::DONE, $lists[0]['todos']);
-        $this->assertSame(ReadTodos::DONE + 1, $lists[0]['doneCount']);
-        $this->assertSame(['2026-12-20', $this->member->getKey(), false], [$lists[0]['todos'][0]['due'], $lists[0]['todos'][0]['assignee']['id'], $lists[0]['todos'][0]['done']]);
-        $this->assertTrue($lists[1]['plain']);
+        $this->assertSame([['Festival', false, 3], ['Shopping', true, 1]], array_map(static fn (array $one): array => [$one['name'], $one['plain'], $one['left']], $props['lists']));
+        $this->assertSame('Festival', $list['name']);
+        $this->assertSame(['Late', 'Later', 'No day', 'Done '.ReadTodos::DONE], array_slice(array_column($list['todos'], 'title'), 0, 4));
+        $this->assertCount(3 + ReadTodos::DONE, $list['todos']);
+        $this->assertSame(ReadTodos::DONE + 1, $list['doneCount']);
+        $this->assertSame(['2026-12-20', $this->member->getKey(), false], [$list['todos'][0]['due'], $list['todos'][0]['assignee']['id'], $list['todos'][0]['done']]);
+        $this->assertSame(['Milk'], array_column($this->props($this->member, $this->path("/lists/{$shopping->getKey()}"))['list']['todos'], 'title'));
     }
 
     public function test_someone_outside_the_group_reaches_nothing_though_the_group_is_open_to_read(): void
@@ -109,11 +111,12 @@ class GroupTodoTest extends TestCase
         $this->actingAs($this->outsider)->get($this->path())->assertNotFound();
         $this->actingAs($this->outsider)->get($this->path('/people'))->assertNotFound();
         // Blank ones too: a refusal of a field would say that there is a form.
-        foreach (['', '/lists', "/lists/{$this->list->getKey()}/edit", "/lists/{$this->list->getKey()}/delete"] as $rest) {
+        foreach (['', '/lists', '/lists/order', "/lists/{$this->list->getKey()}/order", "/lists/{$this->list->getKey()}/edit", "/lists/{$this->list->getKey()}/delete"] as $rest) {
             $this->send($this->outsider, $this->path($rest))->assertNotFound();
         }
         $this->assertNull($this->props($this->outsider, "/groups/{$this->group->getKey()}")['todos']);
-        $this->assertSame([], $this->props($this->outsider, '/todo')['free']);
+        $this->assertSame([], $this->props($this->outsider, "/todo/lists/{$this->list->getKey()}?todo={$todo->getKey()}")['lists']);
+        $this->assertSame([], $this->props($this->outsider, '/todo')['mine']['todos']);
 
         $missing = $todo->getKey() + 1000;
         foreach (['edit', 'done', 'take', 'star', 'delete'] as $press) {
@@ -190,14 +193,12 @@ class GroupTodoTest extends TestCase
         $this->assertSame(['Far', '2027-03-01', 'Ask first', null], [$far->refresh()->title, $far->due_date->format('Y-m-d'), $far->note, $far->assignee_id]);
 
         $all = ['Far', 'No day', 'Late', 'Near', 'Soon'];
-        $listed = $this->props($this->other, $this->path())['lists'][0]['todos'];
+        $listed = $this->props($this->other, $this->path())['list']['todos'];
         $this->assertSame($all, array_column($listed, 'title'));
         $this->assertSame([true, true, false, false, false], array_column($listed, 'starred'));
         // Of which the group's page has the first three alone.
         $this->assertSame(array_slice($all, 0, 3), array_column($this->props($this->other, "/groups/{$this->group->getKey()}")['todos']['todos'], 'title'));
-        $mine = $this->props($this->member, '/todo');
-        $this->assertSame($all, array_column($mine['free'], 'title'));
-        $this->assertSame(['Own, later', 'Own, late'], array_column($mine['own'], 'title'));
+        $this->assertSame(['Own, later', 'Own, late'], array_column($this->props($this->member, '/todo')['mine']['todos'], 'title'));
 
         // A form opened before says nothing of it.
         $this->send($this->other, "/todo/{$far->getKey()}/edit", ['title' => 'Farther'])->assertSessionHasNoErrors();
@@ -253,7 +254,7 @@ class GroupTodoTest extends TestCase
 
         $todo = $this->todo(['due_date' => '2027-01-09', 'assignee_id' => $this->member->getKey()]);
         $this->send($this->member, "/todo/{$todo->getKey()}/edit", ['list' => $plain->getKey(), 'due' => ''])->assertSessionHasNoErrors();
-        $this->assertSame([], $this->props($this->member, '/todo')['assigned']);
+        $this->assertSame([], $this->props($this->member, '/todo')['mine']['todos']);
         $this->send($this->member, "/todo/{$todo->getKey()}/edit", ['list' => $this->list->getKey()])->assertSessionHasNoErrors();
         $this->assertSame(['2027-01-09', $this->member->getKey()], [$todo->refresh()->due_date->format('Y-m-d'), $todo->assignee_id]);
     }
@@ -307,7 +308,7 @@ class GroupTodoTest extends TestCase
         $this->assertSame([['id' => $plain->getKey(), 'name' => 'Shopping', 'left' => 1]], $ahead['plain']);
     }
 
-    public function test_a_members_page_has_theirs_over_all_groups_and_what_nobody_has(): void
+    public function test_a_members_page_has_theirs_over_all_groups_and_the_lists_of_them_all(): void
     {
         $second = Group::factory()->create(['name' => 'Second']);
         GroupMember::factory()->create(['group_id' => $second->getKey(), 'member_id' => $this->member->getKey()]);
@@ -320,9 +321,11 @@ class GroupTodoTest extends TestCase
         $this->todo(['title' => 'Elsewhere, free'], $foreign);
 
         $props = $this->props($this->member, '/todo');
-        $this->assertSame(['B', 'A'], array_column($props['assigned'], 'title'));
-        $this->assertSame('Second', $props['assigned'][0]['group']['name']);
-        $this->assertSame(['Free'], array_column($props['free'], 'title'));
+        $this->assertSame(['B', 'A'], array_column($props['mine']['todos'], 'title'));
+        $this->assertSame(['Second', 2], [$props['mine']['todos'][0]['group']['name'], $props['mineLeft']]);
+        $this->assertSame([$this->group->getKey(), $second->getKey()], array_column(array_column($props['lists'], 'group'), 'id'));
+        $this->assertSame([$this->group->getKey(), $second->getKey()], array_column($props['groups'], 'id'));
+        $this->assertSame(['A', 'Free', 'Theirs'], collect($this->props($this->member, "/todo/lists/{$this->list->getKey()}")['list']['todos'])->pluck('title')->sort()->values()->all());
     }
 
     public function test_a_members_own_is_seen_and_changed_by_nobody_else(): void
@@ -330,20 +333,20 @@ class GroupTodoTest extends TestCase
         $this->send($this->member, '/todo', ['title' => 'Dentist', 'due' => '2027-01-07'])->assertRedirect('/todo')->assertSessionHasNoErrors();
         $own = Todo::sole();
         $this->assertSame([$this->member->getKey(), null, null], [$own->owner_id, $own->todo_list_id, $own->assignee_id]);
-        $this->assertSame(['Dentist'], array_column($this->props($this->member, '/todo')['own'], 'title'));
+        $this->assertSame(['Dentist'], array_column($this->props($this->member, '/todo')['mine']['todos'], 'title'));
 
         foreach (['edit', 'done', 'take', 'star', 'delete'] as $press) {
             $this->send($this->other, "/todo/{$own->getKey()}/{$press}", ['title' => 'Seen', 'done' => true, 'starred' => true]);
         }
         $this->assertSame(['Dentist', null, null, false], [$own->refresh()->title, $own->done_at, $own->assignee_id, $own->is_starred]);
-        $this->assertSame([], $this->props($this->other, '/todo')['own']);
+        $this->assertSame([], $this->props($this->other, "/todo?todo={$own->getKey()}")['mine']['todos']);
         $this->assertStringNotContainsString('Dentist', $this->actingAs($this->member)->get($this->path())->getContent());
 
         // Neither to a group nor to anybody.
         $this->send($this->member, "/todo/{$own->getKey()}/edit", ['title' => 'Dentist', 'list' => $this->list->getKey(), 'assignee' => $this->other->getKey(), 'due' => '2027-01-08']);
         $this->assertSame([null, null, '2027-01-08'], [$own->refresh()->todo_list_id, $own->assignee_id, $own->due_date->format('Y-m-d')]);
         $this->send($this->member, "/todo/{$own->getKey()}/done", ['done' => true]);
-        $this->assertSame(1, $this->props($this->member, '/todo')['ownDoneCount']);
+        $this->assertSame(1, $this->props($this->member, '/todo')['mine']['doneCount']);
 
         app(WithdrawMember::class)($this->member);
         $this->assertSame(0, Todo::query()->count());
@@ -383,7 +386,7 @@ class GroupTodoTest extends TestCase
         $todo = $this->todo(['assignee_id' => $this->other->getKey(), 'done_at' => now(), 'done_by_id' => $this->other->getKey()]);
         app(WithdrawMember::class)($this->other);
 
-        $shown = $this->props($this->member, $this->path())['lists'][0]['todos'][0];
+        $shown = $this->props($this->member, $this->path())['list']['todos'][0];
         $this->assertSame([$todo->getKey(), null, null, null, true], [$shown['id'], $shown['author'], $shown['assignee'], $shown['doneBy'], $shown['done']]);
     }
 

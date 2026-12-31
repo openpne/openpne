@@ -14,38 +14,6 @@ use PHPUnit\Framework\TestCase;
 
 class PreferenceKeyTest extends TestCase
 {
-    public function test_every_upgradable_key_resolves_from_its_op3_source_name(): void
-    {
-        // upgradableCases() are exactly the keys with a non-null op3SourceName, so each round-trips.
-        foreach (PreferenceKey::upgradableCases() as $key) {
-            $this->assertNotNull($key->op3SourceName());
-            $this->assertSame($key, PreferenceKey::fromOp3SourceName($key->op3SourceName()));
-        }
-
-        $this->assertNull(PreferenceKey::fromOp3SourceName('some_custom_config'));
-    }
-
-    public function test_native_keys_have_no_op3_source_and_are_not_upgradable(): void
-    {
-        // PreferredSurface and ComposeEditor are new since OpenPNE 3: no member_config source, so they
-        // never enter the upgrade.
-        $this->assertNull(PreferenceKey::PreferredSurface->op3SourceName());
-        $this->assertNotContains(PreferenceKey::PreferredSurface, PreferenceKey::upgradableCases());
-
-        $this->assertNull(PreferenceKey::ComposeEditor->op3SourceName());
-        $this->assertNotContains(PreferenceKey::ComposeEditor, PreferenceKey::upgradableCases());
-
-        $this->assertNull(PreferenceKey::PushDelivery->op3SourceName());
-        $this->assertNotContains(PreferenceKey::PushDelivery, PreferenceKey::upgradableCases());
-
-        $this->assertNull(PreferenceKey::AutoplayAnimations->op3SourceName());
-        $this->assertNotContains(PreferenceKey::AutoplayAnimations, PreferenceKey::upgradableCases());
-        $this->assertNull(PreferenceKey::RowActionsHint->op3SourceName());
-        $this->assertNotContains(PreferenceKey::RowActionsHint, PreferenceKey::upgradableCases());
-        $this->assertNull(PreferenceKey::FirstSteps->op3SourceName());
-        $this->assertNotContains(PreferenceKey::FirstSteps, PreferenceKey::upgradableCases());
-    }
-
     public function test_preferred_surface_is_tri_state(): void
     {
         // Absent row (and any corrupted value) means "no member choice" — null, deferring to the

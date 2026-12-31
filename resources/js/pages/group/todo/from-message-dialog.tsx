@@ -8,7 +8,7 @@ import { raiseHttpFailure } from '@/lib/http-exception';
 import { useT } from '@/lib/i18n';
 import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 import { TodoFields, type TodoFieldData } from './todo-dialog';
-import type { TodoList } from './types';
+import type { ListChoice } from './types';
 
 interface Asked {
     id: number;
@@ -46,7 +46,7 @@ export function TodoFromMessage({ message, groupId, onSave, onClose }: Props) {
     );
 }
 
-type Choice = Pick<TodoList, 'id' | 'name' | 'plain'>;
+type Choice = Pick<ListChoice, 'id' | 'name' | 'plain'>;
 
 /** The group's lists as they are now, for a talk stays open for days. Null until they are here, and 'failed' where they did not come. */
 function useLists(groupId: number): [Choice[] | 'failed' | null, askAgain: () => void] {

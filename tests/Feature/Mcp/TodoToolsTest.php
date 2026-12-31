@@ -88,7 +88,7 @@ class TodoToolsTest extends McpTestCase
         Todo::factory()->ownOf($this->other)->create(['title' => 'not yours']);
 
         $whole = $this->answer($this->calling(ListTodosTool::class, ['group_id' => $this->group->getKey()]));
-        $this->assertSame(['late', 'theirs', 'free', 'milk'], array_column($whole['todos'], 'title'));
+        $this->assertSame(['late', 'free', 'theirs', 'milk'], array_column($whole['todos'], 'title'));
         $this->assertSame([true, false, false, false], array_column($whole['todos'], 'late'));
         $this->assertSame(['Festival', 'Shopping'], array_column($whole['lists'], 'name'));
         $this->assertNull($whole['todos'][3]['due']);

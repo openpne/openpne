@@ -31,7 +31,7 @@ use Illuminate\Support\Str;
 use PDOException;
 use RuntimeException;
 use Tests\Concerns\CapturesSecurityLog;
-use Tests\Concerns\MigratesUpgradeTargetsOnce;
+use Tests\Concerns\MigratesOncePerWorker;
 use Tests\Concerns\OpensSecondConnection;
 use Tests\TestCase;
 
@@ -43,7 +43,7 @@ use Tests\TestCase;
  */
 class AdministratorRoleLockTest extends TestCase
 {
-    use CapturesSecurityLog, MigratesUpgradeTargetsOnce, OpensSecondConnection;
+    use CapturesSecurityLog, MigratesOncePerWorker, OpensSecondConnection;
 
     private const LOCK_WAIT = 1205;
 

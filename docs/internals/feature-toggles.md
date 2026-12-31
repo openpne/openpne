@@ -145,36 +145,7 @@ settings and each fan-out consult).
 
 ## Upgrade
 
-An upgraded site comes up with what OpenPNE 3 had switched off still switched off. For the units on
-by default, two sources feed it: the `plugin` table (`opDiaryPlugin`, `opMessagePlugin`,
-`opTimelinePlugin`, `opCommunityTopicPlugin`, `opLikePlugin`) and `sns_config.enable_friend_link`,
-carried by the [`FeatureFlagUpgrade`](../../app/Upgrade/Steps/FeatureFlagUpgrade.php) steps, which
-write only switched-off units: carrying the enabled rows as well would make the result depend on
-whether OpenPNE 3 happened to write one.
-
-`opTimelinePlugin` is written only where the site showed no activity of its own: OpenPNE 3's core had
-an activity box and pages that ran without the plugin, so a disabled plugin leaves the timeline on
-where an activity box is placed in any context or a navigation entry leads to an activity page
-([`CoreActivity`](../../app/Upgrade/Steps/CoreActivity.php)). The plugin's own boxes are then left
-behind, as OpenPNE 3 did not draw them.
-
-`uploadFile` is the reverse, being off by default:
-[`UploadFileFeatureUpgrade`](../../app/Upgrade/Steps/UploadFileFeatureUpgrade.php) writes `'1'`
-where the site's side banner held opUploadFilePlugin's `fMenu` gadget and no `plugin` row switched
-the plugin off. The gadget is the operator's choice to show the box; whether the plugin was on disk
-is not in the database. It owns its key at `'1'`.
-
-`opCommunityTopicPlugin` shipped the topic board and events together; OpenPNE toggles them
-separately, so that one source row becomes two rows through two steps
-(`PluginFeatureUpgrade` + `GroupEventPluginFeatureUpgrade`). Groups themselves have no
-source: OpenPNE 3 could not switch the container off, so nothing is written and it stays enabled
-while its disabled children carry their own state over. Blocks have none either, and stay enabled.
-
-Several steps write `sns_settings`, and the runner stamps `surface_mode` into it after the walk,
-so each step declares the rows it owns
-([`UpgradeStep::targetFilter()`](../../app/Upgrade/UpgradeStep.php)) and
-[verify](../../app/Upgrade/Verify/UpgradeVerifier.php) counts only those. A feature step owns its
-own keys at the value it writes (`'0'`, or `'1'` for `uploadFile`), which also keeps out of the
-count a row `FeatureSettings` wrote for a unit switched there — verify is the
-pre-switchover gate, so an operator switching a unit either way between the run and the check is
-outside its window.
+A site moved from OpenPNE 3 came up with what OpenPNE 3 had switched off still switched off, as `'0'` rows; a unit
+OpenPNE 3 had on has no row. The timeline stayed on where OpenPNE 3's core drew activities without
+`opTimelinePlugin`, and `uploadFile`, off by default, has `'1'` where the side banner held opUploadFilePlugin's box.
+OpenPNE 3 could switch off neither groups nor blocks, so both stay enabled.

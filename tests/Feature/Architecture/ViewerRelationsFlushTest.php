@@ -45,12 +45,6 @@ class ViewerRelationsFlushTest extends TestCase
         'Models/Member.php',
     ];
 
-    /**
-     * The upgrade tool, which has no reader and no request: it imports OpenPNE 3 rows from the
-     * command line, and nothing it writes is being read through a memo at the time.
-     */
-    private const EXCLUDED_DIRS = ['Upgrade/'];
-
     public function test_a_write_to_a_memoised_relation_clears_the_memo(): void
     {
         $writers = [];
@@ -58,12 +52,6 @@ class ViewerRelationsFlushTest extends TestCase
 
         foreach ($this->phpFilesUnder(app_path()) as $file) {
             $relative = str_replace(app_path().'/', '', $file);
-
-            foreach (self::EXCLUDED_DIRS as $excluded) {
-                if (str_starts_with($relative, $excluded)) {
-                    continue 2;
-                }
-            }
 
             $contents = (string) file_get_contents($file);
             $names = array_filter(self::RELATIONS, fn (string $marker): bool => str_contains($contents, $marker));

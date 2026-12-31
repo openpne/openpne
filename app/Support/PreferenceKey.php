@@ -5,8 +5,7 @@ namespace App\Support;
 use InvalidArgumentException;
 
 /**
- * The closed registry of per-member preferences in `member_preferences` (docs/internals/member-preferences.md, "The typed registry");
- * a case with an op3SourceName() is the only thing that makes a preference upgrade.
+ * The closed registry of per-member preferences in `member_preferences` (docs/internals/member-preferences.md, "The typed registry").
  */
 enum PreferenceKey: string
 {
@@ -39,35 +38,6 @@ enum PreferenceKey: string
 
     /** Whether an administrator's Classic pages carry the administrator's bar (App\Support\ClassicAdminBar); default Shown. */
     case ClassicAdminBar = 'classic_admin_bar';
-
-    /** The OpenPNE 3 `member_config.name` this preference upgrades from, or null if it is new since OpenPNE 3. */
-    public function op3SourceName(): ?string
-    {
-        return match ($this) {
-            self::DiaryDefaultVisibility => 'diary_public_flag',
-            self::AgeVisibility => 'age_public_flag',
-            self::PreferredSurface => null,
-            self::ComposeEditor => null,
-            self::PushDelivery => null,
-            self::AutoplayAnimations => null,
-            self::RowActionsHint => null,
-            self::FirstSteps => null,
-            self::LookBack => null,
-            self::ClassicAdminBar => null,
-        };
-    }
-
-    /**
-     * Cases that migrate from `member_config` (those with an OpenPNE 3 source name). The single
-     * derivation point for the upgrade's name set, so a key new since OpenPNE 3 never leaks an empty
-     * name into the upgrade SQL.
-     *
-     * @return list<self>
-     */
-    public static function upgradableCases(): array
-    {
-        return array_values(array_filter(self::cases(), static fn (self $key): bool => $key->op3SourceName() !== null));
-    }
 
     /**
      * Value used when the member has no stored row (an absent row means "follow this default").
@@ -116,18 +86,6 @@ enum PreferenceKey: string
     public function encode(Visibility|Surface|ComposeEditor|PushDelivery|Autoplay|RowActionsHint|FirstStepsCard|LookBackPosts|ClassicAdminBar $value): string
     {
         return (string) $value->value;
-    }
-
-    /** Resolve a key by its OpenPNE 3 source name, or null if no preference maps from it. */
-    public static function fromOp3SourceName(string $name): ?self
-    {
-        foreach (self::cases() as $key) {
-            if ($key->op3SourceName() === $name) {
-                return $key;
-            }
-        }
-
-        return null;
     }
 
     /** Validate and coerce an incoming Visibility value (e.g. from a form) to this key's typed value. */

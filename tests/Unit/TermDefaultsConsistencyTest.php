@@ -31,6 +31,15 @@ class TermDefaultsConsistencyTest extends TestCase
         }
     }
 
+    /** The overrides of a site that came from OpenPNE 3 are stored under these names; a renamed one is lost there without a migration. */
+    public function test_the_term_names_of_openpne3_are_kept(): void
+    {
+        $this->assertSame([], array_diff(
+            ['nickname', 'friend', 'my_friend', 'community', 'activity', 'post_activity'],
+            array_keys(TermService::defaults('ja')),
+        ));
+    }
+
     public function test_default_values_are_non_empty_strings(): void
     {
         foreach (SetLocale::SUPPORTED_LOCALES as $locale) {

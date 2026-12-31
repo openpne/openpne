@@ -25,15 +25,6 @@ class SnsSettingKeyTest extends TestCase
         $this->assertFalse($key->default());
     }
 
-    public function test_web_public_age_upgrades_from_op3(): void
-    {
-        $key = SnsSettingKey::AllowWebPublicAge;
-
-        $this->assertSame('is_allow_web_public_flag_age', $key->op3SourceName());
-        $this->assertTrue($key->isMigratedFromOp3());
-        $this->assertSame($key, SnsSettingKey::fromOp3SourceName('is_allow_web_public_flag_age'));
-    }
-
     public function test_web_public_diary_defaults_on_but_decodes_fail_closed(): void
     {
         $key = SnsSettingKey::DiaryAllowWebPublic;
@@ -48,23 +39,11 @@ class SnsSettingKeyTest extends TestCase
         $this->assertFalse($key->decode('x'));
     }
 
-    public function test_web_public_diary_upgrades_from_op3(): void
-    {
-        $key = SnsSettingKey::DiaryAllowWebPublic;
-
-        $this->assertSame('op_diary_plugin_use_open_diary', $key->op3SourceName());
-        $this->assertTrue($key->isMigratedFromOp3());
-        $this->assertSame($key, SnsSettingKey::fromOp3SourceName('op_diary_plugin_use_open_diary'));
-    }
-
     public function test_login_message_is_free_text_bounded_by_the_text_column(): void
     {
         $key = SnsSettingKey::LoginMessage;
 
         $this->assertSame(SettingGroup::LoginScreen, $key->group());
-        // OpenPNE 3 carried this kind of copy in the login gadgets, so there is nothing to copy over.
-        $this->assertNull($key->op3SourceName());
-        $this->assertFalse($key->isMigratedFromOp3());
         $this->assertSame('', $key->default());
         // Stored verbatim, like the design blobs: a leading indent is Markdown syntax, not noise.
         $this->assertSame("  # Hi\n", $key->coerce("  # Hi\n"));
@@ -76,9 +55,6 @@ class SnsSettingKeyTest extends TestCase
         $key = SnsSettingKey::AiAccountsEnabled;
 
         $this->assertSame(SettingGroup::Ai, $key->group());
-        // OpenPNE 3 had no AI accounts, so an upgraded site starts where a fresh one does.
-        $this->assertNull($key->op3SourceName());
-        $this->assertFalse($key->isMigratedFromOp3());
         $this->assertFalse($key->default());
 
         // Fail closed, like the other opt-in switches: only an explicit '1' opens creation.
@@ -95,8 +71,6 @@ class SnsSettingKeyTest extends TestCase
     {
         foreach ([SnsSettingKey::MemberCapacity, SnsSettingKey::AiAccountCapacity] as $key) {
             $this->assertSame(SettingGroup::Capacity, $key->group(), $key->value);
-            $this->assertNull($key->op3SourceName(), $key->value);
-            $this->assertFalse($key->isMigratedFromOp3(), $key->value);
             $this->assertNull($key->default(), $key->value);
 
             // '' is how null is stored; a number reads back as itself, floored at 0.
@@ -118,7 +92,6 @@ class SnsSettingKeyTest extends TestCase
         $key = SnsSettingKey::AiAccountLimit;
 
         $this->assertSame(SettingGroup::Ai, $key->group());
-        $this->assertFalse($key->isMigratedFromOp3());
         $this->assertSame(3, $key->default());
 
         // Round-trips as an integer, with whitespace and a numeric string tolerated on the way in.
@@ -140,9 +113,6 @@ class SnsSettingKeyTest extends TestCase
         $key = SnsSettingKey::GroupTalkNotifyDefault;
 
         $this->assertSame(SettingGroup::GroupTalk, $key->group());
-        // OpenPNE 3 had no group chat, so there is nothing to carry over.
-        $this->assertNull($key->op3SourceName());
-        $this->assertFalse($key->isMigratedFromOp3());
         $this->assertFalse($key->isRequired());
         $this->assertSame(GroupTalkNotifyMode::Mentions->value, $key->default());
 
@@ -153,14 +123,10 @@ class SnsSettingKeyTest extends TestCase
         $this->assertSame(GroupTalkNotifyMode::Mentions->value, $key->decode(null));
     }
 
-    public function test_branding_keys_are_unbranded_by_default_and_never_upgrade(): void
+    public function test_branding_keys_are_unbranded_by_default(): void
     {
-        // OpenPNE 3 had no per-site logo/color/favicon, so there is nothing to copy: a fresh and an
-        // upgraded install both start unbranded, and the value stays whatever the admin page stored.
         foreach ([SnsSettingKey::BrandColor, SnsSettingKey::BrandLogoFile, SnsSettingKey::BrandLogoDarkFile, SnsSettingKey::BrandLogoWideFile, SnsSettingKey::BrandLogoWideDarkFile, SnsSettingKey::ClassicLogoFile, SnsSettingKey::BrandFaviconFile] as $key) {
             $this->assertSame(SettingGroup::Branding, $key->group(), $key->value);
-            $this->assertNull($key->op3SourceName(), $key->value);
-            $this->assertFalse($key->isMigratedFromOp3(), $key->value);
             $this->assertSame('', $key->default(), $key->value);
             $this->assertSame('#0088aa', $key->decode('#0088aa'), $key->value);
         }
@@ -171,8 +137,6 @@ class SnsSettingKeyTest extends TestCase
         $key = SnsSettingKey::BrandFaviconFallback;
 
         $this->assertSame(SettingGroup::Branding, $key->group());
-        $this->assertNull($key->op3SourceName());
-        $this->assertFalse($key->isMigratedFromOp3());
         $this->assertSame(FaviconFallback::Generated, $key->default());
         $this->assertSame(FaviconFallback::None, $key->decode('none'));
         $this->assertSame(FaviconFallback::Generated, $key->decode('garbage'));
@@ -183,13 +147,11 @@ class SnsSettingKeyTest extends TestCase
     public function test_the_posting_and_search_switches_are_on_by_default_and_read_as_openpne3_truthy(): void
     {
         foreach ([
-            [SnsSettingKey::TimelinePostingEnabled, SettingGroup::Timeline, 'is_allow_post_activity'],
-            [SnsSettingKey::DiarySearchEnabled, SettingGroup::Diary, 'op_diary_plugin_search_enable'],
-        ] as [$key, $group, $source]) {
+            [SnsSettingKey::TimelinePostingEnabled, SettingGroup::Timeline],
+            [SnsSettingKey::DiarySearchEnabled, SettingGroup::Diary],
+        ] as [$key, $group]) {
             $this->assertTrue($key->default(), $key->value);
             $this->assertSame($group, $key->group(), $key->value);
-            $this->assertSame($source, $key->op3SourceName(), $key->value);
-            $this->assertTrue($key->isMigratedFromOp3(), $key->value);
             $this->assertSame('0', $key->encode(false), $key->value);
             // OpenPNE 3 read the row as PHP truthy: '' closed the site like '0', anything else opened it.
             $this->assertFalse($key->decode('0'), $key->value);
@@ -199,14 +161,12 @@ class SnsSettingKeyTest extends TestCase
         }
     }
 
-    public function test_the_profile_policy_defaults_to_members_only_and_maps_openpne3_codes(): void
+    public function test_the_profile_policy_defaults_to_members_only(): void
     {
         $key = SnsSettingKey::ProfileVisibilityPolicy;
 
         $this->assertSame(ProfileVisibilityPolicy::Members, $key->default());
         $this->assertSame(SettingGroup::Privacy, $key->group());
-        $this->assertSame('is_allow_config_public_flag_profile_page', $key->op3SourceName());
-        $this->assertTrue($key->isMigratedFromOp3());
         $this->assertSame(ProfileVisibilityPolicy::Web, $key->decode('web'));
         $this->assertSame(ProfileVisibilityPolicy::MemberChoice, $key->coerce('member_choice'));
         $this->assertSame(ProfileVisibilityPolicy::Web, $key->coerce(ProfileVisibilityPolicy::Web));
@@ -214,11 +174,6 @@ class SnsSettingKeyTest extends TestCase
         // An unknown stored value, an OpenPNE 3 code the upgrade did not rewrite included, is members-only.
         $this->assertSame(ProfileVisibilityPolicy::Members, $key->decode('4'));
         $this->assertSame(ProfileVisibilityPolicy::Members, $key->decode('everyone'));
-        // OpenPNE 3 read the row as PHP truthy, so 0 and the radio's blank both mean member choice.
-        $this->assertSame([
-            '' => 'member_choice', '0' => 'member_choice', '1' => 'members', '4' => 'web',
-        ], $key->op3ValueMap());
-        $this->assertNull(SnsSettingKey::AllowWebPublicAge->op3ValueMap());
     }
 
     public function test_the_search_period_switch_reads_as_openpne3_truthy(): void
@@ -226,8 +181,6 @@ class SnsSettingKeyTest extends TestCase
         $key = SnsSettingKey::DiarySearchPeriodEnabled;
 
         $this->assertFalse($key->default());
-        $this->assertSame('op_diary_plugin_search_period_enable', $key->op3SourceName());
-        $this->assertTrue($key->isMigratedFromOp3());
         $this->assertFalse($key->decode('0'));
         $this->assertFalse($key->decode(''));
         $this->assertTrue($key->decode('1'));
@@ -239,8 +192,6 @@ class SnsSettingKeyTest extends TestCase
         $key = SnsSettingKey::DiarySearchPeriodDays;
 
         $this->assertSame(30, $key->default());
-        $this->assertSame('op_diary_plugin_search_period', $key->op3SourceName());
-        $this->assertTrue($key->isMigratedFromOp3());
         $this->assertSame(30, $key->decode('abc'));
         $this->assertSame(0, $key->decode('-5'));
         $this->assertSame(36500, $key->decode('99999'));
@@ -250,16 +201,11 @@ class SnsSettingKeyTest extends TestCase
         $this->assertSame('7', $key->encode(7));
     }
 
-    public function test_board_comment_reply_links_are_off_by_default_and_upgrade_from_op3(): void
+    public function test_board_comment_reply_links_are_off_by_default(): void
     {
-        foreach ([
-            [SnsSettingKey::GroupTopicCommentReply, 'op_community_topic_plugin_community_topic_comment_reply'],
-            [SnsSettingKey::GroupEventCommentReply, 'op_community_topic_plugin_community_event_comment_reply'],
-        ] as [$key, $source]) {
+        foreach ([SnsSettingKey::GroupTopicCommentReply, SnsSettingKey::GroupEventCommentReply] as $key) {
             $this->assertFalse($key->default());
             $this->assertSame(SettingGroup::GroupBoard, $key->group());
-            $this->assertSame($source, $key->op3SourceName());
-            $this->assertTrue($key->isMigratedFromOp3());
             $this->assertTrue($key->coerce('1'));
             $this->assertFalse($key->coerce('0'));
             $this->assertSame('1', $key->encode(true));
@@ -270,36 +216,16 @@ class SnsSettingKeyTest extends TestCase
         }
     }
 
-    public function test_the_announcement_switches_are_off_by_default_and_copy_the_openpne3_update_activity_rows(): void
+    public function test_the_announcement_switches_are_off_by_default(): void
     {
-        foreach ([
-            [SnsSettingKey::DiaryAutoTimelinePost, 'op_diary_plugin_update_activity'],
-            [SnsSettingKey::GroupAutoTimelinePost, 'op_community_topic_plugin_update_activity'],
-        ] as [$key, $source]) {
+        foreach ([SnsSettingKey::DiaryAutoTimelinePost, SnsSettingKey::GroupAutoTimelinePost] as $key) {
             $this->assertFalse($key->default(), $key->value);
             $this->assertSame(SettingGroup::Timeline, $key->group(), $key->value);
-            $this->assertSame($source, $key->op3SourceName(), $key->value);
-            $this->assertTrue($key->isMigratedFromOp3(), $key->value);
-            $this->assertFalse($key->op3NullValueIsKept(), $key->value);
             $this->assertSame('1', $key->encode(true), $key->value);
             // OpenPNE 3 read the row as PHP truthy.
             $this->assertFalse($key->decode('0'), $key->value);
             $this->assertFalse($key->decode(''), $key->value);
             $this->assertTrue($key->decode('1'), $key->value);
         }
-    }
-
-    public function test_a_form_default_belongs_only_to_a_copied_key_whose_null_row_is_left_out(): void
-    {
-        // The stamp fills the two shapes the copy leaves out (no row, NULL row); a key kept as empty on
-        // NULL or never copied has no OpenPNE 3 value for the stamp to stand in for.
-        foreach (SnsSettingKey::cases() as $key) {
-            if ($key->op3FormDefault() === null) {
-                continue;
-            }
-            $this->assertTrue($key->isMigratedFromOp3(), $key->value);
-            $this->assertFalse($key->op3NullValueIsKept(), $key->value);
-        }
-        $this->assertSame('MySNS', SnsSettingKey::SnsName->op3FormDefault());
     }
 }

@@ -36,7 +36,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsDestructive;
 
 #[Name('add-todos')]
 #[Title('Add to what is to be done')]
-#[Description('Add one to-do or many: with group_id to a list of that group, which all its members see, and only who is put in charge is notified, else to your own, which nobody else sees and an AI account does not have. Look with list-todos first, for the list that is meant and what is on it. Send a list in one call. What takes place at a time goes in the calendar.')]
+#[Description('Add one to-do or many: with group_id to a list of that group, which all its members see, and only who is put in charge is notified, else to your own, which nobody else sees and an AI account does not have. Look with list-todos first, for the list meant and what is on it. Send a list in one call, in order. What takes place at a time goes in the calendar.')]
 #[IsDestructive(false)]
 #[Writes]
 #[WritesOnce]

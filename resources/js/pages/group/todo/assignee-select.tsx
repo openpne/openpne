@@ -13,8 +13,13 @@ interface Found {
 
 const SEARCH_AFTER_MS = 300;
 
-function usePeople(groupId: number, name: string): Found | null {
+/** `large` once they were too many to list, for a field to find one by name, which stays while it narrows them. */
+export function usePeople(groupId: number, name: string): { found: Found | null; large: boolean } {
     const [found, setFound] = useState<Found | null>(null);
+    const [large, setLarge] = useState(false);
+    if (found?.more && !large) {
+        setLarge(true);
+    }
     useEffect(() => {
         const stop = new AbortController();
         const timer = setTimeout(
@@ -33,7 +38,7 @@ function usePeople(groupId: number, name: string): Found | null {
         };
     }, [groupId, name]);
 
-    return found;
+    return { found, large };
 }
 
 /** Enter here is for the search, and would send the form around it. */
@@ -44,7 +49,8 @@ type Props = Omit<ComponentProps<typeof Select>, 'value' | 'onChange' | 'childre
     value: string;
     /** Who has it now, named even where the list does not reach them. */
     current?: { id: number; name: string; isAi: boolean } | null;
-    onChange: (id: string) => void;
+    /** With who that is, for a form that draws this anew and must still name them. */
+    onChange: (id: string, person: Found['people'][number] | null) => void;
 };
 
 /** Who does it. The members are asked for once this is drawn. */
@@ -52,12 +58,8 @@ export function AssigneeSelect({ groupId, value, current = null, onChange, ...se
     const t = useT();
     const me = useMe();
     const [name, setName] = useState('');
-    const [large, setLarge] = useState(false);
     const [picked, setPicked] = useState(current);
-    const found = usePeople(groupId, name.trim());
-    if (found?.more && !large) {
-        setLarge(true);
-    }
+    const { found, large } = usePeople(groupId, name.trim());
     const listed = found?.people ?? [];
     const kept = picked !== null && String(picked.id) === value && picked.id !== me.id && !listed.some(({ id }) => id === picked.id) ? [picked] : [];
 
@@ -67,8 +69,9 @@ export function AssigneeSelect({ groupId, value, current = null, onChange, ...se
                 {...select}
                 value={value}
                 onChange={(e) => {
-                    setPicked([...kept, ...listed].find(({ id }) => String(id) === e.target.value) ?? null);
-                    onChange(e.target.value);
+                    const person = [...kept, ...listed].find(({ id }) => String(id) === e.target.value) ?? null;
+                    setPicked(person);
+                    onChange(e.target.value, person);
                 }}
             >
                 <option value="">{t('Not decided yet')}</option>

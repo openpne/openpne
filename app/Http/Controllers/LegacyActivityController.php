@@ -10,7 +10,6 @@ use App\Models\GroupMessage;
 use App\Models\TimelinePost;
 use App\Models\UpgradeState;
 use App\Support\Feature;
-use App\Upgrade\Steps\GroupMessageUpgrade;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
@@ -35,12 +34,12 @@ class LegacyActivityController extends Controller
     }
 
     /**
-     * Only a message the upgrade copied: on a site upgraded before IdSequenceCarryover existed, a
-     * message written since can hold the id of a timeline activity.
+     * Only a message the upgrade copied: on a site upgraded by an early alpha, a message written since
+     * can hold the id of a timeline activity.
      */
     private static function migratedMessage(string $id): ?GroupMessage
     {
-        $copiedAt = UpgradeState::query()->where('step_key', class_basename(GroupMessageUpgrade::class))
+        $copiedAt = UpgradeState::query()->where('step_key', UpgradeState::GROUP_MESSAGES)
             ->where('status', UpgradeState::STATUS_COMPLETED)->value('finished_at');
 
         return $copiedAt === null ? null : GroupMessage::query()->with('group')->where('created_at', '<=', $copiedAt)->find($id);

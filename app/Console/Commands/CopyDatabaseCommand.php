@@ -106,7 +106,7 @@ class CopyDatabaseCommand extends Command
         }
 
         if (! Schema::connection($from)->hasTable('migrations')) {
-            $this->error("[{$from}] has no migrations table — it is not a database this command copies (OpenPNE 3's moves with openpne:upgrade-from-3).");
+            $this->error("[{$from}] has no migrations table — it is not a database this command copies (an OpenPNE 3 site moves by docs/upgrading-from-openpne3.md).");
 
             return self::FAILURE;
         }

@@ -38,10 +38,9 @@ takes `max(number) + 1` after locking the parent **diary** row: an empty thread 
 serialize on, so two commenters would both claim 1.
 
 That lock is the only guard. There is no unique index on `(diary_id, number)` — OpenPNE 3's own index
-is not unique and migrated data may already carry duplicates, so a constraint would refuse them at
-upgrade time. The writers to keep that true are `CreateComment` (which every surface goes through,
-the MCP tool included) and [`DiaryCommentUpgrade`](../../app/Upgrade/Steps/DiaryCommentUpgrade.php),
-which copies OpenPNE 3's numbers verbatim rather than re-deriving them.
+is not unique and the upgrade copied its numbers verbatim, so a migrated site may carry duplicates and
+a constraint could not be added there. The one writer is `CreateComment`, which every surface goes
+through, the MCP tool included.
 
 Deleting a comment leaves the surviving numbers alone, as OpenPNE 3 did: a number is what was cited,
 not a position in a dense sequence.
