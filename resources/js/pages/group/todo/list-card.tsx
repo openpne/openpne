@@ -74,7 +74,17 @@ export function ListCard({ list, groupId, onOpen, onEdit }: Props) {
     );
 }
 
-/** The last row of a list. The day is read from the line, and said before it is sent. */
+interface Written {
+    line: string;
+    title: string;
+    due: string | null;
+    who: string;
+}
+
+/**
+ * The last row of a list. The day is read from the line, and said before it is sent. The field is free for the next line at
+ * once: on a slow connection the answer comes after it has been written, and the two would run together.
+ */
 function AddLine({ list, groupId }: Pick<Props, 'list' | 'groupId'>) {
     const t = useT();
     const id = useId();
@@ -85,34 +95,74 @@ function AddLine({ list, groupId }: Pick<Props, 'list' | 'groupId'>) {
     const [who, setWho] = useState('');
     const [sending, setSending] = useState(false);
     const [error, setError] = useState<string | null>(null);
-    useUnsavedGuard(line.trim() !== '');
+    // Sent one after another, for the list to have them in the order they were written. The answers read the ref.
+    const [waiting, setWaiting] = useState<readonly Written[]>([]);
+    const queue = useRef(waiting);
+    const wait = (lines: readonly Written[]) => {
+        queue.current = lines;
+        setWaiting(lines);
+    };
+    useUnsavedGuard(line.trim() !== '' || waiting.length > 0);
     const read = list.plain ? { title: line.trim(), due: null } : readTodo(line, today);
 
-    const submit = (event: FormEvent) => {
-        event.preventDefault();
-        if (read.title === '' || sending) {
+    const sendNext = () => {
+        const first = queue.current[0];
+        if (first === undefined) {
+            setSending(false);
+
             return;
         }
-        router.post(groupId === null ? '/todo' : `/groups/${groupId}/todo`, { list: list.id, title: read.title, due: read.due, assignee: who === '' ? null : Number(who) }, {
+        let saved = false;
+        setSending(true);
+        setError(null);
+        router.post(groupId === null ? '/todo' : `/groups/${groupId}/todo`, { list: list.id, title: first.title, due: first.due, assignee: first.who === '' ? null : Number(first.who) }, {
             preserveScroll: true,
             preserveState: true,
-            onStart: () => {
-                setSending(true);
-                setError(null);
-            },
             onSuccess: () => {
-                // The next line may be under way by the time the answer comes.
-                setLine((now) => (now === line ? '' : now));
-                setWho('');
-                field.current?.focus();
+                saved = true;
             },
             onError: (errors) => setError(Object.values(errors)[0] ?? null),
-            onFinish: () => setSending(false),
+            onFinish: () => {
+                if (saved) {
+                    wait(queue.current.slice(1));
+                    sendNext();
+
+                    return;
+                }
+                setSending(false);
+                // Back to where it can be put right. While the next is being written it waits, and is sent again with that one.
+                if (field.current?.value.trim() === '') {
+                    wait(queue.current.slice(1));
+                    setLine(first.line);
+                    setWho(first.who);
+                }
+            },
         });
+    };
+    const submit = (event: FormEvent) => {
+        event.preventDefault();
+        if (read.title !== '') {
+            wait([...queue.current, { line, title: read.title, due: read.due, who }]);
+            setLine('');
+            setWho('');
+        }
+        field.current?.focus();
+        if (!sending) {
+            sendNext();
+        }
     };
 
     return (
         <form onSubmit={submit} className="space-y-2 px-4 py-3 sm:px-5">
+            {waiting.length > 0 && (
+                <ul className="space-y-2 text-muted-foreground">
+                    {waiting.map(({ title }, at) => (
+                        <li key={at} className="wrap-anywhere">
+                            {title}
+                        </li>
+                    ))}
+                </ul>
+            )}
             <div className="flex gap-2">
                 <Input
                     ref={field}
@@ -133,7 +183,7 @@ function AddLine({ list, groupId }: Pick<Props, 'list' | 'groupId'>) {
                     enterKeyHint="done"
                     className="min-w-0 flex-1"
                 />
-                <Button type="submit" disabled={read.title === ''} loading={sending}>
+                <Button type="submit" disabled={read.title === '' && (sending || waiting.length === 0)}>
                     {t('Add')}
                 </Button>
             </div>
