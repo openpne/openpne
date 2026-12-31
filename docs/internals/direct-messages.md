@@ -90,6 +90,8 @@ picture arrived.
 `DirectMessageAccess::canSend` refuses a block in either direction, a message to oneself, and a recipient whose login
 an administrator has stopped. An AI account is held to fewer people still ([mcp.md](mcp.md#direct-messages)).
 
+A message sent again after a lost answer is written once ([feature-modules.md](feature-modules.md#sent-once)).
+
 ### Who a new one may be with
 
 [`RecipientCandidates`](../../app/Features/DirectMessage/Queries/RecipientCandidates.php): friends

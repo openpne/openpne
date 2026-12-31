@@ -38,6 +38,7 @@ use App\Models\Todo;
 use App\Models\TodoList;
 use App\Support\CookiePrefix;
 use App\Support\SameOriginReferer;
+use App\Support\SentOnce;
 use App\Support\SurfaceResolver;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -190,7 +191,7 @@ class GroupTodoController extends Controller
         ])->header('Cache-Control', 'private, no-store');
     }
 
-    public function store(TodoRequest $request, Group $group, CreateTodo $create): RedirectResponse
+    public function store(TodoRequest $request, Group $group, CreateTodo $create, SentOnce $once): RedirectResponse
     {
         $data = $request->todo();
         $list = $group->todoLists()->find($data->listId);
@@ -198,7 +199,7 @@ class GroupTodoController extends Controller
             // The list is gone from the page this leads to, and the field with it.
             return $this->toWhereItWasSentFrom($request, $group)->with('error', $gone = __('Someone has deleted this list.'))->withErrors(['title' => $gone]);
         }
-        $create($this->viewer(), $list->setRelation('group', $group), $data);
+        $once->write($request, Todo::class, fn (): Todo => $create($this->viewer(), $list->setRelation('group', $group), $data));
 
         return $this->toWhereItWasSentFrom($request, $group);
     }
@@ -220,32 +221,34 @@ class GroupTodoController extends Controller
         ])->header('Cache-Control', 'private, no-store');
     }
 
-    public function storeOwn(TodoRequest $request, CreateTodo $create): RedirectResponse
+    public function storeOwn(TodoRequest $request, CreateTodo $create, SentOnce $once): RedirectResponse
     {
-        $create($this->viewer(), null, $request->todo());
+        $once->write($request, Todo::class, fn (): Todo => $create($this->viewer(), null, $request->todo()));
 
         return $this->toWhereItWasSentFrom($request);
     }
 
-    public function import(ImportTodosRequest $request, Group $group, ImportTodos $import): RedirectResponse
+    public function import(ImportTodosRequest $request, Group $group, ImportTodos $import, SentOnce $once): RedirectResponse
     {
         $viewer = $this->viewer();
-        if ($request->validated('list') === null) {
-            $made = $import->intoNewList($viewer, $group, $request->validated('name'), $request->todos());
-        } else {
+        $first = $once->write($request, Todo::class, function () use ($request, $group, $import, $viewer): Todo {
+            if ($request->validated('list') === null) {
+                return $import->intoNewList($viewer, $group, $request->validated('name'), $request->todos())[0];
+            }
             $list = $group->todoLists()->find($request->validated('list'))
                 ?? throw ValidationException::withMessages(['list' => __('Someone has deleted this list.')]);
-            $made = $import($viewer, $list->setRelation('group', $group), $request->todos());
-        }
 
-        return $this->toList($request, $made[0]->list)->with('status', self::imported(count($made)));
+            return $import($viewer, $list->setRelation('group', $group), $request->todos())[0];
+        });
+
+        return $this->toList($request, $first->list)->with('status', self::imported(count($request->todos())));
     }
 
-    public function importOwn(ImportTodosRequest $request, ImportTodos $import): RedirectResponse
+    public function importOwn(ImportTodosRequest $request, ImportTodos $import, SentOnce $once): RedirectResponse
     {
-        $made = $import($this->viewer(), null, $request->todos());
+        $once->write($request, Todo::class, fn (): Todo => $import($this->viewer(), null, $request->todos())[0]);
 
-        return $this->toWhereItWasSentFrom($request)->with('status', self::imported(count($made)));
+        return $this->toWhereItWasSentFrom($request)->with('status', self::imported(count($request->todos())));
     }
 
     private static function imported(int $count): string
@@ -321,9 +324,9 @@ class GroupTodoController extends Controller
         ])->header('Cache-Control', 'private, no-store');
     }
 
-    public function storeList(TodoListRequest $request, Group $group, SaveTodoList $save): RedirectResponse
+    public function storeList(TodoListRequest $request, Group $group, SaveTodoList $save, SentOnce $once): RedirectResponse
     {
-        return $this->toList($request, $save($this->viewer(), $group, null, $request->validated('name'), $request->boolean('plain')));
+        return $this->toList($request, $once->write($request, TodoList::class, fn (): TodoList => $save($this->viewer(), $group, null, $request->validated('name'), $request->boolean('plain'))));
     }
 
     public function updateList(TodoListRequest $request, Group $group, int $list, SaveTodoList $save): RedirectResponse

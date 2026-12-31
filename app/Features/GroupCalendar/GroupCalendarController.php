@@ -26,6 +26,7 @@ use App\Models\GroupCalendarEntry;
 use App\Models\GroupMessage;
 use App\Models\Member;
 use App\Support\SameOriginReferer;
+use App\Support\SentOnce;
 use App\Support\SurfaceResolver;
 use App\Support\ViewerRelations;
 use Illuminate\Database\Eloquent\Builder;
@@ -69,9 +70,9 @@ class GroupCalendarController extends Controller
         return $this->page($request, $viewer, new Collection([$group]), $group);
     }
 
-    public function store(CalendarEntryRequest $request, Group $group, CreateCalendarEntry $create): RedirectResponse
+    public function store(CalendarEntryRequest $request, Group $group, CreateCalendarEntry $create, SentOnce $once): RedirectResponse
     {
-        $entry = $create($this->viewer(), $group, $request->entry());
+        $entry = $once->write($request, GroupCalendarEntry::class, fn (): GroupCalendarEntry => $create($this->viewer(), $group, $request->entry()));
         $request->session()->flash(self::ADDED, $entry->getKey());
 
         return $this->toWhereItWasSentFrom($request, $group);

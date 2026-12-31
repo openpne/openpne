@@ -11,6 +11,7 @@ use App\Http\Requests\GroupEvent\StoreEventCommentRequest;
 use App\Models\GroupEvent;
 use App\Models\GroupEventComment;
 use App\Models\Sticker;
+use App\Support\SentOnce;
 use App\Support\SurfaceResolver;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -23,7 +24,7 @@ use Illuminate\View\View;
  */
 class GroupEventCommentController extends Controller
 {
-    public function store(StoreEventCommentRequest $request, int $event, SubmitEventComment $submit): RedirectResponse
+    public function store(StoreEventCommentRequest $request, int $event, SubmitEventComment $submit, SentOnce $once): RedirectResponse
     {
         $found = GroupEvent::findOrFail($event);
         $sticker = $request->sticker($found->group);
@@ -34,10 +35,15 @@ class GroupEventCommentController extends Controller
         $toggleRoster = ! $request->filled('comment');
 
         try {
-            $joined = $submit($this->viewer(), $found, $body, $images, $toggleRoster, $request->pollDraft(), $sticker, match (true) {
+            $asked = match (true) {
                 $request->has('participate') => true,
                 $request->has('cancel') => false,
                 default => null,
+            };
+            $joined = $asked;
+            // Sent again, the roster is left alone too: a button that flips would take back what the first press did.
+            $once->unlessWritten($request, GroupEventComment::class, function () use (&$joined, $submit, $found, $body, $images, $toggleRoster, $request, $sticker, $asked): void {
+                $joined = $submit($this->viewer(), $found, $body, $images, $toggleRoster, $request->pollDraft(), $sticker, $asked);
             });
         } catch (GroupEventActionException $e) {
             // Without a roster message it is the membership gate (defensive; the request already enforces it).

@@ -23,6 +23,7 @@ use App\Http\Middleware\ScrubMalformedInput;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SetLocale;
 use App\Http\Middleware\SignInThroughProxy;
+use App\Http\Middleware\TakeSendKey;
 use App\Http\Middleware\TickHousekeeping;
 use App\Http\Middleware\WaitForTimesInUtc;
 use App\Models\Member;
@@ -119,6 +120,7 @@ $app = Application::configure(basePath: dirname(__DIR__))
             EnsureAdministrator::class,
             RefuseOversizedIds::class,
             RefusePageOfAnotherMember::class,
+            TakeSendKey::class,
         ], replace: [
             PreventRequestForgery::class => AppPreventRequestForgery::class,
         ]);

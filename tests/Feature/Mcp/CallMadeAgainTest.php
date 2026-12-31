@@ -26,6 +26,7 @@ use App\Models\TimelinePost;
 use App\Models\Todo;
 use App\Models\TodoList;
 use App\Support\Feature;
+use App\Support\SentOnce;
 use App\Support\SnsSettingKey;
 use Closure;
 use Illuminate\Database\Events\TransactionCommitted;
@@ -284,7 +285,7 @@ class CallMadeAgainTest extends McpTestCase
         $this->assertStringNotContainsString('secret', (string) json_encode(McpWrite::all()));
         $this->assertNotContains(hash('sha256', 'secret'), McpWrite::pluck('call_hash'));
 
-        $this->travel(WrittenOnce::MINUTES + 1)->minutes();
+        $this->travel(SentOnce::MINUTES + 1)->minutes();
         $this->artisan('model:prune', ['--model' => [McpWrite::class]]);
         $this->assertSame(0, McpWrite::query()->count());
     }

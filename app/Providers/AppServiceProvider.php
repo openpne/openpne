@@ -79,6 +79,7 @@ use App\Support\MemberBudget;
 use App\Support\PageMember;
 use App\Support\ReadOnlySite;
 use App\Support\SchedulerMark;
+use App\Support\SentOnce;
 use App\Support\SiteMail;
 use App\Support\SiteTimezone;
 use App\Support\ThrottleAddress;
@@ -215,6 +216,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->scoped(PollReader::class);
         // One listener for the process; what it knows of a call ends with the call.
         $this->app->singleton(WrittenOnce::class);
+        $this->app->singleton(SentOnce::class);
         $this->app->scoped(ClassicPicker::class);
 
         // Scoped for the same reason as LinkCardSettings.
@@ -281,7 +283,7 @@ class AppServiceProvider extends ServiceProvider
 
         // Every form of a Blade page names the member it was drawn for beside its token, in the one place all of them
         // pass through (App\Http\Middleware\RefusePageOfAnotherMember).
-        Blade::directive('csrf', fn (): string => '<?php echo csrf_field(), \\'.PageMember::class.'::field(); ?>');
+        Blade::directive('csrf', fn (): string => '<?php echo csrf_field(), \\'.PageMember::class.'::field(), \\'.SentOnce::class.'::field(); ?>');
 
         // Registered after the package providers' listeners so it measures the body they leave.
         Event::listen(RequestHandled::class, DeclareContentLength::class);

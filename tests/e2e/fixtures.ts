@@ -29,12 +29,32 @@ export async function signIn(page: Page, member: Pick<SignIn, 'email' | 'passwor
     await expect(page).not.toHaveURL(/\/login/);
 }
 
+const lossy = new WeakSet<Page>();
+
+/** The site writes what the next form sent to $address holds, and its answer is lost on the way. */
+export async function loseTheNextAnswer(page: Page, address: string): Promise<void> {
+    lossy.add(page);
+    await page.route(
+        (url) => url.pathname === address,
+        async (route) => {
+            await route.fetch({ maxRedirects: 0 });
+            await route.abort('connectionreset');
+        },
+        { times: 1 },
+    );
+}
+
 /**
  * Whatever a test looks at, it also fails on what a member would not report: a script error, a
  * request that failed, a resource the content security policy refused.
  */
 function watch(page: Page, faults: string[]): void {
-    page.on('pageerror', (error) => faults.push(`${page.url()}: ${error.stack ?? error.message}`));
+    page.on('pageerror', (error) => {
+        // An answer that a test itself loses (`loseTheNextAnswer`): Inertia raises it, and the page says so in its dialog.
+        if (!lossy.has(page) || error.name !== 'HttpNetworkError') {
+            faults.push(`${page.url()}: ${error.stack ?? error.message}`);
+        }
+    });
     page.on('response', (response) => {
         // Inertia's answers for a page outside it and for a place within a page (a `#`), which the client then opens.
         const elsewhere = response.status() === 409 && ['x-inertia-location', 'x-inertia-redirect'].some((header) => header in response.headers());
@@ -45,6 +65,9 @@ function watch(page: Page, faults: string[]): void {
     page.on('console', (message) => {
         // The script that Playwright's trace puts in every frame, refused by one that allows none (Chromium 161).
         if (message.text().startsWith("Blocked script execution in 'about:srcdoc'")) {
+            return;
+        }
+        if (lossy.has(page) && message.text() === 'Failed to load resource: net::ERR_CONNECTION_RESET') {
             return;
         }
         // What the browser logs of a failed request is judged above, by its response.

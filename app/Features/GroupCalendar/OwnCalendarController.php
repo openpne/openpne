@@ -13,6 +13,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\GroupCalendar\CalendarEntryRequest;
 use App\Models\GroupCalendarEntry;
 use App\Support\SameOriginReferer;
+use App\Support\SentOnce;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -21,9 +22,9 @@ use Illuminate\Validation\ValidationException;
 /** The entries that are the member's own and no group's. They are read on the calendar of every group. */
 class OwnCalendarController extends Controller
 {
-    public function store(CalendarEntryRequest $request, CreateCalendarEntry $create): RedirectResponse
+    public function store(CalendarEntryRequest $request, CreateCalendarEntry $create, SentOnce $once): RedirectResponse
     {
-        $entry = $create($this->viewer(), null, $request->entry());
+        $entry = $once->write($request, GroupCalendarEntry::class, fn (): GroupCalendarEntry => $create($this->viewer(), null, $request->entry()));
         $request->session()->flash(GroupCalendarController::ADDED, $entry->getKey());
 
         return $this->toWhereItWasSentFrom($request);

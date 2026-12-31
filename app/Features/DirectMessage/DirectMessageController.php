@@ -21,6 +21,7 @@ use App\Http\Requests\DirectMessage\UpdateDraftRequest;
 use App\Models\DirectMessage;
 use App\Models\DirectMessageRecipient;
 use App\Models\Member;
+use App\Support\SentOnce;
 use App\Support\SurfaceResolver;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -98,10 +99,10 @@ class DirectMessageController extends Controller
         return $this->composeForm($recipient);
     }
 
-    public function store(ComposeDirectMessageRequest $request, SendDirectMessage $action): RedirectResponse
+    public function store(ComposeDirectMessageRequest $request, SendDirectMessage $action, SentOnce $once): RedirectResponse
     {
         try {
-            $message = $action($this->viewer(), $request->toData(), $request->asDraft(), $request->file('images', []));
+            $message = $once->write($request, DirectMessage::class, fn (): DirectMessage => $action($this->viewer(), $request->toData(), $request->asDraft(), $request->file('images', [])));
         } catch (DirectMessageActionException $e) {
             return $this->failed($e);
         }

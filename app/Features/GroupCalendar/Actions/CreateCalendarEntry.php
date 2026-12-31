@@ -10,6 +10,7 @@ use App\Models\Group;
 use App\Models\GroupCalendarEntry;
 use App\Models\Member;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Facades\DB;
 
 class CreateCalendarEntry
 {
@@ -20,11 +21,11 @@ class CreateCalendarEntry
             throw new AuthorizationException;
         }
 
-        return GroupCalendarEntry::query()->create([
+        return DB::transaction(static fn (): GroupCalendarEntry => GroupCalendarEntry::query()->create([
             'group_id' => $group?->getKey(),
             'owner_id' => $group === null ? $author->getKey() : null,
             'member_id' => $author->getKey(),
             ...$data->columns(),
-        ]);
+        ]));
     }
 }

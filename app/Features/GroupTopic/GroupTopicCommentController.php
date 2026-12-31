@@ -11,6 +11,7 @@ use App\Http\Requests\GroupTopic\StoreTopicCommentRequest;
 use App\Models\GroupTopic;
 use App\Models\GroupTopicComment;
 use App\Models\Sticker;
+use App\Support\SentOnce;
 use App\Support\SurfaceResolver;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -19,13 +20,13 @@ use Illuminate\View\View;
 /** A refusal from GroupTopicAccess is mapped to 404, so a topic's existence is not disclosed. */
 class GroupTopicCommentController extends Controller
 {
-    public function store(StoreTopicCommentRequest $request, int $topic, CreateTopicComment $action): RedirectResponse
+    public function store(StoreTopicCommentRequest $request, int $topic, CreateTopicComment $action, SentOnce $once): RedirectResponse
     {
         $found = GroupTopic::findOrFail($topic);
         $sticker = $request->sticker($found->group);
 
         try {
-            $action($this->viewer(), $found, $sticker instanceof Sticker ? $sticker->name : $request->validated('body'), $request->file('images', []), $request->pollDraft(), $sticker);
+            $once->write($request, GroupTopicComment::class, fn (): GroupTopicComment => $action($this->viewer(), $found, $sticker instanceof Sticker ? $sticker->name : $request->validated('body'), $request->file('images', []), $request->pollDraft(), $sticker));
         } catch (GroupTopicActionException) {
             abort(404);
         }

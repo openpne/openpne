@@ -74,6 +74,28 @@ The FormRequest and the tool read it there, and neither reads the other.
 What differs by who is asking stays at the door: the names of the arguments and their descriptions, what may be left out, how a refusal is told,
 what is answered, and what an AI may not do. Who may do a thing is in the feature's `Access` class, which the Action asks too.
 
+## Sent once
+
+An answer can be lost after the post was written: the connection drops, the server is stopped. The member finds the text
+still in the form, or back in it after a reload, and sends it again. A form that makes something new each time is written
+through [`SentOnce`](../../app/Support/SentOnce.php), which writes it once and answers the second time as it did the first.
+
+- **The page names each form it sends** with a random key. On Classic `@csrf` prints it into the form. On Modern
+  [`lib/send-key.ts`](../../resources/js/lib/send-key.ts) puts it in a header of what the router sends, and keeps it for that
+  address until an answer comes: over a reload, but not on another page, where the same words written anew are meant.
+  [`TakeSendKey`](../../app/Http/Middleware/TakeSendKey.php) takes it out of the input.
+- **The key counts together with what was sent**, pictures included. Back brings a Classic form back with its old key,
+  and other words written in it then are another post.
+- **The record is written in the transaction that makes the post**, on the model's `created` event, in the table of the AI tools'
+  guard ([mcp.md](mcp.md#written-once)). Of two at once, the second waits on the unique index for the first. It counts for an hour,
+  and no longer once the post is deleted.
+- **What it looks for comes before the write**, so that a limit the first one filled does not refuse the second. The checks of the
+  request and of access come earlier still, and may refuse it: nothing is written then either.
+- What a second press cannot double needs none of this: an edit, a place at an event, the one to-do of a message.
+  `FormSentAgainTest` lists these, and sends every other form twice.
+- What follows the commit, such as a notice, is lost where the server stops in between, and the second time does not make up for it.
+- A page opened before the site had this sends no key, and is served as before.
+
 ## Surface selection
 
 A feature that serves both Classic and Modern registers one **canonical** route

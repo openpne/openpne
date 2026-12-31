@@ -24,6 +24,7 @@ use App\Http\Requests\DirectMessage\StoreChatMessageRequest;
 use App\Live\LiveHub;
 use App\Models\DirectMessage;
 use App\Models\Member;
+use App\Support\SentOnce;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -84,19 +85,19 @@ class ConversationController extends Controller
      * message comes back in the shape the paging endpoint uses, so the composer appends it rather
      * than re-reading the page.
      */
-    public function store(StoreChatMessageRequest $request, Member $member, SendDirectMessage $action, ChatReplyLineage $lineage): JsonResponse
+    public function store(StoreChatMessageRequest $request, Member $member, SendDirectMessage $action, ChatReplyLineage $lineage, SentOnce $once): JsonResponse
     {
         $viewer = $this->viewer();
         $counterpart = $this->counterpart($member);
         $picture = PictureSticker::picked($request->input('sticker'), null, $request->pickedImages() !== []);
 
         try {
-            $message = $action(
+            $message = $once->write($request, DirectMessage::class, fn (): DirectMessage => $action(
                 $viewer,
                 $lineage($viewer, $counterpart, $picture->name ?? $request->validated('body'), $picture ?? $request->sticker()),
                 asDraft: false,
                 images: $request->pickedImages(),
-            );
+            ));
         } catch (DirectMessageActionException) {
             // Reported against `body` so the composer keeps the whole draft it is still holding.
             throw ValidationException::withMessages(['body' => __('Cannot send the message.')]);

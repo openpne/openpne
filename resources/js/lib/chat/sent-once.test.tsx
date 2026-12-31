@@ -51,7 +51,7 @@ function server() {
     return site;
 }
 
-const ENDPOINTS = { messages: (query: string) => `/messages${query}`, send: '/send', sendsOnce: true };
+const ENDPOINTS = { messages: (query: string) => `/messages${query}`, send: '/send' };
 const EMPTY = { messages: [] as Row[], hasOlder: false, hasNewer: false };
 const STICKERS: OfferedStickers = { looks: ['fukidashi'], words: ['OK'], maxLength: 12, pictures: { site: [{ id: 9, name: 'Cat', imageUrl: '/cat.png' }], group: [] }, manageUrl: null };
 

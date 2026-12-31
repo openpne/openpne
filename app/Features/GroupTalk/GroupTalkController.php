@@ -46,6 +46,7 @@ use App\Notifications\Settings\NotificationChannel;
 use App\Notifications\Settings\NotificationKind;
 use App\Support\Feature;
 use App\Support\ReadOnlySite;
+use App\Support\SentOnce;
 use App\Support\SurfaceResolver;
 use App\Support\ViewerRelations;
 use Carbon\CarbonImmutable;
@@ -359,7 +360,7 @@ class GroupTalkController extends Controller
         ]);
     }
 
-    public function store(StoreGroupMessageRequest $request, Group $group, CreateGroupMessage $action, ReplyReferences $replies): JsonResponse|RedirectResponse|Response
+    public function store(StoreGroupMessageRequest $request, Group $group, CreateGroupMessage $action, ReplyReferences $replies, SentOnce $once): JsonResponse|RedirectResponse|Response
     {
         $viewer = $this->viewer();
         $sendKey = $request->validated('send_key');
@@ -375,9 +376,9 @@ class GroupTalkController extends Controller
         $picture = PictureSticker::picked($request->input('sticker'), $group, $request->pickedImages() !== []);
 
         try {
-            $message = $picture === null
+            $message = $once->write($request, GroupMessage::class, fn (): GroupMessage => $picture === null
                 ? $action($viewer, $group, $request->validated('body'), $request->mentions(), $request->pickedImages(), inReplyTo: $inReplyTo, sticker: $request->pollDraft() === null ? $request->sticker() : null, poll: $request->pollDraft(), sendKey: $sendKey)
-                : $action($viewer, $group, $picture->name, inReplyTo: $inReplyTo, sticker: $picture, sendKey: $sendKey);
+                : $action($viewer, $group, $picture->name, inReplyTo: $inReplyTo, sticker: $picture, sendKey: $sendKey));
         } catch (GroupTalkActionException) {
             abort(404);
         } catch (UniqueConstraintViolationException $e) {

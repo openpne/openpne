@@ -10,6 +10,7 @@ use App\Models\Group;
 use App\Models\Member;
 use App\Models\TodoList;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /** Makes a list of a group, or changes one. */
@@ -31,7 +32,8 @@ class SaveTodoList
         }
         // A new one goes to the end.
         $list ??= $group->todoLists()->make(['position' => (int) $group->todoLists()->max('position') + 1]);
-        $list->fill(array_filter(['name' => $name, 'is_plain' => $plain], static fn (string|bool|null $sent): bool => $sent !== null))->save();
+        $list->fill(array_filter(['name' => $name, 'is_plain' => $plain], static fn (string|bool|null $sent): bool => $sent !== null));
+        DB::transaction(static fn (): bool => $list->save());
 
         return $list;
     }

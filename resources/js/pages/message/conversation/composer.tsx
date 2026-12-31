@@ -28,17 +28,20 @@ function MessageField({ body, onChange }: { body: string; onChange: (body: strin
 export function ConversationComposer({
     stickers = null,
     onSend,
+    onStartOver,
 }: {
     /** Null while the site has stickers switched off. */
     stickers?: OfferedStickers | null;
     /** `sticker` is the look the body is sent in; without one it is ordinary words. */
     onSend: (body: string, images: File[], sticker?: string) => Promise<void>;
+    onStartOver?: (from: 'field' | 'stickers') => void;
 }) {
     return (
         <ChatComposer
             onSend={onSend}
             onSendOffered={(words, sticker) => onSend(words, [], sticker)}
             stickers={stickers}
+            onStartOver={onStartOver}
             field={(body, setBody) => <MessageField body={body} onChange={setBody} />}
         />
     );

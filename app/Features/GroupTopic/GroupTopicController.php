@@ -30,6 +30,7 @@ use App\Models\Group;
 use App\Models\GroupTopic;
 use App\Models\GroupTopicComment;
 use App\Services\SnsSettingService;
+use App\Support\SentOnce;
 use App\Support\SnsSettingKey;
 use App\Support\Stream\StreamProps;
 use App\Support\SurfaceResolver;
@@ -168,10 +169,10 @@ class GroupTopicController extends Controller
         ]);
     }
 
-    public function store(StoreTopicRequest $request, Group $group, CreateTopic $action): RedirectResponse
+    public function store(StoreTopicRequest $request, Group $group, CreateTopic $action, SentOnce $once): RedirectResponse
     {
         try {
-            $topic = $action($this->viewer(), $group, $request->toData(), $request->file('images', []), $request->pollDraft());
+            $topic = $once->write($request, GroupTopic::class, fn (): GroupTopic => $action($this->viewer(), $group, $request->toData(), $request->file('images', []), $request->pollDraft()));
         } catch (GroupTopicActionException) {
             abort(404);
         }

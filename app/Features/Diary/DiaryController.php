@@ -33,6 +33,7 @@ use App\Models\DiaryComment;
 use App\Models\Member;
 use App\Support\GuestLoginRedirect;
 use App\Support\LocalizedDate;
+use App\Support\SentOnce;
 use App\Support\Stream\StreamCursor;
 use App\Support\Stream\StreamPage;
 use App\Support\Stream\StreamProps;
@@ -342,9 +343,9 @@ class DiaryController extends Controller
         ]);
     }
 
-    public function store(StoreDiaryRequest $request, CreateDiary $action): RedirectResponse
+    public function store(StoreDiaryRequest $request, CreateDiary $action, SentOnce $once): RedirectResponse
     {
-        $diary = $action($this->viewer(), $request->toData(), $request->file('images', []), $request->pollDraft());
+        $diary = $once->write($request, Diary::class, fn (): Diary => $action($this->viewer(), $request->toData(), $request->file('images', []), $request->pollDraft()));
 
         return redirect()
             ->route('diary.show', $diary)

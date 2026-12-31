@@ -38,6 +38,7 @@ use App\Models\GroupEventWait;
 use App\Models\Member;
 use App\Services\SnsSettingService;
 use App\Support\Database\CountAfterCut;
+use App\Support\SentOnce;
 use App\Support\SnsSettingKey;
 use App\Support\Stream\StreamProps;
 use App\Support\SurfaceResolver;
@@ -213,10 +214,10 @@ class GroupEventController extends Controller
         ]);
     }
 
-    public function store(StoreEventRequest $request, Group $group, CreateEvent $action): RedirectResponse
+    public function store(StoreEventRequest $request, Group $group, CreateEvent $action, SentOnce $once): RedirectResponse
     {
         try {
-            $event = $action($this->viewer(), $group, $request->toData(), $request->attachments(), $request->pollDraft());
+            $event = $once->write($request, GroupEvent::class, fn (): GroupEvent => $action($this->viewer(), $group, $request->toData(), $request->attachments(), $request->pollDraft()));
         } catch (GroupEventActionException) {
             abort(404);
         }
