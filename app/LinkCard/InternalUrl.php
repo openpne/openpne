@@ -59,7 +59,15 @@ final class InternalUrl
     {
         $base = self::selfBase();
 
-        return $base !== null && stripos($body, explode(':', $base['authority'])[0]) !== false;
+        if ($base === null) {
+            return false;
+        }
+
+        $host = explode(':', $base['authority'])[0];
+
+        // A host kept as punycode may be written in its own letters.
+        return stripos($body, $host) !== false
+            || (str_contains($host, 'xn--') && mb_stripos($body, (string) idn_to_utf8($host)) !== false);
     }
 
     /**

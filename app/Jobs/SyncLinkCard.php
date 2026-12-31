@@ -72,9 +72,12 @@ class SyncLinkCard implements ShouldBeUnique, ShouldQueue
                 (new self($record::class, (int) $record->getKey()))->handle(app(LinkCardSettings::class));
                 self::reread($record);
             } catch (Throwable $e) {
-                // The record is written, so its author is not to be told that it failed.
+                // The record is written, so its author is not to be told that it failed, not even where the queue
+                // fails as well: the next view of the record looks for its links again.
                 report($e);
-                self::dispatch($record::class, (int) $record->getKey());
+                rescue(static function () use ($record): void {
+                    self::dispatch($record::class, (int) $record->getKey());
+                });
             }
         });
     }
