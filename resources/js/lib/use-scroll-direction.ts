@@ -1,5 +1,6 @@
 import { router, usePage } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { DESK_QUERY } from './desk-query.ts';
 
 export type ScrollDirection = 'up' | 'down';
@@ -64,6 +65,8 @@ export function renderedDirection(state: PageDirection, url: string, enabled: bo
 export interface ScrollDirectionOptions extends Partial<ScrollThresholds> {
     /** False attaches no listener: chrome that stays put should not pay for the events. */
     enabled?: boolean;
+    /** Asked before the chrome would leave: true keeps it. The same function on every render. */
+    held?: () => boolean;
 }
 
 /** What the reader does to take the scroll: a touch, wheel, key or focus move. Until one, a scroll is not theirs. */
@@ -82,6 +85,7 @@ export function useScrollDirection({
     // hiding those few px early, harmlessly — see ScrollThresholds.minDownY.
     minDownY = 48,
     enabled = true,
+    held,
 }: ScrollDirectionOptions = {}): ScrollDirection {
     const { url } = usePage();
     const [state, setState] = useState<PageDirection>({ direction: 'up', url });
@@ -134,8 +138,20 @@ export function useScrollDirection({
             }
             frame = requestAnimationFrame(() => {
                 frame = 0;
-                scroll = nextDirection(scroll, window.scrollY, { threshold, minDownY });
-                arm(scroll.direction);
+                const next = nextDirection(scroll, window.scrollY, { threshold, minDownY });
+                const leaving = scroll.direction === 'up' && next.direction === 'down';
+                if (leaving && held?.()) {
+                    scroll = { direction: 'up', anchorY: window.scrollY };
+
+                    return;
+                }
+                scroll = next;
+                if (leaving) {
+                    // Drawn at once: a Tab pressed before a later render could still land on the chrome.
+                    flushSync(() => arm('down'));
+                } else {
+                    arm(scroll.direction);
+                }
             });
         };
 
@@ -158,7 +174,7 @@ export function useScrollDirection({
             offSuccess();
             offError();
         };
-    }, [url, threshold, minDownY, enabled]);
+    }, [url, threshold, minDownY, enabled, held]);
 
     return renderedDirection(state, url, enabled);
 }

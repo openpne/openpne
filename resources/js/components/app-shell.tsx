@@ -25,6 +25,12 @@ const PAGE_BOX_HEAD = '[--page-box-head:calc(3rem+4px+env(safe-area-inset-top))]
 const PAGE_TOP = '[--page-top:var(--seen-top,var(--viewport-pan,0px))]';
 
 /**
+ * Whether the keyboard stands on a bar that would leave. `:focus-visible`, because a tapped tab keeps the
+ * plain focus on the page it leads to, and the bars would then never leave there.
+ */
+const barHoldsKeyboard = () => document.querySelector('[data-recedes] :focus-visible') !== null;
+
+/**
  * Nav chrome only, around a page that keeps its own <main> and flash
  * (docs/internals/feature-modules.md, "Surface responsibilities").
  */
@@ -40,7 +46,7 @@ export function AppShell({ chrome, children }: { chrome: Chrome; children: React
     const engaged = conversationBar && composerEngaged;
     const bottomNav = member && (hasBottomNav(chrome) || (conversationBar && !engaged));
     // One listener for the whole chrome, so the bars and the action cannot fall out of step.
-    const hidden = useScrollDirection({ enabled: member && chromeRecedes(chrome) }) === 'down';
+    const hidden = useScrollDirection({ enabled: member && chromeRecedes(chrome), held: barHoldsKeyboard }) === 'down';
     const { exiting, exit, onAnimationEnd } = useComposeExitState(compose);
 
     // A picture dropped outside any target would otherwise open in the tab, over the draft; a file

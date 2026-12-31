@@ -17,8 +17,8 @@ export function BottomNav({ hidden }: { hidden?: boolean }) {
     const { url, props } = usePage<PageProps>();
     const ref = useRef<HTMLElement>(null);
 
-    // `inert` closes the bar to new focus, but whatever already held it keeps it (and its key
-    // handlers) off-screen, so focus is dropped explicitly rather than left to the browser.
+    // What a tap left the focus on would keep it (and its key handlers) off-screen, `inert` or not, so
+    // it is dropped here. A bar the keyboard stands on does not leave (app-shell.tsx).
     useEffect(() => {
         const active = document.activeElement;
         if (hidden && active instanceof HTMLElement && ref.current?.contains(active)) {
@@ -36,6 +36,7 @@ export function BottomNav({ hidden }: { hidden?: boolean }) {
     return (
         <nav
             ref={ref}
+            data-recedes
             aria-label={t('Navigation')}
             inert={hidden || undefined}
             // Side insets for landscape: the bar spans inset-x-0, so the outer tabs would otherwise

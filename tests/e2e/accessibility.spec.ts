@@ -1,7 +1,8 @@
 import type { Route } from '@playwright/test';
 import { deflateSync } from 'node:zlib';
 import { coveredStops } from './accessibility';
-import { expect, test } from './fixtures';
+import { expect, signIn, test } from './fixtures';
+import { longNames } from './long-names';
 
 /** A black PNG. */
 function picture(width: number, height: number): Buffer {
@@ -51,6 +52,45 @@ test('nothing that floats over a phone screen hides what the keyboard stands on'
     await page.reload();
     await expect(page.getByText('Lamps lit')).toBeVisible();
     expect(await coveredStops(page, 40)).toEqual([]);
+});
+
+test.describe('on a phone', () => {
+    test.use({ contextOptions: { viewport: { width: 390, height: 520 }, isMobile: true, hasTouch: true } });
+
+    test('a phone bar stays while the keyboard stands on it, and leaves under a finger', async ({ newVisitor }) => {
+        const { records, ...reader } = await longNames();
+        const page = await newVisitor();
+        await signIn(page, reader);
+        const bar = page.locator('nav[data-recedes]');
+        const scrolledTo = () => page.evaluate(() => window.scrollY);
+
+        await page.goto(`/groups/${records.group}/calendar`);
+        await page.keyboard.press('Tab');
+        for (const link of [bar.getByRole('link').first(), page.locator('header[data-recedes]').getByRole('link').first()]) {
+            await link.focus();
+            await page.keyboard.press('PageDown');
+            await expect.poll(scrolledTo).toBeGreaterThan(100);
+            // As long as a bar takes to go.
+            await page.waitForTimeout(300);
+            await expect(link).toBeFocused();
+            await expect(link).toBeInViewport({ ratio: 1 });
+            await page.keyboard.press('Home');
+            await expect.poll(scrolledTo).toBe(0);
+        }
+
+        // The focus a tap leaves on the tab comes along to the page it leads to.
+        await bar.locator('a[href="/notifications"]').tap();
+        await page.waitForURL('**/notifications');
+        await expect(bar).toBeInViewport();
+        const touch = await page.context().newCDPSession(page);
+        const finger = (type: 'touchStart' | 'touchMove', y: number) => touch.send('Input.dispatchTouchEvent', { type, touchPoints: [{ x: 375, y }] });
+        await finger('touchStart', 400);
+        for (let y = 380; y >= 100; y -= 20) {
+            await finger('touchMove', y);
+        }
+        await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        await expect(bar).not.toBeInViewport();
+    });
 });
 
 test('a refused form takes the reader to the field to put right', async ({ newMember }) => {

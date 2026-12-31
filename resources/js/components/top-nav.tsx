@@ -38,8 +38,8 @@ function TopBar({
 }) {
     const ref = useRef<HTMLElement>(null);
 
-    // `inert` closes the bar to new focus, but whatever already held it keeps it (and its key
-    // handlers) off-screen, so focus is dropped explicitly rather than left to the browser.
+    // What a tap left the focus on would keep it (and its key handlers) off-screen, `inert` or not, so
+    // it is dropped here. A bar the keyboard stands on does not leave (app-shell.tsx).
     useEffect(() => {
         const active = document.activeElement;
         if (hidden && active instanceof HTMLElement && ref.current?.contains(active)) {
@@ -50,6 +50,7 @@ function TopBar({
     return (
         <header
             ref={ref}
+            data-recedes
             inert={hidden || undefined}
             className={cn(
                 'sticky top-screen z-20 flex h-(--modern-top-offset) items-center gap-2 border-b bg-background pt-safe pr-safe-3 pl-safe-3 transition-transform duration-200 motion-reduce:transition-none lg:hidden',
