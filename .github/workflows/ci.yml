@@ -791,12 +791,18 @@ jobs:
   # The main screens in a real browser (docs/developing.md, "Browser tests"). Not a required check until
   # it has proven itself steady, though a release waits on it as on every lane: the browser comes from
   # Playwright's own servers and its system libraries from Ubuntu's, so an outage at either turns it red.
+  # In two halves, as whole it was the longest job of a pull request; required, it would need an aggregator as
+  # the mysql shards do.
   browser:
-    name: Browser (Chromium)
+    name: Browser (Chromium) ${{ matrix.shard }}
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -813,12 +819,12 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npx playwright install --with-deps --only-shell chromium
-      - run: npm run e2e
+      - run: npm run e2e -- --shard=${{ matrix.shard }}/${{ strategy.job-total }}
       - name: Keep the screenshots and traces of a failure
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: browser-test-results
+          name: browser-test-results-${{ matrix.shard }}
           path: tests/e2e/.results
           include-hidden-files: true
           if-no-files-found: ignore
