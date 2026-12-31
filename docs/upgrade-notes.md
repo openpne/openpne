@@ -9,7 +9,7 @@ The newest is first. Read every section between the release the site runs and th
 These are the parts a site's own code is likely to use, not a full list: step 4 of the update finds
 the rest. Class names leave out the leading `App\`.
 
-## After 4.0.0-alpha.6
+## After 2027.01.01
 
 - **The admin sidebar no longer lists the settings**: they are on a page of their own, `/admin/settings`, by topic
   ([admin-navigation.md](internals/admin-navigation.md)). The addresses of the screens stay.
@@ -22,6 +22,10 @@ the rest. Class names leave out the leading `App\`.
   added to the `rules()` of a request in `Http\Requests` goes there.
   - `Http\Requests\Reactions\StoreReactionRequest` is gone: `ReactionInput::rules()` and `ReactionInput::removeRules()` have its rules.
   - `GroupEventFormData::of($event)` is gone: `EventInput::over($event, $changes)` gives the event with the changes put over it.
+
+## 2027.01.01
+
+Nothing that a site's own code is likely to use.
 
 ## 4.0.0-alpha.6
 
