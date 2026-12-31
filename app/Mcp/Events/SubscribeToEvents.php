@@ -41,7 +41,7 @@ final class SubscribeToEvents extends EventsMethod
             throw self::error($request, self::UNSUPPORTED, 'Only webhook takes a subscription; poll with events/poll.');
         }
         if (! is_string($url) || ! str_starts_with($url, 'https://') || strlen($url) > 2048 || ! is_string($secret) || ! CallSender::isSecret($secret)) {
-            throw self::error($request, ErrorCode::INVALID_PARAMS->value, 'delivery needs an https url, and a secret of whsec_ and the base64 of 24 to 64 bytes.');
+            throw self::error($request, ErrorCode::INVALID_PARAMS->value, 'delivery needs mode webhook, an https url, and a secret you choose, made of whsec_ and the base64 of 24 to 64 bytes.');
         }
 
         $cursor = self::cursor($request);
