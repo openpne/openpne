@@ -1,8 +1,8 @@
 # OpenPNE
 
-[English](../README.md)(この文書は英語版の日本語訳です。内容が食い違う場合は、英語版が正です)
+[English](../README.md)
 
-OpenPNE は、自分たちの SNS サイトを運営するためのオープンソースソフトウェアです。地域、サークル、会社、ファンの集まりなど、コミュニティ専用の SNS を、自分で管理するサーバーに構築できます。誰でも参加できるサイトにも、招待制のサイトにもできます。
+OpenPNE は、自分たちの SNS サイトを運営するためのオープンソースソフトウェアです。地域、サークル、会社、ファンの集まりなど、コミュニティ専用の SNS を作れます。
 
 <p align="center">
   <img src="images/ja/home.webp" width="30%" alt="ホーム: きのうメンバーが投稿したできごと">
@@ -10,78 +10,80 @@ OpenPNE は、自分たちの SNS サイトを運営するためのオープン�
   <img src="images/ja/entry.webp" width="30%" alt="写真、リアクション、コメントの付いた日記">
 </p>
 
-上の画像に出てくる人と投稿は、すべて架空のものです([docs/images](images/README.md))。
+## 特徴
 
-[OpenPNE 3](https://github.com/openpne/OpenPNE3) の後継として、Laravel 13 で作り直したものです。
+- **トークや日記で交流**: グループのトークで会話したり、日記で近況を共有したりできます。
+- **パスキーでログイン**: 指紋認証や顔認証でログインでき、パスワードを入力する必要がありません。
+- **スマートフォン向けの画面**: トークや日記をスマートフォンに合わせた画面で使え、プッシュ通知にも対応しています。
+- **AI との連携**: MCP に対応した AI から投稿を読み書きできます。設定の変更や投稿の削除を AI が提案し、管理者が承認して反映することもできます。
+- **レンタルサーバーでも運用**: 自分で管理するサーバーのほか、[条件](installing-on-a-shared-host.md#what-the-host-needs)を満たすレンタルサーバーにも設置できます。
 
-## 機能一覧
+## 手元のマシンで試す
 
-- **メンバー**: プロフィール、フレンド、メッセージ、通知。
-- **日記**: 写真、コメント、リアクションを付けられます。公開範囲は日記ごとに選べます。
-- **グループ**: チャットのための「トーク」、じっくり話すための「トピック」、参加を募る「イベント」。
-- 短い投稿のための**タイムライン**と、サイトであったことをまとめて見られる**ホーム**。
-- スマホやパソコンのブラウザに届く**プッシュ通知**。アプリをインストールする必要はありません。
-- **2 つの見た目**: スマホを基準に作った Modern と、OpenPNE 3 のサイトの画面・URL・テーマを引き継ぐ Classic。
-- **管理画面**: メンバー、投稿、登録の受け付け方、サイトの見た目。
-- **ログイン**: パスワード、2 要素認証、パスキー。
-- **日本語と英語**: メンバーごとに選べます。
-- **AI クライアント**が MCP(Model Context Protocol)サーバーを通して、メンバーとして、またはメンバーが持つ AI アカウントとして読み書きできます。
-- **OpenPNE 3 からのアップグレード**: メンバー、日記、グループなどのデータを引き継げます([docs/upgrading-from-openpne3.md](upgrading-from-openpne3.md)、英語)。
-
-## インストール
-
-OpenPNE をインストールする方法は、用途によって 2 つあります。
-
-- **お試し・開発用**: Docker Compose を使って、手元のマシンで起動します。
-- **本番用**: タグの付いたリリースを、サーバーにインストールします。
-
-### お試し・開発用(Docker Compose)
-
-Docker Compose が使える環境で、次のコマンドを実行します。
+Git と Docker Compose を使います。
 
 ```bash
-git clone https://github.com/openpne/openpne.git && cd openpne
-bin/dev-up                                                           # http://localhost:8080
-docker compose exec app php artisan openpne:install                  # テーブルと、新しいサイトの初期データ
+git clone https://github.com/openpne/openpne.git
+cd openpne
+bin/dev-up
+docker compose exec app php artisan openpne:install
+```
+
+続けて、`you@example.com` を自分のメールアドレスに置き換えて実行します。
+
+```bash
 docker compose exec app php artisan openpne:admin:invite you@example.com
 ```
 
-初回の `bin/dev-up` は、イメージをビルドするため、数分かかることがあります。
+初回の `bin/dev-up` は数分かかることがあります。最後のコマンドが表示するリンクを開いて登録すると、最初のメンバー兼管理者になります。
 
-最後のコマンドを実行すると、登録用のリンクが表示されます。リンクを開いて名前とパスワードを決めると、サイトの最初のメンバー兼管理者として登録され、管理画面(`/admin`)が開きます。日記を書いたり、グループを作ったりもできます。ほかの人は `openpne:member:invite` で招待できます。管理画面の「メンバー招待」からも招待できます。その招待メールは、実際のメールボックスではなく <http://localhost:8025> に届きます。
+- サイト: <http://localhost:8080>
+- 管理画面: <http://localhost:8080/admin>
+- サイトが送るメール: <http://localhost:8025>
 
-この環境は、OpenPNE の試用と開発のためのものです(データは clone したディレクトリ内の SQLite ファイルに保存され、フロントエンドは開発サーバーから配信されます)。実際に運営するサイトには、次の本番用の方法を使います。
+メールは外部に送信されません。この環境は試用と開発のためのもので、公開用の構成ではありません。
 
-### 本番用(リリース)
+## サーバーに設置する
 
-実際に運営するサイトには、`main` ブランチではなく、タグの付いたリリース(`v4.0.0-alpha.N`、[Releases](https://github.com/openpne/openpne/releases))をインストールします。`main` ブランチは開発用で、変更を取り込むたびに内容が変わります。
+公開するサイトには、[リリース](https://github.com/openpne/openpne/releases)を設置します。
 
-ここから開く手順書は `main` ブランチのもので、まだリリースされていない機能が書かれていることがあります。各リリースの手順書は、そのリリースの `docs/` に入っています。GitHub では、`main` の代わりにリリースのタグを選ぶと読めます。
+- **必要なもの**: PHP 8.5 以上、SQLite・MySQL・MariaDB のいずれか、Web サーバーと HTTPS、サイト専用のドメインかサブドメイン
+- **手順**: 概要は[導入ガイド](https://www.openpne.jp/installation/)に、手順書は下の「文書」にあります。
 
-サーバーへのインストール方法は [docs/installing.md](installing.md)(英語)にあります。必要なものは、PHP 8.5 か 8.6、SQLite・MySQL・MariaDB のいずれか、Web サーバー、キューのジョブを実行する手段です。サイトには専用のホスト名が要ります(`sns.example.com` のようなサブドメインでも構いません)。`https://example.com/sns/` のようなパスの下では、Modern の画面が動きません。リリースにアーカイブが付いていれば、サーバーに Composer や Node.js がなくてもインストールできます。アーカイブが付いていないリリースや、独自の変更を加えるサイトは、タグからインストールします。その場合は、両方が必要です。次のリリースへの更新手順は [docs/updating.md](updating.md)(英語)にあります。ソースコードを改変したサイトも含めて、更新は AI エージェント(頼まれた作業を、コマンドを実行しながら進める AI)に任せられます([docs/updating-with-an-agent.md](updating-with-an-agent.md)、英語)。ただし、サーバーで動く AI は、メンバーの情報も読めます。メンバーの情報を見せずに AI に手伝ってもらう方法は、[docs/ai-help-without-members-data.ja.md](ai-help-without-members-data.ja.md) にあります。
+OpenPNE 3 のサイトからは、データを引き継いで移行できます([移行の手順](upgrading-from-openpne3.md)、英語)。
 
-SSH でログインでき、Web サーバーはホストが管理する共用のレンタルサーバーには、[docs/installing-on-a-shared-host.md](installing-on-a-shared-host.md)(英語)の短い手順があります。コマンドが設定を質問し、その答えでサイトをセットアップします。更新の手順も同じ文書にあります。
+## 文書
 
-バージョンに `-alpha` が付いている間は、互換性を保つ手段なしに、動作や保存データが変わることがあります。修正は新しいリリースとして公開し、以前の alpha には適用しません。
+設置、更新、OpenPNE 3 からの移行の概要は、[導入ガイド](https://www.openpne.jp/installation/)にあります。次の文書は、「日本語」と書いたもの以外は英語です。
 
-## OpenPNE 3 からのアップグレード
+設置と更新:
 
-[docs/upgrading-from-openpne3.md](upgrading-from-openpne3.md)(英語)の手順で、OpenPNE 3 のサイトのデータを、新しくインストールした OpenPNE に引き継げます。対象は、メンバーとプロフィール、日記、グループ(OpenPNE 3 のコミュニティ)、メッセージ、ファイル、サイトの設定です。OpenPNE 3 のサイトを動かしたまま、ダンプを使ってリハーサルを行い、切り替えのときにもう一度実行します。引き継がれないデータは、手順書に書かれています。
+- [レンタルサーバーでの設置と更新](installing-on-a-shared-host.md)
+- [自分で管理するサーバーでの設置](installing.md)と、[更新](updating.md)
+- [AI エージェントによる設置](installing-with-an-agent.md)
+- [AI エージェントによる更新](updating-with-an-agent.md)
+- [AI に手伝ってもらうときの、メンバーの情報の扱い](ai-help-without-members-data.ja.md)(日本語)
+- [OpenPNE 3 からの移行](upgrading-from-openpne3.md)
 
-## 開発
+改変と開発:
 
-上の Docker Compose の環境は、開発環境でもあります。日常のコマンド、環境についての注意、Docker を使わずに開発する方法は、[docs/developing.md](developing.md)(英語)にあります。
+- [サイトのソースコードの改変](changing-the-source.md)
+- [OpenPNE の開発](developing.md)
+- [AI が使えるツール(MCP)](mcp-tools.md)
+
+`main` の文書には、リリース前の機能も書かれていることがあります。リリースごとの文書は、GitHub でそのタグを選ぶと読めます。
+
+## リリース
+
+公開するサイトには、`main` ではなく[リリース](https://github.com/openpne/openpne/releases)を使います。変更点はリリースノートにあります。
+
+- バージョンは、`2027.01.01` のように、リリースを予定した日付です。同じ日の 2 回目は `2027.01.01.1` です。
+- セキュリティ上の問題も含めて、修正は最新のリリースにだけ入ります。
 
 ## 不具合の報告
 
-インストールや更新ができないときと、動いているサイトで不具合を見つけたときは、それぞれ [New issue](https://github.com/openpne/openpne/issues/new/choose) にフォームがあります(フォームの項目は英語です)。日本語での報告も、英語での報告と同じように歓迎します。
-
-## セキュリティ
-
-サイトを安全に運用するための要点は、[Keep the site safe](installing.md#keep-the-site-safe)(英語)にまとめています。
-
-脆弱性を見つけたときは、[SECURITY.md](../SECURITY.md)(英語)の方法で、非公開で報告してください。
+[New issue](https://github.com/openpne/openpne/issues/new/choose) のフォームから、日本語でも英語でも報告できます。脆弱性を非公開で報告する方法は、[SECURITY.md](../SECURITY.md)(英語)にあります。
 
 ## ライセンス
 
-Apache License 2.0([LICENSE](../LICENSE))
+[Apache License 2.0](../LICENSE)
