@@ -1,4 +1,4 @@
-import type { Route } from '@playwright/test';
+import type { Locator, Route } from '@playwright/test';
 import { expect, newGroup, test } from './fixtures';
 
 test('a list is made, one member takes something on, and another ticks it', async ({ newMember }) => {
@@ -227,4 +227,41 @@ test('lines written faster than they are saved are each a to-do of their own', a
     await expect(line).toHaveValue('');
     await expect(line).toHaveValue('Rice');
     await expect(page.getByRole('checkbox')).toHaveCount(5);
+});
+
+test('lines written on two lists at once, and one that comes back with who does it, are each saved once', async ({ newMember }) => {
+    const { page, ...nia } = await newMember('Nia');
+    const oto = await newMember('Oto');
+    const group = newGroup('Kite flyers', nia, oto);
+    await page.goto(`/groups/${group}/todo`);
+    for (const name of ['Food', 'Games']) {
+        await page.getByRole('button', { name: 'Add a list' }).click();
+        await page.getByLabel('Name of the list').fill(name);
+        await page.getByRole('dialog').getByRole('button', { name: 'Add' }).click();
+        await expect(page.getByRole('dialog')).toBeHidden();
+    }
+    const [food, games] = ['Food', 'Games'].map((name) => page.getByRole('textbox', { name: `Add to ${name}` })) as [Locator, Locator];
+    await page.route(`**/groups/${group}/todo`, async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        await route.continue();
+    });
+    for (const [line, titles] of [[food, ['Rice', 'Tea']], [games, ['Ball']]] as const) {
+        for (const title of titles) {
+            await line.fill(title);
+            await line.press('Enter');
+        }
+    }
+    for (const title of ['Rice', 'Tea', 'Ball']) {
+        await expect(page.getByRole('checkbox', { name: `Done: ${title}` })).toHaveCount(1);
+    }
+    await expect(food).toHaveValue('');
+
+    await page.unrouteAll({ behavior: 'wait' });
+    await page.route(`**/groups/${group}/todo`, (route) => route.continue({ postData: JSON.stringify({ ...route.request().postDataJSON(), title: '' }) }), { times: 1 });
+    await food.fill('Salt');
+    await page.getByLabel('Assigned to').selectOption({ label: 'Oto' });
+    await food.press('Enter');
+    await expect(page.getByRole('alert')).toBeVisible();
+    await expect(food).toHaveValue('Salt');
+    await expect(page.getByLabel('Assigned to').locator('option:checked')).toHaveText('Oto');
 });

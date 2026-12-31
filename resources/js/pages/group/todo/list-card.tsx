@@ -1,6 +1,7 @@
 import { router } from '@inertiajs/react';
 import { ChevronDown, Pencil } from 'lucide-react';
-import { type FormEvent, useId, useRef, useState } from 'react';
+import { type ComponentProps, type FormEvent, useId, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { Button } from '@/components/ui/button';
 import { Heading } from '@/components/ui/heading';
 import { Input } from '@/components/ui/input';
@@ -78,8 +79,14 @@ interface Written {
     line: string;
     title: string;
     due: string | null;
-    who: string;
+    who: Who;
 }
+
+interface Who {
+    id: string;
+    person: ComponentProps<typeof AssigneeSelect>['current'];
+}
+const NOBODY: Who = { id: '', person: null };
 
 /**
  * The last row of a list. The day is read from the line, and said before it is sent. The field is free for the next line at
@@ -92,12 +99,14 @@ function AddLine({ list, groupId }: Pick<Props, 'list' | 'groupId'>) {
     const words = useDueWords();
     const field = useRef<HTMLInputElement>(null);
     const [line, setLine] = useState('');
-    const [who, setWho] = useState('');
+    const [who, setWho] = useState(NOBODY);
     const [sending, setSending] = useState(false);
     const [error, setError] = useState<string | null>(null);
     // Sent one after another, for the list to have them in the order they were written. The answers read the ref.
     const [waiting, setWaiting] = useState<readonly Written[]>([]);
     const queue = useRef(waiting);
+    const cameBack = useRef(false);
+    const updated = useRef(false);
     const wait = (lines: readonly Written[]) => {
         queue.current = lines;
         setWaiting(lines);
@@ -109,13 +118,24 @@ function AddLine({ list, groupId }: Pick<Props, 'list' | 'groupId'>) {
         const first = queue.current[0];
         if (first === undefined) {
             setSending(false);
+            if (updated.current) {
+                window.location.reload();
+            }
 
             return;
         }
         let saved = false;
         setSending(true);
         setError(null);
-        router.post(groupId === null ? '/todo' : `/groups/${groupId}/todo`, { list: list.id, title: first.title, due: first.due, assignee: first.who === '' ? null : Number(first.who) }, {
+        // As in usePress(): the site was updated, so what was saved is not shown. The rest is saved before the page is loaded anew.
+        const off = router.on('location', ({ detail }) => {
+            if (detail.versionChange) {
+                saved = updated.current = true;
+            }
+        });
+        router.post(groupId === null ? '/todo' : `/groups/${groupId}/todo`, { list: list.id, title: first.title, due: first.due, assignee: first.who.id === '' ? null : Number(first.who.id) }, {
+            // Another list's line, or the form of a to-do, would stop it otherwise.
+            async: true,
             preserveScroll: true,
             preserveState: true,
             onSuccess: () => {
@@ -123,28 +143,35 @@ function AddLine({ list, groupId }: Pick<Props, 'list' | 'groupId'>) {
             },
             onError: (errors) => setError(Object.values(errors)[0] ?? null),
             onFinish: () => {
+                off();
                 if (saved) {
                     wait(queue.current.slice(1));
                     sendNext();
 
                     return;
                 }
-                setSending(false);
-                // Back to where it can be put right. While the next is being written it waits, and is sent again with that one.
-                if (field.current?.value.trim() === '') {
-                    wait(queue.current.slice(1));
-                    setLine(first.line);
-                    setWho(first.who);
-                }
+                // Back to where it can be put right, unless the next is being written there: then it is sent again with that one.
+                // Drawn at once, or a key pressed meanwhile would write over it.
+                flushSync(() => {
+                    setSending(false);
+                    if (field.current?.value.trim() === '') {
+                        cameBack.current = true;
+                        wait(queue.current.slice(1));
+                        setLine(first.line);
+                        setWho(first.who);
+                    }
+                });
             },
         });
     };
     const submit = (event: FormEvent) => {
         event.preventDefault();
         if (read.title !== '') {
-            wait([...queue.current, { line, title: read.title, due: read.due, who }]);
+            const written = { line, title: read.title, due: read.due, who };
+            wait(cameBack.current ? [written, ...queue.current] : [...queue.current, written]);
+            cameBack.current = false;
             setLine('');
-            setWho('');
+            setWho(NOBODY);
         }
         field.current?.focus();
         if (!sending) {
@@ -171,7 +198,7 @@ function AddLine({ list, groupId }: Pick<Props, 'list' | 'groupId'>) {
                         setLine(e.target.value);
                         // The field of who does it goes with the line.
                         if (e.target.value.trim() === '') {
-                            setWho('');
+                            setWho(NOBODY);
                         }
                     }}
                     aria-label={t('Add to :name', { name: list.name })}
@@ -195,7 +222,7 @@ function AddLine({ list, groupId }: Pick<Props, 'list' | 'groupId'>) {
                     {groupId !== null && line.trim() !== '' && (
                         <label className="flex min-w-0 flex-wrap items-center gap-2 text-muted-foreground">
                             {t('Assigned to')}
-                            <AssigneeSelect groupId={groupId} size="compact" className="w-auto min-w-0" value={who} onChange={setWho} />
+                            <AssigneeSelect groupId={groupId} size="compact" className="w-auto min-w-0" value={who.id} current={who.person} onChange={(id, person) => setWho({ id, person })} />
                         </label>
                     )}
                 </div>
