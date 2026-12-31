@@ -89,12 +89,14 @@ final class MarkdownText
     }
 
     /**
-     * render() and renderOperator() are a pure function of the text, the operator flag and `app.url`
-     * (which retarget() reads), so a content hash is a safe cache key: an edited body hashes to a new
-     * key and the old entry, never looked up again, falls out at the TTL; a render-pipeline or release
-     * change rotates the key through CACHE_GENERATION and the release sha, so stale HTML is never
-     * served. A miss, an over-cap output, or any cache fault renders directly, so a page never depends
-     * on the cache being up. See docs/internals/body-text.md, "Caching the rendered HTML".
+     * render() and renderOperator() are a pure function of the text, the operator flag, `app.url` and
+     * the active locale (retarget() reads `app.url`; the external-link "opens in a new tab" notice is
+     * translated, so it reads the locale), so a key over those inputs is a safe cache key: an edited
+     * body hashes to a new key and the old entry, never looked up again, falls out at the TTL; a
+     * render-pipeline or release change rotates the key through CACHE_GENERATION and the release sha,
+     * so stale HTML is never served. A miss, an over-cap output, or any cache fault renders directly,
+     * so a page never depends on the cache being up. See docs/internals/body-text.md, "Caching the
+     * rendered HTML".
      *
      * @param  Closure(): string  $make
      */
@@ -105,7 +107,7 @@ final class MarkdownText
         }
 
         $key = 'md-html:'.self::CACHE_GENERATION.':'.(ReleaseMarker::sha() ?? 'dev').':'.($operator ? 'o' : 'm')
-            .':'.hash('xxh128', (string) config('app.url')."\0".$text);
+            .':'.app()->getLocale().':'.hash('xxh128', (string) config('app.url')."\0".$text);
 
         try {
             $store = Cache::store();

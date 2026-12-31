@@ -240,9 +240,11 @@ and the sanitizer are the heaviest part of the request. So the HTML is cached: a
 `CACHE_FROM_BYTES` is rendered once and the result is reused. A shorter body skips the cache and is
 rendered inline as before, so the common case gains nothing to lose.
 
-The cache key is a content hash (`xxh128`) of the text, together with the operator flag and
-`app.url`, so the output a key maps to can never change: an edited body hashes to a new key and the
-old entry is simply never read again, and it falls out on its own when the one-day TTL passes
+The cache key is a content hash (`xxh128`) of the text, together with the operator flag, `app.url`
+and the active locale (the external-link "opens in a new tab" notice is translated, so the same body
+renders differently per language), so the output a key maps to can never change: an edited body
+hashes to a new key and the old entry is simply never read again, and it falls out on its own when
+the one-day TTL passes
 (`PruneExpiredCache` sweeps expired rows on hosts without cron). The key also carries
 `CACHE_GENERATION` and `ReleaseMarker::sha()`, so a change to the renderer or a new release moves
 every body to fresh keys and no HTML rendered by older code is ever served. An output larger than

@@ -56,6 +56,28 @@ class MarkdownTextCacheTest extends TestCase
         $this->assertSame($after, MarkdownText::render($this->large("- b\n"))->toHtml());
     }
 
+    #[Test]
+    public function a_cached_body_is_kept_per_locale(): void
+    {
+        // The external-link "opens in a new tab" notice is translated, so the locale is part of the
+        // key: a body first viewed in one language must not serve that notice to a later viewer in
+        // another.
+        $body = $this->large()."\n[go](https://external.example.com/)\n";
+
+        app()->setLocale('ja');
+        $ja = MarkdownText::render($body)->toHtml();
+
+        app()->setLocale('en');
+        $en = MarkdownText::render($body)->toHtml();
+
+        $this->assertStringContainsString('新しいタブで開く', $ja);
+        $this->assertStringContainsString('Opens in a new tab', $en);
+        $this->assertNotSame($ja, $en, 'a locale change must not serve the other locale\'s notice from the cache');
+        // And each locale is served its own render on a repeat.
+        app()->setLocale('ja');
+        $this->assertSame($ja, MarkdownText::render($body)->toHtml());
+    }
+
     /** @return list<string> every cached value (the array store keeps them in memory under test) */
     private function cacheRows(): array
     {
