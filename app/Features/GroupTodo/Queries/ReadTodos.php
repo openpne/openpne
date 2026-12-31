@@ -32,7 +32,7 @@ final class ReadTodos
     /** @return Collection<int, TodoList> each as one() reads it */
     public function lists(int $groupId): Collection
     {
-        return self::whole(TodoList::query()->where('group_id', $groupId)->orderBy('position'));
+        return self::whole(TodoList::query()->where('group_id', $groupId)->orderBy('position')->orderBy('id'));
     }
 
     /** With its open to-dos in `todos`, its latest done ones in `latestDone` and `done_count`. */
@@ -53,7 +53,6 @@ final class ReadTodos
                 'latestDone' => fn (BuilderContract $done) => $done->limit(self::DONE)->with(self::WITH),
             ])
             ->withCount(['todos as done_count' => fn (Builder $todos) => $todos->whereNotNull('done_at')])
-            ->orderBy('id')
             ->get()
             // A plain list does not show the days that some of its to-dos may keep, so nothing stands by them.
             ->each(static fn (TodoList $list) => $list->is_plain

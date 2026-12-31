@@ -176,9 +176,9 @@ function Choose({ group, lists, mineLeft, current, addressOf, onAdd, onChosen }:
     const groups = [...new Map(lists.map((one) => [one.group.id, one.group])).values()];
     const row = 'flex min-h-11 w-full items-center justify-between gap-3 rounded-lg px-2 text-left hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring';
     const choice = (id: number | null, name: string, left: number) => (
-        <Link href={addressOf(id)} replace preserveScroll onSuccess={onChosen} aria-current={current === id ? 'page' : undefined} className={cn(row, current === id && 'font-semibold')}>
+        <Link href={addressOf(id)} replace preserveScroll onSuccess={onChosen} aria-current={current === id ? 'page' : undefined} className={cn(row, current === id && 'bg-accent')}>
             <span className="min-w-0 wrap-anywhere">{name}</span>
-            <span className="shrink-0 text-sm font-normal text-muted-foreground">{left === 0 ? '' : t(':count left', { count: left })}</span>
+            <span className="shrink-0 text-sm text-muted-foreground">{left === 0 ? '' : t(':count left', { count: left })}</span>
         </Link>
     );
 
@@ -233,7 +233,9 @@ function GroupLists({ group, named, lists, children }: { group: GroupRef; named:
         <section aria-label={named ? group.name : undefined}>
             {(named || lists.length > 1) && (
                 <div className="flex min-h-11 items-center gap-1 pl-2">
-                    <h3 className="min-w-0 flex-1 truncate text-sm font-semibold">{named ? group.name : ''}</h3>
+                    <Heading as="h3" variant="minor" className="min-w-0 flex-1 truncate">
+                        {named ? group.name : ''}
+                    </Heading>
                     {lists.length > 1 &&
                         (sorting ? (
                             <Button

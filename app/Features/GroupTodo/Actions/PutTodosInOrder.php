@@ -71,16 +71,11 @@ class PutTodosInOrder
         // Two at one place would go by their age and not by this order, and at 0 the next new one would stand above.
         $places = $positions[0] > 0 && count(array_unique($positions)) === count($positions) ? $positions : range(1, count($positions));
 
-        $moved = [];
         foreach ($all as $at => $one) {
             $id = isset($isNamed[$one['id']]) ? array_shift($named) : $one['id'];
             if ($all[$there[$id]]['position'] !== $places[$at]) {
-                $moved[$id] = $places[$at];
+                (clone $of)->whereKey($id)->toBase()->update(['position' => $places[$at]]);
             }
-        }
-        foreach (array_chunk($moved, 200, true) as $some) {
-            $cases = implode(' ', array_map(static fn (int $id, int $place): string => "when {$id} then {$place}", array_keys($some), $some));
-            (clone $of)->whereKey(array_keys($some))->toBase()->update(['position' => DB::raw("case id {$cases} end")]);
         }
     }
 }
