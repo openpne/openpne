@@ -32,7 +32,7 @@ A server you administer is what the steps assume. A host where you cannot is cov
 - **PHP 8.5 or later**, for the web server and on the command line, with the extensions `ctype`,
   `curl`, `dom`, `exif`, `fileinfo`, `filter`, `gd`, `hash`, `iconv`, `intl`, `libxml`, `mbstring`,
   `openssl`, `pcre`, `session`, `tokenizer`, `xml`, `zlib`, and
-  `pdo_sqlite` or `pdo_mysql` for the database. The tests run on 8.5 and 8.6. Have
+  `pdo_sqlite` or `pdo_mysql` for the database. The tests run on PHP 8.5 and 8.6. Have
   `gmp` or `bcmath` as well, `gmp` the faster: without either, reading the passkey data anyone can
   post to sign in can take seconds of CPU a request, and
   [push notifications](#8-push-notifications-optional) are slower. The queue worker's job timeouts
