@@ -36,11 +36,12 @@ final class SubscribeToEvents extends EventsMethod
         $delivery = $request->get('delivery');
         $url = is_array($delivery) ? ($delivery['url'] ?? null) : null;
         $secret = is_array($delivery) ? ($delivery['secret'] ?? null) : null;
+        $mode = is_array($delivery) ? ($delivery['mode'] ?? null) : null;
 
-        if (is_array($delivery) && ($delivery['mode'] ?? null) !== 'webhook') {
+        if ($mode !== null && $mode !== 'webhook') {
             throw self::error($request, self::UNSUPPORTED, 'Only webhook takes a subscription; poll with events/poll.');
         }
-        if (! is_string($url) || ! str_starts_with($url, 'https://') || strlen($url) > 2048 || ! is_string($secret) || ! CallSender::isSecret($secret)) {
+        if ($mode === null || ! is_string($url) || ! str_starts_with($url, 'https://') || strlen($url) > 2048 || ! is_string($secret) || ! CallSender::isSecret($secret)) {
             throw self::error($request, ErrorCode::INVALID_PARAMS->value, 'delivery needs mode webhook, an https url, and a secret you choose, made of whsec_ and the base64 of 24 to 64 bytes.');
         }
 
