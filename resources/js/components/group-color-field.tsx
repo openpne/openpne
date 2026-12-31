@@ -24,10 +24,10 @@ export function GroupColorField({ name, value, onChange, error }: { name: string
                 </span>
             </div>
 
-            <div className="grid w-fit grid-cols-5 gap-3 sm:grid-cols-9">
-                <ColorSwatch name="color" checked={value === null} onSelect={() => onChange(null)} ariaLabel={t('None')} hex={null} />
+            <div className="grid max-w-67 grid-cols-5 gap-3 sm:max-w-123 sm:grid-cols-9">
+                <ColorSwatch name="color" className="aspect-square w-full" checked={value === null} onSelect={() => onChange(null)} ariaLabel={t('None')} hex={null} />
                 {IDENTITY_COLOR_NAMES.map((color) => (
-                    <ColorSwatch key={color} name="color" checked={value === color} onSelect={() => onChange(color)} ariaLabel={t(IDENTITY_COLOR_LABELS[color])} hex={IDENTITY_COLORS[color]} />
+                    <ColorSwatch key={color} name="color" className="aspect-square w-full" checked={value === color} onSelect={() => onChange(color)} ariaLabel={t(IDENTITY_COLOR_LABELS[color])} hex={IDENTITY_COLORS[color]} />
                 ))}
             </div>
             {error && <p className="text-sm text-destructive">{error}</p>}
