@@ -13,14 +13,14 @@ use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use PDOException;
-use Tests\Concerns\MigratesUpgradeTargetsOnce;
+use Tests\Concerns\MigratesOncePerWorker;
 use Tests\Concerns\OpensSecondConnection;
 use Tests\TestCase;
 
 /** Two requests at once: the same two members take turns, others do not wait. */
 class FriendRequestLockTest extends TestCase
 {
-    use MigratesUpgradeTargetsOnce, OpensSecondConnection;
+    use MigratesOncePerWorker, OpensSecondConnection;
 
     private const LOCK_WAIT = 1205;
 

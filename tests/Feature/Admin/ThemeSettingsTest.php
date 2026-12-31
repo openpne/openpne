@@ -55,7 +55,7 @@ class ThemeSettingsTest extends TestCase
         $this->put(self::URL, ['classic_theme' => 'no-such-theme'])->assertSessionHasErrors('classic_theme');
     }
 
-    /** The upgrade keeps the name of a theme that is not there, and `openpne:verify-upgrade` reports it until one is chosen. */
+    /** The upgrade keeps the name of a theme that is not there until one is chosen. */
     public function test_a_save_accepts_the_default_skin_shown_for_a_theme_that_is_gone(): void
     {
         $this->setSnsSetting(SnsSettingKey::ClassicTheme, 'cerulean');

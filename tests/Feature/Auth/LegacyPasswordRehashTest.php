@@ -56,7 +56,7 @@ class LegacyPasswordRehashTest extends TestCase
     public function test_a_bare_unwrapped_md5_no_longer_authenticates(): void
     {
         // The wrap pass converts every imported MD5 before an upgrade completes
-        // (verify-upgrade holds the cutover on it), so a bare hash at rest is an
+        // (the upgrade was not verified with one), so a bare hash at rest is an
         // unconverted anomaly — it must not be accepted, even with the right password.
         $this->memberWithRawPassword('bare@example.com', md5('secret'));
 

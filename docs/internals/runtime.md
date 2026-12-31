@@ -205,7 +205,7 @@ and nothing is taken out of there: a site that updates across the move needs the
 ### Upgrading from OpenPNE 3
 
 OpenPNE 3 stores `DATETIME` as its server's wall clock. The upgrade reads those values in `APP_TIMEZONE` and
-stores them in UTC (`App\Upgrade\InsertSelectCompiler`), so `APP_TIMEZONE` must already name the zone that
+stores them in UTC, so `APP_TIMEZONE` must already name the zone that
 OpenPNE 3 ran in **before** the upgrade runs: otherwise every migrated timestamp is off by the difference. A
 wrong one is corrected by running the upgrade again from the source, not by changing the value.
 

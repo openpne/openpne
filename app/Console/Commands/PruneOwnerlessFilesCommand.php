@@ -5,9 +5,7 @@ declare(strict_types=1);
 namespace App\Console\Commands;
 
 use App\Models\File;
-use App\Upgrade\InsertSelectCompiler;
-use App\Upgrade\Runner\ResumeVerdict;
-use App\Upgrade\Runner\UpgradeRunner;
+use App\Models\UpgradeState;
 use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -51,9 +49,8 @@ class PruneOwnerlessFilesCommand extends Command
     public function handle(): int
     {
         // The upgrade writes `files` before the owners' tables, so until it finishes a missing owner means nothing.
-        $verdict = (new UpgradeRunner(new InsertSelectCompiler))->resumeVerdict()->verdict;
-        if (! in_array($verdict, [ResumeVerdict::FRESH, ResumeVerdict::COMPLETED], true)) {
-            $this->error('The upgrade from OpenPNE 3 is not recorded as finished, so a file\'s owner may not have arrived yet. Nothing was deleted. See `php artisan openpne:upgrade-status`.');
+        if (UpgradeState::unfinished()) {
+            $this->error('The upgrade from OpenPNE 3 is not recorded as finished, so a file\'s owner may not have arrived yet. Nothing was deleted. See docs/upgrading-from-openpne3.md.');
 
             return self::FAILURE;
         }

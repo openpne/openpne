@@ -6,13 +6,13 @@ use App\Features\Group\Actions\JoinDefaultGroups;
 use App\Models\Group;
 use App\Models\Member;
 use Illuminate\Support\Facades\DB;
-use Tests\Concerns\MigratesUpgradeTargetsOnce;
+use Tests\Concerns\MigratesOncePerWorker;
 use Tests\Concerns\OpensSecondConnection;
 use Tests\TestCase;
 
 class JoinDefaultGroupsLockTest extends TestCase
 {
-    use MigratesUpgradeTargetsOnce, OpensSecondConnection;
+    use MigratesOncePerWorker, OpensSecondConnection;
 
     protected function setUp(): void
     {

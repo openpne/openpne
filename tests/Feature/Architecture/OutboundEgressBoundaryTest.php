@@ -77,7 +77,6 @@ class OutboundEgressBoundaryTest extends TestCase
         'Support/ClassicThemes.php',
         'Support/CommonPasswordList.php',
         'Support/ReleaseMarker.php',
-        'Upgrade/SourceSchema.php',
     ];
 
     /**

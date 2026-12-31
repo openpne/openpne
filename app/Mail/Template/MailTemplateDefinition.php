@@ -17,7 +17,6 @@ final readonly class MailTemplateDefinition
      *                                                                        `member.name`) must not both appear, and a name holding a literal dot is unrepresentable.
      */
     public function __construct(
-        public ?string $op3SourceName,
         public bool $isConfigurable,
         public string $caption,
         public array $variables,

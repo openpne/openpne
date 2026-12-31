@@ -6,7 +6,6 @@ namespace Tests\Feature\Admin;
 
 use App\Admin\AdminApp;
 use App\Admin\Items\GroupCategories;
-use App\Admin\Look\LookScreen;
 use App\Admin\Settings\Screens\BannerSettings;
 use App\Admin\Settings\Screens\DesignSettings;
 use App\Admin\Settings\Screens\FeatureSettings;
@@ -255,18 +254,6 @@ class SettingsScreensContentTest extends TestCase
         $this->assertSame(StickerLook::values(), app(SnsSettingService::class)->get(SnsSettingKey::StickerLooks));
         app()->setLocale('en');
         $this->assertStringStartsWith("Got it\n", app(SnsSettingService::class)->get(SnsSettingKey::StickerWords));
-    }
-
-    /** A migrated site keeps OpenPNE 3's word for a group, so a name built from a site term would not be the one these point at. */
-    public function test_the_upgrade_report_and_its_guide_point_at_the_look_settings_by_their_name(): void
-    {
-        app()->setLocale('en');
-        $name = LookScreen::getNavigationLabel();
-
-        $this->assertSame('Site look settings', $name);
-        $this->assertSame(2, substr_count((string) file_get_contents(app_path('Upgrade/Runner/UpgradeRunner.php')), "the {$name} page"));
-        $this->assertStringContainsString("the {$name} page", (string) file_get_contents(app_path('Upgrade/Runner/HomeNoticeStamp.php')));
-        $this->assertStringContainsString("the {$name} page", (string) file_get_contents(base_path('docs/upgrading-from-openpne3.md')));
     }
 
     /** @return array<string, mixed> */

@@ -20,16 +20,6 @@ enum GroupRole: int
         return $this === self::Admin || $this === self::SubAdmin;
     }
 
-    /** The OpenPNE 3 community_member_position name this role maps from; a plain member had none. */
-    public function op3PositionName(): ?string
-    {
-        return match ($this) {
-            self::Admin => 'admin',
-            self::SubAdmin => 'sub_admin',
-            self::Member => null,
-        };
-    }
-
     /** Never pass the raw int to the frontend. */
     public function slug(): string
     {

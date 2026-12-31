@@ -143,7 +143,7 @@ enum SnsSettingKey: string
      */
     case FeatureMcpEnabled = 'feature_mcp_enabled';
 
-    /** Upgrades from opLikePlugin's `plugin.is_enabled` through App\Upgrade\Steps\PluginFeatureUpgrade. */
+    /** A site moved from OpenPNE 3 keeps opLikePlugin's `plugin.is_enabled` here. */
     case FeatureReactionsEnabled = 'feature_reactions_enabled';
 
     /** An absent row means enabled, but openpne:install writes a new site's off (docs/internals/feature-toggles.md, "Storage"). */
@@ -291,151 +291,6 @@ enum SnsSettingKey: string
             self::ImageUploadBrowserShrink => SettingGroup::Images,
             self::ClassicTheme => SettingGroup::Theme,
             self::MemberCapacity, self::AiAccountCapacity => SettingGroup::Capacity,
-        };
-    }
-
-    /**
-     * The OpenPNE 3 `sns_config.name` this setting upgrades from, or null when there is no single
-     * source column; RegistrationMode is decided by App\Upgrade\Runner\RegistrationModeSelection.
-     */
-    public function op3SourceName(): ?string
-    {
-        return match ($this) {
-            self::SnsName => 'sns_name',
-            self::SnsTitle => 'sns_title',
-            self::AdminMailAddress => 'admin_mail_address',
-            // The upgrade establishes classic_default out of band, not as a copied sns_config value.
-            self::SurfaceMode => null,
-            // OpenPNE 3's enable_cmd is not an ancestor of this: it embedded three named services in the
-            // reader's browser, where this fetches arbitrary hosts from the server.
-            self::LinkCardEnabled => null,
-            // Its YouTube arm is the part kept; the map and Nico Nico Douga arms are not drawn.
-            self::YoutubeEmbedEnabled => 'enable_cmd',
-            self::ImageUploadBrowserShrink => null,
-            // Theme_used alone does not say which skin OpenPNE 3 showed: the active skin plugin decided.
-            self::ClassicTheme => null,
-            // Written by the host after an upgrade, never copied from a plugin's sns_config row.
-            self::MemberCapacity, self::AiAccountCapacity => null,
-            self::RegistrationMode, self::RegisterWithoutEmail => null,
-            self::CaptchaEnabled => 'is_use_captcha',
-            self::AllowWebPublicAge => 'is_allow_web_public_flag_age',
-            self::ProfileVisibilityPolicy => 'is_allow_config_public_flag_profile_page',
-            // OpenPNE 3 kept each member's choice and no site-wide one.
-            self::TimelineNewPostMailDefault, self::DiaryNewPostMailDefault => null,
-            self::TimelinePostingEnabled => 'is_allow_post_activity',
-            self::DiaryAutoTimelinePost => 'op_diary_plugin_update_activity',
-            self::GroupAutoTimelinePost => 'op_community_topic_plugin_update_activity',
-            self::DiaryAllowWebPublic => 'op_diary_plugin_use_open_diary',
-            self::DiarySearchEnabled => 'op_diary_plugin_search_enable',
-            self::DiarySearchPeriodEnabled => 'op_diary_plugin_search_period_enable',
-            self::DiarySearchPeriodDays => 'op_diary_plugin_search_period',
-            // OpenPNE 3 stored the gadget layout as `{type}_layout` in sns_config (the home context
-            // is keyed "home", not "gadget").
-            self::GadgetHomeLayout => 'home_layout',
-            self::GadgetProfileLayout => 'profile_layout',
-            self::GadgetLoginLayout => 'login_layout',
-            // Design keys keep the OpenPNE 3 sns_config name verbatim (1:1 copy).
-            self::CustomCss, self::PcHtmlHead, self::PcHtmlTop2, self::PcHtmlTop, self::PcHtmlBottom2,
-            self::PcHtmlBottom, self::FooterBefore, self::FooterAfter => $this->value,
-            // Not a copied value: written from the operator HTML above by App\Support\OperatorContentConversion.
-            self::InsertTop2Markdown, self::InsertTopMarkdown, self::InsertBottom2Markdown, self::InsertBottomMarkdown,
-            self::FooterBeforeMarkdown, self::FooterAfterMarkdown => null,
-            self::ModernHtmlHead, self::ModernHtmlBodyEnd => null,
-            // Not a copied value: the feature flags upgrade through App\Upgrade\Steps\FeatureFlagUpgrade
-            // steps, which write a row only for a unit OpenPNE 3 had switched off (see above).
-            self::FeatureDiaryEnabled, self::FeatureDirectMessageEnabled, self::FeatureTimelineEnabled,
-            self::FeatureGroupEnabled, self::FeatureGroupTopicEnabled, self::FeatureGroupEventEnabled,
-            self::FeatureGroupTalkEnabled, self::FeatureFriendEnabled,
-            self::FeatureMcpEnabled, self::FeatureReactionsEnabled, self::FeatureBlockEnabled, self::FeatureStickersEnabled, self::FeaturePollsEnabled, self::FeatureGroupCalendarEnabled, self::FeatureGroupTodoEnabled, self::FeatureUploadFileEnabled => null,
-            self::StickerWords, self::StickerLooks => null,
-            self::AiAccountsEnabled, self::AiAccountLimit, self::AdministratorsEditMembers => null,
-            self::BrandColor, self::BrandLogoFile, self::BrandLogoDarkFile, self::BrandLogoWideFile, self::BrandLogoWideDarkFile,
-            self::ClassicLogoFile, self::BrandFaviconFile => null,
-            // Not a copied value: the upgrade stamps `none` for a migrated site (App\Upgrade\Runner\UpgradeRunner).
-            self::BrandFaviconFallback => null,
-            // No OpenPNE 3 counterpart: OpenPNE 3 put this kind of copy on the login page through the login
-            // gadgets (freeArea), which upgrade as gadgets — there is no sns_config column behind it.
-            self::LoginMessage, self::LoginMessageFormat, self::UserAgreementFormat, self::PrivacyPolicyFormat => null,
-            // The policy bodies keep the OpenPNE 3 sns_config name verbatim; only their markup is
-            // rewritten, by the post-walk pass (the walk copies the value as-is).
-            self::UserAgreement, self::PrivacyPolicy => $this->value,
-            self::ModernHome, self::ModernGroupList => null,
-            // Filled once by the upgrade from the OpenPNE 3 home's gadgets (HomeNoticeStamp), not from sns_config.
-            self::HomeNotice, self::HomeNoticeFormat, self::HomeBlocks, self::ModernMenu, self::SiteLook => null,
-            self::GroupTalkNotifyDefault => null,
-            self::GroupTopicCommentReply => 'op_community_topic_plugin_community_topic_comment_reply',
-            self::GroupEventCommentReply => 'op_community_topic_plugin_community_event_comment_reply',
-        };
-    }
-
-    /**
-     * OpenPNE 3 stored value → stored value here, for a key whose vocabulary changed; the upgrade copies
-     * every other key verbatim, and a value outside the map copies verbatim too.
-     *
-     * @return array<string, string>|null
-     */
-    public function op3ValueMap(): ?array
-    {
-        return match ($this) {
-            // 0 and the radio's blank both let members choose (OpenPNE 3 read the row as PHP truthy).
-            self::ProfileVisibilityPolicy => [
-                '' => ProfileVisibilityPolicy::MemberChoice->value,
-                '0' => ProfileVisibilityPolicy::MemberChoice->value,
-                '1' => ProfileVisibilityPolicy::Members->value,
-                '4' => ProfileVisibilityPolicy::Web->value,
-            ],
-            default => null,
-        };
-    }
-
-    /**
-     * The Auth group is never copied verbatim: CAPTCHA keeps its fail-closed default whatever OpenPNE 3
-     * had, and the registration mode comes from App\Upgrade\Runner\RegistrationModeSelection. The match
-     * is exhaustive so a new group must decide for itself.
-     */
-    public function isMigratedFromOp3(): bool
-    {
-        return match ($this->group()) {
-            SettingGroup::Base, SettingGroup::GadgetLayout, SettingGroup::Design, SettingGroup::Privacy,
-            SettingGroup::Diary, SettingGroup::SitePolicy, SettingGroup::GroupBoard,
-            SettingGroup::Timeline, SettingGroup::LinkCard => $this->op3SourceName() !== null,
-            SettingGroup::Auth, SettingGroup::Surface, SettingGroup::Features,
-            SettingGroup::Branding, SettingGroup::LoginScreen, SettingGroup::ModernInsert,
-            SettingGroup::Ai, SettingGroup::LandingPage,
-            SettingGroup::GroupTalk, SettingGroup::Images, SettingGroup::Stickers, SettingGroup::Theme,
-            SettingGroup::Capacity => false,
-        };
-    }
-
-    /**
-     * Only for keys whose default here differs, or may come to differ, from OpenPNE 3's: the upgrade
-     * writes this when the source has no row, so the site reads as OpenPNE 3 showed it. Every other key, admin_mail_address
-     * included (its OpenPNE 3 default was a placeholder address), falls back to the default here.
-     */
-    public function op3FormDefault(): ?string
-    {
-        return match ($this) {
-            self::SnsName => 'MySNS',
-            // opConfig::get('enable_cmd', 1): a site that never saved the form had it on.
-            self::YoutubeEmbedEnabled => '1',
-            default => null,
-        };
-    }
-
-    /**
-     * OpenPNE 3 read these straight off sns_config (SnsConfigTable::get), where a NULL value was the
-     * value it rendered or tested; every other migrated key went through opConfig::get, which fell
-     * to the declared default the way a missing sns_settings row does here.
-     */
-    public function op3NullValueIsKept(): bool
-    {
-        return match ($this) {
-            // The gadget layouts are read the same way, but a NULL one drew no top or side gadgets,
-            // so they land on layoutA instead.
-            self::CustomCss, self::FooterBefore, self::FooterAfter,
-            self::DiaryAllowWebPublic, self::DiarySearchEnabled,
-            self::GroupTopicCommentReply, self::GroupEventCommentReply => true,
-            default => false,
         };
     }
 
@@ -854,17 +709,5 @@ enum SnsSettingKey: string
     private static function clampDays(int $days): int
     {
         return max(0, min(self::DIARY_SEARCH_PERIOD_MAX_DAYS, $days));
-    }
-
-    /** Resolve a key by its OpenPNE 3 source name, or null if none maps from it. */
-    public static function fromOp3SourceName(string $name): ?self
-    {
-        foreach (self::cases() as $key) {
-            if ($key->op3SourceName() === $name) {
-                return $key;
-            }
-        }
-
-        return null;
     }
 }

@@ -23,17 +23,11 @@ use App\Models\SiteReaction;
 use App\Models\Sticker;
 use App\Models\TimelinePost;
 use App\Models\UpgradeState;
-use App\Upgrade\InsertSelectCompiler;
-use App\Upgrade\Runner\ResumeVerdict;
-use App\Upgrade\Runner\UpgradeRunner;
-use App\Upgrade\Runner\UpgradeStatus;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
-use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
-use RuntimeException;
 use Tests\TestCase;
 
 class PruneOwnerlessFilesCommandTest extends TestCase
@@ -158,40 +152,6 @@ class PruneOwnerlessFilesCommandTest extends TestCase
         $this->assertDatabaseEmpty('member_uploads');
     }
 
-    public function test_a_restart_that_stopped_while_emptying_a_finished_site_refuses_the_sweep(): void
-    {
-        config(['session.driver' => 'array']);
-        $member = Member::factory()->create();
-        $file = $this->ownedBy('member', (int) $member->getKey());
-        UpgradeState::create(['step_key' => UpgradeRunner::RUN_KEY, 'status' => UpgradeState::STATUS_COMPLETED]);
-        $runner = new UpgradeRunner(new InsertSelectCompiler);
-        // The owners' table is emptied, then the connection is lost before the reset reaches its end.
-        $stop = true;
-        DB::listen(function (QueryExecuted $query) use (&$stop): void {
-            if ($stop && preg_match('/^delete from .members.$/', $query->sql) === 1) {
-                throw new RuntimeException('stopped');
-            }
-        });
-
-        try {
-            $runner->reset();
-            $this->fail('The reset was not stopped.');
-        } catch (RuntimeException $e) {
-            $this->assertSame('stopped', $e->getMessage());
-        }
-        $this->assertModelMissing($member);
-
-        $this->assertSame(ResumeVerdict::BLOCKED, $runner->resumeVerdict()->verdict);
-        $this->assertSame(UpgradeStatus::BLOCKED, UpgradeStatus::read($runner)->status);
-        $this->assertModelExists($file);
-        $this->artisan('openpne:prune-ownerless-files')->expectsOutputToContain('Nothing was deleted.')->assertFailed();
-        $this->assertModelExists($file);
-
-        $stop = false;
-        $runner->reset();
-        $this->assertSame(ResumeVerdict::FRESH, $runner->resumeVerdict()->verdict);
-    }
-
     public function test_a_link_card_picture_and_an_unknown_owner_type_are_kept(): void
     {
         $card = $this->ownedBy(LinkCardImage::RELATED_TYPE, 999_999);
@@ -235,8 +195,13 @@ class PruneOwnerlessFilesCommandTest extends TestCase
         }
         $this->assertModelExists($file);
 
-        UpgradeState::create(['step_key' => UpgradeRunner::RUN_KEY, 'status' => UpgradeState::STATUS_COMPLETED]);
+        // A --force-restart that stopped while it emptied the tables of a finished site.
+        UpgradeState::create(['step_key' => UpgradeState::COMPLETED_KEY, 'status' => UpgradeState::STATUS_COMPLETED]);
+        $reset = UpgradeState::create(['step_key' => UpgradeState::RESET_KEY, 'status' => UpgradeState::STATUS_RUNNING]);
+        $this->artisan('openpne:prune-ownerless-files')->expectsOutputToContain('Nothing was deleted.')->assertFailed();
+        $this->assertModelExists($file);
 
+        $reset->delete();
         $this->artisan('openpne:prune-ownerless-files')->assertSuccessful();
         $this->assertModelMissing($file);
     }

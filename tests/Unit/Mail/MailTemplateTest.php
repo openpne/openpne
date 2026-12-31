@@ -40,22 +40,6 @@ class MailTemplateTest extends TestCase
         $this->assertStringContainsString("「{$ja['Confirm email change']}」", MailTemplate::EmailChangeConfirm->defaultBody('ja'));
     }
 
-    public function test_op3_source_names_are_unique_and_round_trip(): void
-    {
-        $names = [];
-        foreach (MailTemplate::cases() as $template) {
-            $name = $template->op3SourceName();
-            if ($name === null) {
-                continue;
-            }
-            $names[] = $name;
-            $this->assertSame($template, MailTemplate::fromOp3SourceName($name));
-        }
-
-        $this->assertSame($names, array_unique($names), 'OpenPNE 3 source names must be unique');
-        $this->assertNull(MailTemplate::fromOp3SourceName('pc_unknown'));
-    }
-
     public function test_only_notification_type_mails_are_configurable(): void
     {
         $configurable = array_values(array_filter(

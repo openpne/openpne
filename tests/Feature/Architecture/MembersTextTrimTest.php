@@ -20,7 +20,7 @@ class MembersTextTrimTest extends TestCase
 
     /** @var array<string, string> the file that may, with the reason */
     private const ALLOWED = [
-        'Admin/Settings/Screens/TermSettings.php' => 'App\Upgrade\TermValue decides by the same characters which terms of OpenPNE 3 are kept',
+        'Admin/Settings/Screens/TermSettings.php' => 'the upgrade from OpenPNE 3 decided by the same characters which terms to keep',
     ];
 
     public function test_what_people_wrote_is_trimmed_of_every_space(): void

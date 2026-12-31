@@ -9,7 +9,7 @@ use Tests\TestCase;
 
 /**
  * A raw SQL fragment may name identifiers and expressions of the code's own; a runtime value goes
- * through a binding. Every fragment that `app/` builds at runtime, the upgrade aside, is listed here
+ * through a binding. Every fragment that `app/` builds at runtime is listed here
  * by its call's whole argument text with its reason, so a new or changed one has to be argued for.
  */
 class RawSqlValueInterpolationTest extends TestCase
@@ -21,7 +21,6 @@ class RawSqlValueInterpolationTest extends TestCase
         ],
         'app/Features/Group/BoardBumpedAt.php' => [
             '"UPDATE {$table} SET bumped_at = ".self::definition($table, $comments, $fk).\' WHERE id = ?\', [$thread->getKey()]);' => 'the board\'s table and column names come from a class constant; the id is bound',
-            '"UPDATE {$table} SET bumped_at = ".self::definition($table, $comments, $fk));' => 'the board\'s table and column names come from a class constant',
             '"SELECT COUNT(*) FROM {$table} WHERE bumped_at <> ".self::definition($table, $comments, $fk));' => 'the board\'s table and column names come from a class constant',
         ],
         'app/Features/Diary/Queries/MemberDiaryMonthlyCounts.php' => [
@@ -138,8 +137,8 @@ class RawSqlValueInterpolationTest extends TestCase
     {
         $root = base_path('app');
         foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS)) as $file) {
-            if (! $file->isFile() || $file->getExtension() !== 'php' || str_starts_with($file->getPathname(), base_path('app/Upgrade'))) {
-                continue; // The upgrade's fragments carry operator-supplied schema identifiers from the command's options, never member input.
+            if (! $file->isFile() || $file->getExtension() !== 'php') {
+                continue;
             }
             yield substr($file->getPathname(), strlen(base_path()) + 1) => file($file->getPathname(), FILE_IGNORE_NEW_LINES) ?: [];
         }

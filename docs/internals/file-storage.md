@@ -18,8 +18,8 @@ read only to produce it.
 [`DbBlobFileStorage`](../../app/Files/DbBlobFileStorage.php) keeps the bytes in the database, which
 is the OpenPNE 3 heritage layout and what makes a whole site, images included, one DB dump. Another
 backend, object storage for one, is a `FileStorage` implementation bound in its place by a service
-provider; `openpne:upgrade-from-3` and `openpne:copy-database` read and write `file_bin` directly,
-so such a site moves those bytes itself.
+provider; `openpne:copy-database` reads and writes `file_bin` directly, so such a site
+moves those bytes itself.
 
 ## Memory shape
 
@@ -100,6 +100,6 @@ The sweep keeps, whatever the owner columns say:
 - a file whose owner type is not in the morph map, a link card's picture included:
   `openpne:prune-link-cards` sweeps those.
 
-It refuses to run while an upgrade or a `--force-restart` is unfinished, because the upgrade writes `files` before the
-tables of their owners. It is not scheduled: it is a decision an operator takes, typically once after
+It refuses to run on a site whose upgrade from OpenPNE 3 is not recorded as finished
+([upgrade.md](upgrade.md#the-state-table)), because the upgrade wrote `files` before the tables of their owners. It is not scheduled: it is a decision an operator takes, typically once after
 a cutover.

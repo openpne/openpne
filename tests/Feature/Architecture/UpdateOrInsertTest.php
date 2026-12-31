@@ -11,7 +11,7 @@ use Tests\TestCase;
 
 /**
  * updateOrInsert reads whether the row exists and then writes, so two first saves of one key both insert and
- * one fails on the duplicate; an upsert is one statement. The upgrade runs alone and is left out.
+ * one fails on the duplicate; an upsert is one statement.
  */
 class UpdateOrInsertTest extends TestCase
 {
@@ -21,7 +21,7 @@ class UpdateOrInsertTest extends TestCase
         $root = base_path('app');
         foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS)) as $file) {
             $path = 'app/'.substr($file->getPathname(), strlen($root) + 1);
-            if ($file->getExtension() === 'php' && ! str_starts_with($path, 'app/Upgrade/') && str_contains((string) file_get_contents($file->getPathname()), '->updateOrInsert(')) {
+            if ($file->getExtension() === 'php' && str_contains((string) file_get_contents($file->getPathname()), '->updateOrInsert(')) {
                 $offending[] = $path;
             }
         }

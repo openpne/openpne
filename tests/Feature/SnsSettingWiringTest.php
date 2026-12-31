@@ -26,8 +26,6 @@ class SnsSettingWiringTest extends TestCase
         // meets until a page iterates that group.
         foreach (SnsSettingKey::cases() as $key) {
             $key->group();
-            $key->op3SourceName();
-            $key->isMigratedFromOp3();
             $key->label();
             $key->isRequired();
             $key->maxBytes();

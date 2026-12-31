@@ -3,8 +3,7 @@
 Sets up a site for people to use, from a release. To look at OpenPNE on your own machine first, the
 README's [Docker Compose setup](../README.md#try-it-on-your-own-machine) is shorter. Moving a site to a later release is
 [updating.md](updating.md); bringing one over from OpenPNE 3 is
-[upgrading-from-openpne3.md](upgrading-from-openpne3.md), whose first stage says which steps of
-this guide it takes and which it changes.
+[upgrading-from-openpne3.md](upgrading-from-openpne3.md), which starts from an earlier release and that release's own guides.
 
 The commands are the ones for Ubuntu 26.04 LTS, and a site at `https://sns.example.com`. That
 system is the example, not a requirement: whatever meets

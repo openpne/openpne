@@ -21,7 +21,7 @@ class SessionGenerationWritersTest extends TestCase
     private const WRITE = '/(?:increment|decrement)(?:Quietly)?\(\s*[\'"]session_generation[\'"]|[\'"]session_generation[\'"]\s*=>(?!\s*[\'"]integer[\'"])|setAttribute\(\s*[\'"]session_generation[\'"]|->\s*session_generation\s*(?:(?:\*\*|\?\?|<<|>>|[-+*\/.%&|^])?=(?![=>])|\+\+|--)|(?:\+\+|--)\s*\$[\w\s>-]*->\s*session_generation\b/';
 
     /** Files that may name the column in a string: a multi-line, raw-SQL or variable write the line patterns miss still needs one. */
-    private const NAMED = ['app/Auth/SessionRevocation.php', 'app/Models/Member.php', 'app/Upgrade/Steps/MemberUpgrade.php'];
+    private const NAMED = ['app/Auth/SessionRevocation.php', 'app/Models/Member.php'];
 
     public function test_only_the_named_files_spell_the_session_generation_in_a_string(): void
     {
