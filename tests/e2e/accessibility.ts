@@ -96,8 +96,8 @@ export async function coveredStops(page: Page, presses: number, key: 'Tab' | 'Sh
 }
 
 /**
- * Puts the focus on the last thing on the page that takes it, to walk back from. A phone's bottom bar goes as the page is
- * scrolled down and drops the focus it holds, so one that was still on its way out is tried past.
+ * Puts the focus on the last thing on the page that takes it, to walk back from. A phone's bottom bar may still be on
+ * its way out and take no focus, so it is tried again.
  */
 export async function goToTheEnd(page: Page): Promise<void> {
     await expect(async () => {

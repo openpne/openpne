@@ -9,6 +9,7 @@ import { PushAsk } from '@/components/push-ask';
 import { SkipLink } from '@/components/skip-link';
 import { TopNav } from '@/components/top-nav';
 import { UnreadSync } from '@/components/unread-sync';
+import { BY_POINTER } from '@/lib/by-pointer';
 import { carriesFiles, carriesPick, takesText } from '@/lib/file-drop';
 import { type Chrome, chromeRecedes, hasBottomNav, hasPlaceBar, headerOf } from '@/lib/member-chrome';
 import { keepFromBeingPutBack, scrollByKey, tellBoxPlace } from '@/lib/page-box';
@@ -23,6 +24,13 @@ const PAGE_BOX_HEAD = '[--page-box-head:calc(3rem+4px+env(safe-area-inset-top))]
 
 /** Where the part of the screen that is seen begins, for a conversation's header and its box alike. */
 const PAGE_TOP = '[--page-top:var(--seen-top,var(--viewport-pan,0px))]';
+
+/**
+ * Whether the keyboard stands on a bar that would leave. Not the plain focus: a tapped tab keeps that on the
+ * page it leads to, and the bars would then never leave there. And not once a finger has taken over.
+ */
+const barHoldsKeyboard = () =>
+    !document.documentElement.hasAttribute(BY_POINTER) && document.querySelector('[data-recedes] :focus-visible') !== null;
 
 /**
  * Nav chrome only, around a page that keeps its own <main> and flash
@@ -40,7 +48,7 @@ export function AppShell({ chrome, children }: { chrome: Chrome; children: React
     const engaged = conversationBar && composerEngaged;
     const bottomNav = member && (hasBottomNav(chrome) || (conversationBar && !engaged));
     // One listener for the whole chrome, so the bars and the action cannot fall out of step.
-    const hidden = useScrollDirection({ enabled: member && chromeRecedes(chrome) }) === 'down';
+    const hidden = useScrollDirection({ enabled: member && chromeRecedes(chrome), held: barHoldsKeyboard }) === 'down';
     const { exiting, exit, onAnimationEnd } = useComposeExitState(compose);
 
     // A picture dropped outside any target would otherwise open in the tab, over the draft; a file

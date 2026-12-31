@@ -146,3 +146,22 @@ test('crossing lg brings the chrome back under the gate, wherever the reader had
 
     expect(direction()).toBe('up');
 });
+
+test('held chrome stays, and leaves on the travel after it is let go', async () => {
+    let holding = true;
+    const held = () => holding;
+    function Held() {
+        return <output>{useScrollDirection({ held })}</output>;
+    }
+    render(<Held />);
+
+    await touched();
+    await scrolled(400);
+    expect(direction()).toBe('up');
+
+    holding = false;
+    await scrolled(404);
+    expect(direction()).toBe('up');
+    await scrolled(410);
+    expect(direction()).toBe('down');
+});
