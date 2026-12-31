@@ -520,7 +520,7 @@ test('a day to do it by is offered for the to-dos, and once there is one the row
 
     renderRow({ todo: { id: 5, title: 'Book the hall', done: false } }, { todo });
     expect(screen.queryByRole('button', { name: /to-dos/ })).toBeNull();
-    expect(screen.getByRole('link', { name: 'To-do: Book the hall' }).getAttribute('href')).toBe('/groups/7/todo#todo-5');
+    expect(screen.getByRole('link', { name: 'To-do: Book the hall' }).getAttribute('href')).toBe('/groups/7/todo?todo=5#todo-5');
     cleanup();
 
     renderRow({ todo: { id: 5, title: 'Book the hall', done: true } });

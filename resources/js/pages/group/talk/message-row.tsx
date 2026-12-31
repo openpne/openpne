@@ -231,7 +231,7 @@ export function TalkMessageRow({
             )}
             {message.todo !== null ? (
                 <p className="mt-1 text-xs">
-                    <Link href={`/groups/${groupId}/todo#todo-${message.todo.id}`} className="inline-flex min-h-6 max-w-full items-center gap-1 text-link hover:underline">
+                    <Link href={`/groups/${groupId}/todo?todo=${message.todo.id}#todo-${message.todo.id}`} className="inline-flex min-h-6 max-w-full items-center gap-1 text-link hover:underline">
                         <ListTodo className="size-3.5 shrink-0" aria-hidden />
                         <span className="truncate">{t(message.todo.done ? 'To-do, done: :title' : 'To-do: :title', { title: message.todo.title })}</span>
                     </Link>

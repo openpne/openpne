@@ -22,9 +22,10 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $due_date the last day for it
  * @property Carbon|null $done_at
  * @property bool $is_starred to be done before the others; everyone who sees the to-do sees it
+ * @property int $position in the order its list was given, 0 for one added since
  * @property int|null $group_message_id the talk message it was made from
  */
-#[Fillable(['todo_list_id', 'owner_id', 'member_id', 'assignee_id', 'done_by_id', 'title', 'note', 'due_date', 'done_at', 'group_message_id', 'is_starred'])]
+#[Fillable(['todo_list_id', 'owner_id', 'member_id', 'assignee_id', 'done_by_id', 'title', 'note', 'due_date', 'done_at', 'group_message_id', 'is_starred', 'position'])]
 class Todo extends Model
 {
     /** @use HasFactory<TodoFactory> */
@@ -33,7 +34,7 @@ class Todo extends Model
     use StoresTimesInUtc;
 
     /** As the database has it, for one just made. */
-    protected $attributes = ['is_starred' => false];
+    protected $attributes = ['is_starred' => false, 'position' => 0];
 
     protected function casts(): array
     {
@@ -41,6 +42,7 @@ class Todo extends Model
             'due_date' => CivilDate::class,
             'done_at' => 'datetime',
             'is_starred' => 'boolean',
+            'position' => 'integer',
         ];
     }
 

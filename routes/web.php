@@ -1325,8 +1325,12 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
 
     Route::middleware(EnsureFeatureEnabled::class.':groupTodo')->controller(GroupTodoController::class)->name('group.todo.')->group(function () {
         Route::get('/todo', 'mine')->name('mine');
+        Route::get('/todo/own', 'mine')->name('own');
+        Route::get('/todo/lists/{list}', 'mine')->whereNumber('list')->name('list');
+        Route::get('/todo/mark', 'mark')->name('mark');
         Route::post('/todo', 'storeOwn')->middleware('throttle:posting')->name('own.store');
         Route::post('/todo/import', 'importOwn')->middleware('throttle:posting')->name('own.import');
+        Route::post('/todo/order', 'orderOwn')->middleware('throttle:reaction')->name('own.order');
         // One address for a group's and a member's own: which it is, the to-do says.
         Route::post('/todo/{todo}/edit', 'update')->whereNumber('todo')->middleware('throttle:posting')->name('update');
         Route::post('/todo/{todo}/done', 'done')->whereNumber('todo')->middleware('throttle:reaction')->name('done');
@@ -1334,6 +1338,7 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         Route::post('/todo/{todo}/star', 'star')->whereNumber('todo')->middleware('throttle:reaction')->name('star');
         Route::post('/todo/{todo}/delete', 'delete')->whereNumber('todo')->name('delete');
         Route::get('/groups/{group}/todo', 'show')->whereNumber('group')->name('show');
+        Route::get('/groups/{group}/todo/lists/{list}', 'show')->whereNumber(['group', 'list'])->name('show.list');
         Route::post('/groups/{group}/todo', 'store')->whereNumber('group')->middleware('throttle:posting')->name('store');
         Route::post('/groups/{group}/talk/messages/{message}/todo', 'storeFromMessage')->whereNumber(['group', 'message'])
             ->middleware('throttle:posting')->name('store_from_message');
@@ -1341,6 +1346,8 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         Route::get('/groups/{group}/todo/people', 'people')->whereNumber('group')->middleware('throttle:mention-search')->name('people');
         Route::get('/groups/{group}/todo/lists', 'lists')->whereNumber('group')->name('lists');
         Route::post('/groups/{group}/todo/lists', 'storeList')->whereNumber('group')->middleware('throttle:posting')->name('lists.store');
+        Route::post('/groups/{group}/todo/lists/order', 'orderLists')->whereNumber('group')->middleware('throttle:reaction')->name('lists.order');
+        Route::post('/groups/{group}/todo/lists/{list}/order', 'order')->whereNumber(['group', 'list'])->middleware('throttle:reaction')->name('order');
         Route::post('/groups/{group}/todo/lists/{list}/edit', 'updateList')->whereNumber(['group', 'list'])->middleware('throttle:posting')->name('lists.update');
         Route::post('/groups/{group}/todo/lists/{list}/delete', 'deleteList')->whereNumber(['group', 'list'])->name('lists.delete');
     });

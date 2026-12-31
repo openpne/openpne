@@ -104,6 +104,9 @@ final class AiReach
 
         'group.todo.mine' => ['list-todos'],
         'group.todo.show' => ['list-todos'],
+        'group.todo.own' => ['list-todos'],
+        'group.todo.list' => ['list-todos'],
+        'group.todo.show.list' => ['list-todos'],
         'group.todo.people' => ['list-members'],
         'group.todo.lists' => ['list-todos'],
         'group.todo.store' => ['add-todos'],
@@ -187,7 +190,7 @@ final class AiReach
             'friend.accept', 'friend.cancel', 'friend.link', 'friend.reject', 'friend.unlink.submit', 'friend.requests',
             'notifications.center.friendAccept', 'notifications.center.friendReject', 'block.*', 'member.invite*',
             'group.save', 'group.cover.*', 'group.join', 'group.join.cancel', 'group.quit', 'group.stickers.store', 'group.stickers.update', 'group.stickers.delete',
-            'group.todo.lists.update',
+            'group.todo.lists.update', 'group.todo.lists.order', 'group.todo.order', 'group.todo.own.order',
             'group.members.manage', 'group.members.pending', 'group.members.approve', 'group.members.decline',
             'group.members.appoint', 'group.members.appoint.*', 'group.members.demote', 'group.members.demote.*',
             'group.members.drop', 'group.members.drop.*', 'group.members.transfer', 'group.members.transfer.*',
@@ -202,7 +205,7 @@ final class AiReach
             'upload_file.*',
         ]],
         [WithoutAi::PartOfAnother, [
-            'dashboard', 'compose.preview', 'policy.*', 'security_txt', 'altcha.challenge', 'search.dispatch',
+            'dashboard', 'compose.preview', 'group.todo.mark', 'policy.*', 'security_txt', 'altcha.challenge', 'search.dispatch',
             'diary.new', 'diary.edit', 'diary.delete.show', 'diary.comment.delete.show',
             'timeline.new', 'timeline.edit', 'timeline.delete.show', 'timeline.replies', 'timeline.index.rows', 'timeline.member.rows', 'timeline.friend.rows', 'timeline.tag.rows', 'timeline.show.compat', 'timeline.mention_candidates',
             'group.edit', 'group.delete.show', 'group.join.show', 'group.quit.show', 'group.board_search.form', 'group.board_search.topics', 'group.board_search.events',

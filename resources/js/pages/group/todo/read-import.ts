@@ -217,13 +217,15 @@ export function rowsOf(table: Table, columns: Columns, today: string, siteDay: (
 /** "- [x] ", "☑", "・", "1. " and the like in front of a line. */
 const BULLET = /^\s*(?:(?:[-*+•●○◦・◯]|\d{1,3}[.)](?=\s))\s*)?(?:(\[[ xX]?\]|[☐☑☒□■✓✔✅⬜])\s*)?/u;
 
-export function linesOf(text: string, today: string): Row[] {
+/** `days` is whether a day is read out of them, which a plain list has no place for. */
+export function linesOf(text: string, today: string, days = true): Row[] {
     return text
         .replace(/^\uFEFF/, '')
         .split(/\r\n?|\n/)
         .flatMap((line) => {
             const [front, box] = BULLET.exec(line) ?? ['', undefined];
-            const { title, due } = readTodo(line.slice(front.length), today);
+            const said = line.slice(front.length);
+            const { title, due } = days ? readTodo(said, today) : { title: said.trim(), due: null };
 
             return isBlank(title) ? [] : [{ ...held(title, []), due, done: box !== undefined && /[xX☑☒■✓✔✅]/u.test(box), list: '' }];
         });

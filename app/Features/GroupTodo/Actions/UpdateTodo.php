@@ -49,6 +49,10 @@ class UpdateTodo
                 $list = TodoList::query()->where('group_id', $groupId)->sharedLock()->find($sent->listId ?? $now->todo_list_id)
                     ?? throw ValidationException::withMessages(['list' => __('Someone has deleted this list.')]);
                 $now->todo_list_id = $list->getKey();
+                if ($now->isDirty('todo_list_id')) {
+                    // Its place was among the others of the list it leaves.
+                    $now->position = 0;
+                }
                 // A plain list shows neither, so its form sends neither: what is there comes back with a move to another list.
                 if (! $list->is_plain) {
                     // Whoever left meanwhile is not a reason to refuse the rest of the form.

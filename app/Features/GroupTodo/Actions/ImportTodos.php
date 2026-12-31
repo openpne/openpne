@@ -62,7 +62,8 @@ class ImportTodos
             }
             $now = now();
             $made = [];
-            foreach ($todos as $todo) {
+            // The newest stands first on a list, so the last of them is made first.
+            foreach (array_reverse($todos) as $todo) {
                 $made[] = Todo::query()->create([
                     'todo_list_id' => $list?->getKey(),
                     'owner_id' => $list === null ? $author->getKey() : null,
@@ -77,6 +78,7 @@ class ImportTodos
                 ]);
             }
 
+            $made = array_reverse($made);
             if ($list !== null) {
                 PutInCharge::tell($author, (int) $list->group_id, $made);
             }
