@@ -551,8 +551,9 @@ class PasswordHelpersTest extends TestCase
             PasswordHelpers::takeBackGiven($this->hanako->id);
 
             $this->assertNotNull(PasswordHelpRequest::sole()->stopped_at);
-            $this->assertTrue(InviteLink::sole()->is($mailed));
+            $this->assertSame([$mailed->id], InviteLink::admitting()->pluck('id')->all());
         });
+        $this->assertTrue(InviteLink::sole()->is($mailed));
     }
 
     public function test_the_login_id_is_shown_to_nobody_before_they_may_see_it(): void

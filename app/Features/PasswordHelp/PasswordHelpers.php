@@ -303,7 +303,8 @@ final class PasswordHelpers
         $links = static fn () => InviteLink::where('member_id', $memberId)->where('without_email', true);
 
         PasswordHelpRequest::whereKey($words()->lock('for update skip locked')->pluck('id'))->update(['stopped_at' => now()]);
-        InviteLink::whereKey($links()->lock('for update skip locked')->pluck('id'))->delete();
+        // Closed, not deleted yet: the delete reaches the registrations begun through a link, which another request may hold.
+        InviteLink::whereKey($links()->lock('for update skip locked')->pluck('id'))->update(['max_uses' => 0, 'expires_at' => now()]);
 
         DB::afterCommit(static function () use ($words, $links): void {
             rescue(static fn () => DB::transaction(static fn () => $words()->update(['stopped_at' => now()]), attempts: 5));
