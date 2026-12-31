@@ -3,7 +3,9 @@
 # in one update, straight to the newest (docs/updating.md).
 #
 #   list                             print the releases an update is walked from, newest first: the
-#                                    last five and the first, which crosses every migration there is
+#                                    last five, the first, which crosses every migration there is, and
+#                                    2027.01.01, which every site from OpenPNE 3 comes through
+#                                    (docs/upgrading-from-openpne3.md)
 #   download <dir> [<version>...]    put the archives of each, or of those named, in <dir>/<version>,
 #                                    checked against what the release was drafted with (needs gh)
 #   update <dir> <new dir> <new version>
@@ -26,7 +28,7 @@ list() {
   last=$("$here/release-compat.sh" last-release) || return 1
   [ -n "$last" ] || return 0
   git tag --list 'v[0-9]*' | { grep -E '^v[0-9][^/]*$' || true; } | sed 's/^v//' | by_version \
-    | awk -v last="${OLDER_LAST:-5}" '{ all[NR] = $0 } END { for (i = 1; i <= NR; i++) if (i <= last || i == NR) print all[i] }'
+    | awk -v last="${OLDER_LAST:-5}" '{ all[NR] = $0 } END { for (i = 1; i <= NR; i++) if (i <= last || i == NR || all[i] == "2027.01.01") print all[i] }'
 }
 
 download() {

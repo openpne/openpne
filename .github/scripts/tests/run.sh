@@ -125,6 +125,9 @@ fresh
 prints "both releases there are" $'4.0.0-alpha.2\n4.0.0-alpha.1' older
 git tag v4.0.0-alpha.10; git tag v4.0.0-beta.1; git push -q origin v4.0.0-alpha.10 v4.0.0-beta.1
 prints "the last ones and the first" $'4.0.0-beta.1\n4.0.0-alpha.10\n4.0.0-alpha.1' older
+git tag v2027.01.01; git tag v2027.02.01; git tag v2027.03.01; git push -q origin v2027.01.01 v2027.02.01 v2027.03.01; git tag v2027.04.01; git push -q origin v2027.04.01
+prints "the one that sites from OpenPNE 3 come through too" $'2027.04.01\n2027.03.01\n2027.01.01\n4.0.0-alpha.1' older
+git push -q --delete origin v2027.01.01 v2027.02.01 v2027.03.01 v2027.04.01; git tag -d v2027.01.01 v2027.02.01 v2027.03.01 v2027.04.01 > /dev/null
 git tag -d v4.0.0-alpha.10 > /dev/null
 refuses "a checkout without every tag" "the release tags here differ from origin's" older
 git push -q --delete origin v4.0.0-alpha.10 v4.0.0-beta.1; git tag -d v4.0.0-beta.1 > /dev/null

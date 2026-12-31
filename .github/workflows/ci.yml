@@ -27,8 +27,7 @@ jobs:
   # would instead never report the status, so a required check would wait forever on a docs-only PR.
   # A file is "docs" iff it is a *.md (any depth), under docs/, or LICENSE; anything else is code,
   # as are docs/installing-on-a-shared-host.md, whose commands the release-archive job runs,
-  # docs/mcp-tools.md, which a test compares with what the MCP tools generate,
-  # docs/upgrading-from-openpne3.md, whose commands a test runs in the MySQL lane, and
+  # docs/mcp-tools.md, which a test compares with what the MCP tools generate, and
   # docs/updating-with-an-agent.md, whose commands the modified-site job runs.
   # On an unknown base (first push / force-push) or no diff, fall back to running the full CI.
   #
@@ -84,7 +83,7 @@ jobs:
           if [ -z "$files" ]; then
             echo "no changed files; running full CI"
             echo "code=true" >> "$GITHUB_OUTPUT"
-          elif printf '%s\n' "$files" | grep -qvE "$docs_re" || printf '%s\n' "$files" | grep -qxF -e docs/installing-on-a-shared-host.md -e docs/mcp-tools.md -e docs/upgrading-from-openpne3.md -e docs/updating-with-an-agent.md; then
+          elif printf '%s\n' "$files" | grep -qvE "$docs_re" || printf '%s\n' "$files" | grep -qxF -e docs/installing-on-a-shared-host.md -e docs/mcp-tools.md -e docs/updating-with-an-agent.md; then
             echo "non-docs change detected; running code lanes"
             echo "code=true" >> "$GITHUB_OUTPUT"
           else
@@ -294,7 +293,7 @@ jobs:
   # The mysql suite is the CI long-pole, so its work fans out across a matrix of internal shard jobs
   # and a fixed-name aggregator reports the single required status. paratest's --functional splits
   # work at the method level, making --shard=i/N a disjoint, complete partition; round-robin spreads
-  # the heavy Upgrade methods evenly across shards. The shard matrix is deliberately NOT a required
+  # the heavy methods evenly across shards. The shard matrix is deliberately NOT a required
   # check (see the per-combination trap above) — the aggregator below carries the required name.
   mysql-shard:
     name: mysql shard ${{ matrix.shard }}
