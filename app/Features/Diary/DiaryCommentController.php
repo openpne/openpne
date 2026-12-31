@@ -13,6 +13,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Diary\StoreCommentRequest;
 use App\Models\DiaryComment;
 use App\Models\Sticker;
+use App\Support\SentOnce;
 use App\Support\SurfaceResolver;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -22,7 +23,7 @@ use Inertia\Response;
 
 class DiaryCommentController extends Controller
 {
-    public function store(StoreCommentRequest $request, int $diary, ShowDiary $query, CreateComment $action): RedirectResponse
+    public function store(StoreCommentRequest $request, int $diary, ShowDiary $query, CreateComment $action, SentOnce $once): RedirectResponse
     {
         $viewer = $this->viewer();
 
@@ -31,7 +32,7 @@ class DiaryCommentController extends Controller
         abort_if($found === null, 404);
 
         $sticker = $request->sticker();
-        $action($viewer, $found, $sticker instanceof Sticker ? $sticker->name : $request->validated('body'), $request->file('images', []), $request->pollDraft(), $sticker);
+        $once->write($request, DiaryComment::class, fn (): DiaryComment => $action($viewer, $found, $sticker instanceof Sticker ? $sticker->name : $request->validated('body'), $request->file('images', []), $request->pollDraft(), $sticker));
 
         return redirect()
             ->route('diary.show', $found)

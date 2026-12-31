@@ -34,6 +34,7 @@ use App\LinkCard\LinkCardSync;
 use App\Models\Member;
 use App\Models\Sticker;
 use App\Models\TimelinePost;
+use App\Support\SentOnce;
 use App\Support\Stream\StreamCursor;
 use App\Support\Stream\StreamPage;
 use App\Support\Stream\StreamProps;
@@ -280,10 +281,10 @@ class TimelineController extends Controller
         ]);
     }
 
-    public function store(StoreTimelinePostRequest $request, CreateTimelinePost $action): RedirectResponse
+    public function store(StoreTimelinePostRequest $request, CreateTimelinePost $action, SentOnce $once): RedirectResponse
     {
         $viewer = $this->viewer();
-        $action($viewer, $request->toData(), $request->file('image'), poll: $request->pollDraft());
+        $once->write($request, TimelinePost::class, fn (): TimelinePost => $action($viewer, $request->toData(), $request->file('image'), poll: $request->pollDraft()));
 
         // The inline forms return to their own page (allowlisted token), its head, where the fresh
         // post now leads the feed; the standalone compose page keeps its member-timeline landing.
@@ -292,7 +293,7 @@ class TimelineController extends Controller
             ->with('status', __('Posted.'));
     }
 
-    public function storeReply(StoreReplyRequest $request, int $timelinePost, ShowTimelinePost $query, CreateReply $action, ClassicRowReactions $rowReactions): JsonResponse|RedirectResponse
+    public function storeReply(StoreReplyRequest $request, int $timelinePost, ShowTimelinePost $query, CreateReply $action, ClassicRowReactions $rowReactions, SentOnce $once): JsonResponse|RedirectResponse
     {
         $viewer = $this->viewer();
         // Replying requires viewing the thread; ShowTimelinePost re-centers to the root and applies
@@ -300,7 +301,7 @@ class TimelineController extends Controller
         $root = $query($viewer, $timelinePost);
         abort_if($root === null, 404);
         $sticker = $request->sticker();
-        $reply = $action($viewer, $root, $sticker instanceof Sticker ? $sticker->name : $request->validated('body'), $request->toMentions(), $request->pollDraft(), $sticker);
+        $reply = $once->write($request, TimelinePost::class, fn (): TimelinePost => $action($viewer, $root, $sticker instanceof Sticker ? $sticker->name : $request->validated('body'), $request->toMentions(), $request->pollDraft(), $sticker));
 
         // The Classic row's inline form: the answer is the row to put where the form is, so the
         // page never has to guess what the server made of what was typed.

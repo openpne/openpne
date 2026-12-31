@@ -83,6 +83,7 @@ stands in the check with its reason. A rule only a reader can keep is the last r
 | Rows in order of a time, or of a place someone gave them, have a second key | `TimeOrderTiebreakTest` |
 | A notice of something deleted meanwhile is dropped, not left as a failed job | `GatedByFeature`; `FeatureNotificationCoverageTest` |
 | A new way to write is given a limit, or is said to need none | `WriteThrottleRoutesTest` |
+| A new form that makes a post writes it once when it is sent again, or is said to need no such care | `FormSentAgainTest` |
 | A posted picture on Classic has a text | `ClassicPictureAltTest` |
 | A unique row is written in one statement, not with `updateOrInsert()` | `UpdateOrInsertTest` |
 | No redirect to an unchecked `Referer` | `RefererRedirectTest` |

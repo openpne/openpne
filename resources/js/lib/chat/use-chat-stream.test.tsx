@@ -456,7 +456,7 @@ test('send posts multipart with the images in pick order and folds the row answe
     expect(net.url(0)).toBe('/talk/send');
     const init = net.init(0);
     expect(init.method).toBe('POST');
-    expect(init.headers).toEqual({ 'X-XSRF-TOKEN': 'token', Accept: 'application/json' });
+    expect(init.headers).toEqual({ 'X-XSRF-TOKEN': 'token', 'X-Send-Key': expect.stringMatching(/^[0-9a-f]{32}$/), Accept: 'application/json' });
     const form = init.body as FormData;
     expect(form.get('body')).toBe('hi');
     expect(form.get('replyTo')).toBe('1');
@@ -514,8 +514,7 @@ test('the same message sent again after a lost answer keeps its key, and any oth
         keys.push((init.body as FormData).get('send_key') as string | null);
         return answers.shift()!();
     });
-    const once = { ...endpoints, sendsOnce: true };
-    const { result } = renderHook(() => useChatStream(once, page([row(1, 0)])));
+    const { result } = renderHook(() => useChatStream(endpoints, page([row(1, 0)])));
     const picture = new File(['a'], 'a.png', { type: 'image/png' });
     const send = (body: string) => act(() => result.current.send(body, [picture]).catch(() => null));
 
@@ -532,8 +531,7 @@ test('the same message sent again after a lost answer keeps its key, and any oth
 
 test('one deleted since it was written ends the sending and shows nothing', async () => {
     const net = wire();
-    const once = { ...endpoints, sendsOnce: true };
-    const { result } = renderHook(() => useChatStream(once, page([row(1, 0)])));
+    const { result } = renderHook(() => useChatStream(endpoints, page([row(1, 0)])));
 
     let sent!: Promise<number | null>;
     act(() => {

@@ -21,6 +21,7 @@ use App\Http\Requests\DirectMessage\UpdateDraftRequest;
 use App\Models\DirectMessage;
 use App\Models\DirectMessageRecipient;
 use App\Models\Member;
+use App\Support\SentOnce;
 use App\Support\SurfaceResolver;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -98,10 +99,12 @@ class DirectMessageController extends Controller
         return $this->composeForm($recipient);
     }
 
-    public function store(ComposeDirectMessageRequest $request, SendDirectMessage $action): RedirectResponse
+    public function store(ComposeDirectMessageRequest $request, SendDirectMessage $action, SentOnce $once): RedirectResponse
     {
         try {
-            $message = $action($this->viewer(), $request->toData(), $request->asDraft(), $request->file('images', []));
+            $message = $once->write($request, DirectMessage::class, fn (): DirectMessage => $action($this->viewer(), $request->toData(), $request->asDraft(), $request->file('images', [])),
+                // One put in the trash, or a draft written on or sent since, keeps its row.
+                fn (DirectMessage $made): bool => $made->sender_deleted_at === null && $made->sender_purged_at === null && $made->is_draft === $request->asDraft() && $made->subject === $request->toData()->subject && $made->body === $request->toData()->body);
         } catch (DirectMessageActionException $e) {
             return $this->failed($e);
         }

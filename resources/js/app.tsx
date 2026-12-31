@@ -30,6 +30,7 @@ import { preloadPlaces } from '@/lib/preload-places';
 import { installPlaceReturn } from '@/lib/page-box';
 import { installPutKeyboardAway } from '@/lib/put-keyboard-away';
 import { installSubmitKey } from '@/lib/submit-key';
+import { installSendKey } from '@/lib/send-key';
 import { installReferrerPolicy } from '@/lib/referrer-policy';
 import { installRefreshOnReturn } from '@/lib/refresh-on-return';
 import { installRetryImages } from '@/lib/retry-images';
@@ -96,6 +97,7 @@ void createInertiaApp({
         // session's floor rather than as a step the detail bar could offer to go back from.
         installBackNav(router);
         installPageMember(router, http, props.initialPage);
+        installSendKey(router);
         installHttpExceptionHandling();
         installFileHandOver();
         installByPointer();

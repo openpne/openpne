@@ -108,7 +108,6 @@ export default function GroupTalkIndex() {
         () => ({
             messages: (query: string) => `/groups/${group.id}/talk/messages${query}`,
             send: `/groups/${group.id}/talk`,
-            sendsOnce: true,
             delete: (id: number) => `/groups/${group.id}/talk/messages/${id}/delete`,
         }),
         [group.id],

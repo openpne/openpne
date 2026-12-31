@@ -115,6 +115,15 @@
         return row ? row.querySelector('[data-timeline-reply]') : null;
     }
 
+    /** The box stays for the next reply, which is one of its own, even in the same words (App\Support\SentOnce). */
+    function renewKey(key) {
+        if (key) {
+            key.value = Array.from(window.crypto.getRandomValues(new Uint8Array(16)), function (byte) {
+                return ('0' + byte.toString(16)).slice(-2);
+            }).join('');
+        }
+    }
+
     function syncButton(form) {
         var input = form.querySelector('.timeline-post-comment-form-input');
         var button = form.querySelector('button[type="submit"]');
@@ -201,6 +210,7 @@
         }
 
         var sent = input.value;
+        var key = form.querySelector('input[name="_send_key"]');
         var status = 0;
         fetch(form.getAttribute('action'), {
             method: 'POST',
@@ -208,6 +218,7 @@
             headers: {
                 'X-CSRF-TOKEN': csrfToken(),
                 'X-Page-Member': pageMember(),
+                'X-Send-Key': key ? key.value : '',
                 'X-Requested-With': 'XMLHttpRequest',
                 Accept: 'application/json',
                 'Content-Type': 'application/x-www-form-urlencoded',
@@ -232,6 +243,7 @@
                     throw errorText(status, data, form.getAttribute('data-error-text'));
                 }
                 form.insertAdjacentHTML('beforebegin', data.html);
+                renewKey(key);
                 if (clearsBox(sent, input.value)) {
                     input.value = '';
                 }
