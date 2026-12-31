@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace App\Mcp\Tools;
 
-use App\Features\GroupTopic\GroupTopicAccess;
 use App\Features\GroupTopic\Queries\ListGroupTopics;
 use App\Features\GroupTopic\Queries\ListJoinedGroupTopics;
 use App\Features\GroupTopic\Queries\TopicFeedAfter;
 use App\Features\GroupTopic\Serializers\McpGroupTopicSerializer;
+use App\Features\Post\PostAccess;
 use App\Models\Group;
 use App\Support\Stream\SettledFeed;
 use Closure;
@@ -46,7 +46,7 @@ class ListTopicsTool extends GroupTopicTool
         $group = null;
         if (isset($validated['group_id'])) {
             $group = Group::query()->find((int) $validated['group_id']);
-            if ($group === null || ! GroupTopicAccess::canViewBoard($group, $member)) {
+            if ($group === null || ! PostAccess::canViewBoard($group, $member)) {
                 return $this->refused();
             }
         }

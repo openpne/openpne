@@ -9,6 +9,7 @@ use App\Features\Group\GroupPlace;
 use App\Features\Group\Serializers\GroupSerializer;
 use App\Features\GroupTalk\Queries\SearchGroupMessages;
 use App\Features\GroupTalk\Serializers\GroupMessageSerializer;
+use App\Features\Post\PostAccess;
 use App\Features\Search\Data\SearchPage;
 use App\Features\Search\Queries\ReadOn;
 use App\Http\Controllers\Controller;
@@ -31,7 +32,7 @@ class GroupTalkSearchController extends Controller
     public function __invoke(Request $request, Group $group, SearchGroupMessages $query): InertiaResponse|RedirectResponse
     {
         $viewer = $this->viewer();
-        abort_unless(GroupTalkAccess::canView($group, $viewer), 404);
+        abort_unless(PostAccess::canViewBoard($group, $viewer), 404);
 
         // Classic keeps the searches OpenPNE 3 had, and its community timeline had none.
         if (SurfaceResolver::resolve($request, 'group') === SurfaceResolver::CLASSIC) {

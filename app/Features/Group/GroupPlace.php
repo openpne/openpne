@@ -3,10 +3,8 @@
 namespace App\Features\Group;
 
 use App\Features\GroupCalendar\GroupCalendarAccess;
-use App\Features\GroupEvent\GroupEventAccess;
-use App\Features\GroupTalk\GroupTalkAccess;
 use App\Features\GroupTodo\GroupTodoAccess;
-use App\Features\GroupTopic\GroupTopicAccess;
+use App\Features\Post\PostAccess;
 use App\Models\Group;
 use App\Models\Member;
 use App\Support\Feature;
@@ -21,11 +19,11 @@ final class GroupPlace
     public static function openSections(Group $group, Member $viewer): array
     {
         return [
-            'talk' => Feature::GroupTalk->enabled() && GroupTalkAccess::canView($group, $viewer),
+            'talk' => Feature::GroupTalk->enabled() && PostAccess::canViewBoard($group, $viewer),
             'calendar' => Feature::GroupCalendar->enabled() && GroupCalendarAccess::canView($group, $viewer),
             'todo' => Feature::GroupTodo->enabled() && GroupTodoAccess::canUse($group, $viewer),
-            'topic' => Feature::GroupTopic->enabled() && GroupTopicAccess::canViewBoard($group, $viewer),
-            'event' => Feature::GroupEvent->enabled() && GroupEventAccess::canViewBoard($group, $viewer),
+            'topic' => Feature::GroupTopic->enabled() && PostAccess::canViewBoard($group, $viewer),
+            'event' => Feature::GroupEvent->enabled() && PostAccess::canViewBoard($group, $viewer),
         ];
     }
 

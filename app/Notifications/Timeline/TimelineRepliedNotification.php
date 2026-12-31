@@ -3,8 +3,8 @@
 namespace App\Notifications\Timeline;
 
 use App\Features\Member\MemberDisplayName;
+use App\Features\Post\PostAccess;
 use App\Features\Timeline\ReplyWindow;
-use App\Features\Timeline\TimelineAccess;
 use App\Features\Timeline\TimelineNotificationEligibility;
 use App\Mail\Template\MailTemplate;
 use App\Models\Member;
@@ -58,7 +58,7 @@ class TimelineRepliedNotification extends Notification implements CommentNotific
 
     public function opensFor(Member $member): bool
     {
-        return ($root = TimelineNotificationEligibility::threadRoot($this->reply)) !== null && TimelineAccess::canView($member, $root);
+        return ($root = TimelineNotificationEligibility::threadRoot($this->reply)) !== null && PostAccess::canView($member, $root);
     }
 
     /** SerializesModels hands this fresh rows, so the eligibility answer is delivery-time current. */

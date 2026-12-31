@@ -8,8 +8,8 @@ use App\Features\GroupEvent\Events\EventParticipationChanged;
 use App\Features\GroupEvent\EventWaitingList;
 use App\Features\GroupEvent\Exceptions\GroupEventActionException;
 use App\Features\GroupEvent\Exceptions\GroupEventActionFailure;
-use App\Features\GroupEvent\GroupEventAccess;
 use App\Features\GroupEvent\Notifications\EventParticipationRow;
+use App\Features\Post\PostAccess;
 use App\Models\GroupEvent;
 use App\Models\GroupEventWait;
 use App\Models\Member;
@@ -23,7 +23,7 @@ class SetWaiting
     /** @return bool whether the member takes part now: a place that came free before the press is theirs at once */
     public function __invoke(Member $member, GroupEvent $event, bool $waiting, ?int $slotId = null): bool
     {
-        if (! GroupEventAccess::canParticipate($event, $member)) {
+        if (! PostAccess::canAnswer($member, $event)) {
             throw new GroupEventActionException(GroupEventActionFailure::NotMember);
         }
 

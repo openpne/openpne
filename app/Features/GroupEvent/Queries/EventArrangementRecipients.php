@@ -2,8 +2,8 @@
 
 namespace App\Features\GroupEvent\Queries;
 
-use App\Features\GroupEvent\GroupEventAccess;
 use App\Features\GroupTopic\TopicReadAccess;
+use App\Features\Post\PostAccess;
 use App\Models\GroupEvent;
 use App\Models\Member;
 use Carbon\CarbonInterface;
@@ -33,7 +33,7 @@ class EventArrangementRecipients
                 // Whoever joined while the job waited had already read the new ones.
                 ->where(fn (QueryBuilder $query) => $query->whereNull('created_at')->orWhere('created_at', '<=', $changedAt))
                 ->select('member_id'))
-            // GroupEventAccess::canViewEvent in SQL: leaving a group keeps the member on the roster.
+            // PostAccess::canView in SQL: leaving a group keeps the member on the roster.
             ->when(
                 $event->group->topic_read_access === TopicReadAccess::MembersOnly,
                 fn (Builder $query) => $query->whereIn('id', DB::table('group_members')
@@ -47,6 +47,6 @@ class EventArrangementRecipients
     {
         return ! $member->is_login_rejected
             && $event->isParticipant($member)
-            && GroupEventAccess::canViewEvent($event, $member);
+            && PostAccess::canView($member, $event);
     }
 }

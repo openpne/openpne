@@ -3,7 +3,7 @@
 namespace App\Features\Timeline\Queries;
 
 use App\Features\Block\BlockLookup;
-use App\Features\Timeline\TimelineFeedScope;
+use App\Features\Post\PostScope;
 use App\Models\Member;
 use App\Models\TimelinePost;
 use App\Support\Stream\StreamCursor;
@@ -229,7 +229,7 @@ class FriendFeed
         if ($edge !== null) {
             StreamWindow::from($axis, $edge);
         }
-        TimelineFeedScope::applyFriendsOnly($axis, $viewer);
+        PostScope::friends($axis, $viewer);
         $ids = $axis->limit($limit)->pluck('timeline_posts.id')->map(fn (mixed $id): int => (int) $id)->all();
 
         return $edge === null || count($ids) === $limit ? $ids : null;
@@ -258,7 +258,7 @@ class FriendFeed
             ->with(['member.avatar.file', 'images.file', 'linkCard.image', 'mentions', 'tags'])
             ->withCount('replies');
 
-        TimelineFeedScope::applyFriendsOnly($query, $viewer);
+        PostScope::friends($query, $viewer);
 
         return $query;
     }

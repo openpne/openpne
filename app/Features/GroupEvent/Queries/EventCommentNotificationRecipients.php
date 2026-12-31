@@ -8,7 +8,7 @@ use App\Models\GroupEventComment;
 use App\Models\Member;
 
 /**
- * One entry per recipient, Reply winning when both apply. GroupEventAccess checks membership only,
+ * One entry per recipient, Reply winning when both apply. PostAccess checks membership only,
  * so the either-direction block is applied here.
  */
 class EventCommentNotificationRecipients

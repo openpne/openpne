@@ -3,10 +3,10 @@
 namespace App\Features\Diary\Serializers;
 
 use App\Database\StoredTime;
-use App\Features\Diary\DiaryAccess;
 use App\Features\Diary\DiaryCommentThread;
 use App\Features\Diary\DiaryTitle;
 use App\Features\Member\Serializers\MemberRefSerializer;
+use App\Features\Post\PostAccess;
 use App\Features\Stickers\SentSticker;
 use App\Files\AttachmentShape;
 use App\Files\ImageLadder;
@@ -96,7 +96,7 @@ class DiarySerializer
             'images' => $images,
             'files' => $attachments['files']->map([AttachmentShape::class, 'of'])->all(),
             'author' => MemberRefSerializer::ref($diary->member),
-            'canDelete' => $viewer !== null && DiaryAccess::canDelete($viewer, $diary),
+            'canDelete' => $viewer !== null && PostAccess::canDelete($viewer, $diary),
             ...BodyAttachments::for($diary, $viewer),
             'createdAt' => $diary->created_at->toIso8601String(),
             'reactions' => $reactions,
@@ -158,7 +158,7 @@ class DiarySerializer
             ...BodyAttachments::for($comment, $viewer),
             'author' => $comment->member ? MemberRefSerializer::ref($comment->member) : null,
             'createdAt' => $comment->created_at->toIso8601String(),
-            'deletable' => $comment->offersDeleteTo($viewer),
+            'deletable' => PostAccess::offersDelete($viewer, $comment),
             'reactions' => $reactions,
         ];
     }

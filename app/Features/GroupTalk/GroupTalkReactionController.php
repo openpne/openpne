@@ -2,9 +2,11 @@
 
 namespace App\Features\GroupTalk;
 
+use App\Features\Group\GroupMembership;
 use App\Features\GroupTalk\Actions\AddMessageReaction;
 use App\Features\GroupTalk\Actions\RemoveMessageReaction;
 use App\Features\GroupTalk\Exceptions\GroupTalkActionException;
+use App\Features\Post\PostAccess;
 use App\Features\Reactions\Queries\ReactionAggregates;
 use App\Features\Reactions\Queries\Reactors;
 use App\Features\Reactions\ReactionInput;
@@ -58,7 +60,7 @@ class GroupTalkReactionController extends Controller
     public function index(Group $group, GroupMessage $message, Reactors $reactors): JsonResponse
     {
         abort_unless($message->group_id === $group->getKey(), 404);
-        abort_unless(GroupTalkAccess::canView($group, $this->viewer()), 404);
+        abort_unless(PostAccess::canViewBoard($group, $this->viewer()), 404);
 
         return response()->json(['groups' => $reactors($this->viewer(), $message)]);
     }
@@ -66,7 +68,7 @@ class GroupTalkReactionController extends Controller
     private function authorizeWrite(Group $group, GroupMessage $message): void
     {
         abort_unless($message->group_id === $group->getKey(), 404);
-        abort_unless(GroupTalkAccess::canPost($group, $this->viewer()), 404);
+        abort_unless(GroupMembership::isMember($group, $this->viewer()), 404);
     }
 
     private function state(Request $request, Group $group, GroupMessage $message, ReactionAggregates $reactions): JsonResponse|RedirectResponse

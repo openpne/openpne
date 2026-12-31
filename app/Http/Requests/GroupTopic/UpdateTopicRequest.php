@@ -2,8 +2,8 @@
 
 namespace App\Http\Requests\GroupTopic;
 
-use App\Features\GroupTopic\GroupTopicAccess;
 use App\Features\Polls\PollInput;
+use App\Features\Post\PostAccess;
 use App\Files\ImageEdit;
 use App\Files\PostImages;
 use App\Http\Requests\Concerns\PostImageRules;
@@ -19,7 +19,7 @@ class UpdateTopicRequest extends StoreTopicRequest
         $topic = $this->route('topic');
         $viewer = $this->user();
         if (! $topic instanceof GroupTopic || ! $viewer instanceof Member
-            || ! GroupTopicAccess::canEditTopic($topic, $viewer)) {
+            || ! PostAccess::canEdit($viewer, $topic)) {
             abort(404);
         }
 

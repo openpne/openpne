@@ -8,7 +8,7 @@ use App\Models\GroupTopicComment;
 use App\Models\Member;
 
 /**
- * One entry per recipient, Reply winning when both apply. GroupTopicAccess checks membership only,
+ * One entry per recipient, Reply winning when both apply. PostAccess checks membership only,
  * so the either-direction block is applied here; a withdrawn author or co-commenter carries a NULL
  * member_id and drops out naturally.
  */

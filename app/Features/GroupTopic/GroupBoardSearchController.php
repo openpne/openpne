@@ -5,17 +5,16 @@ namespace App\Features\GroupTopic;
 use App\Features\Diary\Queries\SearchDiaries;
 use App\Features\Group\GroupPlace;
 use App\Features\Group\Serializers\GroupSerializer;
-use App\Features\GroupEvent\GroupEventAccess;
 use App\Features\GroupEvent\OwnEventParts;
 use App\Features\GroupEvent\Serializers\GroupEventSerializer;
 use App\Features\GroupTopic\Queries\SearchGroupBoards;
 use App\Features\GroupTopic\Serializers\GroupTopicSerializer;
+use App\Features\Post\PostAccess;
 use App\Http\Controllers\Concerns\RespondsWithSurface;
 use App\Http\Controllers\Controller;
 use App\Models\Group;
 use App\Models\GroupEvent;
 use App\Models\GroupTopic;
-use App\Models\Member;
 use App\Support\Feature;
 use App\Support\SearchInputRejected;
 use App\Support\SurfaceResolver;
@@ -70,7 +69,7 @@ class GroupBoardSearchController extends Controller
         $type = $this->type($request, $param, $default);
         abort_unless(self::feature($type)->enabled(), 404);
         $viewer = $this->viewer();
-        abort_if($group !== null && ! self::canViewBoard($type, $group, $viewer), 404);
+        abort_if($group !== null && ! PostAccess::canViewBoard($group, $viewer), 404);
 
         $keyword = self::text($request, 'keyword');
         $all = $group === null || self::text($request, 'target') === 'all';
@@ -113,7 +112,7 @@ class GroupBoardSearchController extends Controller
     private function modern(Request $request, SearchGroupBoards $query, string $type, Group $group): View|InertiaResponse|RedirectResponse
     {
         $viewer = $this->viewer();
-        abort_unless(self::canViewBoard($type, $group, $viewer), 404);
+        abort_unless(PostAccess::canViewBoard($group, $viewer), 404);
         $keyword = self::text($request, 'keyword');
         $index = $type === 'event' ? 'group.events.index' : 'group.topics.index';
 
@@ -137,7 +136,7 @@ class GroupBoardSearchController extends Controller
                 $type === 'event' ? 'events' : 'topics' => $type === 'event'
                     ? GroupEventSerializer::paginator($results, OwnEventParts::of($viewer, $results->items()))
                     : GroupTopicSerializer::paginator($results),
-                'canPost' => $type === 'event' ? GroupEventAccess::canPostEvent($group, $viewer) : GroupTopicAccess::canPostTopic($group, $viewer),
+                'canPost' => PostAccess::canPost($group, $viewer),
                 'openSections' => GroupPlace::openSections($group, $viewer),
                 'keyword' => $keyword,
             ]),
@@ -172,10 +171,5 @@ class GroupBoardSearchController extends Controller
     private static function model(string $type): string
     {
         return $type === 'event' ? GroupEvent::class : GroupTopic::class;
-    }
-
-    private static function canViewBoard(string $type, Group $group, Member $viewer): bool
-    {
-        return $type === 'event' ? GroupEventAccess::canViewBoard($group, $viewer) : GroupTopicAccess::canViewBoard($group, $viewer);
     }
 }

@@ -22,7 +22,6 @@ use App\Features\Group\Serializers\GroupPageSerializer;
 use App\Features\Group\Serializers\GroupSerializer;
 use App\Features\GroupCalendar\CalendarWindow;
 use App\Features\GroupCalendar\Queries\CalendarItems;
-use App\Features\GroupEvent\GroupEventAccess;
 use App\Features\GroupEvent\OwnEventParts;
 use App\Features\GroupEvent\Queries\RecentGroupEvents;
 use App\Features\GroupTalk\Queries\JoinedTalkRooms;
@@ -31,13 +30,13 @@ use App\Features\GroupTalk\Queries\TalkUnreadSnapshot;
 use App\Features\GroupTalk\Queries\UnreadTalkCounts;
 use App\Features\GroupTalk\Serializers\TalkRoomSerializer;
 use App\Features\GroupTodo\Queries\ReadTodos;
-use App\Features\GroupTopic\GroupTopicAccess;
 use App\Features\GroupTopic\Queries\RecentGroupTopics;
 use App\Features\GroupTopic\TopicPostAuthority;
 use App\Features\GroupTopic\TopicReadAccess;
 use App\Features\Member\Serializers\MemberRefSerializer;
 use App\Features\Notifications\ConsumeNotificationRows;
 use App\Features\Notifications\NotificationTarget;
+use App\Features\Post\PostAccess;
 use App\Files\CoverRungs;
 use App\Http\Controllers\Concerns\RespondsWithSurface;
 use App\Http\Controllers\Controller;
@@ -99,9 +98,9 @@ class GroupController extends Controller
         // Read here rather than in a branch: Classic and Modern show these same rows, and neither may
         // ask for them a second time.
         $topics = $showTopics ? $recentTopics($found) : null;
-        $canPostTopic = GroupTopicAccess::canPostTopic($found, $viewer);
+        $canPostTopic = PostAccess::canPost($found, $viewer);
         $events = $showEvents ? $recentEvents($found) : null;
-        $canPostEvent = GroupEventAccess::canPostEvent($found, $viewer);
+        $canPostEvent = PostAccess::canPost($found, $viewer);
         $canViewTalk = $openSections['talk'];
         // Never read the conversation before the gate says the viewer may: the preview carries a
         // member's words, so the access question comes first and the query does not run otherwise.

@@ -3,6 +3,7 @@
 namespace App\Features\Timeline;
 
 use App\Features\Block\BlockLookup;
+use App\Features\Post\PostAccess;
 use App\Models\Member;
 use App\Models\TimelinePost;
 
@@ -10,8 +11,7 @@ use App\Models\TimelinePost;
  * The one predicate behind every timeline notification, evaluated again in each notification's
  * `shouldSend()` because a queued one can outlive the facts it was enqueued under
  * (docs/internals/notifications.md, "Delivery-time re-checks"). Viewability is judged on the thread
- * root, whose author owns the thread's one audience — {@see TimelineAccess} would otherwise read
- * the owner off a reply.
+ * root, whose author owns the thread's one audience.
  */
 final class TimelineNotificationEligibility
 {
@@ -24,7 +24,7 @@ final class TimelineNotificationEligibility
 
         return ! $recipient->is($author)
             && ! $recipient->is_login_rejected
-            && TimelineAccess::canView($recipient, $root)
+            && PostAccess::canView($recipient, $root)
             && ! BlockLookup::hasAnyBlockBetween($recipient, $author);
     }
 

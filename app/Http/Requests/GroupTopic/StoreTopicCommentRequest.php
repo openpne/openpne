@@ -2,9 +2,9 @@
 
 namespace App\Http\Requests\GroupTopic;
 
-use App\Features\GroupTopic\GroupTopicAccess;
 use App\Features\Polls\PollDraft;
 use App\Features\Polls\PollInput;
+use App\Features\Post\PostAccess;
 use App\Http\Requests\Concerns\PollRules;
 use App\Http\Requests\Concerns\PostImageRules;
 use App\Http\Requests\Concerns\SendsSticker;
@@ -26,7 +26,7 @@ class StoreTopicCommentRequest extends FormRequest
         $topic = GroupTopic::find($this->route('topic'));
         $viewer = $this->user();
         if (! $topic instanceof GroupTopic || ! $viewer instanceof Member
-            || ! GroupTopicAccess::canComment($topic, $viewer)) {
+            || ! PostAccess::canAnswer($viewer, $topic)) {
             abort(404);
         }
 

@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Mcp\Tools;
 
-use App\Features\GroupTopic\GroupTopicAccess;
 use App\Features\GroupTopic\Queries\TopicCommentFeed;
 use App\Features\GroupTopic\Serializers\McpGroupTopicSerializer;
+use App\Features\Post\PostAccess;
 use App\Features\Reactions\Queries\ReactionAggregates;
 use App\Models\Group;
 use App\Models\GroupTopicComment;
@@ -38,7 +38,7 @@ class ListTopicCommentsTool extends GroupTopicTool
         $group = null;
         if (isset($validated['group_id'])) {
             $group = Group::query()->find((int) $validated['group_id']);
-            if ($group === null || ! GroupTopicAccess::canViewBoard($group, $member)) {
+            if ($group === null || ! PostAccess::canViewBoard($group, $member)) {
                 return $this->refused();
             }
         }

@@ -6,9 +6,9 @@ use App\Features\Group\BoardBumpedAt;
 use App\Features\GroupEvent\Events\EventCommentPosted;
 use App\Features\GroupEvent\Exceptions\GroupEventActionException;
 use App\Features\GroupEvent\Exceptions\GroupEventActionFailure;
-use App\Features\GroupEvent\GroupEventAccess;
 use App\Features\Polls\Actions\CreatePoll;
 use App\Features\Polls\PollDraft;
+use App\Features\Post\PostAccess;
 use App\Features\Stickers\SentSticker;
 use App\Features\Stickers\StickerLook;
 use App\Files\PostImages;
@@ -36,7 +36,7 @@ class CreateEventComment
      */
     public function __invoke(Member $author, GroupEvent $event, string $body, array $images = [], ?PollDraft $poll = null, StickerLook|Sticker|null $sticker = null): GroupEventComment
     {
-        if (! GroupEventAccess::canComment($event, $author)) {
+        if (! PostAccess::canAnswer($author, $event)) {
             throw new GroupEventActionException(GroupEventActionFailure::CannotComment);
         }
 

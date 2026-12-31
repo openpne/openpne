@@ -6,6 +6,7 @@ use App\Compat\RouteParityRegistry;
 use App\Features\GroupTopic\Actions\CreateTopicComment;
 use App\Features\GroupTopic\Actions\DeleteTopicComment;
 use App\Features\GroupTopic\Exceptions\GroupTopicActionException;
+use App\Features\Post\PostAccess;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\GroupTopic\StoreTopicCommentRequest;
 use App\Models\GroupTopic;
@@ -17,7 +18,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
-/** A refusal from GroupTopicAccess is mapped to 404, so a topic's existence is not disclosed. */
+/** A refusal from PostAccess is mapped to 404, so a topic's existence is not disclosed. */
 class GroupTopicCommentController extends Controller
 {
     public function store(StoreTopicCommentRequest $request, int $topic, CreateTopicComment $action, SentOnce $once): RedirectResponse
@@ -36,7 +37,7 @@ class GroupTopicCommentController extends Controller
 
     public function showDelete(Request $request, GroupTopicComment $comment): View|RedirectResponse
     {
-        abort_unless(GroupTopicAccess::canDeleteComment($comment, $this->viewer()), 404);
+        abort_unless(PostAccess::canDelete($this->viewer(), $comment), 404);
 
         if (SurfaceResolver::resolve($request, 'group') === SurfaceResolver::MODERN) {
             return redirect()->route('group.topics.show', $comment->topic);

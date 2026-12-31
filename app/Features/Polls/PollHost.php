@@ -8,12 +8,10 @@ use App\Features\Diary\DiaryCommentThread;
 use App\Features\Diary\DiaryReactionSurface;
 use App\Features\Diary\DiaryTitle;
 use App\Features\Group\BoardReactionSurface;
-use App\Features\GroupEvent\GroupEventAccess;
 use App\Features\GroupEvent\GroupEventCommentThread;
-use App\Features\GroupTalk\GroupTalkAccess;
 use App\Features\GroupTalk\TalkReactionSurface;
-use App\Features\GroupTopic\GroupTopicAccess;
 use App\Features\GroupTopic\GroupTopicCommentThread;
+use App\Features\Post\PostAccess;
 use App\Features\Reactions\ReactionSurface;
 use App\Features\Timeline\ReplyWindow;
 use App\Features\Timeline\TimelineReactionSurface;
@@ -64,20 +62,7 @@ final class PollHost
 
     public static function canVote(Poll $poll, ?Member $viewer): bool
     {
-        if ($viewer === null || ! self::canView($poll, $viewer)) {
-            return false;
-        }
-
-        $host = $poll->pollable;
-
-        return match ($host::class) {
-            GroupMessage::class => GroupTalkAccess::canPost($host->group, $viewer),
-            GroupTopic::class => GroupTopicAccess::canComment($host, $viewer),
-            GroupTopicComment::class => GroupTopicAccess::canComment($host->topic, $viewer),
-            GroupEvent::class => GroupEventAccess::canComment($host, $viewer),
-            GroupEventComment::class => GroupEventAccess::canComment($host->event, $viewer),
-            default => true,
-        };
+        return self::canView($poll, $viewer) && PostAccess::canAnswer($viewer, $poll->pollable);
     }
 
     /** Its author's alone, or the owner's of the AI account that made it, which has no screen; someone who moderates the place deletes the post. */

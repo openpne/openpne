@@ -1,7 +1,7 @@
 {{-- One reply row (OpenPNE 3 timelineCommentTemplate). Also rendered on its own — by the replies
      fragment and by the JSON a posted reply answers with — so it reads nothing but $reply, who is
      looking and the reaction data, and pushes no @once asset of its own. --}}
-@php($canDelete = \App\Features\Timeline\TimelineAccess::offersDelete(auth()->user(), $reply))
+@php($canDelete = \App\Features\Post\PostAccess::offersDelete(auth()->user(), $reply))
 <div class="timeline-post-comment" data-timeline-id="{{ $reply->getKey() }}">
     <a name="timeline-{{ $reply->getKey() }}"></a>
     @if ($canDelete)
@@ -17,7 +17,7 @@
             <x-link-card :record="$reply" />
         </div>
         <div class="timeline-post-comment-control">
-            @if (\App\Features\Timeline\TimelineAccess::offersEdit(auth()->user(), $reply))
+            @if (\App\Features\Post\PostAccess::offersEdit(auth()->user(), $reply))
                 <a href="{{ route('timeline.edit', $reply) }}">{{ __('Edit') }}</a> |
             @endif
             @if ($canDelete)

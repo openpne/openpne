@@ -4,9 +4,10 @@ declare(strict_types=1);
 
 namespace App\Features\Timeline\Queries;
 
-use App\Features\Timeline\TimelineFeedScope;
+use App\Features\Post\PostScope;
 use App\Models\Member;
 use App\Models\TimelinePost;
+use App\Support\Feature;
 use App\Support\Stream\SettledFeed;
 use Illuminate\Support\Collection;
 
@@ -18,7 +19,7 @@ class TimelineFeedAfter
     {
         // Written so that no index answers it: MariaDB otherwise sorts every post after a position far back.
         $posts = TimelinePost::query()->whereRaw('coalesce(timeline_posts.in_reply_to_id, 0) = 0')->whereNotNull('created_at');
-        TimelineFeedScope::apply($posts, $viewer);
+        PostScope::readable($posts, $viewer, Feature::Friend->enabled());
 
         return SettledFeed::page($posts, $after, with: ['member', 'images.file', 'mentions'], withCount: ['replies']);
     }

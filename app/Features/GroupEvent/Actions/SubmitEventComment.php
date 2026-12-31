@@ -5,9 +5,9 @@ namespace App\Features\GroupEvent\Actions;
 use App\Features\GroupEvent\EventWaitingList;
 use App\Features\GroupEvent\Exceptions\GroupEventActionException;
 use App\Features\GroupEvent\Exceptions\GroupEventActionFailure;
-use App\Features\GroupEvent\GroupEventAccess;
 use App\Features\GroupEvent\Notifications\EventParticipationRow;
 use App\Features\Polls\PollDraft;
+use App\Features\Post\PostAccess;
 use App\Features\Stickers\StickerLook;
 use App\Files\PostImages;
 use App\Models\GroupEvent;
@@ -41,7 +41,7 @@ class SubmitEventComment
     public function __invoke(Member $member, GroupEvent $event, string $body, array $images, bool $toggleRoster, ?PollDraft $poll = null, StickerLook|Sticker|null $sticker = null, ?bool $asked = null): ?bool
     {
         // Commenting and RSVP share the same membership gate.
-        if (! GroupEventAccess::canComment($event, $member)) {
+        if (! PostAccess::canAnswer($member, $event)) {
             throw new GroupEventActionException(GroupEventActionFailure::CannotComment);
         }
 

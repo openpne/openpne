@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Mcp\Tools;
 
-use App\Features\GroupTalk\GroupTalkAccess;
+use App\Features\Post\PostAccess;
 use App\Models\Group;
 use App\Models\Member;
 use App\Support\Feature;
@@ -22,6 +22,6 @@ abstract class TalkTool extends McpTool
     {
         $group = Group::query()->find($groupId);
 
-        return $group !== null && GroupTalkAccess::canView($group, $member) ? $group : null;
+        return $group !== null && PostAccess::canViewBoard($group, $member) ? $group : null;
     }
 }

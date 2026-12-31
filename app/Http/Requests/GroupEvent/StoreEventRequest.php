@@ -4,9 +4,9 @@ namespace App\Http\Requests\GroupEvent;
 
 use App\Features\GroupEvent\Data\GroupEventFormData;
 use App\Features\GroupEvent\EventInput;
-use App\Features\GroupEvent\GroupEventAccess;
 use App\Features\Polls\PollDraft;
 use App\Features\Polls\PollInput;
+use App\Features\Post\PostAccess;
 use App\Files\CopiedUpload;
 use App\Files\PostImages;
 use App\Http\Requests\Concerns\PollRules;
@@ -40,7 +40,7 @@ class StoreEventRequest extends FormRequest
         $group = $this->route('group');
         $viewer = $this->user();
         if (! $group instanceof Group || ! $viewer instanceof Member
-            || ! GroupEventAccess::canPostEvent($group, $viewer)) {
+            || ! PostAccess::canPost($group, $viewer)) {
             abort(404);
         }
 
@@ -145,7 +145,7 @@ class StoreEventRequest extends FormRequest
         $group = $this->route('group');
 
         return $this->copySource ??= $group instanceof Group
-            ? GroupEventAccess::copySource($group, $this->user(), $this->input('copy_of'))
+            ? PostAccess::copySource($group, $this->user(), $this->input('copy_of'))
             : null;
     }
 

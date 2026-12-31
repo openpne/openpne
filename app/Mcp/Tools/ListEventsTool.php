@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace App\Mcp\Tools;
 
 use App\Features\GroupEvent\EventWaitingList;
-use App\Features\GroupEvent\GroupEventAccess;
 use App\Features\GroupEvent\Queries\ListGroupEvents;
 use App\Features\GroupEvent\Queries\ListJoinedGroupEvents;
 use App\Features\GroupEvent\Queries\UpcomingGroupEvents;
 use App\Features\GroupEvent\Serializers\McpGroupEventSerializer;
+use App\Features\Post\PostAccess;
 use App\Models\Group;
 use App\Models\GroupEvent;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
@@ -44,7 +44,7 @@ class ListEventsTool extends GroupEventTool
         $group = null;
         if (isset($validated['group_id'])) {
             $group = Group::query()->find((int) $validated['group_id']);
-            if ($group === null || ! GroupEventAccess::canViewBoard($group, $member)) {
+            if ($group === null || ! PostAccess::canViewBoard($group, $member)) {
                 return $this->refused();
             }
         }

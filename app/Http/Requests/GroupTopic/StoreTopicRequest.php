@@ -3,10 +3,10 @@
 namespace App\Http\Requests\GroupTopic;
 
 use App\Features\GroupTopic\Data\GroupTopicFormData;
-use App\Features\GroupTopic\GroupTopicAccess;
 use App\Features\GroupTopic\TopicInput;
 use App\Features\Polls\PollDraft;
 use App\Features\Polls\PollInput;
+use App\Features\Post\PostAccess;
 use App\Http\Requests\Concerns\PollRules;
 use App\Http\Requests\Concerns\PostImageRules;
 use App\Models\Group;
@@ -25,7 +25,7 @@ class StoreTopicRequest extends FormRequest
         $group = $this->route('group');
         $viewer = $this->user();
         if (! $group instanceof Group || ! $viewer instanceof Member
-            || ! GroupTopicAccess::canPostTopic($group, $viewer)) {
+            || ! PostAccess::canPost($group, $viewer)) {
             abort(404);
         }
 

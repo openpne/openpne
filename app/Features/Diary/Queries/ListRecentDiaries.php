@@ -2,7 +2,7 @@
 
 namespace App\Features\Diary\Queries;
 
-use App\Features\Diary\DiaryVisibilityScope;
+use App\Features\Post\PostScope;
 use App\Models\Diary;
 use App\Models\Member;
 use App\Support\Stream\StreamCursor;
@@ -13,7 +13,7 @@ use Illuminate\Support\Collection;
 
 /**
  * The "Recently Posted Diaries" feed, newest first — the web-public tier only for a guest
- * ({@see DiaryVisibilityScope::applyFeed}). Unlike OpenPNE 3, owners who block the viewer are
+ * ({@see PostScope::open}). Unlike OpenPNE 3, owners who block the viewer are
  * excluded, keeping the feed consistent with ShowDiary.
  */
 class ListRecentDiaries
@@ -41,7 +41,7 @@ class ListRecentDiaries
     {
         $query = Diary::with('member.avatar.file')->withCount(['comments', 'pictures']);
 
-        DiaryVisibilityScope::applyFeed($query, $viewer);
+        PostScope::open($query, $viewer);
 
         return $query->orderByDesc('created_at')->orderByDesc('id');
     }

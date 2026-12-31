@@ -5,8 +5,8 @@ namespace App\Features\GroupEvent\Actions;
 use App\Features\Group\BoardSweep;
 use App\Features\GroupEvent\Exceptions\GroupEventActionException;
 use App\Features\GroupEvent\Exceptions\GroupEventActionFailure;
-use App\Features\GroupEvent\GroupEventAccess;
 use App\Features\Polls\PollSweep;
+use App\Features\Post\PostAccess;
 use App\Models\GroupEvent;
 use App\Models\GroupEventComment;
 use App\Models\Member;
@@ -17,7 +17,7 @@ class DeleteEvent
 {
     public function __invoke(Member $actor, GroupEvent $event): void
     {
-        if (! GroupEventAccess::canDeleteEvent($event, $actor)) {
+        if (! PostAccess::canDelete($actor, $event)) {
             throw new GroupEventActionException(GroupEventActionFailure::CannotDelete);
         }
 

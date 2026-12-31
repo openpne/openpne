@@ -3,6 +3,7 @@
 namespace App\Features\GroupTalk;
 
 use App\Features\Group\GroupMembership;
+use App\Features\Post\PostAccess;
 use App\Models\Group;
 use App\Models\GroupMessage;
 use App\Models\Member;
@@ -58,6 +59,6 @@ final readonly class GroupTalkPermissions
     {
         return $this->owns($message)
             || $this->canManage
-            || ($this->member->isOwnerOf($message->author) && GroupTalkAccess::canView($this->group, $this->member));
+            || ($this->member->isOwnerOf($message->author) && PostAccess::canViewBoard($this->group, $this->member));
     }
 }

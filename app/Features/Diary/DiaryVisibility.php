@@ -62,7 +62,7 @@ final class DiaryVisibility
 
     /**
      * Whether the SNS serves web-public (Open) diaries at all. Read by the read path too
-     * (DiaryAccess / DiaryVisibilityScope): turning the gate off must hide entries already
+     * (PostAccess / PostScope): turning the gate off must hide entries already
      * stored as Open from guests, not merely stop new ones being written.
      */
     public static function allowsWebPublic(): bool

@@ -6,9 +6,9 @@ namespace Tests\Feature\GroupEvent;
 
 use App\Features\Group\Actions\DemoteSubAdmin;
 use App\Features\Group\GroupRole;
-use App\Features\GroupEvent\GroupEventAccess;
 use App\Features\GroupTopic\TopicPostAuthority;
 use App\Features\GroupTopic\TopicReadAccess;
+use App\Features\Post\PostAccess;
 use App\Models\Member;
 
 /** Who may do what, asked of the rules themselves. That the routes apply them is in EventRefusalsTest. */
@@ -19,12 +19,12 @@ class EventAccessTest extends GroupEventTestCase
         [$member, $stranger] = [$this->joined(), Member::factory()->create()];
 
         $this->group->topic_read_access = TopicReadAccess::Everyone;
-        $this->assertTrue(GroupEventAccess::canViewBoard($this->group, $member));
-        $this->assertTrue(GroupEventAccess::canViewBoard($this->group, $stranger));
+        $this->assertTrue(PostAccess::canViewBoard($this->group, $member));
+        $this->assertTrue(PostAccess::canViewBoard($this->group, $stranger));
 
         $this->group->topic_read_access = TopicReadAccess::MembersOnly;
-        $this->assertTrue(GroupEventAccess::canViewBoard($this->group, $member));
-        $this->assertFalse(GroupEventAccess::canViewBoard($this->group, $stranger));
+        $this->assertTrue(PostAccess::canViewBoard($this->group, $member));
+        $this->assertFalse(PostAccess::canViewBoard($this->group, $stranger));
     }
 
     public function test_events_are_posted_by_members_or_by_admins_alone_who_do_not_keep_members_from_taking_part(): void
@@ -32,18 +32,18 @@ class EventAccessTest extends GroupEventTestCase
         [$admin, $member, $stranger] = [$this->joined(GroupRole::Admin), $this->joined(), Member::factory()->create()];
 
         $this->group->update(['topic_post_authority' => TopicPostAuthority::Members]);
-        $this->assertTrue(GroupEventAccess::canPostEvent($this->group, $member));
-        $this->assertFalse(GroupEventAccess::canPostEvent($this->group, $stranger));
+        $this->assertTrue(PostAccess::canPost($this->group, $member));
+        $this->assertFalse(PostAccess::canPost($this->group, $stranger));
 
         $this->group->update(['topic_post_authority' => TopicPostAuthority::AdminsOnly]);
-        $this->assertTrue(GroupEventAccess::canPostEvent($this->group, $admin));
-        $this->assertFalse(GroupEventAccess::canPostEvent($this->group, $member));
+        $this->assertTrue(PostAccess::canPost($this->group, $admin));
+        $this->assertFalse(PostAccess::canPost($this->group, $member));
 
         $event = $this->event(['member_id' => $admin->getKey()]);
-        $this->assertTrue(GroupEventAccess::canComment($event, $member));
-        $this->assertTrue(GroupEventAccess::canParticipate($event, $member));
-        $this->assertFalse(GroupEventAccess::canComment($event, $stranger));
-        $this->assertFalse(GroupEventAccess::canParticipate($event, $stranger));
+        $this->assertTrue(PostAccess::canAnswer($member, $event));
+        $this->assertTrue(PostAccess::canAnswer($member, $event));
+        $this->assertFalse(PostAccess::canAnswer($stranger, $event));
+        $this->assertFalse(PostAccess::canAnswer($stranger, $event));
     }
 
     public function test_who_edits_and_deletes_an_event_and_its_comments(): void
@@ -55,10 +55,10 @@ class EventAccessTest extends GroupEventTestCase
         $ofNobody = $this->comment($event, null);
 
         $may = fn (Member $member): array => [
-            'edit' => GroupEventAccess::canEditEvent($event, $member),
-            'delete' => GroupEventAccess::canDeleteEvent($event, $member),
-            'delete the comment' => GroupEventAccess::canDeleteComment($comment, $member),
-            'delete the comment of a withdrawn member' => GroupEventAccess::canDeleteComment($ofNobody, $member),
+            'edit' => PostAccess::canEdit($member, $event),
+            'delete' => PostAccess::canDelete($member, $event),
+            'delete the comment' => PostAccess::canDelete($member, $comment),
+            'delete the comment of a withdrawn member' => PostAccess::canDelete($member, $ofNobody),
         ];
 
         $this->assertSame([true, true, true, true], array_values($may($author)), 'the author');
@@ -78,12 +78,12 @@ class EventAccessTest extends GroupEventTestCase
         app(DemoteSubAdmin::class)($this->joined(GroupRole::Admin), $this->group, $demoted);
         $this->leave($departed);
         foreach ([$demoted, $departed] as $former) {
-            $this->assertFalse(GroupEventAccess::canDeleteEvent($event->fresh(), $former));
-            $this->assertFalse(GroupEventAccess::canDeleteComment($comment->fresh(), $former));
+            $this->assertFalse(PostAccess::canDelete($former, $event->fresh()));
+            $this->assertFalse(PostAccess::canDelete($former, $comment->fresh()));
         }
 
         $this->leave($author);
-        $this->assertFalse(GroupEventAccess::canEditEvent($event->fresh(), $author));
-        $this->assertFalse(GroupEventAccess::canDeleteEvent($event->fresh(), $author));
+        $this->assertFalse(PostAccess::canEdit($author, $event->fresh()));
+        $this->assertFalse(PostAccess::canDelete($author, $event->fresh()));
     }
 }

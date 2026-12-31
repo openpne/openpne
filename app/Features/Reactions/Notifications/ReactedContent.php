@@ -4,13 +4,9 @@ declare(strict_types=1);
 
 namespace App\Features\Reactions\Notifications;
 
-use App\Features\Diary\DiaryAccess;
 use App\Features\Group\GroupMembership;
-use App\Features\GroupEvent\GroupEventAccess;
-use App\Features\GroupTalk\GroupTalkAccess;
 use App\Features\GroupTalk\GroupTalkPermissions;
-use App\Features\GroupTopic\GroupTopicAccess;
-use App\Features\Timeline\TimelineAccess;
+use App\Features\Post\PostAccess;
 use App\Models\Diary;
 use App\Models\DiaryComment;
 use App\Models\GroupEvent;
@@ -19,6 +15,7 @@ use App\Models\GroupMessage;
 use App\Models\GroupTopic;
 use App\Models\GroupTopicComment;
 use App\Models\Member;
+use App\Models\Post;
 use App\Models\TimelinePost;
 use App\Notifications\Diary\DiaryReactedNotification;
 use App\Notifications\GroupEvent\EventReactedNotification;
@@ -26,7 +23,6 @@ use App\Notifications\GroupTalk\GroupTalkReactedNotification;
 use App\Notifications\GroupTopic\TopicReactedNotification;
 use App\Notifications\Reactions\ReactionReceivedNotification;
 use App\Notifications\Timeline\TimelineReactedNotification;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 
 final class ReactedContent
@@ -36,7 +32,7 @@ final class ReactedContent
      * @param  array<string, int>  $targetIds
      */
     private function __construct(
-        public readonly Model $model,
+        public readonly Post $model,
         public readonly ?int $authorId,
         public readonly string $notification,
         public readonly array $targetIds,
@@ -62,23 +58,11 @@ final class ReactedContent
         return $notification === null ? null : new self($model, $model->member_id === null ? null : (int) $model->member_id, $notification, $targetIds);
     }
 
+    /** A talk's message is told to the room's members alone, whoever else may read it. */
     public function canView(Member $viewer): bool
     {
-        $model = $this->model;
-
-        return match (true) {
-            $model instanceof TimelinePost => TimelineAccess::canViewThread($viewer, $model),
-            $model instanceof Diary => DiaryAccess::canView($viewer, $model),
-            $model instanceof DiaryComment => $model->diary !== null && DiaryAccess::canView($viewer, $model->diary),
-            $model instanceof GroupTopic => GroupTopicAccess::canViewTopic($model, $viewer),
-            $model instanceof GroupTopicComment => $model->topic !== null && GroupTopicAccess::canViewTopic($model->topic, $viewer),
-            $model instanceof GroupEvent => GroupEventAccess::canViewEvent($model, $viewer),
-            $model instanceof GroupEventComment => $model->event !== null && GroupEventAccess::canViewEvent($model->event, $viewer),
-            $model instanceof GroupMessage => $model->group !== null
-                && GroupMembership::isMember($model->group, $viewer)
-                && GroupTalkAccess::canView($model->group, $viewer),
-            default => false,
-        };
+        return PostAccess::canView($viewer, $this->model)
+            && (! $this->model instanceof GroupMessage || GroupMembership::isMember($this->model->group, $viewer));
     }
 
     /** A quieted room stops this as it stops the talk broadcast. */

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\GroupCalendar;
 
-use App\Features\GroupEvent\GroupEventAccess;
+use App\Features\Post\PostAccess;
 use App\Models\Group;
 use App\Models\GroupCalendarEntry;
 use App\Models\Member;
@@ -18,12 +18,12 @@ final class GroupCalendarAccess
 {
     public static function canView(Group $group, Member $member): bool
     {
-        return GroupEventAccess::canViewBoard($group, $member);
+        return PostAccess::canViewBoard($group, $member);
     }
 
     public static function canWrite(Group $group, Member $member): bool
     {
-        return GroupEventAccess::canPostEvent($group, $member);
+        return PostAccess::canPost($group, $member);
     }
 
     /** Nobody looks into an AI account's calendar, so what it kept there would be lost to the people it works for. */

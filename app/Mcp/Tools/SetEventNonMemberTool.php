@@ -8,7 +8,7 @@ use App\Features\GroupEvent\Actions\SetNonMember;
 use App\Features\GroupEvent\EventNonMembers;
 use App\Features\GroupEvent\Exceptions\GroupEventActionException;
 use App\Features\GroupEvent\Exceptions\GroupEventActionFailure;
-use App\Features\GroupEvent\GroupEventAccess;
+use App\Features\Post\PostAccess;
 use App\Mcp\Attributes\AsMember;
 use App\Mcp\Attributes\Spends;
 use App\Mcp\Attributes\Writes;
@@ -53,11 +53,11 @@ class SetEventNonMemberTool extends GroupEventTool
         ])->validate();
         $event = GroupEvent::find((int) $validated['event_id']);
 
-        if ($event?->group === null || ! GroupEventAccess::canViewEvent($event, $member)) {
+        if ($event?->group === null || ! PostAccess::canView($member, $event)) {
             return $this->refused();
         }
         // The caller reads the event, so this tells nothing of what exists.
-        if (! GroupEventAccess::canEditEvent($event, $member)) {
+        if (! PostAccess::canEdit($member, $event)) {
             return Response::error('Only who announced this event and the administrators of its group add people to it.');
         }
 

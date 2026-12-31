@@ -10,12 +10,11 @@ use App\Features\AiAccount\Calls\RecordCall;
 use App\Features\Block\BlockLookup;
 use App\Features\GroupEvent\Events\EventCommentPosted;
 use App\Features\GroupEvent\Events\EventPosted;
-use App\Features\GroupEvent\GroupEventAccess;
 use App\Features\GroupTalk\Events\GroupMessagePosted;
 use App\Features\GroupTalk\GroupTalkNotificationEligibility;
 use App\Features\GroupTopic\Events\TopicCommentPosted;
 use App\Features\GroupTopic\Events\TopicPosted;
-use App\Features\GroupTopic\GroupTopicAccess;
+use App\Features\Post\PostAccess;
 use App\Features\Reactions\Events\ReactionAdded;
 use App\Features\Reactions\Notifications\ReactedContent;
 use App\Models\GroupEvent;
@@ -109,7 +108,7 @@ final class CallAiAccountOfOwner
     private function onTopic(GroupTopic $topic, Member $author, ?int $comment = null): void
     {
         $this->each($author, (int) $topic->group_id, function (Member $aiAccount) use ($topic, $author, $comment): void {
-            if ($topic->member_id !== $aiAccount->getKey() && GroupTopicAccess::canViewTopic($topic, $aiAccount)) {
+            if ($topic->member_id !== $aiAccount->getKey() && PostAccess::canView($aiAccount, $topic)) {
                 ($this->record)($aiAccount, $author, CallPlace::Topic, (int) $topic->getKey(), (int) $topic->group_id, $comment);
             }
         });
@@ -118,7 +117,7 @@ final class CallAiAccountOfOwner
     private function onEvent(GroupEvent $event, Member $author, ?int $comment = null): void
     {
         $this->each($author, (int) $event->group_id, function (Member $aiAccount) use ($event, $author, $comment): void {
-            if ($event->member_id !== $aiAccount->getKey() && GroupEventAccess::canViewEvent($event, $aiAccount)) {
+            if ($event->member_id !== $aiAccount->getKey() && PostAccess::canView($aiAccount, $event)) {
                 ($this->record)($aiAccount, $author, CallPlace::Event, (int) $event->getKey(), (int) $event->group_id, $comment);
             }
         });

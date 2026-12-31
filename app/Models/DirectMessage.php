@@ -2,14 +2,12 @@
 
 namespace App\Models;
 
-use App\Files\PostAttachments;
+use App\Features\Post\PostKind;
 use App\Models\Concerns\HasSticker;
-use App\Models\Concerns\StoresTimesInUtc;
 use Database\Factories\DirectMessageFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
@@ -18,13 +16,14 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * `draft_recipient_id` until sending materializes it into a receipt and clears it.
  */
 #[Fillable(['sender_id', 'draft_recipient_id', 'subject', 'body', 'sticker', 'sticker_id', 'parent_id', 'thread_id', 'is_draft'])]
-class DirectMessage extends Model
+class DirectMessage extends Post
 {
+    public const PostKind KIND = PostKind::Message;
+
     /** @use HasFactory<DirectMessageFactory> */
     use HasFactory;
 
     use HasSticker;
-    use StoresTimesInUtc;
 
     protected function casts(): array
     {
@@ -59,10 +58,14 @@ class DirectMessage extends Model
         return $this->hasMany(DirectMessageFile::class)->orderBy('number')->orderBy('id');
     }
 
-    /** @return HasMany<DirectMessageFile, $this> */
-    public function pictures(): HasMany
+    public function member(): BelongsTo
     {
-        return PostAttachments::pictures($this->files());
+        return $this->sender();
+    }
+
+    public function images(): HasMany
+    {
+        return $this->files();
     }
 
     /** @return BelongsTo<DirectMessage, $this> */

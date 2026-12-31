@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Features\GroupTalk\Queries;
 
-use App\Features\GroupTalk\GroupTalkAccess;
 use App\Features\GroupTalk\Serializers\GroupMessageSerializer;
 use App\Features\Member\Serializers\MemberRefSerializer;
+use App\Features\Post\PostAccess;
 use App\Files\FileOwners;
 use App\Files\PostAttachments;
 use App\Models\Group;
@@ -24,7 +24,7 @@ use Illuminate\Support\Facades\Gate;
 /**
  * Bounded by contract: however long the stretch, a summary describes its first {@see SAMPLE} messages
  * rather than the lot, so how much was said is a query of its own ({@see countBetween}). The window
- * reads apply no per-row viewer filter, as talk applies none ({@see GroupTalkAccess}); pictures are
+ * reads apply no per-row viewer filter, as talk applies none ({@see PostAccess::canViewBoard()}); pictures are
  * the exception, gated per file in {@see shows}.
  */
 final class TalkSampleDigest

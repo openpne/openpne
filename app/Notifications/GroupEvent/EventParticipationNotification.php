@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Notifications\GroupEvent;
 
 use App\Features\Block\BlockLookup;
-use App\Features\GroupEvent\GroupEventAccess;
 use App\Features\Member\MemberDisplayName;
+use App\Features\Post\PostAccess;
 use App\Mail\Template\MailTemplate;
 use App\Models\GroupEvent;
 use App\Models\Member;
@@ -54,7 +54,7 @@ class EventParticipationNotification extends Notification implements FeatureNoti
             && $event->member_id === $recipient->getKey()
             && ! $member->is($recipient)
             && ! $recipient->is_login_rejected
-            && GroupEventAccess::canViewEvent($event, $recipient)
+            && PostAccess::canView($recipient, $event)
             && ! BlockLookup::hasAnyBlockBetween($recipient, $member);
     }
 

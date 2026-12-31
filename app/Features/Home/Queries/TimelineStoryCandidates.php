@@ -59,7 +59,7 @@ final class TimelineStoryCandidates implements StoryCandidates
     }
 
     /**
-     * TimelineFeedScope::applyMembersOnly's audience test, minus its block filter: a block is a
+     * PostScope::open's audience test, minus its block filter: a block is a
      * relation between two members and the publisher is neither of them. A reply is not a story — it
      * is part of one, and the post it answers is the candidate.
      *

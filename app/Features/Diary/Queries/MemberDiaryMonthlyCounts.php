@@ -4,7 +4,7 @@ namespace App\Features\Diary\Queries;
 
 use App\Database\ZoneShift;
 use App\Features\Diary\ArchivePeriod;
-use App\Features\Diary\DiaryVisibilityScope;
+use App\Features\Post\PostScope;
 use App\Models\Diary;
 use App\Models\Member;
 use DateTimeZone;
@@ -39,7 +39,7 @@ class MemberDiaryMonthlyCounts
             ->selectRaw("{$ym} as ym, count(*) as total")
             ->groupBy('ym')
             ->orderByDesc('ym');
-        DiaryVisibilityScope::apply($query, $viewer, $owner);
+        PostScope::by($query, $viewer, $owner);
         SearchDiaries::applyTerms($query, $keyword);
 
         return $query->get()->map(function ($row): array {

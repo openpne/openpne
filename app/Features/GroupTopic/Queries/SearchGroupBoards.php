@@ -3,7 +3,7 @@
 namespace App\Features\GroupTopic\Queries;
 
 use App\Features\Diary\Queries\SearchDiaries;
-use App\Features\Group\BoardReadScope;
+use App\Features\Post\PostScope;
 use App\Models\GroupEvent;
 use App\Models\GroupTopic;
 use App\Models\Member;
@@ -27,7 +27,7 @@ class SearchGroupBoards
         $terms = SearchDiaries::terms($keyword);
 
         $query = $model::query()
-            ->tap(fn ($q) => BoardReadScope::apply($q, $viewer))
+            ->tap(fn ($q) => PostScope::readable($q, $viewer))
             ->when($groupId !== null, fn ($q) => $q->where('group_id', $groupId));
 
         foreach ($terms as $term) {

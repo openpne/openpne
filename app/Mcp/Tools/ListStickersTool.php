@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Mcp\Tools;
 
-use App\Features\GroupTalk\GroupTalkAccess;
+use App\Features\Post\PostAccess;
 use App\Features\Stickers\WordSticker;
 use App\Mcp\Attributes\AsMember;
 use App\Models\Group;
@@ -40,7 +40,7 @@ class ListStickersTool extends McpTool
 
         // The gate of the picture files themselves (FilePolicy).
         $group = $id === null || ! Feature::Group->enabled() ? null : Group::find((int) $id);
-        if ($id !== null && ($group === null || ! GroupTalkAccess::canView($group, $member))) {
+        if ($id !== null && ($group === null || ! PostAccess::canViewBoard($group, $member))) {
             return $this->refused();
         }
 

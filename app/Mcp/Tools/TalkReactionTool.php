@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Mcp\Tools;
 
+use App\Features\Group\GroupMembership;
 use App\Features\GroupTalk\Exceptions\GroupTalkActionException;
-use App\Features\GroupTalk\GroupTalkAccess;
 use App\Features\Reactions\Queries\ReactionAggregates;
 use App\Features\Reactions\Serializers\McpReactionSerializer;
 use App\Models\GroupMessage;
@@ -48,7 +48,7 @@ abstract class TalkReactionTool extends TalkTool
         ]);
 
         $group = $this->readableRoom($member, (int) $validated['group_id']);
-        if ($group === null || ! GroupTalkAccess::canPost($group, $member)) {
+        if ($group === null || ! GroupMembership::isMember($group, $member)) {
             return $this->refused();
         }
 

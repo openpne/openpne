@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\GroupTopic\Queries;
 
-use App\Features\Group\BoardReadScope;
+use App\Features\Post\PostScope;
 use App\Models\Group;
 use App\Models\GroupTopicComment;
 use App\Models\Member;
@@ -19,7 +19,7 @@ class TopicCommentFeed
         return SettledFeed::page(
             GroupTopicComment::query()
                 ->whereHas('topic', function ($topic) use ($viewer, $group): void {
-                    BoardReadScope::apply($topic, $viewer);
+                    PostScope::readable($topic, $viewer);
                     $topic->when($group !== null, fn ($topic) => $topic->where('group_id', $group->getKey()));
                 }),
             $after,

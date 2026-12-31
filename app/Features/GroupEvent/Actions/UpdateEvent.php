@@ -9,9 +9,9 @@ use App\Features\GroupEvent\EventSlots;
 use App\Features\GroupEvent\EventWaitingList;
 use App\Features\GroupEvent\Exceptions\GroupEventActionException;
 use App\Features\GroupEvent\Exceptions\GroupEventActionFailure;
-use App\Features\GroupEvent\GroupEventAccess;
 use App\Features\Polls\Actions\CreatePoll;
 use App\Features\Polls\PollDraft;
+use App\Features\Post\PostAccess;
 use App\Files\ImageEdit;
 use App\Files\PostImages;
 use App\Jobs\SyncLinkCard;
@@ -34,7 +34,7 @@ class UpdateEvent
      */
     public function __invoke(Member $actor, GroupEvent $event, GroupEventFormData|Closure $data, ImageEdit $images, ?PollDraft $poll = null): GroupEvent
     {
-        if (! GroupEventAccess::canEditEvent($event, $actor)) {
+        if (! PostAccess::canEdit($actor, $event)) {
             throw new GroupEventActionException(GroupEventActionFailure::CannotEdit);
         }
 

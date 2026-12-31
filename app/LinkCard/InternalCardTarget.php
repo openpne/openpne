@@ -4,17 +4,13 @@ declare(strict_types=1);
 
 namespace App\LinkCard;
 
-use App\Features\Diary\DiaryAccess;
 use App\Features\Diary\DiaryTitle;
-use App\Features\GroupEvent\GroupEventAccess;
-use App\Features\GroupTalk\GroupTalkAccess;
 use App\Features\GroupTalk\GroupTalkController;
-use App\Features\GroupTopic\GroupTopicAccess;
 use App\Features\Home\Queries\YearReview;
 use App\Features\Polls\PollHost;
 use App\Features\Polls\Queries\PollReader;
+use App\Features\Post\PostAccess;
 use App\Features\Profile\ProfileAccess;
-use App\Features\Timeline\TimelineAccess;
 use App\Files\PostAttachments;
 use App\Models\Diary;
 use App\Models\File;
@@ -25,6 +21,7 @@ use App\Models\GroupTopic;
 use App\Models\LinkCard;
 use App\Models\Member;
 use App\Models\Poll;
+use App\Models\Post;
 use App\Models\TimelinePost;
 use App\Support\BodyFormat;
 use App\Support\BodyRenderer;
@@ -124,7 +121,7 @@ enum InternalCardTarget: string
         match ($this) {
             // The clearance rule asks both, and asks them of the author.
             self::Diary => $this->warmAudience($relations, $viewer, $records->pluck('member_id')->all()),
-            // Of the thread root's author, never the reply's own — see canViewThread.
+            // Of the thread root's author, never the reply's own — see PostAccess.
             self::TimelinePost => $this->warmAudience($relations, $viewer, $records->map(
                 fn (Model $post): mixed => $post->in_reply_to_id === null ? $post->member_id : $post->parent?->member_id,
             )->all()),
@@ -141,19 +138,13 @@ enum InternalCardTarget: string
     }
 
     /**
-     * Diaries, timeline posts and profiles can be web-public and take a nullable viewer; the group
-     * bodies are members-only at the board level, so the null check is what answers a guest. A
-     * group's own page is readable by any signed-in member (only its boards carry a read gate), the
+     * A group's own page is readable by any signed-in member (only its boards carry a read gate), the
      * rule `FilePolicy` applies to its top image.
      */
     public function canView(Model $record, ?Member $viewer): bool
     {
         return match ($this) {
-            self::Diary => $record instanceof Diary && DiaryAccess::canView($viewer, $record),
-            self::TimelinePost => $record instanceof TimelinePost && self::canViewThread($record, $viewer),
-            self::Topic => $record instanceof GroupTopic && $viewer !== null && GroupTopicAccess::canViewTopic($record, $viewer),
-            self::Event => $record instanceof GroupEvent && $viewer !== null && GroupEventAccess::canViewEvent($record, $viewer),
-            self::TalkMessage => $record instanceof GroupMessage && $viewer !== null && GroupTalkAccess::canView($record->group, $viewer),
+            self::Diary, self::TimelinePost, self::Topic, self::Event, self::TalkMessage => $record instanceof Post && PostAccess::canView($viewer, $record),
             self::Group => $record instanceof Group && $viewer !== null,
             self::Member => $record instanceof Member && ProfileAccess::canView($viewer, $record),
             self::Poll => $record instanceof Poll && PollHost::canView($record, $viewer),
@@ -255,20 +246,5 @@ enum InternalCardTarget: string
     private static function firstImage(Model $record): ?File
     {
         return PostAttachments::partition($record->images)['images']->first(fn (Model $slot): bool => $slot->file !== null)?->file;
-    }
-
-    /**
-     * The root decides for a reply: it inherits the root's visibility but carries its own author,
-     * whom `TimelineAccess` reads, so its own rule would admit the replier's friends. A reply whose
-     * root is gone is refused rather than judged on its own rule; the same call and reasoning as
-     * {@see CardContext}.
-     */
-    private static function canViewThread(TimelinePost $post, ?Member $viewer): bool
-    {
-        if ($post->in_reply_to_id !== null) {
-            return $post->parent !== null && TimelineAccess::canView($viewer, $post->parent);
-        }
-
-        return TimelineAccess::canView($viewer, $post);
     }
 }

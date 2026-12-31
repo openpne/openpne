@@ -6,6 +6,7 @@ namespace App\Features\GroupEvent;
 
 use App\Features\GroupEvent\Actions\SetNonMember;
 use App\Features\GroupEvent\Exceptions\GroupEventActionException;
+use App\Features\Post\PostAccess;
 use App\Http\Controllers\Controller;
 use App\Models\GroupEvent;
 use Illuminate\Http\RedirectResponse;
@@ -18,7 +19,7 @@ class GroupEventNonMemberController extends Controller
     public function store(Request $request, GroupEvent $event, SetNonMember $set): RedirectResponse
     {
         // Before the fields: what is wrong with them is not for who may not add anybody.
-        abort_unless(GroupEventAccess::canEditEvent($event, $this->viewer()), 404);
+        abort_unless(PostAccess::canEdit($this->viewer(), $event), 404);
         $sent = $request->validate(['name' => ['required', 'string', 'max:'.EventNonMembers::NAME_MAX], 'slot_id' => ['nullable', 'integer']], attributes: ['name' => __('Name')]);
 
         try {

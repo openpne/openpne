@@ -3,8 +3,8 @@
 namespace App\Features\Timeline\Serializers;
 
 use App\Features\Member\Serializers\MemberRefSerializer;
+use App\Features\Post\PostAccess;
 use App\Features\Stickers\SentSticker;
-use App\Features\Timeline\TimelineAccess;
 use App\Files\AttachmentShape;
 use App\Files\ImageLadder;
 use App\Files\PostAttachments;
@@ -77,9 +77,9 @@ class TimelinePostSerializer
             'createdAt' => $post->created_at->toIso8601String(),
             'editedAt' => $post->edited_at?->toIso8601String(),
             'reactions' => $reactions,
-            'canEdit' => TimelineAccess::offersEdit($viewer, $post),
-            'canDelete' => TimelineAccess::offersDelete($viewer, $post),
-            'deletesAsAdministrator' => $viewer !== null && TimelineAccess::offersDelete($viewer, $post) && TimelineAccess::deletesAsAdministrator($viewer, $post),
+            'canEdit' => PostAccess::offersEdit($viewer, $post),
+            'canDelete' => PostAccess::offersDelete($viewer, $post),
+            'deletesAsAdministrator' => $viewer !== null && PostAccess::offersDelete($viewer, $post) && PostAccess::deletesAsAdministrator($viewer, $post),
         ];
     }
 

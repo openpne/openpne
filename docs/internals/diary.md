@@ -3,8 +3,8 @@
 A diary is a member's entry with a numbered comment thread, ported from OpenPNE 3's
 `opDiaryPlugin`. Who may read one is the reference case for
 [feature-modules.md](feature-modules.md#authorization-and-visibility): the query scope
-([`DiaryVisibilityScope`](../../app/Features/Diary/DiaryVisibilityScope.php)) and its row-level twin
-([`DiaryAccess`](../../app/Features/Diary/DiaryAccess.php)) answer the same rule, and the web-public
+([`PostScope`](../../app/Features/Post/PostScope.php)) and its row-level twin
+([`PostAccess`](../../app/Features/Post/PostAccess.php)) answer the same rule, and the web-public
 switch is read by both rather than by the controller.
 
 Its author alone edits a diary. A diary is deleted by its author, and a comment by whoever wrote it or by the

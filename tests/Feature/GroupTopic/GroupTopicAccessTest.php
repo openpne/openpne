@@ -4,9 +4,9 @@ namespace Tests\Feature\GroupTopic;
 
 use App\Features\Group\Actions\DemoteSubAdmin;
 use App\Features\Group\GroupRole;
-use App\Features\GroupTopic\GroupTopicAccess;
 use App\Features\GroupTopic\TopicPostAuthority;
 use App\Features\GroupTopic\TopicReadAccess;
+use App\Features\Post\PostAccess;
 use App\Models\Group;
 use App\Models\GroupMember;
 use App\Models\GroupTopic;
@@ -37,8 +37,8 @@ class GroupTopicAccessTest extends TestCase
         $member = $this->joined($group, GroupRole::Member);
         $stranger = Member::factory()->create();
 
-        $this->assertTrue(GroupTopicAccess::canViewBoard($group, $member));
-        $this->assertTrue(GroupTopicAccess::canViewBoard($group, $stranger));
+        $this->assertTrue(PostAccess::canViewBoard($group, $member));
+        $this->assertTrue(PostAccess::canViewBoard($group, $stranger));
     }
 
     public function test_read_access_members_only_excludes_non_members(): void
@@ -47,8 +47,8 @@ class GroupTopicAccessTest extends TestCase
         $member = $this->joined($group, GroupRole::Member);
         $stranger = Member::factory()->create();
 
-        $this->assertTrue(GroupTopicAccess::canViewBoard($group, $member));
-        $this->assertFalse(GroupTopicAccess::canViewBoard($group, $stranger));
+        $this->assertTrue(PostAccess::canViewBoard($group, $member));
+        $this->assertFalse(PostAccess::canViewBoard($group, $stranger));
     }
 
     public function test_post_authority_members_lets_any_member_post(): void
@@ -57,8 +57,8 @@ class GroupTopicAccessTest extends TestCase
         $member = $this->joined($group, GroupRole::Member);
         $stranger = Member::factory()->create();
 
-        $this->assertTrue(GroupTopicAccess::canPostTopic($group, $member));
-        $this->assertFalse(GroupTopicAccess::canPostTopic($group, $stranger));
+        $this->assertTrue(PostAccess::canPost($group, $member));
+        $this->assertFalse(PostAccess::canPost($group, $stranger));
     }
 
     public function test_post_authority_admins_only_limits_posting_to_admins(): void
@@ -67,8 +67,8 @@ class GroupTopicAccessTest extends TestCase
         $admin = $this->joined($group, GroupRole::Admin);
         $member = $this->joined($group, GroupRole::Member);
 
-        $this->assertTrue(GroupTopicAccess::canPostTopic($group, $admin));
-        $this->assertFalse(GroupTopicAccess::canPostTopic($group, $member));
+        $this->assertTrue(PostAccess::canPost($group, $admin));
+        $this->assertFalse(PostAccess::canPost($group, $member));
     }
 
     public function test_admins_only_board_still_lets_members_comment(): void
@@ -79,8 +79,8 @@ class GroupTopicAccessTest extends TestCase
         $stranger = Member::factory()->create();
         $topic = GroupTopic::factory()->create(['group_id' => $group->getKey(), 'member_id' => $admin->getKey()]);
 
-        $this->assertTrue(GroupTopicAccess::canComment($topic, $member));
-        $this->assertFalse(GroupTopicAccess::canComment($topic, $stranger));
+        $this->assertTrue(PostAccess::canAnswer($member, $topic));
+        $this->assertFalse(PostAccess::canAnswer($stranger, $topic));
     }
 
     public function test_topic_is_editable_by_its_author_a_member_and_by_admins(): void
@@ -92,10 +92,10 @@ class GroupTopicAccessTest extends TestCase
         $stranger = Member::factory()->create();
         $topic = GroupTopic::factory()->create(['group_id' => $group->getKey(), 'member_id' => $author->getKey()]);
 
-        $this->assertTrue(GroupTopicAccess::canEditTopic($topic, $author));
-        $this->assertTrue(GroupTopicAccess::canEditTopic($topic, $admin));
-        $this->assertFalse(GroupTopicAccess::canEditTopic($topic, $otherMember));
-        $this->assertFalse(GroupTopicAccess::canEditTopic($topic, $stranger));
+        $this->assertTrue(PostAccess::canEdit($author, $topic));
+        $this->assertTrue(PostAccess::canEdit($admin, $topic));
+        $this->assertFalse(PostAccess::canEdit($otherMember, $topic));
+        $this->assertFalse(PostAccess::canEdit($stranger, $topic));
     }
 
     public function test_an_author_who_left_the_community_can_no_longer_edit(): void
@@ -109,7 +109,7 @@ class GroupTopicAccessTest extends TestCase
             ->where('member_id', $author->getKey())
             ->delete();
 
-        $this->assertFalse(GroupTopicAccess::canEditTopic($topic->fresh(), $author));
+        $this->assertFalse(PostAccess::canEdit($author, $topic->fresh()));
     }
 
     public function test_comment_is_deletable_by_its_author_the_topic_author_and_admins(): void
@@ -125,10 +125,10 @@ class GroupTopicAccessTest extends TestCase
             'member_id' => $commenter->getKey(),
         ]);
 
-        $this->assertTrue(GroupTopicAccess::canDeleteComment($comment, $commenter));
-        $this->assertTrue(GroupTopicAccess::canDeleteComment($comment, $topicAuthor));
-        $this->assertTrue(GroupTopicAccess::canDeleteComment($comment, $admin));
-        $this->assertFalse(GroupTopicAccess::canDeleteComment($comment, $otherMember));
+        $this->assertTrue(PostAccess::canDelete($commenter, $comment));
+        $this->assertTrue(PostAccess::canDelete($topicAuthor, $comment));
+        $this->assertTrue(PostAccess::canDelete($admin, $comment));
+        $this->assertFalse(PostAccess::canDelete($otherMember, $comment));
     }
 
     public function test_a_withdrawn_commenter_cannot_be_impersonated_for_deletion(): void
@@ -142,7 +142,7 @@ class GroupTopicAccessTest extends TestCase
         ]);
         $member = $this->joined($group, GroupRole::Member);
 
-        $this->assertFalse(GroupTopicAccess::canDeleteComment($comment->fresh(), $member));
+        $this->assertFalse(PostAccess::canDelete($member, $comment->fresh()));
     }
 
     public function test_a_sub_admin_may_delete_another_members_topic_but_not_edit_it(): void
@@ -153,11 +153,11 @@ class GroupTopicAccessTest extends TestCase
         $otherMember = $this->joined($group, GroupRole::Member);
         $topic = GroupTopic::factory()->create(['group_id' => $group->getKey(), 'member_id' => $author->getKey()]);
 
-        $this->assertTrue(GroupTopicAccess::canDeleteTopic($topic, $subAdmin));
-        $this->assertFalse(GroupTopicAccess::canEditTopic($topic, $subAdmin));
-        $this->assertTrue(GroupTopicAccess::canDeleteTopic($topic, $author));
-        $this->assertFalse(GroupTopicAccess::canDeleteTopic($topic, $otherMember));
-        $this->assertFalse(GroupTopicAccess::canDeleteTopic($topic, Member::factory()->create()));
+        $this->assertTrue(PostAccess::canDelete($subAdmin, $topic));
+        $this->assertFalse(PostAccess::canEdit($subAdmin, $topic));
+        $this->assertTrue(PostAccess::canDelete($author, $topic));
+        $this->assertFalse(PostAccess::canDelete($otherMember, $topic));
+        $this->assertFalse(PostAccess::canDelete(Member::factory()->create(), $topic));
     }
 
     public function test_a_sub_admin_may_delete_another_members_comment(): void
@@ -168,7 +168,7 @@ class GroupTopicAccessTest extends TestCase
         $topic = GroupTopic::factory()->create(['group_id' => $group->getKey(), 'member_id' => $author->getKey()]);
         $comment = GroupTopicComment::factory()->create(['group_topic_id' => $topic->getKey(), 'member_id' => $author->getKey()]);
 
-        $this->assertTrue(GroupTopicAccess::canDeleteComment($comment, $subAdmin));
+        $this->assertTrue(PostAccess::canDelete($subAdmin, $comment));
     }
 
     public function test_a_demoted_or_departed_sub_admin_can_no_longer_delete(): void
@@ -185,8 +185,8 @@ class GroupTopicAccessTest extends TestCase
         GroupMember::query()->where('group_id', $group->getKey())->where('member_id', $departed->getKey())->delete();
 
         foreach ([$demoted, $departed] as $former) {
-            $this->assertFalse(GroupTopicAccess::canDeleteTopic($topic->fresh(), $former));
-            $this->assertFalse(GroupTopicAccess::canDeleteComment($comment->fresh(), $former));
+            $this->assertFalse(PostAccess::canDelete($former, $topic->fresh()));
+            $this->assertFalse(PostAccess::canDelete($former, $comment->fresh()));
         }
     }
 
@@ -198,6 +198,6 @@ class GroupTopicAccessTest extends TestCase
 
         GroupMember::query()->where('group_id', $group->getKey())->where('member_id', $author->getKey())->delete();
 
-        $this->assertFalse(GroupTopicAccess::canDeleteTopic($topic->fresh(), $author));
+        $this->assertFalse(PostAccess::canDelete($author, $topic->fresh()));
     }
 }

@@ -2,7 +2,7 @@
 
 namespace App\Features\Diary\Queries;
 
-use App\Features\Diary\DiaryVisibilityScope;
+use App\Features\Post\PostScope;
 use App\Models\Diary;
 use App\Models\Member;
 use Illuminate\Database\Eloquent\Builder;
@@ -27,7 +27,7 @@ class AdjacentDiaries
 
         $visible = function () use ($viewer, $owner) {
             $query = Diary::query()->where('member_id', $owner->getKey());
-            DiaryVisibilityScope::apply($query, $viewer, $owner);
+            PostScope::by($query, $viewer, $owner);
 
             return $query;
         };

@@ -3,8 +3,7 @@
 namespace App\Features\Group;
 
 use App\Features\Block\BlockLookup;
-use App\Features\GroupEvent\GroupEventAccess;
-use App\Features\GroupTopic\GroupTopicAccess;
+use App\Features\Post\PostAccess;
 use App\Models\GroupEvent;
 use App\Models\GroupTopic;
 use App\Models\Member;
@@ -19,9 +18,7 @@ final class GroupBoardNotificationEligibility
     public static function canReceive(Member $recipient, GroupTopic|GroupEvent $post, Member $actor): bool
     {
         return ! $recipient->is_login_rejected
-            && ($post instanceof GroupTopic
-                ? GroupTopicAccess::canViewTopic($post, $recipient)
-                : GroupEventAccess::canViewEvent($post, $recipient))
+            && PostAccess::canView($recipient, $post)
             && ! BlockLookup::hasAnyBlockBetween($recipient, $actor);
     }
 

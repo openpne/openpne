@@ -2,11 +2,11 @@
 
 namespace App\Notifications\Diary;
 
-use App\Features\Diary\DiaryAccess;
 use App\Features\Diary\DiaryCommentThread;
 use App\Features\Diary\DiaryNotificationEligibility;
 use App\Features\Diary\DiaryTitle;
 use App\Features\Member\MemberDisplayName;
+use App\Features\Post\PostAccess;
 use App\Mail\Template\MailTemplate;
 use App\Models\Diary;
 use App\Models\DiaryComment;
@@ -61,7 +61,7 @@ class DiaryCommentedNotification extends Notification implements CommentNotifica
 
     public function opensFor(Member $member): bool
     {
-        return DiaryAccess::canView($member, $this->diary);
+        return PostAccess::canView($member, $this->diary);
     }
 
     /** Asked again when it is sent, since the mail quotes the entry as it reads then: one narrowed while this was queued is not. */

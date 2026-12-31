@@ -7,8 +7,8 @@ use App\Features\GroupTalk\TalkReactionVersion;
 use App\Features\GroupTalk\TalkWriteLock;
 use App\Features\GroupTopic\Exceptions\GroupTopicActionException;
 use App\Features\GroupTopic\Exceptions\GroupTopicActionFailure;
-use App\Features\GroupTopic\GroupTopicAccess;
 use App\Features\Polls\PollSweep;
+use App\Features\Post\PostAccess;
 use App\Models\GroupTopic;
 use App\Models\GroupTopicComment;
 use App\Models\Member;
@@ -19,7 +19,7 @@ class DeleteTopic
 {
     public function __invoke(Member $actor, GroupTopic $topic): void
     {
-        if (! GroupTopicAccess::canDeleteTopic($topic, $actor)) {
+        if (! PostAccess::canDelete($actor, $topic)) {
             throw new GroupTopicActionException(GroupTopicActionFailure::CannotDelete);
         }
 

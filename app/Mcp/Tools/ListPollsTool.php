@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace App\Mcp\Tools;
 
-use App\Features\GroupTalk\GroupTalkAccess;
 use App\Features\Polls\PollListStatus;
 use App\Features\Polls\Queries\ListPolls;
 use App\Features\Polls\Queries\PollReader;
 use App\Features\Polls\Serializers\McpPollSerializer;
+use App\Features\Post\PostAccess;
 use App\Mcp\Attributes\AsMember;
 use App\Mcp\Attributes\Spends;
 use App\Models\Group;
@@ -59,7 +59,7 @@ class ListPollsTool extends PollTool
         if (isset($validated['group_id'])) {
             $group = Group::query()->find((int) $validated['group_id']);
             // One setting opens a group's talk and its boards alike.
-            if ($group === null || ! Feature::Group->enabled() || ! GroupTalkAccess::canView($group, $member)) {
+            if ($group === null || ! Feature::Group->enabled() || ! PostAccess::canViewBoard($group, $member)) {
                 return $this->refused();
             }
         }

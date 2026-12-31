@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
-use App\Features\GroupTalk\GroupTalkAccess;
-use App\Features\Timeline\TimelineAccess;
+use App\Features\Post\PostAccess;
 use App\Models\GroupMessage;
 use App\Models\TimelinePost;
 use App\Models\UpgradeState;
@@ -23,12 +22,12 @@ class LegacyActivityController extends Controller
     {
         $post = Feature::Timeline->enabled() ? TimelinePost::query()->find($activity) : null;
         // Asked before either redirect, which would tell that what the viewer may not read exists.
-        if ($post !== null && TimelineAccess::canViewThread($request->user(), $post)) {
+        if ($post !== null && PostAccess::canView($request->user(), $post)) {
             return redirect()->route('timeline.show', ['timelinePost' => $activity]);
         }
 
         $message = Feature::GroupTalk->enabled() ? self::migratedMessage($activity) : null;
-        abort_unless($message !== null && GroupTalkAccess::canView($message->group, $request->user()), 404);
+        abort_unless($message !== null && PostAccess::canViewBoard($message->group, $request->user()), 404);
 
         return redirect()->route('group.talk.show', ['group' => $message->group_id, 'm' => $activity]);
     }

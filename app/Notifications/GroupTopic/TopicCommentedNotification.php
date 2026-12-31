@@ -3,9 +3,9 @@
 namespace App\Notifications\GroupTopic;
 
 use App\Features\Group\GroupBoardNotificationEligibility;
-use App\Features\GroupTopic\GroupTopicAccess;
 use App\Features\GroupTopic\GroupTopicCommentThread;
 use App\Features\Member\MemberDisplayName;
+use App\Features\Post\PostAccess;
 use App\Mail\Template\MailTemplate;
 use App\Models\GroupTopic;
 use App\Models\GroupTopicComment;
@@ -60,7 +60,7 @@ class TopicCommentedNotification extends Notification implements CommentNotifica
 
     public function opensFor(Member $member): bool
     {
-        return GroupTopicAccess::canViewTopic($this->topic, $member);
+        return PostAccess::canView($member, $this->topic);
     }
 
     /** SerializesModels hands this fresh rows, so the eligibility answer is delivery-time current. */

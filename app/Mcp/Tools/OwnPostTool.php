@@ -4,10 +4,8 @@ declare(strict_types=1);
 
 namespace App\Mcp\Tools;
 
-use App\Features\GroupEvent\GroupEventAccess;
 use App\Features\GroupTalk\GroupTalkPermissions;
-use App\Features\GroupTopic\GroupTopicAccess;
-use App\Features\Timeline\TimelineAccess;
+use App\Features\Post\PostAccess;
 use App\Features\Timeline\TimelinePosting;
 use App\Mcp\PostKind;
 use App\Models\Diary;
@@ -49,10 +47,10 @@ abstract class OwnPostTool extends PostKindTool
 
         return $post !== null && (int) $post->member_id === (int) $member->getKey() && match (true) {
             $post instanceof Diary => true,
-            $post instanceof TimelinePost => TimelineAccess::canEdit($member, $post),
+            $post instanceof TimelinePost => PostAccess::canEdit($member, $post),
             $post instanceof GroupMessage => $post->group !== null && GroupTalkPermissions::for($post->group, $member)->canEdit($post),
-            $post instanceof GroupTopic => $post->group !== null && GroupTopicAccess::canEditTopic($post, $member),
-            $post instanceof GroupEvent => $post->group !== null && GroupEventAccess::canEditEvent($post, $member),
+            $post instanceof GroupTopic => $post->group !== null && PostAccess::canEdit($member, $post),
+            $post instanceof GroupEvent => $post->group !== null && PostAccess::canEdit($member, $post),
         } ? $post : null;
     }
 

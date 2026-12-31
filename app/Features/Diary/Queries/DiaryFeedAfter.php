@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Diary\Queries;
 
-use App\Features\Diary\DiaryVisibilityScope;
+use App\Features\Post\PostScope;
 use App\Models\Diary;
 use App\Models\Member;
 use App\Support\Stream\SettledFeed;
@@ -17,7 +17,7 @@ class DiaryFeedAfter
     public function __invoke(Member $viewer, int $after): array
     {
         return SettledFeed::page(
-            Diary::query()->where(fn ($diary) => DiaryVisibilityScope::applyFeed($diary, $viewer)),
+            Diary::query()->where(fn ($diary) => PostScope::open($diary, $viewer)),
             $after,
             with: ['member.avatar.file'],
             withCount: ['comments', 'pictures', 'nonPictures'],

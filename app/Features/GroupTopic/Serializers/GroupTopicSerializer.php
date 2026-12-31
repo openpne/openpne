@@ -2,9 +2,9 @@
 
 namespace App\Features\GroupTopic\Serializers;
 
-use App\Features\GroupTopic\GroupTopicAccess;
 use App\Features\GroupTopic\GroupTopicCommentThread;
 use App\Features\Member\Serializers\MemberRefSerializer;
+use App\Features\Post\PostAccess;
 use App\Features\Stickers\SentSticker;
 use App\Files\AttachmentShape;
 use App\Files\ImageLadder;
@@ -97,7 +97,7 @@ class GroupTopicSerializer
             ...BodyAttachments::for($comment, $viewer),
             'author' => self::author($comment->member),
             'createdAt' => $comment->created_at->toIso8601String(),
-            'deletable' => GroupTopicAccess::canDeleteComment($comment, $viewer),
+            'deletable' => PostAccess::canDelete($viewer, $comment),
             'reactions' => $reactions,
         ];
     }

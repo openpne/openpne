@@ -157,12 +157,12 @@ unit, not the unit's own toggle ([feature-toggles](feature-toggles.md)).
 ## Who may delete
 
 The author, the owner of the AI account that wrote it and an administrator, the last two only where they can read the thread, a reply being
-judged at its root (`TimelineAccess::canDelete`). The role widens no audience: a friends-only or private post, or one
+judged at its root (`PostAccess::canDelete`). The role widens no audience: a friends-only or private post, or one
 whose author blocks the administrator, answers 404 to them as to any member. It asks for no
 [panel entry](administrators.md#the-panels-entry), since what it reaches is what the member pages
 already show, and the author is not told. What those do not show an administrator is read and deleted on the panel's
 posts screen, behind its entry, where only the body of a private post is kept back ([administrators](administrators.md#the-admin-panel)). The confirmation names the author when it is not the viewer.
-A list asks `TimelineAccess::offersDelete`, the same rule without the audience, which a row already
+A list asks `PostAccess::offersDelete`, the same rule without the audience, which a row already
 drawn has passed.
 
 ## Editing
@@ -172,7 +172,7 @@ The author may change the words of a post or a reply at any time
 visibility and the thread stay as they are.
 
 - **Who:** the author alone, while the [posting switch](#posting-switch) is on and they can still read
-  the thread (`TimelineAccess::canEdit`). An administrator may delete a post, not reword it. A refusal is a 404, decided before validation.
+  the thread (`PostAccess::canEdit`). An administrator may delete a post, not reword it. A refusal is a 404, decided before validation.
 - **The mark:** `edited_at` is set when the words differ from what was stored, and both surfaces then say
   "Edited". The earlier words are not kept. An imported body may hold CRLF or outer spaces that no form
   sends back, so losing those alone is not an edit
@@ -232,7 +232,7 @@ A post or a reply takes the emoji reactions of [reactions.md](reactions.md), on 
 Two things are the timeline's own:
 
 - **Reacting takes the thread's clearance and nothing else.** A reply is judged at its root
-  (`TimelineAccess::canViewThread`), as replying is. The posting switch is not consulted: it stops
+  (`PostAccess::canAnswer`), as replying is. The posting switch is not consulted: it stops
   authoring, and a site with it off still receives the [automatic lines](#automatic-posts) a
   reaction is the one answer to.
 - **The lock is the thread root.** A thread is deleted from its root, and the replies go by FK
@@ -490,7 +490,7 @@ picked a member, never because a body was scanned.
 ### The page a tag opens
 
 `/timeline/tag/{tag}` ([`TagFeed`](../../app/Features/Timeline/Queries/TagFeed.php)) is the home feed
-narrowed to the top-level posts carrying the tag — **`TimelineFeedScope` unchanged**: collecting posts
+narrowed to the top-level posts carrying the tag — **`PostScope::readable` unchanged**: collecting posts
 under a tag must not widen who may read them, so a friends-only post reaches the same friends there
 as anywhere else.
 

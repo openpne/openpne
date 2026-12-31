@@ -2,11 +2,11 @@
 
 namespace App\Features\Diary\Actions;
 
-use App\Features\Diary\DiaryAccess;
 use App\Features\Diary\DiaryThreadLock;
 use App\Features\Diary\Exceptions\DiaryActionException;
 use App\Features\Diary\Exceptions\DiaryActionFailure;
 use App\Features\Polls\PollSweep;
+use App\Features\Post\PostAccess;
 use App\Models\Diary;
 use App\Models\DiaryComment;
 use App\Models\DiaryCommentImage;
@@ -20,7 +20,7 @@ class DeleteDiary
 {
     public function __invoke(Member $actor, Diary $diary): void
     {
-        if (! DiaryAccess::canDelete($actor, $diary)) {
+        if (! PostAccess::canDelete($actor, $diary)) {
             throw new DiaryActionException(DiaryActionFailure::NotAuthor);
         }
 

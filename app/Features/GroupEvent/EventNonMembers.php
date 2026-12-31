@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\GroupEvent;
 
+use App\Features\Post\PostAccess;
 use App\Models\GroupEvent;
 use App\Models\GroupEventNonMember;
 use App\Models\Member;
@@ -19,7 +20,7 @@ final class EventNonMembers
     /** @return array{count: int, people: list<array{id: int, name: string, slotId: int|null}>|null} people: null for who may not see them */
     public static function shownTo(GroupEvent $event, Member $viewer): array
     {
-        if (! GroupEventAccess::canEditEvent($event, $viewer)) {
+        if (! PostAccess::canEdit($viewer, $event)) {
             return ['count' => $event->nonMembers()->count(), 'people' => null];
         }
 

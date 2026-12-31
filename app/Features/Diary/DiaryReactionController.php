@@ -2,6 +2,7 @@
 
 namespace App\Features\Diary;
 
+use App\Features\Post\PostAccess;
 use App\Features\Reactions\Actions\AddReaction;
 use App\Features\Reactions\Actions\RemoveReaction;
 use App\Features\Reactions\Exceptions\ReactionRefused;
@@ -88,7 +89,7 @@ class DiaryReactionController extends Controller
      */
     private function authorizeDiary(?Diary $diary): string
     {
-        abort_unless($diary !== null && DiaryAccess::canView($this->viewer(), $diary), 404);
+        abort_unless($diary !== null && PostAccess::canView($this->viewer(), $diary), 404);
 
         return route('diary.show', $diary);
     }

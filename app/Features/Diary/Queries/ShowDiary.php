@@ -2,7 +2,7 @@
 
 namespace App\Features\Diary\Queries;
 
-use App\Features\Diary\DiaryAccess;
+use App\Features\Post\PostAccess;
 use App\Models\Diary;
 use App\Models\Member;
 
@@ -16,6 +16,6 @@ class ShowDiary
             return null;
         }
 
-        return DiaryAccess::canView($viewer, $diary) ? $diary : null;
+        return PostAccess::canView($viewer, $diary) ? $diary : null;
     }
 }
