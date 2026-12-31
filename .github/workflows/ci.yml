@@ -426,7 +426,7 @@ jobs:
   # The whole suite on ARM64, on SQLite and in mysql-shard's split and steps. Not a required check. GitHub
   # gives this runner to public repositories alone, so a private copy of this one cannot run it.
   test-arm64:
-    name: Test (ARM64, ${{ matrix.db }} ${{ matrix.shard }})
+    name: Test (ARM64, ${{ matrix.db }}${{ matrix.shard && format(' {0}', matrix.shard) }})
     needs: changes
     if: needs.changes.outputs.full == 'true'
     runs-on: ubuntu-24.04-arm
@@ -435,7 +435,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { db: sqlite, shard: 1/1 }
+          - { db: sqlite }
           - { db: mysql, shard: 1/4 }
           - { db: mysql, shard: 2/4 }
           - { db: mysql, shard: 3/4 }
@@ -505,10 +505,8 @@ jobs:
           exit 1
       - run: php artisan migrate --force
       - run: >-
-          php artisan test --parallel --functional
-          --shard-test-distribution=round-robin
-          --shard=${{ matrix.shard }}
-          --fail-on-empty-test-suite
+          php artisan test --parallel --fail-on-empty-test-suite
+          ${{ matrix.shard && format('--functional --shard-test-distribution=round-robin --shard={0}', matrix.shard) }}
 
   # mysql-shard's steps on MariaDB 10.11, the oldest docs/installing.md supports.
   mariadb-shard:
