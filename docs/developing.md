@@ -1,6 +1,6 @@
 # Developing
 
-`bin/dev-up`, which the README's [installation](../README.md#to-try-or-develop-docker-compose)
+`bin/dev-up`, which [the README](../README.md#try-it-on-your-own-machine)
 starts a site with, is the development stack. On first start the `app` container runs
 `composer install`, creates `.env` with `APP_URL` set to the stack's address, generates `APP_KEY`,
 and runs migrations; the `vite` sidecar runs `npm ci` and starts the Vite dev server on `:5173`.
