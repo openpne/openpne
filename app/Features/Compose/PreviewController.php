@@ -19,6 +19,7 @@ class PreviewController extends Controller
         // Capped as the bodies that may be Markdown are.
         $request->validate(['body' => ['required', 'string', MaxBytes::ofText()]]);
 
-        return response()->json(['html' => MarkdownText::render($request->string('body')->value())->toHtml()]);
+        // A draft is not cached: it is one member's unsaved text, and the preview fires as they type.
+        return response()->json(['html' => MarkdownText::render($request->string('body')->value(), cache: false)->toHtml()]);
     }
 }

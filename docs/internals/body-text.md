@@ -232,6 +232,30 @@ losses go unreported: formatting tags closed out of order keep their text but ma
 or link on the part a browser would have re-opened (the tree builder does not implement the adoption
 agency algorithm), and bare URLs in text become links.
 
+## Caching the rendered HTML
+
+`MarkdownText::render()` is a pure function of its text, the operator flag and the site's `app.url`,
+but the detail page renders the body again on every view, and for a long body the CommonMark parse
+and the sanitizer are the heaviest part of the request. So the HTML is cached: a body of at least
+`CACHE_FROM_BYTES` is rendered once and the result is reused. A shorter body skips the cache and is
+rendered inline as before, so the common case gains nothing to lose.
+
+The cache key is a content hash (`xxh128`) of the text, together with the operator flag, `app.url`
+and the active locale (the external-link "opens in a new tab" notice is translated, so the same body
+renders differently per language), so the output a key maps to can never change: an edited body
+hashes to a new key and the old entry is simply never read again, and it falls out on its own when
+the one-day TTL passes
+(`PruneExpiredCache` sweeps expired rows on hosts without cron). The key also carries
+`CACHE_GENERATION` and `ReleaseMarker::sha()`, so a change to the renderer or a new release moves
+every body to fresh keys and no HTML rendered by older code is ever served. An output larger than
+`CACHE_MAX_OUTPUT_BYTES` is returned but not stored, so one entry cannot grow without bound, and the
+TTL bounds the store's total size. The lookup is wrapped so that any cache fault falls back to
+rendering inline.
+
+A preview renders with `render(..., cache: false)`: a draft is one member's unsaved text and the
+preview fires as they type, so it would only churn the cache. The store is Laravel's default cache
+(the database store unless a site configures otherwise), which every shared host already has.
+
 ## Excerpts and mail text
 
 `BodyRenderer::excerpt` produces the single-line feed excerpt and `BodyRenderer::plainText` the
