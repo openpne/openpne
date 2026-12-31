@@ -16,6 +16,7 @@ use App\Features\GroupTodo\Actions\DeleteTodo;
 use App\Features\GroupTodo\Actions\DeleteTodoList;
 use App\Features\GroupTodo\Actions\ImportTodos;
 use App\Features\GroupTodo\Actions\MarkTodoDone;
+use App\Features\GroupTodo\Actions\PutTodosInOrder;
 use App\Features\GroupTodo\Actions\SaveTodoList;
 use App\Features\GroupTodo\Actions\TakeTodo;
 use App\Features\GroupTodo\Actions\UpdateTodo;
@@ -28,17 +29,20 @@ use App\Features\Notifications\NotificationTarget;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\GroupTodo\ImportTodosRequest;
 use App\Http\Requests\GroupTodo\TodoListRequest;
+use App\Http\Requests\GroupTodo\TodoOrderRequest;
 use App\Http\Requests\GroupTodo\TodoRequest;
 use App\Models\Group;
 use App\Models\GroupMessage;
 use App\Models\Member;
 use App\Models\Todo;
 use App\Models\TodoList;
+use App\Support\CookiePrefix;
 use App\Support\SameOriginReferer;
 use App\Support\SurfaceResolver;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -47,19 +51,40 @@ use Inertia\Response;
 /** The to-dos of a group, and what a member has to do in all of theirs. Modern only, as OpenPNE 3 had none. */
 class GroupTodoController extends Controller
 {
+    /** The cookie with the list this browser had open last. */
+    private const LAST = 'openpne-todo-list';
+
+    /** What it says for what the member has to do, in place of the number of a list. */
+    private const OWN = 'own';
+
+    private const LAST_KEPT_DAYS = 180;
+
     public function __construct(private readonly ReadTodos $todos) {}
 
-    public function mine(ConsumeNotificationRows $feedRows): Response
+    public function mine(Request $request, ConsumeNotificationRows $feedRows): Response
     {
         $viewer = $this->viewer();
-        $mine = $this->todos->mine($viewer);
-        $feedRows->markTargetsRead((int) $viewer->getKey(), ...array_map(NotificationTarget::todos(...), $mine['assigned']->map(static fn (Todo $todo): int => (int) $todo->list->group_id)->unique()->values()->all()));
+        $list = $this->opened($request, $viewer, null);
+        // Read before what it stands for, so that a change between the two is seen as one.
+        $mark = $this->todos->mark($viewer, null, $list);
+        $mine = $list === null ? $this->todos->mine($viewer) : null;
+        if ($mine !== null) {
+            $feedRows->markTargetsRead((int) $viewer->getKey(), ...array_map(NotificationTarget::todos(...), $mine['assigned']->map(static fn (Todo $todo): int => (int) $todo->list->group_id)->unique()->values()->all()));
+        } else {
+            $feedRows->markTargetsRead((int) $viewer->getKey(), NotificationTarget::todos((int) $list->group_id));
+        }
 
-        return Inertia::render('group/todo/mine', [
-            'assigned' => TodoSerializer::todos($mine['assigned']),
-            'free' => TodoSerializer::todos($mine['free']),
-            'own' => TodoSerializer::todos($mine['own']->concat($mine['ownDone'])),
-            'ownDoneCount' => $mine['ownDoneCount'],
+        return self::render($list === null ? route('group.todo.own', absolute: false) : route('group.todo.list', $list, false), $list, 'group/todo/mine', [
+            'lists' => TodoSerializer::choice($this->todos->choice($viewer, null)),
+            'list' => $mine === null ? TodoSerializer::list($this->todos->one($list), $list->group) : null,
+            'mine' => $mine === null ? null : [
+                'todos' => TodoSerializer::todos($mine['assigned']->concat($mine['own'])->concat($mine['ownDone'])),
+                'doneCount' => $mine['ownDoneCount'] + $mine['assigned']->whereNotNull('done_at')->count(),
+            ],
+            'mineLeft' => $this->todos->leftToDo($viewer),
+            'groups' => Group::query()->whereIn('id', $viewer->groupMemberships()->select('group_id'))->orderBy('id')->get(['id', 'name'])
+                ->map(static fn (Group $group): array => ['id' => $group->getKey(), 'name' => $group->name]),
+            'mark' => $mark,
         ]);
     }
 
@@ -72,12 +97,83 @@ class GroupTodoController extends Controller
         }
 
         $feedRows->markTargetsRead((int) $viewer->getKey(), NotificationTarget::todos((int) $group->getKey()));
+        $list = $this->opened($request, $viewer, $group);
+        $mark = $this->todos->mark($viewer, (int) $group->getKey(), $list);
 
-        return Inertia::render('group/todo/index', [
+        return self::render($list === null ? route('group.todo.show', $group, false) : route('group.todo.show.list', [$group, $list], false), $list, 'group/todo/index', [
             'group' => GroupSerializer::summary($group),
-            'lists' => TodoSerializer::lists($this->todos->lists((int) $group->getKey())),
+            'lists' => TodoSerializer::choice($this->todos->choice($viewer, (int) $group->getKey())),
+            'list' => $list === null ? null : TodoSerializer::list($this->todos->one($list), $group),
+            'mark' => $mark,
             'openSections' => GroupPlace::openSections($group, $viewer),
         ]);
+    }
+
+    /**
+     * Whatever address led to it, the page has that of the list on it, or a tick or a look for changes would open the one that this
+     * browser has had open since, or that another member has put first. An address of its own for each, with no query to tell
+     * them apart, also has Inertia drop an answer that comes after another list was opened.
+     *
+     * @param  array<string, mixed>  $props
+     */
+    private static function render(string $address, ?TodoList $list, string $component, array $props): Response
+    {
+        // A group with no list yet leaves it as it was.
+        if ($list !== null || $component === 'group/todo/mine') {
+            Cookie::queue(CookiePrefix::apply(self::LAST), $list === null ? self::OWN : (string) $list->getKey(), self::LAST_KEPT_DAYS * 24 * 60);
+        }
+        $named = request()->query('todo');
+        Inertia::resolveUrlUsing(static fn (): string => $address.(is_string($named) && ctype_digit($named) ? "#todo-{$named}" : ''));
+        $page = Inertia::render($component, $props);
+        Inertia::resolveUrlUsing(null);
+
+        return $page;
+    }
+
+    /** What an open page asks for, to read itself again only once something has changed. */
+    public function mark(Request $request): JsonResponse
+    {
+        $viewer = $this->viewer();
+        $asked = $request->validate(['group' => ['nullable', 'integer', 'min:1'], 'list' => ['nullable', 'integer', 'min:1']]);
+        $group = isset($asked['group']) ? Group::query()->find((int) $asked['group']) : null;
+        $list = isset($asked['list']) ? self::usableList((int) $asked['list'], $viewer) : null;
+        abort_if(isset($asked['group']) && ($group === null || ! GroupTodoAccess::canUse($group, $viewer)), 404);
+
+        return response()->json([
+            // Of a list that is gone, none: the page that shows it is to be read again.
+            'mark' => isset($asked['list']) && $list === null ? null : $this->todos->mark($viewer, $group === null ? null : (int) $group->getKey(), $list),
+        ])->header('Cache-Control', 'private, no-store');
+    }
+
+    /**
+     * The list a page opens on: the one a link names, or the one that a to-do it names is on, else the last one this browser had
+     * open. On the page of no group that may also be what the member has to do, said by null, which a group's has only without a list.
+     */
+    private function opened(Request $request, Member $viewer, ?Group $group): ?TodoList
+    {
+        $ofPage = static fn (?TodoList $list): ?TodoList => $list !== null && ($group === null || (int) $list->group_id === (int) $group->getKey()) ? $list : null;
+        $id = static fn (mixed $sent): int => is_string($sent) && preg_match('/^[1-9]\d{0,17}$/D', $sent) === 1 ? (int) $sent : 0;
+
+        if ($id($request->query('todo')) > 0) {
+            $todo = self::usable($id($request->query('todo')), $viewer);
+            if ($todo !== null && ($group === null || $ofPage($todo->list) !== null)) {
+                return $todo->list;
+            }
+        }
+        if ($request->routeIs('group.todo.own')) {
+            return null;
+        }
+
+        return $ofPage(self::usableList($id($request->route('list')), $viewer))
+            ?? $ofPage(self::usableList($id($request->cookie(CookiePrefix::apply(self::LAST))), $viewer))
+            ?? $group?->todoLists()->orderBy('position')->orderBy('id')->first()?->setRelation('group', $group);
+    }
+
+    private static function usableList(int $id, Member $member): ?TodoList
+    {
+        $list = $id > 0 ? TodoList::query()->with('group')->find($id) : null;
+
+        return $list !== null && GroupTodoAccess::canUse($list->group, $member) ? $list : null;
     }
 
     /** For the form, which asks once somebody writes in it: a group may have thousands of members. */
@@ -142,7 +238,7 @@ class GroupTodoController extends Controller
             $made = $import($viewer, $list->setRelation('group', $group), $request->todos());
         }
 
-        return $this->toWhereItWasSentFrom($request, $group)->with('status', self::imported(count($made)));
+        return $this->toList($request, $made[0]->list)->with('status', self::imported(count($made)));
     }
 
     public function importOwn(ImportTodosRequest $request, ImportTodos $import): RedirectResponse
@@ -221,15 +317,13 @@ class GroupTodoController extends Controller
         abort_unless(GroupTodoAccess::canUse($group, $this->viewer()), 404);
 
         return response()->json([
-            'lists' => $group->todoLists()->orderBy('id')->get()->map(static fn (TodoList $list): array => ['id' => $list->getKey(), 'name' => $list->name, 'plain' => $list->is_plain]),
+            'lists' => $group->todoLists()->orderBy('position')->orderBy('id')->get()->map(static fn (TodoList $list): array => ['id' => $list->getKey(), 'name' => $list->name, 'plain' => $list->is_plain]),
         ])->header('Cache-Control', 'private, no-store');
     }
 
     public function storeList(TodoListRequest $request, Group $group, SaveTodoList $save): RedirectResponse
     {
-        $save($this->viewer(), $group, null, $request->validated('name'), $request->boolean('plain'));
-
-        return $this->toWhereItWasSentFrom($request, $group);
+        return $this->toList($request, $save($this->viewer(), $group, null, $request->validated('name'), $request->boolean('plain')));
     }
 
     public function updateList(TodoListRequest $request, Group $group, int $list, SaveTodoList $save): RedirectResponse
@@ -252,12 +346,46 @@ class GroupTodoController extends Controller
         return $this->toWhereItWasSentFrom($request, $group);
     }
 
+    public function orderLists(TodoOrderRequest $request, Group $group, PutTodosInOrder $put): RedirectResponse
+    {
+        $put->lists($this->viewer(), $group, $request->ids());
+
+        return $this->toWhereItWasSentFrom($request, $group);
+    }
+
+    public function order(TodoOrderRequest $request, Group $group, int $list, PutTodosInOrder $put): RedirectResponse
+    {
+        $found = $group->todoLists()->find($list);
+        $back = $this->toWhereItWasSentFrom($request, $group);
+        if ($found === null) {
+            return $back->with('error', __('Someone has deleted this list.'));
+        }
+        $put($this->viewer(), $found->setRelation('group', $group), $request->ids());
+
+        return $back;
+    }
+
+    public function orderOwn(TodoOrderRequest $request, PutTodosInOrder $put): RedirectResponse
+    {
+        $put($this->viewer(), null, $request->ids());
+
+        return $this->toWhereItWasSentFrom($request);
+    }
+
     /** One that is not the member's to use answers as one that is not there. */
     public static function usable(int $id, Member $member): ?Todo
     {
         $todo = Todo::query()->with('list.group')->find($id);
 
         return $todo !== null && GroupTodoAccess::canUseTodo($todo, $member) ? $todo : null;
+    }
+
+    /** On the page it was sent from, which may be the group's or the member's own, opened on the list that was made. */
+    private function toList(Request $request, TodoList $list): RedirectResponse
+    {
+        $ofGroup = str_starts_with(SameOriginReferer::or($request, ''), route('group.show', $list->group_id).'/');
+
+        return redirect($ofGroup ? route('group.todo.show.list', [$list->group_id, $list]) : route('group.todo.list', $list), 303);
     }
 
     private function toWhereItWasSentFrom(Request $request, ?Group $group = null): RedirectResponse

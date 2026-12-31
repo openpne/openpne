@@ -443,9 +443,11 @@ class NotificationFeedSerializer
             return null;
         }
 
+        $todo = NotificationPreview::id($row->data, 'todo_id');
+
         // The group's list is Modern alone, the member's own page is not.
         return (SurfaceResolver::resolve(request(), 'group') === SurfaceResolver::CLASSIC ? '/todo' : '/groups/'.$group->getKey().'/todo')
-            .'#todo-'.NotificationPreview::id($row->data, 'todo_id');
+            ."?todo={$todo}#todo-{$todo}";
     }
 
     /**

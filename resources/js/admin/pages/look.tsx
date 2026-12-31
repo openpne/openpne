@@ -7,7 +7,7 @@ import { MenuFields, type MenuRules } from '@/admin/components/menu-fields';
 import type { ScreenProps } from '@/admin/components/screen-head';
 import { hashOf } from '@/admin/found-place';
 import { ScreenLink, type ScreenRow } from '@/admin/components/screen-link';
-import { SortableList } from '@/admin/components/sortable-list';
+import { SortableList } from '@/components/sortable-list';
 import { Toggle } from '@/admin/components/toggle';
 import { changesOf, type Draft, type FormattedText, fromSaved, type Logo, type LogoName, type Saved, step, withLogos, withLook } from '@/admin/look-history';
 import { lightLogo, siteIcon } from '@/admin/look-pictures';

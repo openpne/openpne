@@ -1,4 +1,4 @@
-import type { Locator, Route } from '@playwright/test';
+import type { Page, Route } from '@playwright/test';
 import { expect, newGroup, test } from './fixtures';
 
 test('a list is made, one member takes something on, and another ticks it', async ({ newMember }) => {
@@ -20,8 +20,10 @@ test('a list is made, one member takes something on, and another ticks it', asyn
 
     // On the group's page, where a member comes by.
     await theirs.goto(`/groups/${group}`);
-    await theirs.getByRole('button', { name: 'I will do it: Book the hall' }).click();
-    await expect(theirs.getByRole('button', { name: 'I will do it: Book the hall' })).toBeHidden();
+    await theirs.getByRole('button', { name: 'Assigned to: Nobody yet (Book the hall)' }).click();
+    await theirs.getByRole('dialog', { name: 'Assigned to' }).getByRole('button', { name: 'You' }).click();
+    await expect(theirs.getByRole('button', { name: 'Assigned to: You (Book the hall)' })).toBeVisible();
+    await theirs.waitForLoadState('networkidle');
     await theirs.goto('/todo');
     const tick = theirs.getByRole('checkbox', { name: 'Done: Book the hall' });
     // Shown before it is saved.
@@ -40,7 +42,7 @@ test('a list is made, one member takes something on, and another ticks it', asyn
 test('a tick of what has been deleted meanwhile says so and does not stand', async ({ newMember }) => {
     const { page } = await newMember('Kay');
     await page.goto('/todo');
-    const line = page.getByRole('textbox', { name: 'Add to Your own' });
+    const line = page.getByRole('textbox', { name: 'Add to Your to-dos' });
     await line.fill('Dentist');
     await line.press('Enter');
     const tick = page.getByRole('checkbox', { name: 'Done: Dentist' });
@@ -95,13 +97,14 @@ test('what another member changed while the form was open is not written back', 
     await page.getByRole('dialog').getByLabel('Note').fill('Forty of them');
 
     await theirs.goto(`/groups/${group}/todo`);
-    await theirs.getByRole('button', { name: 'I will do it: Print the notes' }).click();
-    await expect(theirs.getByRole('button', { name: 'I will do it: Print the notes' })).toBeHidden();
+    await theirs.getByRole('button', { name: 'Assigned to: Nobody yet (Print the notes)' }).click();
+    await theirs.getByRole('dialog', { name: 'Assigned to' }).getByRole('button', { name: 'You' }).click();
+    await expect(theirs.getByRole('button', { name: 'Assigned to: You (Print the notes)' })).toBeVisible();
     await theirs.waitForLoadState('networkidle');
 
     await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
     await expect(page.getByRole('dialog')).toBeHidden();
-    await expect(page.getByRole('listitem').filter({ hasText: 'Print the notes' })).toContainText('Max');
+    await expect(page.getByRole('button', { name: 'Assigned to: Max (Print the notes)' })).toBeVisible();
 });
 
 test('what is asked for in talk is made into a to-do, which leads back to it', async ({ newMember }) => {
@@ -152,7 +155,7 @@ test('a star puts a to-do first for everyone, and a slip is taken back', async (
     await page.getByLabel('Name of the list').fill('Spring walk');
     await page.getByRole('dialog').getByRole('button', { name: 'Add' }).click();
     const line = page.getByRole('textbox', { name: 'Add to Spring walk' });
-    for (const title of ['Buy a map', LONG, 'Book the hut']) {
+    for (const title of ['Book the hut', LONG, 'Buy a map']) {
         await line.fill(title);
         await line.press('Enter');
         await expect(page.getByRole('button', { name: title, exact: true })).toBeVisible();
@@ -188,7 +191,7 @@ test('a star puts a to-do first for everyone, and a slip is taken back', async (
 test('lines written faster than they are saved are each a to-do of their own', async ({ newMember }) => {
     const { page } = await newMember('Mia');
     await page.goto('/todo');
-    const line = page.getByRole('textbox', { name: 'Add to Your own' });
+    const line = page.getByRole('textbox', { name: 'Add to Your to-dos' });
     await page.route('**/todo', async (route) => {
         if (route.request().method() === 'POST') {
             await new Promise((resolve) => setTimeout(resolve, 400));
@@ -202,7 +205,7 @@ test('lines written faster than they are saved are each a to-do of their own', a
     }
     await expect(line).toHaveValue('');
     await expect(page.getByRole('checkbox')).toHaveCount(3);
-    expect(await page.getByRole('checkbox').evaluateAll((boxes) => boxes.map((box) => box.getAttribute('aria-label')))).toEqual(['Done: Milk', 'Done: Eggs', 'Done: Bread']);
+    expect(await page.getByRole('checkbox').evaluateAll((boxes) => boxes.map((box) => box.getAttribute('aria-label')))).toEqual(['Done: Bread', 'Done: Eggs', 'Done: Milk']);
 
     // A refused one waits while the next is being written, and goes with it.
     const refuse = async (route: Route) => {
@@ -229,39 +232,157 @@ test('lines written faster than they are saved are each a to-do of their own', a
     await expect(page.getByRole('checkbox')).toHaveCount(5);
 });
 
-test('lines written on two lists at once, and one that comes back with who does it, are each saved once', async ({ newMember }) => {
+test('a line written while something is ticked is saved, and one that comes back does with who does it', async ({ newMember }) => {
     const { page, ...nia } = await newMember('Nia');
     const oto = await newMember('Oto');
     const group = newGroup('Kite makers', nia, oto);
-    await page.goto(`/groups/${group}/todo`);
-    for (const name of ['Food', 'Games']) {
-        await page.getByRole('button', { name: 'Add a list' }).click();
-        await page.getByLabel('Name of the list').fill(name);
-        await page.getByRole('dialog').getByRole('button', { name: 'Add' }).click();
-        await expect(page.getByRole('dialog')).toBeHidden();
-    }
-    const [food, games] = ['Food', 'Games'].map((name) => page.getByRole('textbox', { name: `Add to ${name}` })) as [Locator, Locator];
+    await addList(page, group, 'Food');
+    const food = page.getByRole('textbox', { name: 'Add to Food' });
     await page.route(`**/groups/${group}/todo`, async (route) => {
         await new Promise((resolve) => setTimeout(resolve, 300));
         await route.continue();
     });
-    for (const [line, titles] of [[food, ['Rice', 'Tea']], [games, ['Ball']]] as const) {
-        for (const title of titles) {
-            await line.fill(title);
-            await line.press('Enter');
-        }
-    }
-    for (const title of ['Rice', 'Tea', 'Ball']) {
-        await expect(page.getByRole('checkbox', { name: `Done: ${title}` })).toHaveCount(1);
-    }
-    await expect(food).toHaveValue('');
+    await food.fill('Rice');
+    await food.press('Enter');
+    await expect(page.getByRole('checkbox')).toHaveCount(1);
+    await food.fill('Tea');
+    await food.press('Enter');
+    await page.getByRole('checkbox', { name: 'Done: Rice' }).click();
+    await expect(page.getByRole('checkbox', { name: 'Done: Tea' })).toHaveCount(1);
+    await expect(page.getByRole('checkbox', { name: 'Done: Rice' })).toBeChecked();
 
     await page.unrouteAll({ behavior: 'wait' });
     await page.route(`**/groups/${group}/todo`, (route) => route.continue({ postData: JSON.stringify({ ...route.request().postDataJSON(), title: '' }) }), { times: 1 });
     await food.fill('Salt');
-    await page.getByLabel('Assigned to').selectOption({ label: 'Oto' });
+    await page.getByRole('combobox', { name: 'Assigned to' }).selectOption({ label: 'Oto' });
     await food.press('Enter');
     await expect(page.getByRole('alert')).toBeVisible();
     await expect(food).toHaveValue('Salt');
-    await expect(page.getByLabel('Assigned to').locator('option:checked')).toHaveText('Oto');
+    await expect(page.getByRole('combobox', { name: 'Assigned to' }).locator('option:checked')).toHaveText('Oto');
+});
+
+async function addList(page: Page, group: number, name: string, plain = false): Promise<void> {
+    await page.goto(`/groups/${group}/todo`);
+    // Beside the lists there are, or on the page of a group that has none.
+    const lists = page.getByRole('button', { name: 'Lists', exact: true });
+    await expect(lists.or(page.getByRole('button', { name: 'Add a list' }))).toBeVisible();
+    if (await lists.isVisible()) {
+        await lists.click();
+    }
+    await page.getByRole('button', { name: 'Add a list' }).click();
+    await page.getByLabel('Name of the list').fill(name);
+    if (plain) {
+        await page.getByLabel(/^Use people and days/).uncheck();
+    }
+    await page.getByRole('dialog').getByRole('button', { name: 'Add' }).click();
+    await expect(page.getByRole('heading', { name })).toBeVisible();
+}
+
+async function add(page: Page, list: string, title: string): Promise<void> {
+    await page.getByRole('textbox', { name: `Add to ${list}` }).fill(title);
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('checkbox', { name: `Done: ${title}` })).toBeVisible();
+}
+
+const titles = (page: Page) => page.getByRole('checkbox').evaluateAll((boxes) => boxes.map((box) => box.getAttribute('aria-label')?.replace('Done: ', '')));
+
+test('a shopping list is filled from a message, put in the order of the shop, and ticked by two at once', async ({ newMember }) => {
+    const { page, ...pia } = await newMember('Pia');
+    const { page: theirs, ...quin } = await newMember('Quin');
+    const group = newGroup('Household', pia, quin);
+    await addList(page, group, 'Shopping', true);
+    const line = page.getByRole('textbox', { name: 'Add to Shopping' });
+    await line.focus();
+    await line.evaluate((field) => {
+        const clipboardData = new DataTransfer();
+        clipboardData.setData('text', '- Milk\n- 1/9 Eggs\n\n- Bread\n');
+        field.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
+    });
+    // A list with no days keeps what is written of one.
+    await expect.poll(() => titles(page)).toEqual(['Milk', '1/9 Eggs', 'Bread']);
+
+    await page.getByRole('button', { name: 'Reorder', exact: true }).click();
+    const from = (await page.getByRole('button', { name: 'Move Bread' }).boundingBox())!;
+    const to = (await page.getByRole('button', { name: 'Move Milk' }).boundingBox())!;
+    await page.mouse.move(from.x + 20, from.y + 20);
+    await page.mouse.down();
+    await page.mouse.move(from.x + 20, from.y - 10, { steps: 3 });
+    await page.mouse.move(to.x + 20, to.y + 10, { steps: 5 });
+    await page.mouse.up();
+    // While the first is being saved.
+    await page.getByRole('button', { name: 'Move Milk' }).press('ArrowDown');
+    await page.getByRole('button', { name: 'Done', exact: true }).click();
+    await expect.poll(() => titles(page)).toEqual(['Bread', '1/9 Eggs', 'Milk']);
+    await page.waitForLoadState('networkidle');
+
+    // From the menu's page, which has the lists of every group and opens the last one again.
+    await theirs.goto('/todo');
+    await theirs.getByRole('navigation', { name: 'Lists' }).getByRole('link', { name: /Shopping/ }).click();
+    await expect.poll(() => titles(theirs)).toEqual(['Bread', '1/9 Eggs', 'Milk']);
+    await theirs.goto('/todo');
+    await theirs.getByRole('checkbox', { name: 'Done: Milk' }).click();
+    // The open page asks every 10 seconds.
+    await expect(page.getByRole('checkbox', { name: 'Done: Milk' })).toBeChecked({ timeout: 20_000 });
+
+    // Bought before, it is a press away, and goes back to its place.
+    await page.reload();
+    await expect.poll(() => titles(page)).toEqual(['Bread', '1/9 Eggs']);
+    await line.fill('Bread');
+    await expect(page.getByText('"Bread" is on the list already.')).toBeVisible();
+    // Another list opened would lose the line, as another page would.
+    await page.getByRole('button', { name: 'Lists', exact: true }).click();
+    await page.getByRole('dialog').getByRole('link', { name: 'Your to-dos' }).click();
+    await page.getByRole('button', { name: 'Keep writing' }).click();
+    await page.keyboard.press('Escape');
+    await expect(line).toHaveValue('Bread');
+    await line.fill('');
+    await page.getByRole('button', { name: 'Milk', exact: true }).click();
+    await expect.poll(() => titles(page)).toEqual(['Bread', '1/9 Eggs', 'Milk']);
+});
+
+test('the list that is open stays open, and a form stays that of its list', async ({ newMember }) => {
+    const { page, ...rae } = await newMember('Rae');
+    const { page: theirs, ...sol } = await newMember('Sol');
+    const group = newGroup('Lodge keepers', rae, sol);
+    await addList(page, group, 'Shopping', true);
+    await add(page, 'Shopping', 'Milk');
+    await addList(page, group, 'Festival');
+    const strip = page.getByRole('navigation', { name: 'Lists' });
+
+    // The answer to the tick comes after another list was opened and written in.
+    await strip.getByRole('link', { name: /Shopping/ }).click();
+    const answer = page.waitForResponse((response) => response.url().endsWith('/done'));
+    await page.route('**/done', async (route) => {
+        await new Promise((done) => setTimeout(done, 1500));
+        await route.continue();
+    });
+    await page.getByRole('checkbox', { name: 'Done: Milk' }).click();
+    await strip.getByRole('link', { name: /Festival/ }).click();
+    const line = page.getByRole('textbox', { name: 'Add to Festival' });
+    await line.fill('Ask the band');
+    await answer;
+    await page.waitForLoadState('networkidle');
+    await expect(line).toHaveValue('Ask the band');
+
+    // Another tab of the same browser has another list open.
+    await theirs.goto(`/groups/${group}/todo`);
+    await expect(theirs).toHaveURL(/\/todo\/lists\/\d+$/);
+    const other = await theirs.context().newPage();
+    await other.goto(`/groups/${group}/todo`);
+    await other.getByRole('navigation', { name: 'Lists' }).getByRole('link', { name: /Festival/ }).click();
+    await expect(other.getByRole('textbox', { name: 'Add to Festival' })).toBeVisible();
+    await add(theirs, 'Shopping', 'Bread');
+
+    await theirs.getByRole('button', { name: 'Edit the list Shopping' }).click();
+    await theirs.getByLabel('Name of the list').fill('Weekly shopping');
+    await other.goto(`/groups/${group}/todo`);
+    // It opens on the list that the first tab has just added to.
+    await other.getByRole('button', { name: 'Edit the list Shopping' }).click();
+    await other.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
+    await other.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
+    await expect(other.getByRole('link', { name: /Shopping/ })).toHaveCount(0);
+    await expect(theirs.getByRole('link', { name: /Shopping/, includeHidden: true })).toHaveCount(0, { timeout: 20_000 });
+    await theirs.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
+    await expect(theirs.getByRole('dialog').getByText('Someone has deleted this list.')).toBeVisible();
+    await expect(strip.getByRole('link', { name: /Weekly/ })).toHaveCount(0);
 });

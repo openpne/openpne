@@ -8,6 +8,8 @@ interface Props<Item> {
     items: Item[];
     nameOf: (item: Item) => string;
     onMove: (from: number, to: number) => void;
+    /** The first and the last place an item can go to, where something else than the order keeps some of them apart. */
+    reach?: (from: number) => readonly [number, number];
     /** `handle` moves the item; it belongs at the start of the row. */
     children: (item: Item, handle: ReactNode, index: number) => ReactNode;
 }
@@ -24,7 +26,7 @@ interface Drag {
 const EDGE = 72;
 
 /** A list put in order by dragging a row's handle, with the arrow keys on it, or with the two buttons a press on it shows. */
-export function SortableList<Item extends { id: number | string }>({ items, nameOf, onMove, children }: Props<Item>) {
+export function SortableList<Item extends { id: number | string }>({ items, nameOf, onMove, reach, children }: Props<Item>) {
     const t = useT();
     const list = useRef<HTMLUListElement>(null);
     const [drag, setDrag] = useState<Drag | null>(null);
@@ -41,6 +43,12 @@ export function SortableList<Item extends { id: number | string }>({ items, name
         refocus.current?.focus();
         refocus.current = null;
     });
+
+    const within = (from: number, to: number) => {
+        const [first, last] = reach?.(from) ?? [0, items.length - 1];
+
+        return Math.min(Math.max(to, first), last);
+    };
 
     const start = (from: number) => (event: PointerEvent<HTMLElement>) => {
         if (event.button !== 0 || !event.isPrimary || stop.current) {
@@ -68,7 +76,7 @@ export function SortableList<Item extends { id: number | string }>({ items, name
             carried.current ||= Math.abs(by) > 4;
             const middle = own.top + own.height / 2 + by;
             const above = rows.filter((row, index) => index !== from && row.top + row.height / 2 < middle).length;
-            now = { ...now, by, to: above };
+            now = { ...now, by, to: within(from, above) };
             setDrag(now);
         };
         const scroller = window.setInterval(() => {
@@ -105,7 +113,7 @@ export function SortableList<Item extends { id: number | string }>({ items, name
     };
 
     const moveTo = (from: number, to: number, item: Item) => {
-        if (to >= 0 && to < items.length && !drag) {
+        if (to === within(from, to) && !drag) {
             refocus.current = document.activeElement as HTMLElement | null;
             setSaid(t(':name, :position of :total', { name: nameOf(item), position: to + 1, total: items.length }));
             onMove(from, to);
@@ -166,20 +174,20 @@ export function SortableList<Item extends { id: number | string }>({ items, name
                                                     variant="outline"
                                                     size="icon"
                                                     aria-label={t('Move up')}
-                                                    aria-disabled={index === 0}
+                                                    aria-disabled={within(index, index - 1) === index}
                                                     onClick={() => moveTo(index, index - 1, item)}
                                                 >
-                                                    <ArrowUp className={cn('size-4', index === 0 && 'opacity-40')} aria-hidden />
+                                                    <ArrowUp className={cn('size-4', within(index, index - 1) === index && 'opacity-40')} aria-hidden />
                                                 </Button>
                                                 <Button
                                                     type="button"
                                                     variant="outline"
                                                     size="icon"
                                                     aria-label={t('Move down')}
-                                                    aria-disabled={index === items.length - 1}
+                                                    aria-disabled={within(index, index + 1) === index}
                                                     onClick={() => moveTo(index, index + 1, item)}
                                                 >
-                                                    <ArrowDown className={cn('size-4', index === items.length - 1 && 'opacity-40')} aria-hidden />
+                                                    <ArrowDown className={cn('size-4', within(index, index + 1) === index && 'opacity-40')} aria-hidden />
                                                 </Button>
                                             </>
                                         )}

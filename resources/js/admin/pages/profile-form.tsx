@@ -2,7 +2,7 @@ import { Plus, X } from 'lucide-react';
 import { flushSync } from 'react-dom';
 import { useRef, type ClipboardEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { ItemForm, useItemForm, type ItemFormProps } from '@/admin/components/item-form';
-import { SortableList } from '@/admin/components/sortable-list';
+import { SortableList } from '@/components/sortable-list';
 import { Toggle } from '@/admin/components/toggle';
 import { type Labels, pastedRows, pasteLabels } from '@/admin/option-lines';
 import { useConfirm } from '@/components/confirm-dialog';

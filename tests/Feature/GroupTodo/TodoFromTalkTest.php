@@ -123,7 +123,7 @@ class TodoFromTalkTest extends TestCase
     public function test_the_to_do_leads_back_to_the_message_until_that_is_deleted(): void
     {
         $this->add()->assertOk();
-        $led = fn () => $this->actingAs($this->member)->get("/groups/{$this->group->getKey()}/todo")->inertiaProps('lists.0.todos.0.messageId');
+        $led = fn () => $this->actingAs($this->member)->get("/groups/{$this->group->getKey()}/todo")->inertiaProps('list.todos.0.messageId');
         $this->assertSame($this->message->getKey(), $led());
 
         $this->setSnsSetting(SnsSettingKey::FeatureGroupTodoEnabled, false);

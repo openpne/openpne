@@ -17,7 +17,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  *
  * @property bool $is_plain lines to tick alone, as of shopping: an assignee and a day are neither asked for nor shown
  */
-#[Fillable(['group_id', 'name', 'is_plain'])]
+#[Fillable(['group_id', 'name', 'is_plain', 'position'])]
 class TodoList extends Model
 {
     /** @use HasFactory<TodoListFactory> */
@@ -27,7 +27,7 @@ class TodoList extends Model
 
     protected function casts(): array
     {
-        return ['is_plain' => 'boolean'];
+        return ['is_plain' => 'boolean', 'position' => 'integer'];
     }
 
     /** @return BelongsTo<Group, $this> */

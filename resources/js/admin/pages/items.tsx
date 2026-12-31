@@ -2,7 +2,7 @@ import { Link, router } from '@inertiajs/react';
 import { Ellipsis, Plus } from 'lucide-react';
 import { useRef, useState, type ReactNode } from 'react';
 import { ScreenHead, type ScreenProps } from '@/admin/components/screen-head';
-import { SortableList } from '@/admin/components/sortable-list';
+import { SortableList } from '@/components/sortable-list';
 import { Switch } from '@/admin/components/toggle';
 import { ReactionFace } from '@/components/reactions/reaction-face';
 import { useConfirm } from '@/components/confirm-dialog';

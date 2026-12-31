@@ -6,27 +6,40 @@ import { Dialog, DialogContent, DialogTitle, focusDialogOnTouch } from '@/compon
 import { CheckboxField, Field } from '@/components/ui/field';
 import { Heading } from '@/components/ui/heading';
 import { Input } from '@/components/ui/input';
+import { Select } from '@/components/ui/select';
 import { useT } from '@/lib/i18n';
-import type { TodoList } from './types';
+import type { GroupRef, OpenList } from './types';
 
-export function ListDialog({ shown, groupId, onClose }: { shown: TodoList | 'new' | null; groupId: number; onClose: () => void }) {
+type Named = Pick<OpenList, 'id' | 'name' | 'plain' | 'todos' | 'doneCount'>;
+
+interface Props {
+    shown: Named | 'new' | null;
+    /** The one it is of, or, for a new one, the likeliest. */
+    groupId: number;
+    /** Those a new one can be made in. */
+    groups: GroupRef[];
+    onClose: () => void;
+}
+
+export function ListDialog({ shown, groupId, groups, onClose }: Props) {
     const t = useT();
 
     return (
         <Dialog open={shown !== null} onOpenChange={(open) => !open && onClose()}>
             <DialogContent closeLabel={t('Close')} aria-describedby={undefined} onOpenAutoFocus={focusDialogOnTouch}>
-                {shown !== null && <ListForm list={shown === 'new' ? null : shown} groupId={groupId} onDone={onClose} />}
+                {shown !== null && <ListForm list={shown === 'new' ? null : shown} groupId={groupId} groups={groups} onDone={onClose} />}
             </DialogContent>
         </Dialog>
     );
 }
 
-function ListForm({ list, groupId, onDone }: { list: TodoList | null; groupId: number; onDone: () => void }) {
+function ListForm({ list, groupId, groups, onDone }: Omit<Props, 'shown' | 'onClose'> & { list: Named | null; onDone: () => void }) {
     const t = useT();
     const confirm = useConfirm();
     const [before] = useState({ name: list?.name ?? '', plain: list?.plain ?? false });
     const form = useForm(before);
-    const path = `/groups/${groupId}/todo/lists`;
+    const [of, setOf] = useState(groupId);
+    const path = `/groups/${of}/todo/lists`;
     const inside = list === null ? 0 : list.todos.filter(({ done }) => !done).length + list.doneCount;
 
     const submit = (event: FormEvent) => {
@@ -50,6 +63,17 @@ function ListForm({ list, groupId, onDone }: { list: TodoList | null; groupId: n
                     {list === null ? t('Add a list') : t('Edit the list')}
                 </Heading>
             </DialogTitle>
+            {list === null && groups.length > 1 && (
+                <Field label={t('%Community%')}>
+                    <Select value={of} onChange={(e) => setOf(Number(e.target.value))}>
+                        {groups.map(({ id, name }) => (
+                            <option key={id} value={id}>
+                                {name}
+                            </option>
+                        ))}
+                    </Select>
+                </Field>
+            )}
             <Field label={t('Name of the list')} required error={form.errors.name}>
                 <Input value={form.data.name} maxLength={60} placeholder={t('e.g. Summer festival')} onChange={(e) => form.setData('name', e.target.value)} />
             </Field>

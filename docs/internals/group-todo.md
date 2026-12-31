@@ -1,7 +1,7 @@
 # Group to-dos
 
-What the members of a group have to do together, on lists: `/groups/{group}/todo`, and `/todo` for what one member has to do in all
-their groups ([`app/Features/GroupTodo`](../../app/Features/GroupTodo)). OpenPNE 3 had no such thing, so it is Modern alone: Classic
+What the members of a group have to do together, on lists: `/groups/{group}/todo`, and `/todo` for the lists of all of a member's
+groups with what they have to do themselves ([`app/Features/GroupTodo`](../../app/Features/GroupTodo)). OpenPNE 3 had no such thing, so it is Modern alone: Classic
 links to neither, and is sent from the first to the group's page.
 
 It is a unit of its own, `groupTodo`, inside `group` ([feature-modules.md](feature-modules.md)). Switched off, nothing is deleted.
@@ -25,9 +25,39 @@ A group has as many lists as it makes, up to 50, and up to 500 open to-dos in al
 A **plain** list, for shopping and the like, has lines to tick and neither people nor days. It hides them and does not erase them: a list
 made plain by mistake, or a to-do moved there and back, has them again.
 
+### One at a time
+
+A page shows one list, with the others a press away ([`board.tsx`](../../resources/js/pages/group/todo/board.tsx)): one that is used every
+day, as for shopping, must not stand below the rest. `/todo` and the group's page are the same screen. The first has the lists of every group and,
+under "Your to-dos", what is in the member's charge anywhere with their own; a list can be added to, ticked and made from there too.
+
+Every list has an address of its own, `/todo/lists/{list}` or `/groups/{group}/todo/lists/{list}`, and `/todo/own` is what the member has to do. `/todo` and `/groups/{group}/todo` lead to one of them,
+and the page then takes that one's address: a page that did not name its list would open another one at the next tick, once a second tab or another member had changed which comes first. They are paths and not
+queries because Inertia then drops the late answer to a tick once another list has been opened.
+
+`?todo=` asks for the list that a to-do is on, for the links of a talk message and of a notice, which do not know it. Without it the short addresses
+open the last list that this browser had open, kept in a cookie. A list out of the reader's reach, or gone, is passed over.
+
+### In an order of their own
+
+A group's lists, the to-dos on a list and a member's own are put in order by hand, and **everyone in the group sees the same order**, as with stars.
+`position` holds it, and 0 is one that nobody has placed. A new to-do stands above the placed ones, the newest first, under the field it was written in; a new list goes to the end.
+Several that are sent at once stand as they were sent, so they are written from the last to the first.
+
+- The starred and, but for a plain list, those with a day still come first, so a to-do moves only among those it stands with. The screen does not let it go further.
+- One that is taken back to be done again has its old place: the order of a shopping list may be that of the shop.
+- An order names every one that was on the screen, which are put round among the places they had. What it does not name, done or added meanwhile, keeps its place among them, and what is no longer there is passed over ([`PutTodosInOrder`](../../app/Features/GroupTodo/Actions/PutTodosInOrder.php)). Of two orders at once the later stands.
+- An arrow key held down makes many orders: the screen sends the first at once and then only the latest, at most one in a second and a half.
+
+### Written quickly
+
+- On a slow connection the next line can be written while the last is being saved; they are saved one after another.
+- Several lines pasted into the field are a to-do each, sent as an import is.
+- On a plain list, what was done before is offered under the field and is put back by a press. A title that is there already is said, and not refused.
+
 ## In charge
 
-One member or nobody. What nobody has offers "I will do it", and the first to press has it. A leaver is taken off what is still to be
+One member or nobody, picked on the row or in the form. The first member to take what nobody has gets it, and a later one is told so. A leaver is taken off what is still to be
 done, in the transaction that takes their seat ([`SeatRemoval`](../../app/Features/Group/SeatRemoval.php)). What puts somebody in charge
 holds the group's row first, so nobody is put in charge of something in a group they are just leaving.
 
@@ -62,7 +92,14 @@ A line such as "1/9まで 会場の予約" or "by 1/9 Book the hall" is read in 
 
 Ticked, a row stays where it was until the page is opened again, so that a slip is taken back with a second press. The pages that show open
 to-dos alone are sent what was done within twelve hours for it, and leave out what was done before they were opened.
-The two presses that work this way are asynchronous visits, so `use-todo.ts` loads the page anew itself when the site has been updated.
+The presses on a row are asynchronous visits, so `use-todo.ts` loads the page anew itself when the site has been updated.
+
+## What others change meanwhile
+
+Two members in a shop tick the same list. An open page in view asks `/todo/mark` every 10 seconds, and once a minute when nobody has touched it for five, for a digest of what it shows
+(`ReadTodos::mark()`), and reads itself again only when that has changed: reading a page takes up what is flashed for the next one
+([sessions.md](sessions.md)), and costs more. What is added to the page must be in the digest too. A read under way when something is pressed is dropped, or it would take the press back on the screen.
+A form stays that of the list it was opened for, also when somebody deletes that list and the page goes to another: saving it then says so. While something is being written for a list that is gone, the page stays.
 
 ## From a talk message
 
@@ -97,4 +134,5 @@ It hangs on the unit, so a site without groups has none.
 
 ## What an AI client reaches
 
-Reading, adding, changing, ticking and deleting to-dos, a member's own too ([mcp.md](mcp.md#the-to-dos)). A list is renamed and deleted on the screen alone.
+Reading, adding, changing, ticking and deleting to-dos, a member's own too ([mcp.md](mcp.md#the-to-dos)). A list is renamed and deleted, and an order is put, on the screen alone;
+what an AI adds stands in the order it was sent.

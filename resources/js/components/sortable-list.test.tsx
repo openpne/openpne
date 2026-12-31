@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
-import { SortableList } from '@/admin/components/sortable-list';
+import { SortableList } from '@/components/sortable-list';
 import { fakeT } from '@/lib/test-i18n';
 
 vi.mock('@/lib/i18n', () => ({ useT: () => fakeT }));

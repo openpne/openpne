@@ -45,7 +45,7 @@ class ImportTodosTest extends TestCase
 
         $list = $this->group->todoLists()->sole();
         $this->assertSame(['Festival', false], [$list->name, $list->is_plain]);
-        [$hall, $greet] = Todo::query()->where('todo_list_id', $list->getKey())->orderBy('id')->get()->all();
+        [$hall, $greet] = Todo::query()->where('todo_list_id', $list->getKey())->orderByDesc('id')->get()->all();
         $this->assertSame(['Book the hall', 'Ask Ben', '2027-01-09', null, null, $this->member->getKey()], [$hall->title, $hall->note, $hall->due_date->format('Y-m-d'), $hall->done_at, $hall->assignee_id, $hall->member_id]);
         $this->assertNotNull($greet->done_at);
         $this->assertNull($greet->done_by_id);

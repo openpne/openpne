@@ -13,7 +13,7 @@ import { useT } from '@/lib/i18n';
 import { markedName } from '@/lib/identity-mark';
 import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 import { AssigneeSelect } from './assignee-select';
-import type { Todo, TodoList } from './types';
+import type { Todo, ListChoice } from './types';
 
 interface Props {
     /** As it was when it was opened: deleted meanwhile, what was written stays here with the word of it. */
@@ -21,7 +21,7 @@ interface Props {
     /** The group it is of, or null for the member's own. */
     groupId: number | null;
     /** Those it can be moved between, where the page knows them. */
-    lists?: Pick<TodoList, 'id' | 'name' | 'plain'>[];
+    lists?: Pick<ListChoice, 'id' | 'name' | 'plain'>[];
     onClose: () => void;
 }
 

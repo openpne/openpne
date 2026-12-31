@@ -13,7 +13,7 @@ import { useDateFormat } from '@/lib/use-date-format';
 import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 import { type Columns, decode, guess, linesOf, PARTS, readTable, type Row, rowsOf, type Table } from './read-import';
 import { useDueWords } from './todo-row';
-import type { TodoList } from './types';
+import type { ListChoice } from './types';
 import { useToday } from './use-todo';
 
 /** As many as a group or a member can have open (TodoRules::MOST_OPEN). */
@@ -33,7 +33,7 @@ interface Props {
     open: boolean;
     /** null for the member's own. */
     groupId: number | null;
-    lists?: Pick<TodoList, 'id' | 'name' | 'plain'>[];
+    lists?: Pick<ListChoice, 'id' | 'name' | 'plain'>[];
     onClose: () => void;
 }
 
@@ -68,7 +68,7 @@ interface Read {
     columns: Columns | null;
 }
 
-function ImportForm({ groupId, lists, onUnsaved, onDone }: Pick<Props, 'groupId'> & { lists: Pick<TodoList, 'id' | 'name' | 'plain'>[]; onUnsaved: (unsaved: boolean) => void; onDone: () => void }) {
+function ImportForm({ groupId, lists, onUnsaved, onDone }: Pick<Props, 'groupId'> & { lists: Pick<ListChoice, 'id' | 'name' | 'plain'>[]; onUnsaved: (unsaved: boolean) => void; onDone: () => void }) {
     const t = useT();
     const id = useId();
     const { siteDay } = useDateFormat();
