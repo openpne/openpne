@@ -47,6 +47,9 @@ abstract class EventsMethod implements Method
     protected static function subscriber(JsonRpcRequest $request): Member
     {
         $member = self::member();
+        if ($request->get('name') === null && self::isOffered($member)) {
+            throw self::error($request, ErrorCode::INVALID_PARAMS->value, 'name is missing: '.CallEvent::NAME.'.');
+        }
         if (! self::isOffered($member) || $request->get('name') !== CallEvent::NAME) {
             throw self::error($request, self::NOT_FOUND, 'No such event. See events/list.');
         }

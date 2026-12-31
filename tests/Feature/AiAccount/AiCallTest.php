@@ -479,6 +479,9 @@ class AiCallTest extends TestCase
     {
         $token = $this->ai->createToken(McpAbilities::TOKEN_NAME, McpAbilities::granted(false))->plainTextToken;
         $names = $this->events($token, 'events/list', []);
+        $this->assertStringContainsString('name is missing', $this->events($token, 'events/poll', [])->json('error.message'));
+        $this->assertStringContainsString('mode webhook', $this->events($token, 'events/subscribe', ['name' => 'openpne.called', 'delivery' => ['url' => 'https://bot.example.net/h']])->json('error.message'));
+        $this->assertStringContainsString('delivery.url is missing', $this->events($token, 'events/unsubscribe', ['name' => 'openpne.called', 'id' => 'sub_1'])->json('error.message'));
         $this->assertSame('openpne.called', $names->json('result.events.0.name'));
 
         $cursor = $this->events($token, 'events/poll', ['name' => 'openpne.called', 'cursor' => null])->json('result.cursor');
