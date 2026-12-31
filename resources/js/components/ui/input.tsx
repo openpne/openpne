@@ -16,7 +16,7 @@ const inputVariants = cva(
             variant: {
                 default: 'rounded-field',
                 // The right padding keeps the text clear of a SearchSubmitButton laid over the field.
-                search: 'rounded-full pl-5 pr-11',
+                search: 'rounded-full pl-5 pr-11 pointer-coarse:pr-15',
                 pill: 'rounded-full px-5',
                 // Not a `read-only:` variant on the base: `:read-only` also matches a disabled input.
                 readonly: 'rounded-field bg-muted text-muted-foreground',

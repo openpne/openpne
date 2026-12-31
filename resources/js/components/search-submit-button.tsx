@@ -15,7 +15,7 @@ export function SearchSubmitButton({ loading = false }: { loading?: boolean }) {
                 type="submit"
                 aria-busy={loading}
                 disabled={loading}
-                className="absolute top-1/2 right-1.5 flex size-9 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-60"
+                className="absolute top-1/2 right-1.5 flex size-9 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-60 pointer-coarse:right-0 pointer-coarse:h-11 pointer-coarse:w-14"
             >
                 {loading ? <Spinner size={4} /> : <Search className="size-4" aria-hidden />}
             </button>

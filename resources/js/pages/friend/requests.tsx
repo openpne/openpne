@@ -60,11 +60,11 @@ export default function FriendRequests() {
                                             <MemberCell member={requester} />
                                             <RequestNoteText note={requester.note} />
                                         </div>
-                                        <div className="ml-auto flex max-w-full flex-wrap gap-2">
-                                            <Button type="button" size="sm" onClick={() => accept(requester.id)}>
+                                        <div className="ml-auto flex max-w-full flex-wrap gap-2 pointer-coarse:gap-5">
+                                            <Button type="button" size="sm" className="pointer-coarse:min-h-11 pointer-coarse:min-w-15" onClick={() => accept(requester.id)}>
                                                 {t('Accept')}
                                             </Button>
-                                            <Button type="button" size="sm" variant="secondary" onClick={() => reject(requester.id)}>
+                                            <Button type="button" size="sm" variant="secondary" className="pointer-coarse:min-h-11 pointer-coarse:min-w-15" onClick={() => reject(requester.id)}>
                                                 {t('Reject')}
                                             </Button>
                                         </div>
@@ -85,7 +85,7 @@ export default function FriendRequests() {
                                 {sent.data.map((target) => (
                                     <ListRow key={target.id} className="flex-wrap">
                                         <MemberCell member={target} />
-                                        <Button type="button" size="sm" variant="secondary" className="ml-auto" onClick={() => cancel(target.id)}>
+                                        <Button type="button" size="sm" variant="secondary" className="ml-auto pointer-coarse:min-h-11" onClick={() => cancel(target.id)}>
                                             {t('Cancel request')}
                                         </Button>
                                     </ListRow>
