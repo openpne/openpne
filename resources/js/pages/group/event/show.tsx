@@ -115,11 +115,11 @@ export default function GroupEventShow() {
                     <dt className="text-muted-foreground">{t('Number of participants')}</dt>
                     <dd>
                         {event.capacity != null ? headcountPhrase(t, event.participantCount, event.capacity) : event.participantCount}
-                        <Link href={`/events/${event.id}/members`} className="block w-max max-w-full text-link hover:underline pointer-coarse:flex pointer-coarse:min-h-9 pointer-coarse:items-center">
+                        <Link href={`/events/${event.id}/members`} className="block text-link hover:underline pointer-coarse:flex pointer-coarse:min-h-9 pointer-coarse:w-max pointer-coarse:max-w-full pointer-coarse:items-center">
                             {t('See Member List')}
                         </Link>
                         {canEdit && (
-                            <Link href={`/events/${event.id}/members#add-non-member`} className="block w-max max-w-full text-link hover:underline pointer-coarse:flex pointer-coarse:min-h-9 pointer-coarse:items-center">
+                            <Link href={`/events/${event.id}/members#add-non-member`} className="block text-link hover:underline pointer-coarse:flex pointer-coarse:min-h-9 pointer-coarse:w-max pointer-coarse:max-w-full pointer-coarse:items-center">
                                 {t('Add someone without an account')}
                             </Link>
                         )}
