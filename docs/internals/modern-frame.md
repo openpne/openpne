@@ -80,7 +80,7 @@ longer to allow for that takes the scroll back once it is made shorter again.
   scrolls at the top of the screen, a header that sticks there included. WebKit leaves the blur out where something
   opaque is fixed at the top edge, but after the first touch it looks for no other: once that element has left the
   document, every screen is blurred until the app is closed. So `app.blade.php` writes one, `#under-the-clock`, and
-  nothing removes it or covers it as a page opens.
+  nothing removes it or covers it as a page opens. It stands below `lg` only, so a wide tablet is not covered.
 - While the composer is written in, `viewport-pan.ts` sets `--seen-top` and `--seen-height`, and the box ends
   at the keyboard. The composer is stuck to the foot of the box and knows of no keyboard.
 - [`use-foot-held.ts`](../../resources/js/lib/chat/use-foot-held.ts) keeps a reader near the foot as far from it

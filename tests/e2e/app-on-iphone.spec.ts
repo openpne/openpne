@@ -130,3 +130,17 @@ test('in the app on an iPhone what is fixed under the clock as a document opens 
     await expect(page.getByLabel('Title')).toBeVisible();
     await expect(marked).toBeVisible();
 });
+
+test('in the app on an iPhone a field of the sign-in pages that is brought into sight is clear of the clock', async ({ newVisitor }) => {
+    const page = await newVisitor();
+    await page.setViewportSize({ width: 390, height: 300 });
+    await (await page.context().newCDPSession(page)).send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 59, bottom: 34 } });
+    await page.goto('/login');
+    const field = page.locator('#email');
+    await field.focus();
+    // As a browser does for a field it refuses to send, or one gone back to.
+    await field.evaluate((element) => element.scrollIntoView({ block: 'start' }));
+    const { y } = (await field.boundingBox())!;
+    expect(y).toBeGreaterThanOrEqual(59);
+    expect(y).toBeLessThan(100);
+});
