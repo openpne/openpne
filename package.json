@@ -53,15 +53,15 @@
         "@tiptap/pm": "3.35.3",
         "@tiptap/react": "3.35.3",
         "@tiptap/starter-kit": "3.35.3",
-        "altcha": "^3.9.1",
+        "altcha": "^3.9.2",
         "class-variance-authority": "^0.7.1",
         "clsx": "^2.1.1",
         "jquery": "3.8.0",
-        "lucide-react": "^1.95.0",
+        "lucide-react": "^1.96.0",
         "marked": "18.4.4",
         "react": "^19.3.1",
         "react-dom": "^19.3.1",
-        "react-easy-crop": "^6.2.5",
+        "react-easy-crop": "^6.3.0",
         "tailwind-merge": "^3.7.3"
     }
 }

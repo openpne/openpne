@@ -1,4 +1,5 @@
-import { expect, test } from './fixtures';
+import type { Page } from '@playwright/test';
+import { expect, newGroup, test } from './fixtures';
 
 /** Runs in the page, before its scripts: the app on an iPhone's Home Screen, its share sheet a list of what it was given. */
 function asAppOnIphone(): void {
@@ -81,4 +82,77 @@ test('on an iPhone the last message of a talk and of a direct message stays in s
             await inSight();
         }
     }
+});
+
+/**
+ * What WebKit finds fixed at the top edge as a document opens (LocalFrameView::fixedContainerEdges: four pixels down in the middle,
+ * whatever takes no press included, nearly as wide as the screen), marked, so that it can be told from one put there later.
+ */
+async function markTheTopEdge(page: Page): Promise<void> {
+    expect(
+        await page.evaluate(() => {
+            const pressable = new CSSStyleSheet();
+            pressable.replaceSync('* { pointer-events: auto !important; }');
+            document.adoptedStyleSheets.push(pressable);
+            let at = document.elementFromPoint(innerWidth / 2, 4);
+            document.adoptedStyleSheets.pop();
+            while (at !== null && !/fixed|sticky/.test(getComputedStyle(at).position)) at = at.parentElement;
+            at?.setAttribute('data-top-edge', '');
+
+            return at !== null && at.clientWidth >= innerWidth * 0.9;
+        }),
+    ).toBe(true);
+}
+
+test('in the app on an iPhone what is fixed under the clock as a document opens stays until it goes', async ({ newMember, newVisitor }) => {
+    const member = await newMember('Vera');
+    const talk = `/groups/${newGroup('Clock tower', member)}/talk`;
+
+    const page = await newVisitor();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await (await page.context().newCDPSession(page)).send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 59, bottom: 34 } });
+    const marked = page.locator('[data-top-edge]');
+
+    await page.goto('/login');
+    await markTheTopEdge(page);
+    await page.locator('#email').fill(member.email);
+    await page.locator('#password').fill(member.password);
+    await page.locator('form').filter({ has: page.locator('#password') }).locator('[type=submit]').click();
+    await expect(page.getByRole('navigation', { name: 'Navigation' })).toBeVisible();
+    await expect(marked).toBeVisible();
+
+    // As from a notification, and on to a form, which has a bar of its own.
+    await page.goto(talk);
+    await expect(page.getByLabel('Message', { exact: true })).toBeVisible();
+    await markTheTopEdge(page);
+    await page.getByRole('navigation', { name: 'Navigation' }).getByRole('link', { name: 'Diaries' }).click();
+    await page.getByRole('link', { name: /^Write a diary/i }).click();
+    await expect(page.getByLabel('Title')).toBeVisible();
+    await expect(marked).toBeVisible();
+});
+
+// By its source WebKit stops looking at the first touch, which may come before the app has drawn anything.
+test('in the app on an iPhone what is fixed under the clock is there before the app is drawn', async ({ newMember }) => {
+    const { page } = await newMember('Vera');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await (await page.context().newCDPSession(page)).send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 59, bottom: 34 } });
+    await page.route('**/build/**/*.js', (route) => route.fulfill({ contentType: 'text/javascript', body: '' }));
+
+    await page.goto('/');
+    await expect(page.locator('#app')).toBeEmpty();
+    await markTheTopEdge(page);
+});
+
+test('in the app on an iPhone a field of the sign-in pages that is brought into sight is clear of the clock', async ({ newVisitor }) => {
+    const page = await newVisitor();
+    await page.setViewportSize({ width: 390, height: 300 });
+    await (await page.context().newCDPSession(page)).send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 59, bottom: 34 } });
+    await page.goto('/login');
+    const field = page.locator('#email');
+    await field.focus();
+    // As a browser does for a field it refuses to send, or one gone back to.
+    await field.evaluate((element) => element.scrollIntoView({ block: 'start' }));
+    const { y } = (await field.boundingBox())!;
+    expect(y).toBeGreaterThanOrEqual(59);
+    expect(y).toBeLessThan(100);
 });

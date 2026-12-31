@@ -701,6 +701,8 @@ class FetchLinkCardTest extends TestCase
 
     public function test_a_short_link_to_a_host_past_its_time_is_put_off_without_asking_that_host(): void
     {
+        // The row and the job each read the clock.
+        $this->freezeSecond();
         config(['queue.default' => 'database']);
         $this->resolvesTo('short.example.net', ['93.184.216.34']);
         WaitAllowance::linkCardsOf('https://example.com/')->spend(40);

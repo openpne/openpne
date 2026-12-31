@@ -189,12 +189,6 @@ export function AppShell({ chrome, children }: { chrome: Chrome; children: React
                         className="fixed inset-x-0 top-screen z-30 hidden h-1 bg-(--site-color) lg:block"
                         style={{ '--site-color': props.snsLogo.color } as CSSProperties}
                     />
-                    {/* Zero height in a browser; in a standalone PWA it holds the status-bar area the top bar
-                        draws under, so page content does not run beneath the clock once the bar slides off. */}
-                    <div
-                        aria-hidden
-                        className="pointer-events-none fixed inset-x-0 top-screen z-30 h-[env(safe-area-inset-top)] bg-background lg:hidden"
-                    />
                 </div>
             </div>
         </ComposeSheetProvider>
