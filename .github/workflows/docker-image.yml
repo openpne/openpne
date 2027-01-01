@@ -1,33 +1,17 @@
 # Builds the image of docker/image on both kinds of processor and uses it: what it promises whoever runs it
 # (tests/image/start.sh), and the browser tests against its server, in worker mode. In worker mode one started
 # application answers many people's requests, which the `php -S` of the Browser lane in ci.yml cannot show.
-# Nothing is published here. Not a required check, so a paths filter is safe (see the note in ci.yml); what any other
-# change does to worker mode is found by the daily run on main.
+# Nothing is published here. It runs once a day on main and not on pull requests, which it would keep waiting; to try
+# a branch, start it there by hand.
 name: Docker image
 
 on:
-  pull_request:
-    paths:
-      - docker/image/**
-      - tests/image/**
-      - tests/e2e/site/**
-      - bootstrap/**
-      - public/index.php
-      - composer.json
-      - composer.lock
-      - package.json
-      - package-lock.json
-      - .github/workflows/docker-image.yml
   schedule:
     - cron: '40 19 * * *'
   workflow_dispatch:
 
 permissions:
   contents: read
-
-concurrency:
-  group: docker-image-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   image:

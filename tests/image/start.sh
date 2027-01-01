@@ -57,7 +57,7 @@ DOCKERFILE
 volume cut; start killed cut "$id-slow"
 for _ in $(seq 60); do [[ $(docker logs "$id-killed" 2>&1) != *_999999_wait* ]] || break; sleep 0.5; done
 docker kill "$id-killed" > /dev/null
-start cut cut "$image"; healthy cut; opens cut "$(link cut)"
+start cut cut "$image"; healthy cut; found=$(link cut); opens cut "$found"
 [[ $(docker logs "$id-cut" 2>&1) == *"starting over"* ]] || fail "it was not cut off"
 
 step "a backup of a stopped site, put into an empty place"
@@ -81,6 +81,6 @@ start back data "$image"; healthy back; opens back "$first"
 step "MySQL, on a place where SQLite was used before"
 mysql=(--network "$id" -e DB_CONNECTION=mysql -e "DB_HOST=$id-mysql" -e DB_DATABASE=openpne -e DB_USERNAME=openpne -e DB_PASSWORD=openpne)
 docker stop "$id-copy" > /dev/null
-start mysql-site copy "${mysql[@]}" "$image"; healthy mysql-site; opens mysql-site "$(link mysql-site)"
+start mysql-site copy "${mysql[@]}" "$image"; healthy mysql-site; found=$(link mysql-site); opens mysql-site "$found"
 
 echo "all kept"
