@@ -62,7 +62,6 @@ jobs:
         env:
           CALLED_FOR: ${{ inputs.ref }}
           EVENT: ${{ github.event_name }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
           BASE_REF: ${{ github.base_ref }}
           BEFORE_SHA: ${{ github.event.before }}
           HEAD_SHA: ${{ github.sha }}
@@ -85,7 +84,9 @@ jobs:
           [ -z "$CALLED_FOR" ] || decide true true "called for $CALLED_FOR; running full CI"
           [[ "${BASE_REF:-}" != release/* ]] || decide true true "onto $BASE_REF; running full CI"
           case "$EVENT" in
-            pull_request) base="${BASE_SHA:-}" ;;
+            # github.sha merges the pull request into its base as that is now; the event's base may be older, and what
+            # the base took in since would count as the pull request's.
+            pull_request) base="$(git rev-parse --verify --quiet "$HEAD_SHA^1" || true)" ;;
             push) base="${BEFORE_SHA:-}" ;;
             *) decide true true "$EVENT; running full CI" ;;
           esac
@@ -321,7 +322,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6]
     env:
       # Pinned by digest, which Dependabot does not read here: bump the tag and digest together from
       # `docker buildx imagetools inspect mysql:8.4` (the trailing comment is the version it resolves to),
@@ -422,7 +423,7 @@ jobs:
           [ "$SHARDS" = success ] || { echo "::error::mysql shard(s) did not succeed ($SHARDS)"; exit 1; }
           echo "all mysql shards passed"
 
-  # The whole suite on ARM64, on SQLite and in mysql-shard's split and steps. Not a required check. GitHub
+  # The whole suite on ARM64, on SQLite, and on MySQL in four parts with mysql-shard's steps. Not a required check. GitHub
   # gives this runner to public repositories alone, so a private copy of this one cannot run it.
   test-arm64:
     name: Test (ARM64, ${{ matrix.db }}${{ matrix.shard && format(' {0}', matrix.shard) }})
@@ -791,7 +792,7 @@ jobs:
   # The main screens in a real browser (docs/developing.md, "Browser tests"). Not a required check until
   # it has proven itself steady, though a release waits on it as on every lane: the browser comes from
   # Playwright's own servers and its system libraries from Ubuntu's, so an outage at either turns it red.
-  # In two halves, as whole it was the longest job of a pull request; required, it would need an aggregator as
+  # In four parts, as whole it was the longest job of a pull request; required, it would need an aggregator as
   # the mysql shards do.
   browser:
     name: Browser (Chromium) ${{ matrix.shard }}
@@ -802,7 +803,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
