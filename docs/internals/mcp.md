@@ -561,7 +561,7 @@ With a `member_id` it is that member's list of groups. `read-group` is the group
 how one joins and which of its boards are open to the caller.
 
 `list-topics` and `read-topic` decide access with
-[`GroupTopicAccess`](../../app/Features/GroupTopic/GroupTopicAccess.php), the board screens' gate, so a
+[`PostAccess`](../../app/Features/Post/PostAccess.php), the board screens' gate, so a
 board is filtered by its read access and membership and **not by blocks**, as on the web. Without a
 group, `list-topics` is the screens' "recent topics in my groups" list; with one, that group's board.
 Both are archives read by page number, and the page is capped so an argument cannot drive an
@@ -576,7 +576,7 @@ position: no single answer carries an unbounded thread.
 ## Events
 
 `list-events` and `read-event` are the topic tools over the group's other kind of post, decided by
-[`GroupEventAccess`](../../app/Features/GroupEvent/GroupEventAccess.php), the screens' gate, and paged the
+`PostAccess`, the screens' gate, and paged the
 same way. Three things are an event's own:
 
 - **The list starts from what is ahead** ([`UpcomingGroupEvents`](../../app/Features/GroupEvent/Queries/UpcomingGroupEvents.php)),
@@ -644,9 +644,9 @@ calendar are: to that member, and not where others read. An AI account has none.
 ## New comments
 
 `list-diary-comments` and `list-topic-comments` page comments by id past a position the caller hands
-back, across every entry or board in a feed tier: diaries through `DiaryVisibilityScope::applyFeed`,
+back, across every entry or board in a feed tier: diaries through `PostScope::open`,
 the tier of `list-diaries`, so the caller's own friends-only and private entries are not in it; boards
-through [`BoardReadScope`](../../app/Features/Group/BoardReadScope.php), the query form of
+through [`PostScope::readable`](../../app/Features/Post/PostScope.php), the query form of
 `canViewBoard`. Ids, not times: two comments can share a second.
 
 `list-diaries`, `list-topics` and `list-timeline-posts` walk the same way when handed `after_diary_id`, `after_topic_id` or

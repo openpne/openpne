@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\GroupTalk;
 
+use App\Features\Post\PostScope;
 use App\Models\GroupMessage;
 use App\Models\Member;
 use Illuminate\Database\Eloquent\Builder;
@@ -79,7 +80,7 @@ class SavedMessages
             ->join('group_message_saves', 'group_message_saves.group_message_id', '=', 'group_messages.id')
             ->where('group_message_saves.member_id', $member->getKey())
             ->when($before !== null, fn (Builder $query) => $query->where('group_message_saves.id', '<', $before))
-            ->whereHas('group', fn (Builder $groups) => GroupTalkAccess::whereViewable($groups, $member))
+            ->whereHas('group', fn (Builder $groups) => PostScope::boards($groups, $member))
             ->orderByDesc('group_message_saves.id')
             ->select(['group_messages.*', 'group_message_saves.id as saved_id'])
             ->withExists(['pictures', 'images'])

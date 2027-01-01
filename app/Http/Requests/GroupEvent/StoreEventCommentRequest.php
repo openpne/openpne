@@ -2,9 +2,9 @@
 
 namespace App\Http\Requests\GroupEvent;
 
-use App\Features\GroupEvent\GroupEventAccess;
 use App\Features\Polls\PollDraft;
 use App\Features\Polls\PollInput;
+use App\Features\Post\PostAccess;
 use App\Http\Requests\Concerns\PollRules;
 use App\Http\Requests\Concerns\PostImageRules;
 use App\Http\Requests\Concerns\SendsSticker;
@@ -26,7 +26,7 @@ class StoreEventCommentRequest extends FormRequest
         $event = GroupEvent::find($this->route('event'));
         $viewer = $this->user();
         if (! $event instanceof GroupEvent || ! $viewer instanceof Member
-            || ! GroupEventAccess::canComment($event, $viewer)) {
+            || ! PostAccess::canAnswer($viewer, $event)) {
             abort(404);
         }
 

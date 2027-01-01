@@ -3,7 +3,7 @@
 namespace App\Features\Diary\Queries;
 
 use App\Features\Diary\ArchivePeriod;
-use App\Features\Diary\DiaryVisibilityScope;
+use App\Features\Post\PostScope;
 use App\Models\Diary;
 use App\Models\Member;
 
@@ -21,7 +21,7 @@ class MemberDiaryDays
         $query = Diary::where('member_id', $owner->getKey())
             ->where('created_at', '>=', $period->start)
             ->where('created_at', '<', $period->end);
-        DiaryVisibilityScope::apply($query, $viewer, $owner);
+        PostScope::by($query, $viewer, $owner);
 
         return $query->pluck('created_at')
             ->map(fn ($createdAt) => (int) $createdAt->format('j'))

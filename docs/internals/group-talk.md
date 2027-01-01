@@ -137,7 +137,7 @@ A reader puts a message aside from its sheet or its bar, and finds it again unde
 ([`SavedMessages`](../../app/Features/GroupTalk/SavedMessages.php)). It is the reader's own: nobody is notified and no
 answer to anyone else tells of it. Whoever may read a talk may put its messages aside, a member of the group or not.
 
-- The list asks for read access again (`GroupTalkAccess::whereViewable`), so what a group closed to the reader said goes out of
+- The list asks for read access again (`PostScope::boards`), so what a group closed to the reader said goes out of
   the list, and comes back with the access.
 - `saved` goes with each message, read once for a page. Putting one aside bumps no version, being nobody else's
   news, so another tab of the same reader learns of it when it loads.
@@ -435,8 +435,8 @@ wrote. An empty body carries no mentions, so a forged `mentions` payload on it n
 
 ### Who may see one
 
-[`FilePolicy`](../../app/Policies/FilePolicy.php)'s `groupMessage` arm makes an attachment viewable
-exactly when its group is ([`GroupTalkAccess::canView`](../../app/Features/GroupTalk/GroupTalkAccess.php)),
+[`FilePolicy`](../../app/Policies/FilePolicy.php) makes an attachment viewable
+exactly when its group is ([`PostAccess::canView`](../../app/Features/Post/PostAccess.php)),
 and the file's owning unit is `groupTalk`, so switching talk off takes the bytes with the screen. Like
 the conversation, it applies no per-row filter.
 
@@ -532,7 +532,7 @@ bar's top at every width, accepted over giving the first row a different geometr
 
 ## Access
 
-[`GroupTalkAccess`](../../app/Features/GroupTalk/GroupTalkAccess.php):
+[`PostAccess`](../../app/Features/Post/PostAccess.php) for reading, [`GroupTalkPermissions`](../../app/Features/GroupTalk/GroupTalkPermissions.php) for the rest:
 
 - **Read = the group's `topic_read_access`**, the column the board and events read, so a group answers
   "who may read this" the same way everywhere.

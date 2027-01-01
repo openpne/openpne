@@ -2,10 +2,10 @@
 
 namespace App\Features\GroupTalk\Actions;
 
+use App\Features\Group\GroupMembership;
 use App\Features\GroupTalk\Events\GroupMessagePosted;
 use App\Features\GroupTalk\Exceptions\GroupTalkActionException;
 use App\Features\GroupTalk\Exceptions\GroupTalkActionFailure;
-use App\Features\GroupTalk\GroupTalkAccess;
 use App\Features\GroupTalk\GroupTalkRoomNotificationRows;
 use App\Features\GroupTalk\TalkReadCursor;
 use App\Features\Polls\Actions\CreatePoll;
@@ -58,7 +58,7 @@ class CreateGroupMessage
         ?PollDraft $poll = null,
         ?string $sendKey = null,
     ): GroupMessage {
-        if (! GroupTalkAccess::canPost($group, $author)) {
+        if (! GroupMembership::isMember($group, $author)) {
             throw new GroupTalkActionException(GroupTalkActionFailure::CannotPost);
         }
 

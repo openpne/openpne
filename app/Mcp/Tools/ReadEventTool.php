@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Mcp\Tools;
 
-use App\Features\GroupEvent\GroupEventAccess;
 use App\Features\GroupEvent\GroupEventCommentThread;
 use App\Features\GroupEvent\Queries\ShowEvent;
 use App\Features\GroupEvent\Serializers\McpGroupEventSerializer;
+use App\Features\Post\PostAccess;
 use App\Features\Reactions\Queries\ReactionAggregates;
 use App\Models\GroupEventComment;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
@@ -35,7 +35,7 @@ class ReadEventTool extends GroupEventTool
 
         $member = $this->member($request);
         $event = $show((int) $validated['event_id']);
-        if ($event === null || ! GroupEventAccess::canViewEvent($event, $member)) {
+        if ($event === null || ! PostAccess::canView($member, $event)) {
             return $this->refused();
         }
 

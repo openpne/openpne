@@ -6,9 +6,9 @@ use App\Features\Group\BoardBumpedAt;
 use App\Features\GroupTopic\Events\TopicCommentPosted;
 use App\Features\GroupTopic\Exceptions\GroupTopicActionException;
 use App\Features\GroupTopic\Exceptions\GroupTopicActionFailure;
-use App\Features\GroupTopic\GroupTopicAccess;
 use App\Features\Polls\Actions\CreatePoll;
 use App\Features\Polls\PollDraft;
+use App\Features\Post\PostAccess;
 use App\Features\Stickers\SentSticker;
 use App\Features\Stickers\StickerLook;
 use App\Files\PostImages;
@@ -35,7 +35,7 @@ class CreateTopicComment
      */
     public function __invoke(Member $author, GroupTopic $topic, string $body, array $images = [], ?PollDraft $poll = null, StickerLook|Sticker|null $sticker = null): GroupTopicComment
     {
-        if (! GroupTopicAccess::canComment($topic, $author)) {
+        if (! PostAccess::canAnswer($author, $topic)) {
             throw new GroupTopicActionException(GroupTopicActionFailure::CannotComment);
         }
 

@@ -7,9 +7,9 @@ use App\Features\GroupTalk\TalkWriteLock;
 use App\Features\GroupTopic\Data\GroupTopicFormData;
 use App\Features\GroupTopic\Exceptions\GroupTopicActionException;
 use App\Features\GroupTopic\Exceptions\GroupTopicActionFailure;
-use App\Features\GroupTopic\GroupTopicAccess;
 use App\Features\Polls\Actions\CreatePoll;
 use App\Features\Polls\PollDraft;
+use App\Features\Post\PostAccess;
 use App\Files\ImageEdit;
 use App\Files\PostImages;
 use App\Jobs\SyncLinkCard;
@@ -32,7 +32,7 @@ class UpdateTopic
      */
     public function __invoke(Member $actor, GroupTopic $topic, GroupTopicFormData|Closure $data, ImageEdit $images, ?PollDraft $poll = null): GroupTopic
     {
-        if (! GroupTopicAccess::canEditTopic($topic, $actor)) {
+        if (! PostAccess::canEdit($actor, $topic)) {
             throw new GroupTopicActionException(GroupTopicActionFailure::CannotEdit);
         }
 

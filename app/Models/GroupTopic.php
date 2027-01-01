@@ -2,30 +2,29 @@
 
 namespace App\Models;
 
-use App\Files\PostAttachments;
+use App\Features\Post\PostKind;
 use App\Models\Concerns\CarriesLinkCards;
 use App\Models\Concerns\HasLinkCards;
 use App\Models\Concerns\HasPoll;
 use App\Models\Concerns\HasReactions;
-use App\Models\Concerns\StoresTimesInUtc;
 use App\Support\BodyFormat;
 use Database\Factories\GroupTopicFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable(['group_id', 'member_id', 'name', 'body', 'bumped_at', 'edited_at', 'format'])]
-class GroupTopic extends Model implements CarriesLinkCards
+class GroupTopic extends Post implements CarriesLinkCards
 {
+    public const PostKind KIND = PostKind::Topic;
+
     /** @use HasFactory<GroupTopicFactory> */
     use HasFactory;
 
     use HasLinkCards;
     use HasPoll;
     use HasReactions;
-    use StoresTimesInUtc;
 
     protected function casts(): array
     {
@@ -41,12 +40,6 @@ class GroupTopic extends Model implements CarriesLinkCards
     public function group(): BelongsTo
     {
         return $this->belongsTo(Group::class);
-    }
-
-    /** @return BelongsTo<Member, $this> The author, or null once they have withdrawn. */
-    public function member(): BelongsTo
-    {
-        return $this->belongsTo(Member::class);
     }
 
     /** @return BelongsTo<GroupMessage, $this> the last of them, which names the topic */
@@ -71,17 +64,5 @@ class GroupTopic extends Model implements CarriesLinkCards
     public function images(): HasMany
     {
         return $this->hasMany(GroupTopicImage::class, 'post_id')->orderBy('number')->orderBy('id');
-    }
-
-    /** @return HasMany<GroupTopicImage, $this> */
-    public function pictures(): HasMany
-    {
-        return PostAttachments::pictures($this->images());
-    }
-
-    /** @return HasMany<GroupTopicImage, $this> */
-    public function nonPictures(): HasMany
-    {
-        return PostAttachments::nonPictures($this->images());
     }
 }

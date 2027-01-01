@@ -6,6 +6,7 @@ use App\Compat\RouteParityRegistry;
 use App\Features\GroupEvent\Actions\DeleteEventComment;
 use App\Features\GroupEvent\Actions\SubmitEventComment;
 use App\Features\GroupEvent\Exceptions\GroupEventActionException;
+use App\Features\Post\PostAccess;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\GroupEvent\StoreEventCommentRequest;
 use App\Models\GroupEvent;
@@ -55,7 +56,7 @@ class GroupEventCommentController extends Controller
 
     public function showDelete(Request $request, GroupEventComment $comment): View|RedirectResponse
     {
-        abort_unless(GroupEventAccess::canDeleteComment($comment, $this->viewer()), 404);
+        abort_unless(PostAccess::canDelete($this->viewer(), $comment), 404);
 
         if (SurfaceResolver::resolve($request, 'group') === SurfaceResolver::MODERN) {
             return redirect()->route('group.events.show', $comment->event);

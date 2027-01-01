@@ -5,14 +5,12 @@ declare(strict_types=1);
 namespace App\Features\Search\Queries;
 
 use App\Features\Diary\DiarySearch;
-use App\Features\Diary\DiaryVisibilityScope;
 use App\Features\Diary\Queries\SearchDiaries;
 use App\Features\DirectMessage\Queries\SearchDirectMessages;
-use App\Features\Group\BoardReadScope;
 use App\Features\GroupCalendar\Queries\SearchCalendarEntries;
+use App\Features\Post\PostScope;
 use App\Features\Search\Data\SearchPage;
 use App\Features\Search\SearchKind;
-use App\Features\Timeline\TimelineFeedScope;
 use App\Models\Diary;
 use App\Models\Group;
 use App\Models\GroupEvent;
@@ -21,6 +19,7 @@ use App\Models\GroupTopic;
 use App\Models\Member;
 use App\Models\TimelinePost;
 use App\Support\Database\SearchCollation;
+use App\Support\Feature;
 use App\Support\Stream\StreamCursor;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -94,7 +93,7 @@ class SearchEntries
             SearchKind::Event => [GroupEvent::query(), 'group_events_bumped_at_id_index'],
             SearchKind::Group => [Group::query(), 'groups_created_at_id_index'],
             // The ids are read first: given the membership as a subquery, an engine takes the index by group
-            // alone and reads each talk whole. A joined talk is always readable (GroupTalkAccess).
+            // alone and reads each talk whole. A joined talk is always readable (PostAccess::canViewBoard).
             SearchKind::Talk => [
                 GroupMessage::query()->whereIn('group_id', DB::table('group_members')->where('member_id', $viewer->getKey())->pluck('group_id')),
                 GroupMessage::TIME_AXIS_INDEX,
@@ -106,9 +105,9 @@ class SearchEntries
     private function readable(Builder $query, SearchKind $kind, Member $viewer): void
     {
         match ($kind) {
-            SearchKind::Diary => DiaryVisibilityScope::applyFeed($query, $viewer),
-            SearchKind::Timeline => TimelineFeedScope::apply($query, $viewer),
-            SearchKind::Topic, SearchKind::Event => BoardReadScope::apply($query, $viewer),
+            SearchKind::Diary => PostScope::open($query, $viewer),
+            SearchKind::Timeline => PostScope::readable($query, $viewer, Feature::Friend->enabled()),
+            SearchKind::Topic, SearchKind::Event => PostScope::readable($query, $viewer),
             // The group list shows every group to every member, and a talk applies no per-row filter.
             SearchKind::Group, SearchKind::Talk => null,
         };

@@ -2,10 +2,10 @@
 
 namespace App\Features\GroupEvent\Serializers;
 
-use App\Features\GroupEvent\GroupEventAccess;
 use App\Features\GroupEvent\GroupEventCommentThread;
 use App\Features\GroupEvent\OwnEventParts;
 use App\Features\Member\Serializers\MemberRefSerializer;
+use App\Features\Post\PostAccess;
 use App\Features\Stickers\SentSticker;
 use App\Files\AttachmentShape;
 use App\Files\ImageLadder;
@@ -100,7 +100,7 @@ class GroupEventSerializer
             ...BodyAttachments::for($comment, $viewer),
             'author' => self::author($comment->member),
             'createdAt' => $comment->created_at->toIso8601String(),
-            'deletable' => GroupEventAccess::canDeleteComment($comment, $viewer),
+            'deletable' => PostAccess::canDelete($viewer, $comment),
             'reactions' => $reactions,
         ];
     }

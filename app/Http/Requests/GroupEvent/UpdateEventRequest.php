@@ -2,7 +2,7 @@
 
 namespace App\Http\Requests\GroupEvent;
 
-use App\Features\GroupEvent\GroupEventAccess;
+use App\Features\Post\PostAccess;
 use App\Files\ImageEdit;
 use App\Files\PostImages;
 use App\Models\GroupEvent;
@@ -17,7 +17,7 @@ class UpdateEventRequest extends StoreEventRequest
         $event = $this->route('event');
         $viewer = $this->user();
         if (! $event instanceof GroupEvent || ! $viewer instanceof Member
-            || ! GroupEventAccess::canEditEvent($event, $viewer)) {
+            || ! PostAccess::canEdit($viewer, $event)) {
             abort(404);
         }
 

@@ -16,6 +16,7 @@ use App\Features\GroupTopic\Serializers\GroupTopicSerializer;
 use App\Features\Home\Serializers\HomeSerializer;
 use App\Features\Notifications\ConsumeNotificationRows;
 use App\Features\Notifications\NotificationTarget;
+use App\Features\Post\PostAccess;
 use App\Features\Reactions\Queries\FriendReactors;
 use App\Features\Reactions\Queries\ReactionAggregates;
 use App\Features\Reactions\ReactionVocabulary;
@@ -37,15 +38,11 @@ use App\Support\SurfaceResolver;
 use App\Support\ViewerRelations;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 use Inertia\Inertia;
 use Inertia\Response as InertiaResponse;
 
-/**
- * Board-level gates key on Group and call GroupTopicAccess directly; topic-level gates go through
- * GroupTopicPolicy via Gate. Every failure is a 404, hiding the topic's existence.
- */
+/** Every gate is PostAccess's, and every failure a 404, hiding the topic's existence. */
 class GroupTopicController extends Controller
 {
     use RespondsWithSurface;
@@ -67,9 +64,9 @@ class GroupTopicController extends Controller
     public function index(Request $request, Group $group, ListGroupTopics $query): View|InertiaResponse
     {
         $viewer = $this->viewer();
-        abort_unless(GroupTopicAccess::canViewBoard($group, $viewer), 404);
+        abort_unless(PostAccess::canViewBoard($group, $viewer), 404);
         $topics = $query($group);
-        $canPost = GroupTopicAccess::canPostTopic($group, $viewer);
+        $canPost = PostAccess::canPost($group, $viewer);
 
         return $this->respondWith($request, 'group', [
             SurfaceResolver::CLASSIC => function () use ($group, $topics, $canPost) {
@@ -96,7 +93,7 @@ class GroupTopicController extends Controller
         abort_if($found === null, 404);
         $viewer = $this->viewer();
         app(ViewerRelations::class)->warmRoles($viewer, [$found->group_id]);
-        abort_unless(GroupTopicAccess::canViewTopic($found, $viewer), 404);
+        abort_unless(PostAccess::canView($viewer, $found), 404);
         // After the authorization decision, and only on the detail page: a board index renders many
         // topics, and asking on each would queue a page's worth of jobs for someone scrolling past.
         $linkCards->ensure($found);
@@ -111,7 +108,7 @@ class GroupTopicController extends Controller
                 // own, and this is the page it is read on (LinkCardSync::ensureAll).
                 $linkCards->ensureAll($thread->comments);
 
-                $canComment = GroupTopicAccess::canComment($found, $viewer);
+                $canComment = PostAccess::canAnswer($viewer, $found);
 
                 return view('group-topic.show', [
                     'reactionVocabulary' => ReactionVocabulary::offered(),
@@ -124,15 +121,15 @@ class GroupTopicController extends Controller
                     'topic' => $found,
                     'thread' => $thread,
                     'canComment' => $canComment,
-                    'canEdit' => GroupTopicAccess::canEditTopic($found, $viewer),
-                    'canDelete' => GroupTopicAccess::canDeleteTopic($found, $viewer),
+                    'canEdit' => PostAccess::canEdit($viewer, $found),
+                    'canDelete' => PostAccess::canDelete($viewer, $found),
                 ]);
             },
             SurfaceResolver::MODERN => function () use ($request, $found, $viewer, $linkCards, $reactions) {
                 $found->loadMissing('member.avatar.file');
                 $thread = GroupTopicCommentThread::paginate($found, $request->query('order'), $request->query('page'));
                 $linkCards->ensureAll($thread->comments);
-                $canComment = GroupTopicAccess::canComment($found, $viewer);
+                $canComment = PostAccess::canAnswer($viewer, $found);
 
                 return Inertia::render('group/topic/show', [
                     'group' => GroupSerializer::summary($found->group),
@@ -143,8 +140,8 @@ class GroupTopicController extends Controller
                     'joinPending' => ! $canComment && GroupMembership::isPending($found->group, $viewer),
                     'reactionVocabulary' => ReactionVocabulary::offered(),
                     'renderGeneration' => StreamProps::generation(),
-                    'canEdit' => GroupTopicAccess::canEditTopic($found, $viewer),
-                    'canDelete' => GroupTopicAccess::canDeleteTopic($found, $viewer),
+                    'canEdit' => PostAccess::canEdit($viewer, $found),
+                    'canDelete' => PostAccess::canDelete($viewer, $found),
                     'openSections' => GroupPlace::openSections($found->group, $viewer),
                 ]);
             },
@@ -153,7 +150,7 @@ class GroupTopicController extends Controller
 
     public function new(Request $request, Group $group): View|InertiaResponse
     {
-        abort_unless(GroupTopicAccess::canPostTopic($group, $this->viewer()), 404);
+        abort_unless(PostAccess::canPost($group, $this->viewer()), 404);
 
         return $this->respondWith($request, 'group', [
             SurfaceResolver::CLASSIC => function () use ($group) {
@@ -182,7 +179,7 @@ class GroupTopicController extends Controller
 
     public function edit(Request $request, GroupTopic $topic): View|InertiaResponse
     {
-        abort_unless(Gate::allows('update', $topic), 404);
+        abort_unless(PostAccess::canEdit($this->viewer(), $topic), 404);
         $topic->loadMissing('group', 'images.file');
 
         return $this->respondWith($request, 'group', [
@@ -212,7 +209,7 @@ class GroupTopicController extends Controller
 
     public function showDelete(Request $request, GroupTopic $topic): View|RedirectResponse
     {
-        abort_unless(Gate::allows('delete', $topic), 404);
+        abort_unless(PostAccess::canDelete($this->viewer(), $topic), 404);
 
         if (SurfaceResolver::resolve($request, 'group') === SurfaceResolver::MODERN) {
             return redirect()->route('group.topics.show', $topic);

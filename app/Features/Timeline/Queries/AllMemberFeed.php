@@ -2,7 +2,7 @@
 
 namespace App\Features\Timeline\Queries;
 
-use App\Features\Timeline\TimelineFeedScope;
+use App\Features\Post\PostScope;
 use App\Models\Member;
 use App\Models\TimelinePost;
 use App\Support\Stream\StreamCursor;
@@ -43,7 +43,7 @@ class AllMemberFeed
             ->with(['member.avatar.file', 'images.file', 'linkCard.image', 'mentions', 'tags'])
             ->withCount('replies');
 
-        TimelineFeedScope::applyMembersOnly($query, $viewer);
+        PostScope::open($query, $viewer);
 
         return $query->orderByDesc('created_at')->orderByDesc('id');
     }

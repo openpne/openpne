@@ -3,7 +3,7 @@
 namespace App\Features\Diary\Queries;
 
 use App\Features\Diary\DiarySearch;
-use App\Features\Diary\DiaryVisibilityScope;
+use App\Features\Post\PostScope;
 use App\Models\Diary;
 use App\Models\Member;
 use App\Support\Database\PageAndTotal;
@@ -27,7 +27,7 @@ class SearchDiaries
     {
         $query = Diary::query();
 
-        DiaryVisibilityScope::applyFeed($query, $viewer);
+        PostScope::open($query, $viewer);
 
         self::applyTerms($query, $keyword);
 

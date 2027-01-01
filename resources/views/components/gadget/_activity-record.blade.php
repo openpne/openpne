@@ -1,7 +1,7 @@
 {{-- OpenPNE 3 default/_activityRecord: one server-rendered activity row. The nesting and class names
      (box_memberImage / box_body / span.content / strong.name / span.bodyText / span.info / span.time /
      span.public_flag / ul.operation) are the custom-CSS seam, so they mirror OpenPNE 3 exactly. The
-     delete control follows TimelineAccess::offersDelete(). --}}
+     delete control follows PostAccess::offersDelete(). --}}
 @php($author = $post->member)
 @php($avatar = $author->avatarFile())
 @php($images = \App\Files\PostAttachments::of($post)['images']->filter(fn ($image) => $image->file !== null)->take(3))
@@ -29,7 +29,7 @@
                 @endif
             </span>
         </p>
-        @if (\App\Features\Timeline\TimelineAccess::offersDelete(auth()->user(), $post))
+        @if (\App\Features\Post\PostAccess::offersDelete(auth()->user(), $post))
             <ul class="operation">
                 <li class="delete"><a href="{{ route('timeline.delete.show', $post) }}">{{ __('Delete') }}</a></li>
             </ul>

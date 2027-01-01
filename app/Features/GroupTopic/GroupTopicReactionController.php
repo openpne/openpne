@@ -3,6 +3,7 @@
 namespace App\Features\GroupTopic;
 
 use App\Features\Group\BoardReactionSurface;
+use App\Features\Post\PostAccess;
 use App\Features\Reactions\Actions\AddReaction;
 use App\Features\Reactions\Actions\RemoveReaction;
 use App\Features\Reactions\Exceptions\ReactionRefused;
@@ -35,7 +36,7 @@ class GroupTopicReactionController extends Controller
 
     public function index(GroupTopic $topic, Reactors $reactors): JsonResponse
     {
-        abort_unless(GroupTopicAccess::canViewTopic($this->board($topic), $this->viewer()), 404);
+        abort_unless(PostAccess::canView($this->viewer(), $this->board($topic)), 404);
 
         return response()->json(['groups' => $reactors($this->viewer(), $topic)]);
     }
@@ -52,7 +53,7 @@ class GroupTopicReactionController extends Controller
 
     public function indexComment(GroupTopicComment $comment, Reactors $reactors): JsonResponse
     {
-        abort_unless(GroupTopicAccess::canViewTopic($this->board($comment->topic), $this->viewer()), 404);
+        abort_unless(PostAccess::canView($this->viewer(), $this->board($comment->topic)), 404);
 
         return response()->json(['groups' => $reactors($this->viewer(), $comment)]);
     }
@@ -60,7 +61,7 @@ class GroupTopicReactionController extends Controller
     private function add(Request $request, ?GroupTopic $topic, GroupTopic|GroupTopicComment $reactable, AddReaction $action, ReactionAggregates $reactions): JsonResponse|RedirectResponse
     {
         $board = $this->board($topic);
-        abort_unless(GroupTopicAccess::canComment($board, $this->viewer()), 404);
+        abort_unless(PostAccess::canAnswer($this->viewer(), $board), 404);
         $back = route('group.topics.show', $board);
         $emoji = ReactionResponse::emoji($request, ReactionInput::rules(), $reactable, $back);
 
@@ -70,7 +71,7 @@ class GroupTopicReactionController extends Controller
     private function remove(Request $request, ?GroupTopic $topic, GroupTopic|GroupTopicComment $reactable, RemoveReaction $action, ReactionAggregates $reactions): JsonResponse|RedirectResponse
     {
         $board = $this->board($topic);
-        abort_unless(GroupTopicAccess::canComment($board, $this->viewer()), 404);
+        abort_unless(PostAccess::canAnswer($this->viewer(), $board), 404);
         $back = route('group.topics.show', $board);
         $emoji = ReactionResponse::emoji($request, ReactionInput::removeRules(), $reactable, $back);
 

@@ -4,6 +4,7 @@ namespace App\Features\GroupTalk;
 
 use App\Features\Block\BlockLookup;
 use App\Features\Group\GroupMembership;
+use App\Features\Post\PostAccess;
 use App\Models\Group;
 use App\Models\GroupMessage;
 use App\Models\Member;
@@ -29,7 +30,7 @@ final class GroupTalkNotificationEligibility
         return ! $recipient->is($author)
             && ! $recipient->is_login_rejected
             && GroupMembership::isMember($group, $recipient)
-            && GroupTalkAccess::canView($group, $recipient)
+            && PostAccess::canViewBoard($group, $recipient)
             && ! BlockLookup::hasAnyBlockBetween($recipient, $author);
     }
 

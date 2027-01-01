@@ -2,7 +2,7 @@
 
 namespace App\Features\Timeline\Queries;
 
-use App\Features\Timeline\TimelineVisibilityScope;
+use App\Features\Post\PostScope;
 use App\Models\Member;
 use App\Models\TimelinePost;
 use App\Support\Stream\StreamCursor;
@@ -54,7 +54,7 @@ class MemberTimeline
             ->with(['member.avatar.file', 'images.file', 'linkCard.image', 'mentions', 'tags'])
             ->withCount('replies');
 
-        TimelineVisibilityScope::apply($query, $viewer, $owner);
+        PostScope::by($query, $viewer, $owner);
 
         return $query->orderByDesc('created_at')->orderByDesc('id');
     }

@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Mcp\Tools;
 
-use App\Features\GroupTopic\GroupTopicAccess;
 use App\Features\GroupTopic\Queries\ShowTopic;
+use App\Features\Post\PostAccess;
 use App\Files\ImageCache;
 use App\Mcp\Attributes\AsMember;
 use App\Mcp\Tools\Concerns\AnswersWithImages;
@@ -38,7 +38,7 @@ class ReadTopicImagesTool extends GroupTopicTool
 
         $member = $this->member($request);
         $topic = $show((int) $validated['topic_id']);
-        if ($topic === null || ! GroupTopicAccess::canViewTopic($topic, $member)) {
+        if ($topic === null || ! PostAccess::canView($member, $topic)) {
             return $this->refused();
         }
 

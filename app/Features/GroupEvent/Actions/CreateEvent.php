@@ -7,9 +7,9 @@ use App\Features\GroupEvent\Events\EventPosted;
 use App\Features\GroupEvent\EventSlots;
 use App\Features\GroupEvent\Exceptions\GroupEventActionException;
 use App\Features\GroupEvent\Exceptions\GroupEventActionFailure;
-use App\Features\GroupEvent\GroupEventAccess;
 use App\Features\Polls\Actions\CreatePoll;
 use App\Features\Polls\PollDraft;
+use App\Features\Post\PostAccess;
 use App\Files\PostImages;
 use App\Jobs\SyncLinkCard;
 use App\Models\Group;
@@ -27,7 +27,7 @@ class CreateEvent
      */
     public function __invoke(Member $author, Group $group, GroupEventFormData $data, array $images = [], ?PollDraft $poll = null): GroupEvent
     {
-        if (! GroupEventAccess::canPostEvent($group, $author)) {
+        if (! PostAccess::canPost($group, $author)) {
             throw new GroupEventActionException(GroupEventActionFailure::CannotPost);
         }
 

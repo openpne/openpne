@@ -18,6 +18,7 @@ use App\Features\Diary\Serializers\DiarySerializer;
 use App\Features\Member\Serializers\MemberRefSerializer;
 use App\Features\Notifications\ConsumeNotificationRows;
 use App\Features\Notifications\NotificationTarget;
+use App\Features\Post\PostAccess;
 use App\Features\Reactions\Queries\FriendReactors;
 use App\Features\Reactions\Queries\ReactionAggregates;
 use App\Features\Reactions\ReactionVocabulary;
@@ -285,7 +286,7 @@ class DiaryController extends Controller
                 $thread = DiaryCommentThread::paginate(
                     $found, $request->query('size'), $request->query('order'), $request->query('page'),
                 );
-                // Share the already-loaded diary so offersDeleteTo() needs no per-comment query.
+                // Share the already-loaded diary so PostAccess::offersDelete() needs no per-comment query.
                 $thread->comments->each->setRelation('diary', $found);
                 // The comments too: a comment is a body of its own, and this is the page it is read on.
                 $linkCards->ensureAll($thread->comments);
@@ -320,7 +321,7 @@ class DiaryController extends Controller
                     'reactionVocabulary' => ReactionVocabulary::offered(),
                     'renderGeneration' => StreamProps::generation(),
                     // Asked for a guest whoever is reading: the tag it fills leaves the site with the link.
-                    'linkTitle' => DiaryAccess::canView(null, $found) ? DiaryTitle::label($found) : null,
+                    'linkTitle' => PostAccess::canView(null, $found) ? DiaryTitle::label($found) : null,
                 ]);
             },
         ]);
@@ -399,7 +400,7 @@ class DiaryController extends Controller
 
     public function showDelete(Request $request, Diary $diary): View|RedirectResponse
     {
-        abort_unless(DiaryAccess::canDelete($this->viewer(), $diary), 404);
+        abort_unless(PostAccess::canDelete($this->viewer(), $diary), 404);
 
         // Modern confirms delete inline (Radix AlertDialog) — send a Modern viewer back to the diary.
         if (SurfaceResolver::resolve($request, 'diary') === SurfaceResolver::MODERN) {

@@ -6,12 +6,11 @@ namespace App\Mcp\Tools\Concerns;
 
 use App\Features\Diary\Actions\CreateComment;
 use App\Features\Diary\Queries\ShowDiary;
+use App\Features\Group\GroupMembership;
 use App\Features\GroupEvent\Actions\CreateEventComment;
-use App\Features\GroupEvent\GroupEventAccess;
 use App\Features\GroupTalk\Actions\CreateGroupMessage;
-use App\Features\GroupTalk\GroupTalkAccess;
 use App\Features\GroupTopic\Actions\CreateTopicComment;
-use App\Features\GroupTopic\GroupTopicAccess;
+use App\Features\Post\PostAccess;
 use App\Features\Timeline\Actions\CreateReply;
 use App\Features\Timeline\Queries\ShowTimelinePost;
 use App\Features\Timeline\TimelinePosting;
@@ -50,19 +49,19 @@ trait WritesInAPlace
             case WritingPlace::Topic:
                 $topic = GroupTopic::find($id);
 
-                return $topic?->group === null || ! GroupTopicAccess::canComment($topic, $member)
+                return $topic?->group === null || ! PostAccess::canAnswer($member, $topic)
                     ? null : app(CreateTopicComment::class)($member, $topic, ...$content($topic->group));
 
             case WritingPlace::Event:
                 $event = GroupEvent::find($id);
 
-                return $event?->group === null || ! GroupEventAccess::canComment($event, $member)
+                return $event?->group === null || ! PostAccess::canAnswer($member, $event)
                     ? null : app(CreateEventComment::class)($member, $event, ...$content($event->group));
 
             case WritingPlace::TalkRoom:
                 $group = Group::find($id);
 
-                return $group === null || ! GroupTalkAccess::canPost($group, $member)
+                return $group === null || ! GroupMembership::isMember($group, $member)
                     ? null : app(CreateGroupMessage::class)($member, $group, ...$content($group));
 
             case WritingPlace::DirectMessage:

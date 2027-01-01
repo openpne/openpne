@@ -2,10 +2,11 @@
 
 namespace App\Features\Timeline\Queries;
 
+use App\Features\Post\PostScope;
 use App\Features\Timeline\HashtagParser;
-use App\Features\Timeline\TimelineFeedScope;
 use App\Models\Member;
 use App\Models\TimelinePost;
+use App\Support\Feature;
 use App\Support\Stream\StreamCursor;
 use App\Support\Stream\StreamPage;
 use App\Support\Stream\StreamQuery;
@@ -94,7 +95,7 @@ class TagFeed
             ->with(['member.avatar.file', 'images.file', 'linkCard.image', 'mentions', 'tags'])
             ->withCount('replies');
 
-        TimelineFeedScope::apply($query, $viewer);
+        PostScope::readable($query, $viewer, Feature::Friend->enabled());
 
         return $query;
     }

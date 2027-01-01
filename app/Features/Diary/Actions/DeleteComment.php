@@ -6,6 +6,7 @@ use App\Features\Diary\DiaryThreadLock;
 use App\Features\Diary\Exceptions\DiaryActionException;
 use App\Features\Diary\Exceptions\DiaryActionFailure;
 use App\Features\Polls\PollSweep;
+use App\Features\Post\PostAccess;
 use App\Models\DiaryComment;
 use App\Models\Member;
 use App\Models\Reaction;
@@ -15,7 +16,7 @@ class DeleteComment
 {
     public function __invoke(Member $actor, DiaryComment $comment): void
     {
-        if (! $comment->isDeletableBy($actor)) {
+        if (! PostAccess::canDelete($actor, $comment)) {
             throw new DiaryActionException(DiaryActionFailure::NotAuthor);
         }
 

@@ -5,8 +5,8 @@ namespace App\Features\GroupTopic\Actions;
 use App\Features\Group\BoardBumpedAt;
 use App\Features\GroupTopic\Exceptions\GroupTopicActionException;
 use App\Features\GroupTopic\Exceptions\GroupTopicActionFailure;
-use App\Features\GroupTopic\GroupTopicAccess;
 use App\Features\Polls\PollSweep;
+use App\Features\Post\PostAccess;
 use App\Models\GroupTopicComment;
 use App\Models\Member;
 use App\Models\Reaction;
@@ -16,7 +16,7 @@ class DeleteTopicComment
 {
     public function __invoke(Member $actor, GroupTopicComment $comment): void
     {
-        if (! GroupTopicAccess::canDeleteComment($comment, $actor)) {
+        if (! PostAccess::canDelete($actor, $comment)) {
             throw new GroupTopicActionException(GroupTopicActionFailure::CannotDeleteComment);
         }
 

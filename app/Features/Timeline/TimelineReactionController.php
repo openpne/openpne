@@ -2,6 +2,7 @@
 
 namespace App\Features\Timeline;
 
+use App\Features\Post\PostAccess;
 use App\Features\Reactions\Actions\AddReaction;
 use App\Features\Reactions\Actions\RemoveReaction;
 use App\Features\Reactions\Exceptions\ReactionRefused;
@@ -59,7 +60,7 @@ class TimelineReactionController extends Controller
 
     private function authorizeThread(TimelinePost $post): void
     {
-        abort_unless(TimelineAccess::canViewThread($this->viewer(), $post), 404);
+        abort_unless(PostAccess::canView($this->viewer(), $post), 404);
     }
 
     private function state(Request $request, TimelinePost $post, ReactionAggregates $reactions): JsonResponse|RedirectResponse

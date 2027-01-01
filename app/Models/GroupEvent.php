@@ -3,31 +3,30 @@
 namespace App\Models;
 
 use App\Casts\CivilDate;
-use App\Files\PostAttachments;
+use App\Features\Post\PostKind;
 use App\Models\Concerns\CarriesLinkCards;
 use App\Models\Concerns\HasLinkCards;
 use App\Models\Concerns\HasPoll;
 use App\Models\Concerns\HasReactions;
-use App\Models\Concerns\StoresTimesInUtc;
 use App\Support\BodyFormat;
 use Database\Factories\GroupEventFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable(['group_id', 'member_id', 'name', 'body', 'bumped_at', 'edited_at', 'open_date', 'open_time', 'open_date_comment', 'area', 'application_deadline', 'capacity', 'accepts_waiting', 'format'])]
-class GroupEvent extends Model implements CarriesLinkCards
+class GroupEvent extends Post implements CarriesLinkCards
 {
+    public const PostKind KIND = PostKind::Event;
+
     /** @use HasFactory<GroupEventFactory> */
     use HasFactory;
 
     use HasLinkCards;
     use HasPoll;
     use HasReactions;
-    use StoresTimesInUtc;
 
     /** The counts that make up headcount(), for withCount(). */
     public const HEADS = ['participants', 'nonMembers'];
@@ -54,12 +53,6 @@ class GroupEvent extends Model implements CarriesLinkCards
         return $this->belongsTo(Group::class);
     }
 
-    /** @return BelongsTo<Member, $this> The author, or null once they have withdrawn. */
-    public function member(): BelongsTo
-    {
-        return $this->belongsTo(Member::class);
-    }
-
     /** @return HasMany<GroupEventComment, $this> */
     public function comments(): HasMany
     {
@@ -70,18 +63,6 @@ class GroupEvent extends Model implements CarriesLinkCards
     public function images(): HasMany
     {
         return $this->hasMany(GroupEventImage::class, 'post_id')->orderBy('number')->orderBy('id');
-    }
-
-    /** @return HasMany<GroupEventImage, $this> */
-    public function pictures(): HasMany
-    {
-        return PostAttachments::pictures($this->images());
-    }
-
-    /** @return HasMany<GroupEventImage, $this> */
-    public function nonPictures(): HasMany
-    {
-        return PostAttachments::nonPictures($this->images());
     }
 
     /** @return BelongsToMany<Member, $this> */

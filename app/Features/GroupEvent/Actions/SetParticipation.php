@@ -7,8 +7,8 @@ use App\Features\GroupEvent\EventSlots;
 use App\Features\GroupEvent\EventWaitingList;
 use App\Features\GroupEvent\Exceptions\GroupEventActionException;
 use App\Features\GroupEvent\Exceptions\GroupEventActionFailure;
-use App\Features\GroupEvent\GroupEventAccess;
 use App\Features\GroupEvent\Notifications\EventParticipationRow;
+use App\Features\Post\PostAccess;
 use App\Models\GroupEvent;
 use App\Models\GroupEventSlot;
 use App\Models\GroupEventWait;
@@ -25,7 +25,7 @@ class SetParticipation
      */
     public function __invoke(Member $member, GroupEvent $event, bool $joining, ?int $slotId = null): void
     {
-        if (! GroupEventAccess::canParticipate($event, $member)) {
+        if (! PostAccess::canAnswer($member, $event)) {
             throw new GroupEventActionException(GroupEventActionFailure::NotMember);
         }
 

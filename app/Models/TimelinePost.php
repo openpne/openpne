@@ -2,25 +2,23 @@
 
 namespace App\Models;
 
-use App\Files\PostAttachments;
+use App\Features\Post\PostKind;
 use App\Models\Concerns\HasLinkCard;
 use App\Models\Concerns\HasPoll;
 use App\Models\Concerns\HasReactions;
 use App\Models\Concerns\HasSticker;
-use App\Models\Concerns\StoresTimesInUtc;
 use App\Support\Visibility;
 use Database\Factories\TimelinePostFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable(['member_id', 'in_reply_to_id', 'body', 'visibility', 'sticker', 'sticker_id'])]
-class TimelinePost extends Model
+class TimelinePost extends Post
 {
-    use StoresTimesInUtc;
+    public const PostKind KIND = PostKind::Timeline;
 
     /**
      * The site-wide time axis. A feed read along it names it, because MariaDB otherwise walks from the
@@ -51,12 +49,6 @@ class TimelinePost extends Model
         return $this->visibility === Visibility::Open ? Visibility::Members : $this->visibility;
     }
 
-    /** @return BelongsTo<Member, $this> */
-    public function member(): BelongsTo
-    {
-        return $this->belongsTo(Member::class);
-    }
-
     /** @return BelongsTo<TimelinePost, $this> */
     public function parent(): BelongsTo
     {
@@ -84,12 +76,6 @@ class TimelinePost extends Model
     public function images(): HasMany
     {
         return $this->hasMany(TimelinePostImage::class)->orderBy('number')->orderBy('id');
-    }
-
-    /** @return HasMany<TimelinePostImage, $this> */
-    public function pictures(): HasMany
-    {
-        return PostAttachments::pictures($this->images());
     }
 
     /**

@@ -4,9 +4,8 @@ declare(strict_types=1);
 
 namespace App\Features\Home;
 
-use App\Features\Diary\DiaryAccess;
 use App\Features\GroupTopic\TopicReadAccess;
-use App\Features\Timeline\TimelineAccess;
+use App\Features\Post\PostAccess;
 use App\Models\Diary;
 use App\Models\Group;
 use App\Models\GroupEvent;
@@ -85,9 +84,9 @@ final class HomeItemGate
             // would quote half a conversation.
             $source instanceof TimelinePost => $source->in_reply_to_id === null
                 && $source->visibility->value <= Visibility::Members->value
-                && TimelineAccess::canView($viewer, $source),
+                && PostAccess::canView($viewer, $source),
             $source instanceof Diary => $source->visibility->value <= Visibility::Members->value
-                && DiaryAccess::canView($viewer, $source),
+                && PostAccess::canView($viewer, $source),
             // A withdrawn author is not a refusal: the board keeps the record and both serializers
             // already draw the byline as a withdrawn member.
             $source instanceof GroupTopic, $source instanceof GroupEvent => $this->boardIsOpen($source),
@@ -99,7 +98,7 @@ final class HomeItemGate
 
     /**
      * `topic_read_access` IS the gate here: an Everyone group's talk is readable by any member
-     * (GroupTalkAccess), so asking that after this would be asking a question with one answer.
+     * (PostAccess::canViewBoard), so asking that after this would be asking a question with one answer.
      */
     private function room(Model $source): bool
     {

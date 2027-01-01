@@ -4,10 +4,9 @@ declare(strict_types=1);
 
 namespace App\Features\Polls\Queries;
 
-use App\Features\Diary\DiaryVisibilityScope;
 use App\Features\Polls\PollHost;
 use App\Features\Polls\PollListStatus;
-use App\Features\Timeline\TimelineFeedScope;
+use App\Features\Post\PostScope;
 use App\LinkCard\CardContext;
 use App\Models\Diary;
 use App\Models\DiaryComment;
@@ -166,8 +165,8 @@ class ListPolls
         };
 
         match ($kind) {
-            Diary::class, DiaryComment::class => DiaryVisibilityScope::applyReadable($posts, $viewer),
-            TimelinePost::class => TimelineFeedScope::applyReadable($posts, $viewer),
+            Diary::class, DiaryComment::class => PostScope::readable($posts, $viewer),
+            TimelinePost::class => PostScope::readable($posts, $viewer),
             default => $posts->whereIntegerInRaw($posts->qualifyColumn('group_id'), $groups),
         };
 

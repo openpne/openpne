@@ -6,13 +6,9 @@ namespace App\Features\AiProposals;
 
 use App\Admin\Content\ContentKind;
 use App\Admin\Content\PostReading;
-use App\Features\Diary\DiaryAccess;
-use App\Features\GroupEvent\GroupEventAccess;
 use App\Features\GroupTalk\Actions\DeleteGroupMessage;
-use App\Features\GroupTalk\GroupTalkAccess;
-use App\Features\GroupTopic\GroupTopicAccess;
+use App\Features\Post\PostAccess;
 use App\Features\Timeline\Actions\DeleteTimelinePost;
-use App\Features\Timeline\TimelineAccess;
 use App\Mcp\PostKind;
 use App\Models\Diary;
 use App\Models\DiaryComment;
@@ -25,16 +21,16 @@ use App\Models\GroupTopic;
 use App\Models\GroupTopicComment;
 use App\Models\Member;
 use App\Models\Poll;
+use App\Models\Post;
 use App\Models\TimelinePost;
 use App\Support\Visibility;
-use Illuminate\Database\Eloquent\Model;
 
 /** One post a proposal is about, of any kind (docs/internals/ai-proposals.md). */
 final readonly class ProposedPost
 {
-    private function __construct(public PostKind $kind, public Model $record) {}
+    private function __construct(public PostKind $kind, public Post $record) {}
 
-    /** @return class-string<Model> */
+    /** @return class-string<Post> */
     private static function model(PostKind $kind): string
     {
         return match ($kind) {
@@ -53,18 +49,8 @@ final readonly class ProposedPost
     public static function readableBy(Member $reader, PostKind $kind, int $id): ?self
     {
         $post = $kind->feature()->enabled() ? self::standing($kind, $id) : null;
-        $record = $post?->record;
-        $on = $record instanceof GroupTopicComment ? $record->topic : ($record instanceof GroupEventComment ? $record->event : $record);
 
-        return match (true) {
-            $record instanceof Diary => DiaryAccess::canView($reader, $record),
-            $record instanceof DiaryComment => $record->diary !== null && DiaryAccess::canView($reader, $record->diary),
-            $record instanceof TimelinePost => TimelineAccess::canViewThread($reader, $record),
-            $record instanceof GroupMessage => $record->group !== null && GroupTalkAccess::canView($record->group, $reader),
-            $on instanceof GroupTopic => $on->group !== null && GroupTopicAccess::canViewTopic($on, $reader),
-            $on instanceof GroupEvent => $on->group !== null && GroupEventAccess::canViewEvent($on, $reader),
-            default => false,
-        } ? $post : null;
+        return PostAccess::canView($reader, $post?->record) ? $post : null;
     }
 
     /** For the administrator who judges a proposal: the post as it is now, whoever may see it. */

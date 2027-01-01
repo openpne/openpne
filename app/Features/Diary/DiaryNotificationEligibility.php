@@ -3,6 +3,7 @@
 namespace App\Features\Diary;
 
 use App\Features\Block\BlockLookup;
+use App\Features\Post\PostAccess;
 use App\Models\Diary;
 use App\Models\Member;
 
@@ -15,7 +16,7 @@ final class DiaryNotificationEligibility
     public static function canReceive(Member $recipient, Diary $diary, Member $actor): bool
     {
         return ! $recipient->is_login_rejected
-            && DiaryAccess::canView($recipient, $diary)
+            && PostAccess::canView($recipient, $diary)
             && ! BlockLookup::hasAnyBlockBetween($recipient, $actor);
     }
 }

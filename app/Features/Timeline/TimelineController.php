@@ -8,6 +8,7 @@ use App\Features\AdminOperations\AdminOperationType;
 use App\Features\Member\Serializers\MemberRefSerializer;
 use App\Features\Notifications\ConsumeNotificationRows;
 use App\Features\Notifications\NotificationTarget;
+use App\Features\Post\PostAccess;
 use App\Features\Reactions\Queries\ReactionAggregates;
 use App\Features\Reactions\ReactionVocabulary;
 use App\Features\Stickers\WordSticker;
@@ -433,7 +434,7 @@ class TimelineController extends Controller
 
     public function edit(Request $request, TimelinePost $timelinePost): View|RedirectResponse
     {
-        abort_unless(TimelineAccess::canEdit($this->viewer(), $timelinePost), 404);
+        abort_unless(PostAccess::canEdit($this->viewer(), $timelinePost), 404);
 
         // Modern edits in a dialog over the row, so this address is only its thread's.
         if (SurfaceResolver::resolve($request, 'timeline') === SurfaceResolver::MODERN) {
@@ -464,7 +465,7 @@ class TimelineController extends Controller
 
     public function showDelete(Request $request, TimelinePost $timelinePost): View|RedirectResponse
     {
-        abort_unless(TimelineAccess::canDelete($this->viewer(), $timelinePost), 404);
+        abort_unless(PostAccess::canDelete($this->viewer(), $timelinePost), 404);
 
         // Modern confirms delete inline (Radix AlertDialog) — send a Modern viewer to the post's thread.
         if (SurfaceResolver::resolve($request, 'timeline') === SurfaceResolver::MODERN) {
@@ -476,14 +477,14 @@ class TimelineController extends Controller
 
     public function delete(Request $request, TimelinePost $timelinePost, DeleteTimelinePost $action): JsonResponse|RedirectResponse
     {
-        abort_unless(TimelineAccess::canDelete($this->viewer(), $timelinePost), 404);
+        abort_unless(PostAccess::canDelete($this->viewer(), $timelinePost), 404);
         // Capture the thread root before the row is gone: deleting a reply returns to its thread,
         // deleting a top-level post returns to the author's timeline.
         $parentId = $timelinePost->in_reply_to_id;
         $authorId = $timelinePost->member_id;
         $action($timelinePost);
 
-        if (TimelineAccess::deletesAsAdministrator($this->viewer(), $timelinePost)) {
+        if (PostAccess::deletesAsAdministrator($this->viewer(), $timelinePost)) {
             app(RecordAdminOperation::class)(
                 AdminOperationType::ContentDeleted,
                 $this->viewer(),

@@ -4,11 +4,7 @@ declare(strict_types=1);
 
 namespace App\LinkCard;
 
-use App\Features\Diary\DiaryAccess;
-use App\Features\GroupEvent\GroupEventAccess;
-use App\Features\GroupTalk\GroupTalkAccess;
-use App\Features\GroupTopic\GroupTopicAccess;
-use App\Features\Timeline\TimelineAccess;
+use App\Features\Post\PostAccess;
 use App\Models\Diary;
 use App\Models\DiaryComment;
 use App\Models\GroupEvent;
@@ -18,6 +14,7 @@ use App\Models\GroupTopic;
 use App\Models\GroupTopicComment;
 use App\Models\LinkCard;
 use App\Models\Member;
+use App\Models\Post;
 use App\Models\TimelinePost;
 use App\Support\Feature;
 use Illuminate\Database\Eloquent\Model;
@@ -168,42 +165,9 @@ enum CardContext: string
         };
     }
 
-    /**
-     * The thread's root decides for a reply: a reply inherits the root's visibility but carries its
-     * own author, and `TimelineAccess` reads the row's author, so the reply's own rule would admit
-     * the replier's friends, who are not who the page was gated for. A reply whose root is gone is
-     * refused rather than judged on its own rule.
-     */
-    private static function canViewThread(TimelinePost $post, ?Member $viewer): bool
-    {
-        if ($post->in_reply_to_id !== null) {
-            return $post->parent !== null && TimelineAccess::canView($viewer, $post->parent);
-        }
-
-        return TimelineAccess::canView($viewer, $post);
-    }
-
-    /**
-     * Whether $viewer may read $record, by that kind's own rule.
-     *
-     * Diary and timeline posts can be web-public, so they take a nullable viewer; the group bodies
-     * are members-only at the board level and have no signed-out case to express — their rules take
-     * a Member, so the null check is what answers a guest rather than failing on one.
-     */
+    /** Whether $viewer may read $record, which has to be of this kind. */
     public function canView(Model $record, ?Member $viewer): bool
     {
-        return match ($this) {
-            self::Diary => $record instanceof Diary && DiaryAccess::canView($viewer, $record),
-            self::TimelinePost => $record instanceof TimelinePost && self::canViewThread($record, $viewer),
-            self::Topic => $record instanceof GroupTopic && $viewer !== null && GroupTopicAccess::canViewTopic($record, $viewer),
-            self::Event => $record instanceof GroupEvent && $viewer !== null && GroupEventAccess::canViewEvent($record, $viewer),
-            self::Talk => $record instanceof GroupMessage && $viewer !== null && GroupTalkAccess::canView($record->group, $viewer),
-            // No missing-parent branch: the column is NOT NULL and cascades, and none of the three
-            // bodies is soft-deleted, so a comment cannot resolve without its body; give one of them
-            // SoftDeletes and this needs the reply's refusal.
-            self::DiaryComment => $record instanceof DiaryComment && DiaryAccess::canView($viewer, $record->diary),
-            self::TopicComment => $record instanceof GroupTopicComment && $viewer !== null && GroupTopicAccess::canViewTopic($record->topic, $viewer),
-            self::EventComment => $record instanceof GroupEventComment && $viewer !== null && GroupEventAccess::canViewEvent($record->event, $viewer),
-        };
+        return self::forRecord($record) === $this && $record instanceof Post && PostAccess::canView($viewer, $record);
     }
 }

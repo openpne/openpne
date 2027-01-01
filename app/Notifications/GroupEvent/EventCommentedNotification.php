@@ -3,9 +3,9 @@
 namespace App\Notifications\GroupEvent;
 
 use App\Features\Group\GroupBoardNotificationEligibility;
-use App\Features\GroupEvent\GroupEventAccess;
 use App\Features\GroupEvent\GroupEventCommentThread;
 use App\Features\Member\MemberDisplayName;
+use App\Features\Post\PostAccess;
 use App\Mail\Template\MailTemplate;
 use App\Models\GroupEvent;
 use App\Models\GroupEventComment;
@@ -61,7 +61,7 @@ class EventCommentedNotification extends Notification implements CommentNotifica
 
     public function opensFor(Member $member): bool
     {
-        return GroupEventAccess::canViewEvent($this->event, $member);
+        return PostAccess::canView($member, $this->event);
     }
 
     /** SerializesModels hands this fresh rows, so the eligibility answer is delivery-time current. */

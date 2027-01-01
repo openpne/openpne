@@ -53,7 +53,7 @@
                     </ul>
                 </form>
             </div>
-        @elseif (auth()->user() !== null && \App\Features\Diary\DiaryAccess::canDelete(auth()->user(), $diary))
+        @elseif (auth()->user() !== null && \App\Features\Post\PostAccess::canDelete(auth()->user(), $diary))
             <div class="operation">
                 <form action="{{ route('diary.delete.show', $diary) }}">
                     <ul class="moreInfo button">
@@ -107,7 +107,7 @@
                                 @else
                                     {{ __('%Withdrawn_member%') }}
                                 @endif
-                                @if ($comment->offersDeleteTo(auth()->user()))
+                                @if (\App\Features\Post\PostAccess::offersDelete(auth()->user(), $comment))
                                     <a href="{{ route('diary.comment.delete.show', $comment) }}">{{ __('Delete') }}</a>
                                 @endif
                             </p>

@@ -58,7 +58,7 @@ final class TopicStoryCandidates implements StoryCandidates
 
     /**
      * The group's own read column, the one gate the board, its events and its talk all answer from
-     * (GroupTalkAccess). Membership is what a MembersOnly group asks for, and no membership is
+     * (PostAccess::canViewBoard). Membership is what a MembersOnly group asks for, and no membership is
      * every member.
      *
      * @return Builder<GroupTopic>

@@ -8,7 +8,7 @@ use App\Features\GroupEvent\EventNonMembers;
 use App\Features\GroupEvent\EventWaitingList;
 use App\Features\GroupEvent\Exceptions\GroupEventActionException;
 use App\Features\GroupEvent\Exceptions\GroupEventActionFailure;
-use App\Features\GroupEvent\GroupEventAccess;
+use App\Features\Post\PostAccess;
 use App\Models\GroupEvent;
 use App\Models\GroupEventNonMember;
 use App\Models\Member;
@@ -79,7 +79,7 @@ class SetNonMember
 
     private function authorize(Member $actor, GroupEvent $event): void
     {
-        if (! GroupEventAccess::canEditEvent($event, $actor)) {
+        if (! PostAccess::canEdit($actor, $event)) {
             throw new GroupEventActionException(GroupEventActionFailure::CannotEdit);
         }
     }

@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Features\Home\Queries;
 
-use App\Features\GroupTalk\GroupTalkAccess;
 use App\Features\GroupTalk\Queries\TalkSampleDigest;
 use App\Features\GroupTopic\TopicReadAccess;
 use App\Features\Member\Serializers\MemberRefSerializer;
+use App\Features\Post\PostAccess;
 use App\Models\Group;
 use App\Models\GroupMessage;
 use App\Models\Member;
@@ -22,7 +22,7 @@ use Illuminate\Support\Str;
 
 /**
  * The messages of a year's talk worth coming back to, for {@see YearReview}: a picture, or something that was answered. Of the
- * rooms every member may read alone ({@see GroupTalkAccess}), as on the front page.
+ * rooms every member may read alone ({@see PostAccess::canViewBoard()}), as on the front page.
  */
 final class TalkMoments
 {

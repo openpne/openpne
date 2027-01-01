@@ -2,7 +2,7 @@
 
 namespace App\Features\Timeline\Queries;
 
-use App\Features\Timeline\TimelineAccess;
+use App\Features\Post\PostAccess;
 use App\Models\Member;
 use App\Models\TimelinePost;
 
@@ -29,6 +29,6 @@ class ShowTimelinePost
             }
         }
 
-        return TimelineAccess::canView($viewer, $post) ? $post : null;
+        return PostAccess::canView($viewer, $post) ? $post : null;
     }
 }

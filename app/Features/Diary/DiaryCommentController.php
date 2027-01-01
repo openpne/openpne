@@ -9,6 +9,7 @@ use App\Features\Diary\Exceptions\DiaryActionException;
 use App\Features\Diary\Queries\DiaryCommentHistory;
 use App\Features\Diary\Queries\ShowDiary;
 use App\Features\Diary\Serializers\DiarySerializer;
+use App\Features\Post\PostAccess;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Diary\StoreCommentRequest;
 use App\Models\DiaryComment;
@@ -61,7 +62,7 @@ class DiaryCommentController extends Controller
     public function showDelete(Request $request, DiaryComment $comment): View|RedirectResponse
     {
         $viewer = $this->viewer();
-        abort_unless($comment->isDeletableBy($viewer), 404);
+        abort_unless(PostAccess::canDelete($viewer, $comment), 404);
 
         // Modern confirms delete inline (Radix AlertDialog) — send a Modern viewer back to the diary.
         if (SurfaceResolver::resolve($request, 'diary') === SurfaceResolver::MODERN) {

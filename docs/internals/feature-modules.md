@@ -318,10 +318,14 @@ may read it:
 
 | Kind | What | Who may read it | Rule |
 | --- | --- | --- | --- |
-| A member's | diary, timeline post, profile value | the member, and whoever is within its `Visibility` and not blocked by them | `DiaryAccess`, `TimelineAccess`, `ShowProfile` |
-| A group's | talk, topic, event, calendar entry | the group's members, or every member where the group lets everyone read | `GroupTalkAccess`, `GroupTopicAccess`, `GroupEventAccess`, `GroupCalendarAccess` |
+| A member's | diary, timeline post, profile value | the member, and whoever is within its `Visibility` and not blocked by them | `PostAccess`, `ShowProfile` |
+| A group's | talk, topic, event, calendar entry | the group's members, or every member where the group lets everyone read | `PostAccess`, `GroupCalendarAccess` |
 | A group's, for its members alone | to-do | the group's members, also where the group lets everyone read | `GroupTodoAccess` |
-| A message | direct message | its sender and its recipients; a draft, its sender alone | `DirectMessageAccess` |
+| A message | direct message | its sender and its recipients; a draft, its sender alone | `PostAccess`, by `DirectMessageAccess` |
+
+Everything written as a post is an [`App\Models\Post`](../../app/Models/Post.php) that names its
+[`PostKind`](../../app/Features/Post/PostKind.php). `PostAccess::canView` takes any of them, a comment or a reply
+included, and puts the question to the post at its root; `PostScope` is the same rule for a list.
 
 What hangs on one of them (a comment, a reply, a picture, a file, a link card, a poll) has no rule of
 its own: it asks the rule of what it hangs on. A new feature picks a kind and calls that kind's rule.
@@ -338,7 +342,7 @@ One that seems to need a rule of its own is a reason to look at the design again
 - An administrator reads posts in the admin panel ([administrators.md](administrators.md)).
 
 - **Policies** answer "can this actor perform this operation on this object?" An
-  adapter gates a mutation through a Policy or capability check before calling the
+  adapter gates a mutation through a Policy or capability check (for a post, `PostAccess`) before calling the
   Action; an Action reachable from several surfaces may also assert critical
   capabilities itself.
 - **Queries** answer "which objects can this actor see in this workflow?" A read
@@ -346,7 +350,7 @@ One that seems to need a rule of its own is a reason to look at the design again
   friendships, blocks, membership) rather than returning a broad set for the UI to
   filter. [`ListDiaries`](../../app/Features/Diary/Queries/ListDiaries.php) is the
   reference: it delegates to
-  [`DiaryVisibilityScope`](../../app/Features/Diary/DiaryVisibilityScope.php), which
+  [`PostScope::by`](../../app/Features/Post/PostScope.php), which
   short-circuits when the owner blocks the viewer, then constrains
   `visibility <= clearanceFor(viewer, owner)`.
 - **Who asks about blocks row by row.** A list that stops at a page keeps the block as a `NOT EXISTS`

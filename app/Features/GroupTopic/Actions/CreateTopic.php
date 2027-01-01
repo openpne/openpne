@@ -7,11 +7,11 @@ use App\Features\GroupTopic\Data\GroupTopicFormData;
 use App\Features\GroupTopic\Events\TopicPosted;
 use App\Features\GroupTopic\Exceptions\GroupTopicActionException;
 use App\Features\GroupTopic\Exceptions\GroupTopicActionFailure;
-use App\Features\GroupTopic\GroupTopicAccess;
 use App\Features\Home\Data\SourceRef;
 use App\Features\Home\LookBackOmissions;
 use App\Features\Polls\Actions\CreatePoll;
 use App\Features\Polls\PollDraft;
+use App\Features\Post\PostAccess;
 use App\Files\PostImages;
 use App\Jobs\SyncLinkCard;
 use App\Models\Group;
@@ -31,7 +31,7 @@ class CreateTopic
      */
     public function __invoke(Member $author, Group $group, GroupTopicFormData $data, array $images = [], ?PollDraft $poll = null): GroupTopic
     {
-        if (! GroupTopicAccess::canPostTopic($group, $author)) {
+        if (! PostAccess::canPost($group, $author)) {
             throw new GroupTopicActionException(GroupTopicActionFailure::CannotPost);
         }
 

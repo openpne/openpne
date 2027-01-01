@@ -3,15 +3,15 @@
      The first control div always renders (OpenPNE 3 emits it empty for a public post); its visibility
      span shows OpenPNE 3's friend/private callouts plus Open, an audience OpenPNE 3 lacks and a
      member should see named. The delete control follows
-     TimelineAccess::offersDelete().
+     PostAccess::offersDelete().
 
      $thread marks the one row that *is* the thread page: it carries the replies of its $window and
      no way to add one, because the page's own reply form below it is that. Everywhere else the row
      carries the tail of the thread and an inline form. Both offer the earlier replies past what they
      carry. --}}
 @php($thread ??= false)
-@php($canDelete = \App\Features\Timeline\TimelineAccess::offersDelete(auth()->user(), $post))
-@php($canEdit = \App\Features\Timeline\TimelineAccess::offersEdit(auth()->user(), $post))
+@php($canDelete = \App\Features\Post\PostAccess::offersDelete(auth()->user(), $post))
+@php($canEdit = \App\Features\Post\PostAccess::offersEdit(auth()->user(), $post))
 <div class="timeline-post" data-timeline-id="{{ $post->getKey() }}">
     <a name="timeline-{{ $post->getKey() }}"></a>
     @if ($canDelete)

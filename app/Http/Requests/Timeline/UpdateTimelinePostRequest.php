@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\Timeline;
 
-use App\Features\Timeline\TimelineAccess;
+use App\Features\Post\PostAccess;
 use App\Models\Member;
 use App\Models\TimelinePost;
 
@@ -16,7 +16,7 @@ class UpdateTimelinePostRequest extends StoreReplyRequest
     {
         $post = $this->route('timelinePost');
         $viewer = $this->user();
-        abort_unless($post instanceof TimelinePost && $viewer instanceof Member && TimelineAccess::canEdit($viewer, $post), 404);
+        abort_unless($post instanceof TimelinePost && $viewer instanceof Member && PostAccess::canEdit($viewer, $post), 404);
 
         return true;
     }

@@ -59,7 +59,7 @@ final class DiaryStoryCandidates implements StoryCandidates
     }
 
     /**
-     * DiaryVisibilityScope::applyFeed's tier, minus its block filter (the publisher has no viewer to
+     * PostScope::open's tier, minus its block filter (the publisher has no viewer to
      * apply one for). Open sits below Members on the monotonic scale and is included; the web-public
      * switch is a guest question and no guest reaches an issue.
      *

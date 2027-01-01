@@ -142,7 +142,7 @@
                                 @else
                                     {{ __('%Withdrawn_member%') }}
                                 @endif
-                                @if (\App\Features\GroupEvent\GroupEventAccess::canDeleteComment($comment, auth()->user()))
+                                @if (\App\Features\Post\PostAccess::canDelete(auth()->user(), $comment))
                                     <a href="{{ route('group.events.comment.delete.show', $comment) }}">{{ __('Delete') }}</a>
                                 @endif
                                 @if ($commentReplyLink && $canComment)

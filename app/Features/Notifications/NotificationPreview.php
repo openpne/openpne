@@ -4,16 +4,13 @@ declare(strict_types=1);
 
 namespace App\Features\Notifications;
 
-use App\Features\Diary\DiaryAccess;
 use App\Features\Diary\DiaryTitle;
 use App\Features\GroupEvent\EventArrangementChange;
 use App\Features\GroupEvent\EventArrangements;
 use App\Features\GroupEvent\EventSlots;
-use App\Features\GroupEvent\GroupEventAccess;
-use App\Features\GroupTalk\GroupTalkAccess;
 use App\Features\GroupTodo\GroupTodoAccess;
-use App\Features\GroupTopic\GroupTopicAccess;
-use App\Features\Timeline\TimelineAccess;
+use App\Features\Post\Audience;
+use App\Features\Post\PostAccess;
 use App\Models\Diary;
 use App\Models\DiaryComment;
 use App\Models\DirectMessage;
@@ -25,6 +22,7 @@ use App\Models\GroupMessage;
 use App\Models\GroupTopic;
 use App\Models\GroupTopicComment;
 use App\Models\Member;
+use App\Models\Post;
 use App\Models\TimelinePost;
 use App\Models\Todo;
 use App\Notifications\GroupEvent\EventArrangementsChangedNotification;
@@ -230,7 +228,7 @@ final readonly class NotificationPreview
         $groups = [];
         foreach ($records as $ofClass) {
             foreach ($ofClass as $record) {
-                $owners[] = self::audienceOf($record)?->member_id;
+                $owners[] = $record instanceof Post && $record::KIND->audience() === Audience::Author ? $record->root()?->member_id : null;
                 $groups[] = self::groupOf($record)?->getKey();
             }
         }
@@ -241,23 +239,10 @@ final readonly class NotificationPreview
         $relations->warmRoles($recipient, $groups);
     }
 
-    /** The diary or post whose author decides who reads this, a comment and a reply being read under theirs. */
-    private static function audienceOf(Model $record): Diary|TimelinePost|null
-    {
-        return match (true) {
-            $record instanceof Diary => $record,
-            $record instanceof DiaryComment => $record->diary,
-            $record instanceof TimelinePost => $record->in_reply_to_id === null ? $record : $record->parent,
-            default => null,
-        };
-    }
-
     private static function groupOf(Model $record): ?Group
     {
         return match (true) {
-            $record instanceof GroupMessage, $record instanceof GroupTopic, $record instanceof GroupEvent => $record->group,
-            $record instanceof GroupTopicComment => $record->topic?->group,
-            $record instanceof GroupEventComment => $record->event?->group,
+            $record instanceof Post => $record->place(),
             $record instanceof Todo => $record->list?->group,
             default => null,
         };
@@ -265,22 +250,11 @@ final readonly class NotificationPreview
 
     private static function canView(Model $record, Member $recipient): bool
     {
-        if ($record instanceof DirectMessage) {
-            return true;
-        }
-
-        $audience = self::audienceOf($record);
-        if ($audience !== null) {
-            return $audience instanceof Diary ? DiaryAccess::canView($recipient, $audience) : TimelineAccess::canView($recipient, $audience);
-        }
-
-        $group = self::groupOf($record);
-
-        return $group !== null && match (true) {
-            $record instanceof GroupMessage => GroupTalkAccess::canView($group, $recipient),
-            $record instanceof GroupTopic, $record instanceof GroupTopicComment => GroupTopicAccess::canViewBoard($group, $recipient),
-            $record instanceof GroupEvent, $record instanceof GroupEventComment => GroupEventAccess::canViewBoard($group, $recipient),
-            $record instanceof Todo => GroupTodoAccess::canUse($group, $recipient),
+        return match (true) {
+            // The receipt was the question asked when it was loaded.
+            $record instanceof DirectMessage => true,
+            $record instanceof Post => PostAccess::canView($recipient, $record),
+            $record instanceof Todo => ($group = self::groupOf($record)) !== null && GroupTodoAccess::canUse($group, $recipient),
             default => false,
         };
     }

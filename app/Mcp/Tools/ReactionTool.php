@@ -4,16 +4,13 @@ declare(strict_types=1);
 
 namespace App\Mcp\Tools;
 
-use App\Features\Diary\DiaryAccess;
 use App\Features\Diary\DiaryReactionSurface;
 use App\Features\Group\BoardReactionSurface;
-use App\Features\GroupEvent\GroupEventAccess;
-use App\Features\GroupTopic\GroupTopicAccess;
+use App\Features\Post\PostAccess;
 use App\Features\Reactions\Exceptions\ReactionRefused;
 use App\Features\Reactions\Queries\ReactionAggregates;
 use App\Features\Reactions\ReactionSurface;
 use App\Features\Reactions\Serializers\McpReactionSerializer;
-use App\Features\Timeline\TimelineAccess;
 use App\Features\Timeline\TimelineReactionSurface;
 use App\Mcp\PostKind;
 use App\Models\Diary;
@@ -94,22 +91,18 @@ abstract class ReactionTool extends PostKindTool
 
     private static function reactable(Member $member, PostKind $kind, int $id): ?Model
     {
-        $diary = fn (?Diary $diary): bool => $diary !== null && DiaryAccess::canView($member, $diary);
-        $topic = fn (?GroupTopic $topic): bool => $topic?->group !== null && GroupTopicAccess::canComment($topic, $member);
-        $event = fn (?GroupEvent $event): bool => $event?->group !== null && GroupEventAccess::canComment($event, $member);
-
-        [$post, $allowed] = match ($kind) {
-            PostKind::Diary => [$post = Diary::find($id), $diary($post)],
-            PostKind::DiaryComment => [$post = DiaryComment::find($id), $diary($post?->diary)],
-            PostKind::TimelinePost => [$post = TimelinePost::find($id), $post !== null && TimelineAccess::canViewThread($member, $post)],
-            PostKind::Topic => [$post = GroupTopic::find($id), $topic($post)],
-            PostKind::TopicComment => [$post = GroupTopicComment::find($id), $topic($post?->topic)],
-            PostKind::Event => [$post = GroupEvent::find($id), $event($post)],
-            PostKind::EventComment => [$post = GroupEventComment::find($id), $event($post?->event)],
-            PostKind::TalkMessage => [null, false],
+        $post = match ($kind) {
+            PostKind::Diary => Diary::find($id),
+            PostKind::DiaryComment => DiaryComment::find($id),
+            PostKind::TimelinePost => TimelinePost::find($id),
+            PostKind::Topic => GroupTopic::find($id),
+            PostKind::TopicComment => GroupTopicComment::find($id),
+            PostKind::Event => GroupEvent::find($id),
+            PostKind::EventComment => GroupEventComment::find($id),
+            PostKind::TalkMessage => null,
         };
 
-        return $allowed ? $post : null;
+        return PostAccess::canAnswer($member, $post) ? $post : null;
     }
 
     /**

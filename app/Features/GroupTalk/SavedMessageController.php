@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Features\GroupTalk;
 
 use App\Features\GroupTalk\Serializers\GroupMessageSerializer;
+use App\Features\Post\PostAccess;
 use App\Http\Controllers\Controller;
 use App\Models\Group;
 use App\Models\GroupMessage;
@@ -61,6 +62,6 @@ class SavedMessageController extends Controller
     private function authorizeRead(Group $group, GroupMessage $message): void
     {
         abort_unless($message->group_id === $group->getKey(), 404);
-        abort_unless(GroupTalkAccess::canView($group, $this->viewer()), 404);
+        abort_unless(PostAccess::canViewBoard($group, $this->viewer()), 404);
     }
 }
