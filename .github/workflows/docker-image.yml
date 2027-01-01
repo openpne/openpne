@@ -1,0 +1,64 @@
+# Builds the image of docker/image on both kinds of processor and uses it: what it promises whoever runs it
+# (tests/image/start.sh), and the browser tests against its server, in worker mode. In worker mode one started
+# application answers many people's requests, which the `php -S` of the Browser lane in ci.yml cannot show.
+# Nothing is published here. It runs once a day on main and not on pull requests, which it would keep waiting; to try
+# a branch, start it there by hand.
+name: Docker image
+
+on:
+  schedule:
+    - cron: '40 19 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  image:
+    name: Image (${{ matrix.processor }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - processor: amd64
+            runner: ubuntu-latest
+          - processor: arm64
+            runner: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: docker build -f docker/image/Dockerfile --build-arg VERSION=2027.01.01 -t openpne:tested .
+      - run: tests/image/start.sh openpne:tested
+
+  browser:
+    name: Browser in worker mode
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: docker build -f docker/image/Dockerfile -t openpne:tested .
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: '8.5'
+          coverage: none
+      - uses: ramsey/composer-install@65e4f84970763564f46a70b8a54b90d033b3bdda # 4.0.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26'
+          cache: 'npm'
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright install --with-deps --only-shell chromium
+      - run: npm run e2e
+        env:
+          OPENPNE_E2E_IMAGE: openpne:tested
+      - name: Keep the screenshots and traces of a failure
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: browser-in-worker-mode-results
+          path: tests/e2e/.results
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 7
