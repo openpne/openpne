@@ -1,12 +1,12 @@
 # syntax=docker/dockerfile:1
 # OpenPNE in one container: the web server with PHP inside, image conversion, queue, scheduler and live updates.
 #   docker build -f docker/image/Dockerfile -t openpne .     from the top of the repository, changed or not
-# The digest is what is fetched; the tag says its version.
+# The digest is what is fetched. The tag says its version, or what a new digest may bring: patches of PHP and of Debian, and FrankenPHP 1.
 FROM composer:2.11.4@sha256:e9b7acaf51666397cca0df2e570b7e1bf01a3bb8154737244025b6e215baaa0e AS composer
 FROM node:26.15.1-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214 AS node
 FROM darthsim/imgproxy:v4.0.28@sha256:ad2742dd009b8b19d4056b0caa2299ca1f89151edb3a6a8060e2e59555470cae AS imgproxy
 FROM axllent/mailpit:v1.35.1@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721 AS mailpit
-FROM dunglas/frankenphp:1.14.3-php8.5-trixie@sha256:844173728f930a0d5ce86a2b75255b32966b57842f2a302c63fa2c13db687ffb AS frankenphp
+FROM dunglas/frankenphp:1-php8.5-trixie@sha256:844173728f930a0d5ce86a2b75255b32966b57842f2a302c63fa2c13db687ffb AS frankenphp
 # The release of Debian that FrankenPHP's image is made on.
 FROM debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979 AS debian
 

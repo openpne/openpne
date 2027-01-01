@@ -80,6 +80,25 @@ then copy the fix from `main` onto the renamed branch as well (the checks ask fo
 4. On `main`, move `RELEASED` in `tests/Feature/Migrations/InterruptedMigrationTest.php` up to the last migration the
    release has. Without it every pull request goes on cutting off migrations that can no longer change.
 
+## The container image
+
+Publishing a release also starts the workflow "Docker publish". It checks the release as above, builds the image of
+`docker/image` from its commit on amd64 and ARM64, tries each (`tests/image/start.sh`), and then pushes both as
+`ghcr.io/openpne/openpne:<version>`, and as `latest` when GitHub shows the release as the latest. When a step fails, nothing is
+tagged: run it again. A release from before there was an image gets none.
+
+Every week it does the same for the latest release, since the system inside has security updates in most weeks. The code stays the
+release's. The images that Debian and PHP come from are taken by their tag, not by the digest beside it, so both get their patches. The
+tags `<version>` and `latest` then name the new image; whoever needs one that never changes names it by its digest. For an update that
+should not wait, start the workflow by hand from `main`.
+
+The first image makes the package, which is private until an owner of the organization makes it public in the package's settings on
+GitHub, which the organization's settings have to allow. That cannot be taken back. Until then nobody else can pull it.
+
+Deleting a release leaves its image. Once the release before it is the latest again, starting the workflow by hand from `main` moves
+`latest` back. The image itself is deleted as a version of the package, which GitHub refuses after 5,000 downloads; only its support
+can do it then.
+
 ## After publishing
 
 A published release keeps its `<!-- release: … -->` line and the files attached to it as they
