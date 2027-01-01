@@ -27,6 +27,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Routing\Route as RoutingRoute;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
@@ -160,6 +161,22 @@ class FormSentAgainTest extends TestCase
         // The next one of the same words has a key of its own.
         $this->send($address, $sent, bin2hex(random_bytes(16)));
         $this->assertGreaterThan($once, $makes::query()->count());
+    }
+
+    /** A worker that stays keeps the dispatcher and makes the service anew for each request. */
+    public function test_a_process_that_serves_many_requests_listens_once(): void
+    {
+        $listeners = static fn (): int => count(Event::getRawListeners()['eloquent.created: '.TimelinePost::class] ?? []);
+        $this->send('/timeline/create', ['body' => 'one', 'visibility' => 1], bin2hex(random_bytes(16)));
+        $once = $listeners();
+        $this->assertGreaterThan(0, $once);
+
+        $this->app->forgetInstance(SentOnce::class);
+        $key = bin2hex(random_bytes(16));
+        $this->send('/timeline/create', ['body' => 'two', 'visibility' => 1], $key);
+
+        $this->assertSame($once, $listeners());
+        $this->assertSame(1, McpWrite::query()->where('made_id', TimelinePost::query()->max('id'))->count(), 'the new one was told');
     }
 
     #[DataProvider('forms')]

@@ -45,6 +45,10 @@ final class PrivateFile
             return false;
         }
         try {
+            // Looked at last of all: a thread-safe PHP resolves the path before link(), and would make the file a broken link points to.
+            if (is_link($path)) {
+                return false;
+            }
             if (function_exists('link') && @link($temp, $path)) {
                 return true;
             }
