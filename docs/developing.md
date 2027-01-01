@@ -67,6 +67,7 @@ npm run e2e
 
 `OPENPNE_E2E_IMAGE` names an image built from `docker/image/Dockerfile`: its web server then answers in place of `php -S`, in
 [worker mode](internals/worker-mode.md), with the code of the checkout. It needs Docker beside PHP and Node.
+`tests/image/start.sh <image>` tries such an image itself: a first start, one cut off, a backup, an update that fails, MySQL.
 
 A failed test leaves a screenshot and a trace in `tests/e2e/.results/8123`, and the site's own log is
 under `tests/e2e/.site/8123/storage/logs`. A new main screen goes in the list in `layout.spec.ts`.
