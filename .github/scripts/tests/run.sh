@@ -305,6 +305,35 @@ GH_ANSWERS=all GH_ASSETS="" PATH="$root/bin:$PATH" refuses "files of an earlier 
 GH_ANSWERS=nothing GH_ASSETS="" refuses "GitHub does not list the files" "could not list what is attached to $tag" attached
 GH_ANSWERS=list GH_ASSETS=SHA256SUMS refuses "GitHub does not give the files" "could not download what is attached to $tag" attached
 
+# --- docker-publish.sh: source --------------------------------------------------------------------
+cat > "$root/bin/gh" <<'GH'
+#!/usr/bin/env bash
+case "$*" in
+  *releases/latest*) printf '%s\n' "$GH_LATEST" ;;
+  *releases/tags/*) printf '%s' "$GH_BODY" ;;
+  *"release view"*) ;;
+esac
+GH
+source_of() { PATH="$root/bin:$PATH" GH_REPO=o/r "$scripts/docker-publish.sh" source; }
+fresh; git tag v2027.01.01
+mkdir -p docker/image; touch docker/image/Dockerfile; git add docker; git commit -qm image; git tag v2027.01.04; git push -q origin v2027.01.01 v2027.01.04
+export TAG="" GH_LATEST=v2027.01.04
+GH_BODY="<!-- release: tag=v2027.01.04 commit=$(git rev-parse HEAD) baseline=v2027.01.01 baseline_commit=$(git rev-parse v2027.01.01) sums=none -->"
+export GH_BODY
+accepts "the weekly run takes the latest release" "version=2027.01.04" source_of
+accepts "the image says which commit it is" "sha=$(git rev-parse HEAD)" source_of
+TAG=v2027.01.04 accepts "an image for the release just published" "version=2027.01.04" source_of
+TAG=v2027.01.01 accepts "a release from before there was an image" "is from before there was an image" source_of
+GH_BODY="Notes only." refuses "a release that is not what its draft was checked as" "does not have the line its draft carries" source_of
+TAG=v2027.02.01 refuses "a tag that is not in the checkout, for an image" "the tag v2027.02.01 is not in this checkout" source_of
+git tag v2027.01.05; git push -q origin v2027.01.05
+accepts "an image again, with a higher tag left from a release taken back" "version=2027.01.04" source_of
+TAG=v2027.01.04 refuses "just published, and made before another release" "another release was published in between" source_of
+TAG=v2027.01.04 GH_LATEST=v2027.01.05 accepts "the run of an earlier release, started again" "version=2027.01.04" source_of
+git checkout -q v2027.01.05; git commit -q --allow-empty -m moved; git tag -f v2027.01.04 > /dev/null; git push -qf origin v2027.01.04
+refuses "a tag that moved" "checked as another tag or commit" source_of
+unset TAG GH_LATEST GH_BODY
+
 # --- release-audit.sh, audit-report.sh -------------------------------------------------------------
 cd "$root" || exit 1
 none='{"advisories": [], "abandoned": [], "filter": []}'
