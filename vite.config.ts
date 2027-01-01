@@ -1,4 +1,4 @@
-import { defineConfig, loadEnv } from 'vite';
+import { defineConfig, loadEnv, normalizePath } from 'vite';
 import laravel from 'laravel-vite-plugin';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
@@ -110,7 +110,8 @@ export default defineConfig(({ mode }) => {
             cors: true,
             hmr: { host: resolveHmrHost(env.APP_URL) },
             watch: {
-                ignored: ['**/storage/framework/views/**'],
+                // vendor is three quarters of the files here, and nothing the browser shows is edited in either.
+                ignored: ['vendor/**', 'storage/**'].map((dir) => normalizePath(path.resolve(__dirname, dir))),
             },
         },
     };
