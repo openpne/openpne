@@ -13,6 +13,7 @@ use App\Support\Feature;
 use App\Support\SnsSettingKey;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -69,5 +70,29 @@ class EditLostMidwayTest extends TestCase
         $this->actingAs($author)->postJson($url, ['body' => 'New words'])->assertNotFound();
 
         $this->assertTrue($gone);
+    }
+
+    #[DataProvider('kinds')]
+    public function test_the_right_to_it_lost_after_the_requests_gate(string $kind): void
+    {
+        [$post, $author, $url] = $this->written($kind);
+        $lost = false;
+        // The form is validated between the two.
+        Validator::resolver(function (...$arguments) use (&$lost, $author, $kind): \Illuminate\Validation\Validator {
+            if (! $lost) {
+                $lost = true;
+                $kind === 'timeline'
+                    ? $this->setSnsSetting(SnsSettingKey::TimelinePostingEnabled, false)
+                    : DB::table('group_members')->where('member_id', $author->getKey())->delete();
+            }
+
+            return new \Illuminate\Validation\Validator(...$arguments);
+        });
+        $words = $post->body;
+
+        $this->actingAs($author)->postJson($url, ['body' => 'New words'])->assertNotFound();
+
+        $this->assertTrue($lost);
+        $this->assertSame($words, $post->refresh()->body);
     }
 }
