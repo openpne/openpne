@@ -1,6 +1,6 @@
 import { http, router } from '@inertiajs/react';
 import { beforeEach, expect, test, vi } from 'vitest';
-import { isPageLanding, pageLanded, trackPageLanding } from './page-landing';
+import { installReturnLanding, isPageLanding, pageLanded, trackPageLanding } from './page-landing';
 
 // Against the real router, in the vitest lane for its DOM: what is pinned here is Inertia's own
 // behaviour, so an upgrade that changes it shows up here.
@@ -50,6 +50,8 @@ http.setClient({
         headers: { 'x-inertia': 'true' },
     }),
 } as never);
+
+installReturnLanding(router);
 
 beforeEach(async () => {
     holdNext = false;
@@ -140,4 +142,49 @@ test('a page that starts landing while a write is on its way is still shown', as
     await settle();
 
     expect(shown).toBe('next');
+});
+
+/** Back, as the browser does it: the address moves, then the page hears of it. */
+function goBackTo(name: string): void {
+    const stored = { page: page(name) };
+    window.history.pushState(stored, '', `/${name}`);
+    window.dispatchEvent(new PopStateEvent('popstate', { state: stored }));
+}
+
+test('what the page being left remembers does not go on the entry returned to', async () => {
+    holdNext = false;
+    router.remember({ place: 3 }, 'list');
+    goBackTo('next');
+    await until(() => expect(shown).toBe('next'));
+    await settle();
+
+    expect(window.location.pathname).toBe('/next');
+    expect((window.history.state as { page: { component: string } }).page.component).toBe('next');
+
+    router.remember({ place: 4 }, 'list');
+    await until(() => expect((window.history.state as { page: { rememberedState: object } }).page.rememberedState).toEqual({ list: { place: 4 } }));
+});
+
+test('a write made just after Back is pressed waits for the page returned to', async () => {
+    holdNext = false;
+    goBackTo('next');
+    expect(isPageLanding()).toBe(true);
+    await pageLanded().then(() => router.replaceProp('unread', 5));
+    await until(() => expect(unread).toBe(5));
+
+    expect(shown).toBe('next');
+    expect(window.location.pathname).toBe('/next');
+    await settle();
+    expect(isPageLanding()).toBe(false);
+});
+
+test('Back to a page stored by an older release ends the wait as well', async () => {
+    holdNext = false;
+    const stored = { page: { ...page('next'), version: '0' } };
+    window.history.pushState(stored, '', '/next');
+    window.dispatchEvent(new PopStateEvent('popstate', { state: stored }));
+    await pageLanded();
+    await until(() => expect(shown).toBe('next'));
+
+    expect(isPageLanding()).toBe(false);
 });

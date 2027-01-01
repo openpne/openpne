@@ -32,6 +32,39 @@ test('Back from an entry returns to the place in a list that was read on', async
     expect(Math.abs((await page.evaluate(() => window.scrollY)) - place)).toBeLessThan(50);
 });
 
+test('Back pressed as soon as a list opens leads back, though the list is still noting its place', async ({ newMember }) => {
+    const { page, id } = await newMember('Nao');
+    const friend = await newMember('Rui');
+    // The accepted friend request is a row of the notifications.
+    seed('friends-diaries', String(friend.id), String(id), '1');
+    // As on a slow phone: what the list notes is encrypted only after Back, and the page returned to takes longer yet.
+    await page.addInitScript(() => {
+        const { encrypt, decrypt } = SubtleCrypto.prototype;
+        const after = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+        SubtleCrypto.prototype.encrypt = async function (...args) {
+            await after(200);
+
+            return encrypt.apply(this, args);
+        };
+        SubtleCrypto.prototype.decrypt = async function (...args) {
+            await after(400);
+
+            return decrypt.apply(this, args);
+        };
+    });
+    await page.goto('/member/config');
+    const before = page.url();
+    await page.locator('a[href="/notifications"]:visible').first().click();
+    await page.waitForURL('**/notifications');
+    await expect(page.getByRole('main').getByRole('listitem').first()).toBeVisible();
+    const read = page.waitForResponse((answer) => answer.url() === before);
+    await page.goBack();
+    await read;
+
+    await expect(page).toHaveURL(before);
+    await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
+});
+
 test('Back after an entry is posted, or deleted, does not lead to the empty form or the deleted entry', async ({ newMember }) => {
     const { page } = await newMember('Jun');
     await page.goto('/diary/list');
