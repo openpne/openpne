@@ -4,13 +4,12 @@ declare(strict_types=1);
 
 namespace App\Mcp\Tools;
 
-use App\Features\GroupEvent\Exceptions\GroupEventActionException;
 use App\Features\GroupTalk\Exceptions\GroupTalkActionException;
 use App\Features\GroupTalk\TalkBody;
-use App\Features\GroupTopic\Exceptions\GroupTopicActionException;
 use App\Features\Polls\PollDraft;
 use App\Features\Polls\PollInput;
 use App\Features\Polls\Serializers\McpPollSerializer;
+use App\Features\Post\Exceptions\PostActionException;
 use App\Features\Timeline\TimelineBody;
 use App\Http\Middleware\ScrubMalformedInput;
 use App\Mcp\Attributes\AsMember;
@@ -109,7 +108,7 @@ class PostPollTool extends McpTool
 
         try {
             $posted = self::writeIn($member, $place, (int) $to['to_id'], static fn (): array => ['body' => $body, 'poll' => $draft]);
-        } catch (GroupTopicActionException|GroupEventActionException|GroupTalkActionException|ModelNotFoundException) {
+        } catch (PostActionException|GroupTalkActionException|ModelNotFoundException) {
             // Gone, or closed to the member, between the gate and the write's own check.
             return $this->refused();
         }

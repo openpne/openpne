@@ -20,7 +20,7 @@ use Laravel\Mcp\Response;
 use Laravel\Mcp\ResponseFactory;
 
 /**
- * Every surface but talk, which has tools of its own. The gate of each kind is its reaction controller's,
+ * Every surface but talk, which has tools of its own. The gate of each kind is the reaction controller's,
  * and as there the emoji is validated after it, so an invalid one cannot tell a post that exists from one
  * that does not.
  */
