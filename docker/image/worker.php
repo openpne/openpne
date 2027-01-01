@@ -39,22 +39,24 @@ if (! $app['events']->hasListeners(RequestReceived::class)) {
 }
 $factory->warm($app);
 
-$handle = static function () use ($worker, $client, $base, $storage): void {
+$limit = (int) ini_get('max_execution_time');
+$handle = static function () use ($worker, $client, $base, $storage, $limit): void {
     // PHP forgets these at the end of a request, which here never comes.
     clearstatcache();
     // The application is at the root of its address, as with index.php.
     $_SERVER['SCRIPT_NAME'] = $_SERVER['PHP_SELF'] = '/index.php';
     $_SERVER['SCRIPT_FILENAME'] = $base.'/public/index.php';
 
-    if (! is_file($storage.'/framework/maintenance.php')) {
-        if (openpne_image_fast_path_serve($_SERVER, $_GET, $_COOKIE, $storage)) {
-            return;
-        }
-        if (openpne_body_length_exceeded($_SERVER)) {
-            openpne_send_body_too_large();
+    // A screen of the panel may have lifted it for its own request.
+    set_time_limit($limit);
 
-            return;
-        }
+    if (! is_file($storage.'/framework/maintenance.php') && openpne_image_fast_path_serve($_SERVER, $_GET, $_COOKIE, $storage)) {
+        return;
+    }
+    if (openpne_body_length_exceeded($_SERVER)) {
+        openpne_send_body_too_large();
+
+        return;
     }
 
     $worker->handle(...$client->marshalRequest(new RequestContext));

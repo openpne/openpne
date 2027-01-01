@@ -20,7 +20,7 @@
 	}
 }
 
-(site) {
+{$OPENPNE_SITE_ADDRESS} {
 	root * /app/public
 	header {
 		X-Content-Type-Options nosniff
@@ -65,14 +65,4 @@
 			{$OPENPNE_WORKER}
 		}
 	}
-}
-
-{$OPENPNE_SITE_ADDRESS} {
-	import site
-}
-
-# For the health check, whatever address the members use.
-http://:8079 {
-	bind 127.0.0.1
-	import site
 }

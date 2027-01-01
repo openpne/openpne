@@ -28,7 +28,7 @@ directories() {
 secrets() {
     if [ ! -e "$ENV_FILE" ]; then
         # A new APP_KEY would leave what the database holds encrypted unreadable.
-        ! [ -s "$DB" ] || die "/data has a database and no .env, which holds its keys. Put the .env back, or restore a backup."
+        [ "$tables" = 0 ] || die "the database has a site, and /data has no .env, which holds its keys. Put the .env back, or restore a backup."
         php -r 'require "/app/vendor/autoload.php";
             $push = Minishlink\WebPush\VAPID::createVapidKeys();
             echo "# Made at the first start. The keys of this site: a backup without them cannot be used.\n",
@@ -60,12 +60,37 @@ back() {
     else say "To go back: put the earlier image in compose.yaml and the copy of the database back."; fi
 }
 
+# Which database it is, so that an install cut off in one is never taken for one in another.
+place() { echo "$DB_CONNECTION ${DB_HOST:-} $DB_DATABASE"; }
+
+# An install that was cut off left half a site, in what was an empty database: that one is made again from the start.
+unfinished() { [ -e "$DATA/installing" ] && [ "$(cat "$DATA/installing")" = "$(place)" ]; }
+
+# Sets `tables`, how many the database has. A server started together with this container does not answer at once.
+# Before the keys are made the application does not start with imgproxy, which this has no use for.
+look() {
+    local _
+    local -x OPENPNE_IMAGE_PROCESSOR=gd
+    if sqlite; then : >> "$DB"; fi
+    for _ in $(seq 60); do
+        if tables=$(php artisan db:show --json 2>/dev/null | php -n -r '$all = json_decode(stream_get_contents(STDIN), true); is_array($all["tables"] ?? null) ? print(count($all["tables"])) : exit(1);'); then return; fi
+        ! sqlite || break
+        sleep 1
+    done
+    php artisan db:show >&2 || true
+    if sqlite; then die "the database in /data cannot be read."; fi
+    die "the database does not answer. DB_HOST, DB_DATABASE, DB_USERNAME and DB_PASSWORD are in compose.yaml."
+}
+
 database() {
-    if sqlite && [ ! -s "$DB" ] || { ! sqlite && [ ! -e "$DATA/version" ]; }; then
-        first=1; say "making a new site"
-        if sqlite; then : >> "$DB"; else answers; fi
+    if [ "$tables" = 0 ]; then
+        say "making a new site"
+        place > "$DATA/installing"
         php artisan openpne:install >&2
         echo "$VERSION" > "$DATA/version"
+        rm -f "$DATA/updating"
+        : > "$DATA/invite"
+        rm "$DATA/installing"
         return
     fi
 
@@ -74,7 +99,10 @@ database() {
     from=$(cat "$DATA/version" 2>/dev/null || echo unknown)
     [ ! -e "$DATA/updating" ] || read -r to backup < "$DATA/updating"
     local newest=${to:-$from}
-    if [ "$newest" != unknown ] && older "$VERSION" "$newest"; then
+    # A plain release is older than another only by its own version: what the site changed is asked about below.
+    local reached=$newest
+    [[ $VERSION == *-site.* ]] || reached=${newest%-site.*}
+    if [ "$newest" != unknown ] && older "$VERSION" "$reached"; then
         say "this image is $VERSION, and the database has been used by $newest. It cannot go back by itself."
         back "$backup"
         exit 1
@@ -84,7 +112,6 @@ database() {
         die "this site runs $newest, with changes of its own, and this image is the plain $VERSION. Build it from the changed source, or set OPENPNE_LEAVE_CHANGES=1 to go on without them."
     fi
 
-    if ! sqlite; then answers; fi
     if [ -n "$to" ] || ! php artisan migrate:status --pending=1 > /dev/null 2>&1; then
         if [ -z "$backup" ] && sqlite; then
             backup=before-$VERSION-$(date -u +%Y%m%d-%H%M%S).tar
@@ -105,17 +132,6 @@ database() {
     fi
     echo "$VERSION" > "$DATA/version"
     rm -f "$DATA/updating"
-}
-
-# A database server started together with this container is not ready at once.
-answers() {
-    local _
-    for _ in $(seq 60); do
-        ! php artisan db:show --json > /dev/null 2>&1 || return 0
-        sleep 1
-    done
-    php artisan db:show >&2 || true
-    die "the database does not answer. DB_HOST, DB_DATABASE, DB_USERNAME and DB_PASSWORD are in compose.yaml."
 }
 
 # To stdout, all that makes the site: the database with every picture in it, and the keys. Pictures hardly get smaller, so the
@@ -140,6 +156,7 @@ write_backup() {
 
 restore() {
     local from=${1:--}
+    sqlite || die "only a site on SQLite is restored from here, and this one uses $DB_CONNECTION. Nothing was changed."
     take_data "the site is running. Stop it first: docker compose stop"
     local work old
     work=$(mktemp -d "$DATA/.restore.XXXXXX")
@@ -159,7 +176,7 @@ restore() {
     if [ -e "$DB" ] || [ -e "$ENV_FILE" ]; then
         old=$DATA/backups/replaced-$(date -u +%Y%m%d-%H%M%S)
         mkdir -p "$old"
-        for f in database.sqlite database.sqlite-wal database.sqlite-shm .env version updating storage; do
+        for f in database.sqlite database.sqlite-wal database.sqlite-shm .env version updating installing invite storage; do
             [ ! -e "$DATA/$f" ] || mv "$DATA/$f" "$old/"
         done
         say "what was here is in $old. Remove it once the site is as you want it."
@@ -169,10 +186,15 @@ restore() {
     say "restored a site of $(cat "$DATA/version"). Now: docker compose up -d"
 }
 
+# Asks the site at its own address, as a member would meet it, but here on this machine.
 health() {
     php -n -r '$u = parse_url((string) getenv("APP_URL"));
-        $host = ($u["host"] ?? "localhost").(isset($u["port"]) ? ":".$u["port"] : "");
-        $up = @file_get_contents("http://127.0.0.1:8079/up", false, stream_context_create(["http" => ["header" => "Host: {$host}", "timeout" => 8]]));
+        $own = $u["scheme"] === "https" && (string) getenv("TRUSTED_PROXIES") === "";
+        $host = $u["host"].(isset($u["port"]) ? ":".$u["port"] : "");
+        $up = @file_get_contents($own ? "https://127.0.0.1:".($u["port"] ?? 443)."/up" : "http://127.0.0.1:8080/up", false, stream_context_create([
+            "http" => ["header" => "Host: {$host}", "timeout" => 8, "follow_location" => 0],
+            "ssl" => ["peer_name" => $u["host"], "verify_peer" => false, "verify_peer_name" => false],
+        ]));
         exit($up === false ? 1 : 0);'
 }
 
@@ -209,8 +231,8 @@ web() {
     export OPENPNE_SITE_ADDRESS=:8080 XDG_CONFIG_HOME=/tmp/openpne XDG_DATA_HOME=/tmp/openpne OPENPNE_WORKER='' OPENPNE_THREADS=$OPENPNE_PHP_PROCESSES
     if [[ $APP_URL == https://* && -z ${TRUSTED_PROXIES:-} ]]; then OPENPNE_SITE_ADDRESS=$APP_URL; fi
     if [ "$OPENPNE_WORKER_MODE" = true ]; then
-        # One more, for what no worker serves.
-        OPENPNE_THREADS=$((OPENPNE_PHP_PROCESSES + 1))
+        # The threads beside the workers'.
+        OPENPNE_THREADS=1
         OPENPNE_WORKER="worker {
             file /app/docker/image/worker.php
             num $OPENPNE_PHP_PROCESSES
@@ -224,9 +246,19 @@ serve() {
     [ -n "${APP_URL:-}" ] || die "set APP_URL in compose.yaml to the address members open, such as https://sns.example.com"
     APP_URL=${APP_URL%/}
     take_data "another container is running on this /data."
-    rm -rf "$DATA"/.backup.* "$DATA"/.restore.*
+    rm -rf "$DATA"/.backup.* "$DATA"/.restore.* "$DATA"/backups/*.tar.new
     directories
+    look
     secrets
+    if unfinished; then
+        # An install makes no members, so these came from elsewhere, such as a copy put into the database since.
+        php artisan db:show --counts --json 2>/dev/null | php -n -r '$all = json_decode(stream_get_contents(STDIN), true);
+            exit(is_array($all) && array_filter($all["tables"], fn ($t) => preg_match("/^members?\\z/", $t["table"]) && $t["rows"] > 0) === [] ? 0 : 1);' \
+            || die "the site was not finished when it was being made, but its database has members. If it is the one you want, remove /data/installing."
+        say "the site was not finished when it was being made; starting over"
+        php artisan db:wipe --force >&2
+        tables=0
+    fi
     database
     # A site from before releases made them at the install.
     [ -e "$DATA/storage/oauth-private.key" ] || php artisan passport:keys > /dev/null || say "no keys for AI apps to sign in with"
@@ -250,9 +282,15 @@ serve() {
     local _
     for _ in $(seq 60); do ! health 2>/dev/null || break; sleep 0.5; done
     say "OpenPNE $VERSION at $APP_URL"
-    if [ -n "${first:-}" ]; then
-        say "register here as the first administrator:"
-        php artisan openpne:admin:invite admin >&2
+    if [ -e "$DATA/invite" ]; then
+        if [ "$OPENPNE_MAIL_ENABLED" = true ]; then
+            # Members sign in with their mail address, so only the one who registers knows it.
+            say "the link to register as the first administrator:  docker compose exec openpne php artisan openpne:admin:invite <your mail address>"
+            rm "$DATA/invite"
+        else
+            say "register here as the first administrator:"
+            ! php artisan openpne:admin:invite admin >&2 || rm "$DATA/invite"
+        fi
     fi
     wait
 }
@@ -262,7 +300,7 @@ case ${1:-serve} in
     serve) serve ;;
     health) health ;;
     web) web ;;
-    backup) write_backup ;;
+    backup) mkdir -p /tmp/openpne/{views,cache}; write_backup ;;
     restore) mkdir -p /tmp/openpne/{views,cache}; shift; restore "$@" ;;
     *) mkdir -p /tmp/openpne/{views,cache}; exec "$@" ;;
 esac
