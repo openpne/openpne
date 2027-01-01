@@ -93,9 +93,11 @@ tags `<version>` and `latest` then name the new image; whoever needs one that ne
 should not wait, start the workflow by hand from `main`.
 
 The first image makes the package, which is private until an owner of the organization makes it public in the package's settings on
-GitHub. That cannot be taken back. Until then nobody else can pull it.
+GitHub, which the organization's settings have to allow. That cannot be taken back. Until then nobody else can pull it.
 
-An image is taken back by deleting its version in the package. Deleting the release alone leaves it.
+Deleting a release leaves its image. Once the release before it is the latest again, starting the workflow by hand from `main` moves
+`latest` back. The image itself is deleted as a version of the package, which GitHub refuses after 5,000 downloads; only its support
+can do it then.
 
 ## After publishing
 
