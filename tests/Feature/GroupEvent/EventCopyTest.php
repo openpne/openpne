@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Tests\Feature\GroupEvent;
 
 use App\Features\GroupEvent\Actions\CreateEvent;
-use App\Features\GroupEvent\Actions\DeleteEvent;
 use App\Features\GroupTopic\TopicPostAuthority;
+use App\Features\Post\Actions\DeletePost;
 use App\Files\FileStorage;
 use App\Models\Group;
 use App\Models\GroupEvent;
@@ -80,7 +80,7 @@ class EventCopyTest extends GroupEventTestCase
         $this->assertSame([0, 0], [$copy->participantCount(), $copy->comments()->count()]);
         $this->assertCount(2, $event->fresh()->images);
 
-        app(DeleteEvent::class)($this->author, $event);
+        app(DeletePost::class)($this->author, $event);
         $this->assertSame('plan', stream_get_contents(app(FileStorage::class)->readStream($copy->images[0]->file->fresh())));
     }
 
@@ -122,7 +122,7 @@ class EventCopyTest extends GroupEventTestCase
         $this->copy($event, $input)->assertSessionHasNoErrors();
         $this->assertCount(0, $this->newest()->images);
 
-        app(DeleteEvent::class)($this->author, $event);
+        app(DeletePost::class)($this->author, $event);
         $this->copy($event, ['name' => 'Next walk', ...$input])->assertSessionHasNoErrors();
         $this->assertSame('Next walk', $this->newest()->name);
         $this->assertCount(0, $this->newest()->images);

@@ -4,11 +4,9 @@ declare(strict_types=1);
 
 namespace App\Features\AiProposals;
 
-use App\Admin\Content\ContentKind;
 use App\Admin\Content\PostReading;
-use App\Features\GroupTalk\Actions\DeleteGroupMessage;
+use App\Features\Post\Actions\DeletePost;
 use App\Features\Post\PostAccess;
-use App\Features\Timeline\Actions\DeleteTimelinePost;
 use App\Mcp\PostKind;
 use App\Models\Diary;
 use App\Models\DiaryComment;
@@ -153,15 +151,6 @@ final readonly class ProposedPost
     /** No authorization: the caller has decided. */
     public function delete(): void
     {
-        match ($this->kind) {
-            PostKind::TimelinePost => app(DeleteTimelinePost::class)($this->record),
-            PostKind::TalkMessage => app(DeleteGroupMessage::class)->purge($this->record),
-            PostKind::Diary => ContentKind::Diaries->delete($this->record),
-            PostKind::DiaryComment => ContentKind::DiaryComments->delete($this->record),
-            PostKind::Topic => ContentKind::Topics->delete($this->record),
-            PostKind::TopicComment => ContentKind::TopicComments->delete($this->record),
-            PostKind::Event => ContentKind::Events->delete($this->record),
-            PostKind::EventComment => ContentKind::EventComments->delete($this->record),
-        };
+        app(DeletePost::class)->purge($this->record);
     }
 }

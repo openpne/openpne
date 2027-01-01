@@ -4,9 +4,8 @@ namespace Tests\Feature\Diary;
 
 use App\Features\Diary\Actions\CreateComment;
 use App\Features\Diary\Actions\CreateDiary;
-use App\Features\Diary\Actions\DeleteComment;
-use App\Features\Diary\Actions\DeleteDiary;
 use App\Features\Diary\Data\DiaryFormData;
+use App\Features\Post\Actions\DeletePost;
 use App\Files\FileStorage;
 use App\Models\Diary;
 use App\Models\File;
@@ -90,7 +89,7 @@ class DiaryCommentImagesTest extends TestCase
         $comment = app(CreateComment::class)($owner, $diary, 'body', [$this->fake()]);
         $file = $comment->images()->with('file')->first()->file;
 
-        app(DeleteComment::class)($owner, $comment->fresh());
+        app(DeletePost::class)($owner, $comment->fresh());
 
         $this->assertNull(File::find($file->getKey()));
         $this->assertSame(0, DB::table('file_bin')->where('file_id', $file->getKey())->count());
@@ -104,7 +103,7 @@ class DiaryCommentImagesTest extends TestCase
         $comment = app(CreateComment::class)($owner, $diary, 'body', [$this->fake('c.png')]);
         $commentFile = $comment->images()->with('file')->first()->file;
 
-        app(DeleteDiary::class)($owner, $diary->fresh());
+        app(DeletePost::class)($owner, $diary->fresh());
 
         $this->assertNull(File::find($commentFile->getKey()));
         $this->assertSame(0, DB::table('file_bin')->where('file_id', $commentFile->getKey())->count());

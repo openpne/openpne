@@ -6,7 +6,6 @@ use App\Features\Group\GroupMembership;
 use App\Features\Group\GroupPlace;
 use App\Features\Group\Serializers\GroupSerializer;
 use App\Features\GroupEvent\Actions\CreateEvent;
-use App\Features\GroupEvent\Actions\DeleteEvent;
 use App\Features\GroupEvent\Actions\UpdateEvent;
 use App\Features\GroupEvent\Exceptions\GroupEventActionException;
 use App\Features\GroupEvent\Queries\EventParticipants;
@@ -18,6 +17,8 @@ use App\Features\Home\Serializers\HomeSerializer;
 use App\Features\Notifications\ConsumeNotificationRows;
 use App\Features\Notifications\NotificationTarget;
 use App\Features\Polls\Serializers\PollSerializer;
+use App\Features\Post\Actions\DeletePost;
+use App\Features\Post\Exceptions\PostActionException;
 use App\Features\Post\PostAccess;
 use App\Features\Reactions\Queries\FriendReactors;
 use App\Features\Reactions\Queries\ReactionAggregates;
@@ -264,13 +265,13 @@ class GroupEventController extends Controller
         return $this->classic('group-event.delete', ['event' => $event]);
     }
 
-    public function delete(Request $request, GroupEvent $event, DeleteEvent $action): RedirectResponse
+    public function delete(Request $request, GroupEvent $event, DeletePost $action): RedirectResponse
     {
         $group = $event->group;
 
         try {
             $action($this->viewer(), $event);
-        } catch (GroupEventActionException) {
+        } catch (PostActionException) {
             abort(404);
         }
 

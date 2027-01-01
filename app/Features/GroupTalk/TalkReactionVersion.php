@@ -2,6 +2,7 @@
 
 namespace App\Features\GroupTalk;
 
+use App\Features\Post\PostLock;
 use App\Live\LiveHub;
 use App\Models\Group;
 use App\Models\GroupMessage;
@@ -22,7 +23,7 @@ final class TalkReactionVersion
     }
 
     /**
-     * The caller must hold the group row through {@see TalkWriteLock::hold()}, which is what makes
+     * The caller must hold the group row through {@see PostLock::hold()}, which is what makes
      * the issued version unique and monotonic within the group. Call it only for an actual change: a
      * no-op bump would wake every open tab to re-read a row that reads the same.
      */

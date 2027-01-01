@@ -8,13 +8,13 @@ use App\Features\AdminOperations\AdminOperationType;
 use App\Features\Member\Serializers\MemberRefSerializer;
 use App\Features\Notifications\ConsumeNotificationRows;
 use App\Features\Notifications\NotificationTarget;
+use App\Features\Post\Actions\DeletePost;
 use App\Features\Post\PostAccess;
 use App\Features\Reactions\Queries\ReactionAggregates;
 use App\Features\Reactions\ReactionVocabulary;
 use App\Features\Stickers\WordSticker;
 use App\Features\Timeline\Actions\CreateReply;
 use App\Features\Timeline\Actions\CreateTimelinePost;
-use App\Features\Timeline\Actions\DeleteTimelinePost;
 use App\Features\Timeline\Actions\UpdateTimelinePost;
 use App\Features\Timeline\Queries\ClassicRowReactions;
 use App\Features\Timeline\Queries\FriendFeed;
@@ -475,14 +475,14 @@ class TimelineController extends Controller
         return $this->classicPage('timeline.delete', ['post' => $timelinePost]);
     }
 
-    public function delete(Request $request, TimelinePost $timelinePost, DeleteTimelinePost $action): JsonResponse|RedirectResponse
+    public function delete(Request $request, TimelinePost $timelinePost, DeletePost $action): JsonResponse|RedirectResponse
     {
         abort_unless(PostAccess::canDelete($this->viewer(), $timelinePost), 404);
         // Capture the thread root before the row is gone: deleting a reply returns to its thread,
         // deleting a top-level post returns to the author's timeline.
         $parentId = $timelinePost->in_reply_to_id;
         $authorId = $timelinePost->member_id;
-        $action($timelinePost);
+        $action->purge($timelinePost);
 
         if (PostAccess::deletesAsAdministrator($this->viewer(), $timelinePost)) {
             app(RecordAdminOperation::class)(

@@ -3,7 +3,6 @@
 namespace App\Features\Diary;
 
 use App\Features\Diary\Actions\CreateDiary;
-use App\Features\Diary\Actions\DeleteDiary;
 use App\Features\Diary\Actions\UpdateDiary;
 use App\Features\Diary\Exceptions\DiaryActionException;
 use App\Features\Diary\Queries\AdjacentDiaries;
@@ -18,6 +17,8 @@ use App\Features\Diary\Serializers\DiarySerializer;
 use App\Features\Member\Serializers\MemberRefSerializer;
 use App\Features\Notifications\ConsumeNotificationRows;
 use App\Features\Notifications\NotificationTarget;
+use App\Features\Post\Actions\DeletePost;
+use App\Features\Post\Exceptions\PostActionException;
 use App\Features\Post\PostAccess;
 use App\Features\Reactions\Queries\FriendReactors;
 use App\Features\Reactions\Queries\ReactionAggregates;
@@ -410,11 +411,11 @@ class DiaryController extends Controller
         return $this->classicPage('diary.delete', ['diary' => $diary]);
     }
 
-    public function delete(Request $request, Diary $diary, DeleteDiary $action): RedirectResponse
+    public function delete(Request $request, Diary $diary, DeletePost $action): RedirectResponse
     {
         try {
             $action($this->viewer(), $diary);
-        } catch (DiaryActionException) {
+        } catch (PostActionException) {
             abort(404);
         }
 

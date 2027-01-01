@@ -8,7 +8,6 @@ use App\Features\Group\GroupPlace;
 use App\Features\Group\Serializers\GroupSerializer;
 use App\Features\GroupCalendar\GroupCalendarAccess;
 use App\Features\GroupTalk\Actions\CreateGroupMessage;
-use App\Features\GroupTalk\Actions\DeleteGroupMessage;
 use App\Features\GroupTalk\Actions\MarkTalkRead;
 use App\Features\GroupTalk\Actions\SetTalkNotifyLevel;
 use App\Features\GroupTalk\Actions\UpdateGroupMessage;
@@ -23,6 +22,8 @@ use App\Features\GroupTalk\Serializers\GroupMessageSerializer;
 use App\Features\GroupTodo\GroupTodoAccess;
 use App\Features\GroupTopic\TopicReadAccess;
 use App\Features\Member\Serializers\MemberRefSerializer;
+use App\Features\Post\Actions\DeletePost;
+use App\Features\Post\Exceptions\PostActionException;
 use App\Features\Post\PostAccess;
 use App\Features\Reactions\Queries\FriendReactors;
 use App\Features\Reactions\Queries\ReactionAggregates;
@@ -520,13 +521,13 @@ class GroupTalkController extends Controller
         return view('group-talk.delete', ['group' => $group, 'message' => $message->load('author.avatar.file', 'mentions', 'images.file', 'pictureSticker.file')]);
     }
 
-    public function delete(Request $request, Group $group, GroupMessage $message, DeleteGroupMessage $action): JsonResponse|RedirectResponse
+    public function delete(Request $request, Group $group, GroupMessage $message, DeletePost $action): JsonResponse|RedirectResponse
     {
         abort_unless($message->group_id === $group->getKey(), 404);
 
         try {
             $action($this->viewer(), $message);
-        } catch (GroupTalkActionException) {
+        } catch (PostActionException) {
             abort(404);
         }
 

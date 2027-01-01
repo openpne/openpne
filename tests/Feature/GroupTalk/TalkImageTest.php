@@ -4,8 +4,8 @@ namespace Tests\Feature\GroupTalk;
 
 use App\Features\Group\Actions\DeleteGroup;
 use App\Features\GroupTalk\Actions\CreateGroupMessage;
-use App\Features\GroupTalk\Actions\DeleteGroupMessage;
 use App\Features\GroupTopic\TopicReadAccess;
+use App\Features\Post\Actions\DeletePost;
 use App\Files\FileStorage;
 use App\Models\File;
 use App\Models\Group;
@@ -340,7 +340,7 @@ class TalkImageTest extends TalkTestCase
             throw new RuntimeException('the delete failed after the sweep');
         });
 
-        $this->assertPurgeFails(fn () => app(DeleteGroupMessage::class)->purge(GroupMessage::findOrFail($id)), 'the delete failed after the sweep');
+        $this->assertPurgeFails(fn () => app(DeletePost::class)->purge(GroupMessage::findOrFail($id)), 'the delete failed after the sweep');
 
         $this->assertDatabaseHas('group_messages', ['id' => $id]);
         $this->assertFilesKept($files);
@@ -355,7 +355,7 @@ class TalkImageTest extends TalkTestCase
         $this->assertCount(3, $files);
         $this->storageThatCannotDelete();
 
-        $this->assertPurgeFails(fn () => app(DeleteGroupMessage::class)->purge(GroupMessage::findOrFail($id)), 'the storage is down');
+        $this->assertPurgeFails(fn () => app(DeletePost::class)->purge(GroupMessage::findOrFail($id)), 'the storage is down');
 
         $this->assertDatabaseMissing('group_messages', ['id' => $id]);
         $this->assertFilesKept($files);

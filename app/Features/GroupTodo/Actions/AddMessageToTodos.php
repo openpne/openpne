@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace App\Features\GroupTodo\Actions;
 
 use App\Features\GroupTalk\TalkReactionVersion;
-use App\Features\GroupTalk\TalkWriteLock;
 use App\Features\GroupTodo\Data\TodoData;
 use App\Features\GroupTodo\GroupTodoAccess;
+use App\Features\Post\PostLock;
 use App\Models\GroupMessage;
 use App\Models\Member;
 use App\Models\Todo;
@@ -32,7 +32,7 @@ class AddMessageToTodos
         }
 
         return DB::transaction(function () use ($author, $message, $data): ?GroupMessage {
-            if (! TalkWriteLock::hold($message)) {
+            if (! PostLock::hold($message)) {
                 return null;
             }
             $made = null;

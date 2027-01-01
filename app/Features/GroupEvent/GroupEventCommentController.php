@@ -3,9 +3,10 @@
 namespace App\Features\GroupEvent;
 
 use App\Compat\RouteParityRegistry;
-use App\Features\GroupEvent\Actions\DeleteEventComment;
 use App\Features\GroupEvent\Actions\SubmitEventComment;
 use App\Features\GroupEvent\Exceptions\GroupEventActionException;
+use App\Features\Post\Actions\DeletePost;
+use App\Features\Post\Exceptions\PostActionException;
 use App\Features\Post\PostAccess;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\GroupEvent\StoreEventCommentRequest;
@@ -70,13 +71,13 @@ class GroupEventCommentController extends Controller
         ]);
     }
 
-    public function delete(Request $request, GroupEventComment $comment, DeleteEventComment $action): RedirectResponse
+    public function delete(Request $request, GroupEventComment $comment, DeletePost $action): RedirectResponse
     {
         $event = $comment->event;
 
         try {
             $action($this->viewer(), $comment);
-        } catch (GroupEventActionException) {
+        } catch (PostActionException) {
             abort(404);
         }
 

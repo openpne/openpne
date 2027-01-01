@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace Tests\Feature\GroupTodo;
 
-use App\Features\Diary\Actions\DeleteDiary;
 use App\Features\Group\Actions\QuitGroup;
 use App\Features\GroupTodo\Queries\ReadTodos;
 use App\Features\GroupTodo\TodoRules;
 use App\Features\GroupTopic\TopicReadAccess;
 use App\Features\Member\Actions\WithdrawMember;
+use App\Features\Post\Actions\DeletePost;
 use App\Models\Diary;
 use App\Models\Group;
 use App\Models\GroupMember;
@@ -371,7 +371,7 @@ class GroupTodoTest extends TestCase
     {
         $open = $this->todo(['assignee_id' => $this->other->getKey()]);
         Diary::factory()->create(['member_id' => $this->other->getKey()]);
-        $this->mock(DeleteDiary::class)->shouldReceive('purge')->andThrow(new RuntimeException('stopped'));
+        $this->mock(DeletePost::class)->shouldReceive('purge')->andThrow(new RuntimeException('stopped'));
         try {
             app(WithdrawMember::class)($this->other);
             $this->fail('It went through, so nothing was tried.');

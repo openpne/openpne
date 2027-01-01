@@ -3,10 +3,10 @@
 namespace Tests\Feature\GroupTalk;
 
 use App\Features\GroupTalk\Actions\AddMessageReaction;
-use App\Features\GroupTalk\Actions\DeleteGroupMessage;
 use App\Features\GroupTalk\Actions\RemoveMessageReaction;
 use App\Features\GroupTalk\Exceptions\GroupTalkActionException;
 use App\Features\GroupTalk\Exceptions\GroupTalkActionFailure;
+use App\Features\Post\Actions\DeletePost;
 use App\Models\GroupMessage;
 use App\Models\Member;
 use Illuminate\Support\Facades\DB;
@@ -90,7 +90,7 @@ class TalkReactionRaceTest extends TalkReactionTestCase
         });
 
         try {
-            app(DeleteGroupMessage::class)->purge($message);
+            app(DeletePost::class)->purge($message);
             $this->fail('the purge did not fail');
         } catch (RuntimeException) {
             // The rollback is what is under test.
@@ -110,7 +110,7 @@ class TalkReactionRaceTest extends TalkReactionTestCase
         $this->react($member, $group, $kept)->assertOk();
         DB::table('group_messages')->where('id', $message->getKey())->delete();
 
-        app(DeleteGroupMessage::class)->purge($message);
+        app(DeletePost::class)->purge($message);
 
         $this->assertDatabaseCount('reactions', 1);
         $this->assertDatabaseCount('group_messages', 1);

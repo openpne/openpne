@@ -2,8 +2,8 @@
 
 namespace Tests\Feature\Timeline\Actions;
 
+use App\Features\Post\Actions\DeletePost;
 use App\Features\Timeline\Actions\CreateTimelinePost;
-use App\Features\Timeline\Actions\DeleteTimelinePost;
 use App\Features\Timeline\Data\TimelinePostFormData;
 use App\Models\Member;
 use App\Models\Reaction;
@@ -23,7 +23,7 @@ class DeleteTimelinePostTest extends TestCase
     {
         $post = TimelinePost::factory()->create();
 
-        (new DeleteTimelinePost)($post);
+        (new DeletePost)->purge($post);
 
         $this->assertDatabaseMissing('timeline_posts', ['id' => $post->getKey()]);
     }
@@ -33,7 +33,7 @@ class DeleteTimelinePostTest extends TestCase
         $post = TimelinePost::factory()->create();
         $reply = TimelinePost::factory()->replyTo($post)->create();
 
-        (new DeleteTimelinePost)($post);
+        (new DeletePost)->purge($post);
 
         $this->assertDatabaseMissing('timeline_posts', ['id' => $reply->getKey()]);
     }
@@ -48,7 +48,7 @@ class DeleteTimelinePostTest extends TestCase
             $target->reactions()->create(['member_id' => Member::factory()->create()->getKey(), 'emoji' => "\u{1F44D}"]);
         }
 
-        (new DeleteTimelinePost)($post);
+        (new DeletePost)->purge($post);
 
         $this->assertSame([$elsewhere->getKey()], Reaction::query()->pluck('reactable_id')->map(fn ($id) => (int) $id)->all());
     }
@@ -61,7 +61,7 @@ class DeleteTimelinePostTest extends TestCase
             $target->reactions()->create(['member_id' => Member::factory()->create()->getKey(), 'emoji' => "\u{1F44D}"]);
         }
 
-        (new DeleteTimelinePost)($reply);
+        (new DeletePost)->purge($reply);
 
         $this->assertDatabaseHas('timeline_posts', ['id' => $post->getKey()]);
         $this->assertSame([$post->getKey()], Reaction::query()->pluck('reactable_id')->map(fn ($id) => (int) $id)->all());
@@ -81,7 +81,7 @@ class DeleteTimelinePostTest extends TestCase
             }
         });
 
-        (new DeleteTimelinePost)($post);
+        (new DeletePost)->purge($post);
 
         $this->assertNotEmpty($depth);
         $this->assertSame([], array_filter($depth, fn (int $level): bool => $level <= $outside), 'a delete ran outside the action\'s transaction');
@@ -94,9 +94,9 @@ class DeleteTimelinePostTest extends TestCase
         $post = app(CreateTimelinePost::class)($author, new TimelinePostFormData('pic', Visibility::Members), $image);
         $fileId = $post->fresh()->images->first()->file_id;
 
-        (new DeleteTimelinePost)($post);
+        (new DeletePost)->purge($post);
 
-        // The FK cascade drops the join row; DeleteTimelinePost purges the File (and its bytes).
+        // The FK cascade drops the join row; DeletePost purges the File (and its bytes).
         $this->assertDatabaseMissing('timeline_post_images', ['timeline_post_id' => $post->getKey()]);
         $this->assertDatabaseMissing('files', ['id' => $fileId]);
     }
@@ -110,7 +110,7 @@ class DeleteTimelinePostTest extends TestCase
         $reply = TimelinePost::factory()->replyTo($post)->create();
         $image = TimelinePostImage::factory()->create(['timeline_post_id' => $reply->getKey()]);
 
-        (new DeleteTimelinePost)($post);
+        (new DeletePost)->purge($post);
 
         $this->assertDatabaseMissing('files', ['id' => $image->file_id]);
     }

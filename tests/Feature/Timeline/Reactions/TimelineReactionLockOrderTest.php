@@ -3,11 +3,11 @@
 namespace Tests\Feature\Timeline\Reactions;
 
 use App\Features\Member\Actions\WithdrawMember;
+use App\Features\Post\Actions\DeletePost;
 use App\Features\Reactions\Actions\AddReaction;
 use App\Features\Reactions\Actions\RemoveReaction;
 use App\Features\Reactions\Exceptions\ReactionRefused;
 use App\Features\Reactions\ReactionVocabulary;
-use App\Features\Timeline\Actions\DeleteTimelinePost;
 use App\Features\Timeline\Actions\UpdateTimelinePost;
 use App\Features\Timeline\TimelineReactionSurface;
 use App\Models\Member;
@@ -62,7 +62,7 @@ class TimelineReactionLockOrderTest extends TestCase
             $outcome = $this->raceReaction($reactor, $reply);
         });
 
-        (new DeleteTimelinePost)($root);
+        (new DeletePost)->purge($root);
 
         $this->assertWaitedOnTheRoot($outcome);
         $this->assertSame('refused', $this->raceReaction($reactor, $reply));

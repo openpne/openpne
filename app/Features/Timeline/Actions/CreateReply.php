@@ -4,11 +4,11 @@ namespace App\Features\Timeline\Actions;
 
 use App\Features\Polls\Actions\CreatePoll;
 use App\Features\Polls\PollDraft;
+use App\Features\Post\PostLock;
 use App\Features\Stickers\SentSticker;
 use App\Features\Stickers\StickerLook;
 use App\Features\Timeline\Events\TimelineReplyPosted;
 use App\Features\Timeline\HashtagParser;
-use App\Features\Timeline\TimelineThreadLock;
 use App\Jobs\SyncLinkCard;
 use App\Models\Member;
 use App\Models\Sticker;
@@ -41,7 +41,7 @@ class CreateReply
             $resolved = ($this->mentions)($author, $body, $mentions);
             // The parent was looked up before the transaction; a thread swept since fails here,
             // not as an FK violation on the insert.
-            if (! TimelineThreadLock::hold($parent, shared: true)) {
+            if (! PostLock::hold($parent, shared: true)) {
                 throw (new ModelNotFoundException)->setModel(TimelinePost::class, [$parent->getKey()]);
             }
             $reply = TimelinePost::create([

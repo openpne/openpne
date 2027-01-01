@@ -108,5 +108,5 @@ A diary and each of its comments take the emoji reactions of [reactions.md](reac
 ([`DiaryReactionController`](../../app/Features/Diary/DiaryReactionController.php)). The lock is the
 diary row, for a comment's reaction too: a diary is deleted from its row, and its comments go by FK
 cascade while their reactions go by nothing
-([`DiaryThreadLock`](../../app/Features/Diary/DiaryThreadLock.php)). Nothing polls the page, so no
+([`PostLock`](../../app/Features/Post/PostLock.php)). Nothing polls the page, so no
 watermark moves.

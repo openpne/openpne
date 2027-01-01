@@ -2,10 +2,10 @@
 
 namespace Tests\Feature\Timeline\Reactions;
 
+use App\Features\Post\Actions\DeletePost;
 use App\Features\Reactions\Actions\AddReaction;
 use App\Features\Reactions\Actions\RemoveReaction;
 use App\Features\Reactions\Exceptions\ReactionRefused;
-use App\Features\Timeline\Actions\DeleteTimelinePost;
 use App\Features\Timeline\TimelineReactionSurface;
 use App\Models\Member;
 use App\Models\TimelinePost;
@@ -75,7 +75,7 @@ class TimelineReactionRaceTest extends TimelineReactionTestCase
         });
 
         try {
-            (new DeleteTimelinePost)($post);
+            (new DeletePost)->purge($post);
             $this->fail('the delete did not fail');
         } catch (RuntimeException) {
             // The rollback is what is under test.
@@ -92,7 +92,7 @@ class TimelineReactionRaceTest extends TimelineReactionTestCase
         $this->react(Member::factory()->create(), $kept)->assertOk();
         DB::table('timeline_posts')->where('id', $post->getKey())->delete();
 
-        (new DeleteTimelinePost)($post);
+        (new DeletePost)->purge($post);
 
         $this->assertDatabaseCount('reactions', 1);
         $this->assertDatabaseCount('timeline_posts', 1);

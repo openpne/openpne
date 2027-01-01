@@ -4,14 +4,8 @@ declare(strict_types=1);
 
 namespace App\Admin\Content;
 
-use App\Features\Diary\Actions\DeleteComment;
-use App\Features\Diary\Actions\DeleteDiary;
-use App\Features\GroupEvent\Actions\DeleteEvent;
-use App\Features\GroupEvent\Actions\DeleteEventComment;
 use App\Features\GroupEvent\Actions\RemoveParticipant;
-use App\Features\GroupTopic\Actions\DeleteTopic;
-use App\Features\GroupTopic\Actions\DeleteTopicComment;
-use App\Features\Timeline\Actions\DeleteTimelinePost;
+use App\Features\Post\Actions\DeletePost;
 use App\Models\Diary;
 use App\Models\DiaryComment;
 use App\Models\GroupEvent;
@@ -19,9 +13,11 @@ use App\Models\GroupEventComment;
 use App\Models\GroupEventMember;
 use App\Models\GroupTopic;
 use App\Models\GroupTopicComment;
+use App\Models\Post;
 use App\Models\TimelinePost;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 
 /** What members wrote, one tab each, and who takes part in an event. The values are in addresses. */
 enum ContentKind: string
@@ -94,13 +90,7 @@ enum ContentKind: string
     public function delete(Model $record): void
     {
         match (true) {
-            $record instanceof Diary => app(DeleteDiary::class)->purge($record),
-            $record instanceof DiaryComment => app(DeleteComment::class)->purge($record),
-            $record instanceof TimelinePost => app(DeleteTimelinePost::class)($record),
-            $record instanceof GroupTopic => app(DeleteTopic::class)->purge($record),
-            $record instanceof GroupTopicComment => app(DeleteTopicComment::class)->purge($record),
-            $record instanceof GroupEvent => app(DeleteEvent::class)->purge($record),
-            $record instanceof GroupEventComment => app(DeleteEventComment::class)->purge($record),
+            $record instanceof Post => app(DeletePost::class)->purge($record) || throw (new ModelNotFoundException)->setModel($record::class, [$record->getKey()]),
             $record instanceof GroupEventMember => app(RemoveParticipant::class)($record),
         };
     }

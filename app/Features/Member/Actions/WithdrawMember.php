@@ -10,16 +10,14 @@ use App\Features\AdminOperations\Actions\RecordAdminOperation;
 use App\Features\AdminOperations\AdminOperationType;
 use App\Features\AiAccount\AiAccountTokens;
 use App\Features\AiAccount\MemberTokens;
-use App\Features\Diary\Actions\DeleteDiary;
-use App\Features\Diary\DiaryThreadLock;
 use App\Features\Group\Actions\DeleteGroup;
 use App\Features\Group\GroupRole;
 use App\Features\GroupEvent\EventWaitingList;
 use App\Features\GroupTodo\Actions\ReleaseTodos;
 use App\Features\Member\Events\MemberWithdrawn;
 use App\Features\Polls\PollSweep;
-use App\Features\Timeline\Actions\DeleteTimelinePost;
-use App\Features\Timeline\TimelineThreadLock;
+use App\Features\Post\Actions\DeletePost;
+use App\Features\Post\PostLock;
 use App\Models\Diary;
 use App\Models\DiaryComment;
 use App\Models\File;
@@ -44,8 +42,7 @@ use RuntimeException;
 class WithdrawMember
 {
     public function __construct(
-        private readonly DeleteDiary $deleteDiary,
-        private readonly DeleteTimelinePost $deleteTimelinePost,
+        private readonly DeletePost $deletePost,
         private readonly DeleteGroup $deleteGroup,
         private readonly EventWaitingList $waiting,
     ) {}
@@ -123,7 +120,7 @@ class WithdrawMember
 
         // purge(), not the cascade: the cascade drops the `*_image` link rows but never the File bytes.
         foreach ($member->diaries()->get() as $diary) {
-            $this->deleteDiary->purge($diary);
+            $this->deletePost->purge($diary);
         }
 
         // Top-level only: an image lives only on a top-level post, and a reply cascades with its
@@ -134,7 +131,7 @@ class WithdrawMember
             ->get();
 
         foreach ($topLevelPosts as $post) {
-            ($this->deleteTimelinePost)($post);
+            $this->deletePost->purge($post);
         }
 
         $left = [];
@@ -274,7 +271,7 @@ class WithdrawMember
         foreach ($rows as $row) {
             // The member's own root exclusively, as the cascade will take it; another member's root
             // shared, so an in-flight reply holding it through its foreign key is not waited on.
-            if (! TimelineThreadLock::hold($row, shared: $row->in_reply_to_id !== null)) {
+            if (! PostLock::hold($row, shared: $row->in_reply_to_id !== null)) {
                 continue;
             }
 
@@ -310,7 +307,7 @@ class WithdrawMember
         $diaries = Diary::query()->where('member_id', $memberId)->orderBy('id')->get(['id']);
 
         foreach ($diaries as $diary) {
-            if (! DiaryThreadLock::hold($diary)) {
+            if (! PostLock::hold($diary)) {
                 continue;
             }
 

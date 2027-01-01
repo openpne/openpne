@@ -15,8 +15,10 @@ use App\Models\GroupTopicComment;
 use App\Models\Post;
 use App\Models\TimelinePost;
 use App\Support\Feature;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Facades\DB;
 
-/** What kind of post one is, and what its access rule needs to know of it. The AI tools name them in {@see \App\Mcp\PostKind}. */
+/** What kind of post one is, where it is stored, and what hangs on it. The AI tools name them in {@see \App\Mcp\PostKind}. */
 enum PostKind
 {
     case Diary;
@@ -100,5 +102,46 @@ enum PostKind
             self::Talk => Feature::GroupTalk,
             self::Message => Feature::DirectMessage,
         };
+    }
+
+    /** The kinds that hang on this one. */
+    public function comments(): ?self
+    {
+        return match ($this) {
+            self::Diary => self::DiaryComment,
+            self::Topic => self::TopicComment,
+            self::Event => self::EventComment,
+            self::Timeline => self::Timeline,
+            default => null,
+        };
+    }
+
+    public function isComment(): bool
+    {
+        return in_array($this, [self::DiaryComment, self::TopicComment, self::EventComment], true);
+    }
+
+    /** The name stored for this kind in reactions, polls and files. */
+    public function alias(): string
+    {
+        return (new ($this->model()))->getMorphClass();
+    }
+
+    /** The rows of this kind for a query without models. */
+    public function rows(): Builder
+    {
+        return DB::table((new ($this->model()))->getTable());
+    }
+
+    /**
+     * The pictures and files of these posts.
+     *
+     * @param  list<int>  $ids
+     */
+    public function files(array $ids): Builder
+    {
+        $images = (new ($this->model()))->images();
+
+        return DB::table($images->getRelated()->getTable())->whereIntegerInRaw($images->getForeignKeyName(), $ids);
     }
 }

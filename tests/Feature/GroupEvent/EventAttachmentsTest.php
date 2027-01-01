@@ -6,12 +6,11 @@ namespace Tests\Feature\GroupEvent;
 
 use App\Features\GroupEvent\Actions\CreateEvent;
 use App\Features\GroupEvent\Actions\CreateEventComment;
-use App\Features\GroupEvent\Actions\DeleteEvent;
-use App\Features\GroupEvent\Actions\DeleteEventComment;
 use App\Features\GroupEvent\Actions\SubmitEventComment;
 use App\Features\GroupEvent\Actions\UpdateEvent;
 use App\Features\GroupEvent\Exceptions\GroupEventActionFailure;
 use App\Features\GroupTopic\TopicReadAccess;
+use App\Features\Post\Actions\DeletePost;
 use App\Files\FileStorage;
 use App\Files\ImageEdit;
 use App\Models\File;
@@ -90,11 +89,11 @@ class EventAttachmentsTest extends GroupEventTestCase
         [$first, $second] = [app(CreateEventComment::class)($this->author, $event, 'x', [$this->picture()]), app(CreateEventComment::class)($this->author, $event, 'y', [$this->picture()])];
         $files = [$first->images()->sole()->file, $second->images()->sole()->file, $event->images()->sole()->file];
 
-        app(DeleteEventComment::class)($this->author, $first->fresh());
+        app(DeletePost::class)($this->author, $first->fresh());
         $this->assertPurged($files[0]);
         $this->assertModelExists($files[1]);
 
-        app(DeleteEvent::class)($this->author, $event->fresh());
+        app(DeletePost::class)($this->author, $event->fresh());
         $this->assertPurged($files[1]);
         $this->assertPurged($files[2]);
         $this->assertDatabaseCount('group_event_images', 0);

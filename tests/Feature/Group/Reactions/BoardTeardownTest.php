@@ -7,14 +7,11 @@ use App\Features\Group\BoardReactionSurface;
 use App\Features\Group\BoardSweep;
 use App\Features\GroupEvent\Actions\CreateEvent;
 use App\Features\GroupEvent\Actions\CreateEventComment;
-use App\Features\GroupEvent\Actions\DeleteEvent;
-use App\Features\GroupEvent\Actions\DeleteEventComment;
 use App\Features\GroupEvent\Data\GroupEventFormData;
 use App\Features\GroupTopic\Actions\CreateTopic;
 use App\Features\GroupTopic\Actions\CreateTopicComment;
-use App\Features\GroupTopic\Actions\DeleteTopic;
-use App\Features\GroupTopic\Actions\DeleteTopicComment;
 use App\Features\GroupTopic\Data\GroupTopicFormData;
+use App\Features\Post\Actions\DeletePost;
 use App\Features\Reactions\Actions\AddReaction;
 use App\Features\Reactions\Exceptions\ReactionRefused;
 use App\Features\Reactions\ReactionVocabulary;
@@ -47,7 +44,7 @@ class BoardTeardownTest extends BoardReactionTestCase
         $this->react($reactor, $kept)->assertOk();
         $levels = $this->sweepLevels();
 
-        app(DeleteTopicComment::class)->purge($comment);
+        app(DeletePost::class)->purge($comment);
 
         $this->assertSame([DB::transactionLevel() + 1], $levels());
         $this->assertDatabaseMissing('reactions', ['reactable_id' => $comment->getKey(), 'reactable_type' => 'groupTopicComment']);
@@ -60,7 +57,7 @@ class BoardTeardownTest extends BoardReactionTestCase
         $comment = $this->eventComment($group);
         $this->react($this->joined($group), $comment)->assertOk();
 
-        app(DeleteEventComment::class)->purge($comment);
+        app(DeletePost::class)->purge($comment);
 
         $this->assertDatabaseCount('reactions', 0);
     }
@@ -76,7 +73,7 @@ class BoardTeardownTest extends BoardReactionTestCase
         $files = [$topic->images()->with('file')->firstOrFail()->file, $comment->images()->with('file')->firstOrFail()->file];
         $levels = $this->sweepLevels();
 
-        app(DeleteTopic::class)->purge($topic->fresh());
+        app(DeletePost::class)->purge($topic->fresh());
 
         // The topic's own reactions and its comments' go in two deletes, both inside the one transaction.
         $this->assertSame([DB::transactionLevel() + 1, DB::transactionLevel() + 1], $levels());
@@ -95,7 +92,7 @@ class BoardTeardownTest extends BoardReactionTestCase
         $files = [$event->images()->with('file')->firstOrFail()->file, $comment->images()->with('file')->firstOrFail()->file];
         $levels = $this->sweepLevels();
 
-        app(DeleteEvent::class)->purge($event->fresh());
+        app(DeletePost::class)->purge($event->fresh());
 
         $this->assertSame([DB::transactionLevel() + 1, DB::transactionLevel() + 1], $levels());
 
@@ -542,7 +539,7 @@ class BoardTeardownTest extends BoardReactionTestCase
         $this->react($this->joined($group), $kept)->assertOk();
         DB::table('group_topics')->where('id', $gone->getKey())->delete();
 
-        app(DeleteTopic::class)->purge($gone);
+        app(DeletePost::class)->purge($gone);
 
         $this->assertDatabaseCount('reactions', 1);
     }

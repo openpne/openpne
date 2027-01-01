@@ -463,7 +463,7 @@ attachments and the reply reference untouched. What is talk's own
 ## Deleting a message or a group
 
 Neither a cascade nor the polymorphic `reactable_id` takes File bytes or reactions with a message, so
-[`DeleteGroupMessage::purge()`](../../app/Features/GroupTalk/Actions/DeleteGroupMessage.php) and
+[`DeletePost::purge()`](../../app/Features/Post/Actions/DeletePost.php) and
 [`DeleteGroup::purge()`](../../app/Features/Group/Actions/DeleteGroup.php) collect both. The reaction
 sweep and the row deletes are one transaction under the [lock](#one-lock-order), so a reaction arriving
 mid-purge cannot outlive its message; the bytes go after the commit. Deleting a message never touches
@@ -504,7 +504,7 @@ client would re-read; none of them bumps.
 
 Talk's [`ReactionSurface`](reactions.md#one-write-path-one-lock-per-surface) is
 [`TalkReactionSurface`](../../app/Features/GroupTalk/TalkReactionSurface.php), which holds
-[`TalkWriteLock`](../../app/Features/GroupTalk/TalkWriteLock.php): the group row exclusively, then the
+[`PostLock`](../../app/Features/Post/PostLock.php): the group row exclusively, then the
 message re-read under it. The add, the remove, a message's purge and the group teardown all take the
 group row first, which keeps them from deadlocking and makes the version's increment the group's
 serialization point. A single-connection test cannot show the order;

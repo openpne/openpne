@@ -11,10 +11,10 @@ use App\Features\GroupCalendar\Repeat;
 use App\Features\GroupEvent\EventWaitingList;
 use App\Features\GroupEvent\OwnEventParts;
 use App\Features\GroupTalk\Actions\CreateGroupMessage;
-use App\Features\GroupTalk\Actions\DeleteGroupMessage;
 use App\Features\GroupTopic\TopicPostAuthority;
 use App\Features\GroupTopic\TopicReadAccess;
 use App\Features\Member\Actions\WithdrawMember;
+use App\Features\Post\Actions\DeletePost;
 use App\Models\Group;
 use App\Models\GroupCalendarEntry;
 use App\Models\GroupEvent;
@@ -656,7 +656,7 @@ class GroupCalendarTest extends TestCase
         $this->assertDatabaseCount('group_calendar_entries', 1);
 
         $this->getJson("/groups/{$this->group->getKey()}/talk/messages?reactionsAfter=0")->assertJsonPath('touched.0.calendarEntry.title', 'Dentist');
-        app(DeleteGroupMessage::class)($message->author, $message);
+        app(DeletePost::class)($message->author, $message);
         $this->assertNull(GroupCalendarEntry::sole()->group_message_id);
         $this->addFromMessage($message)->assertJsonValidationErrors(['title' => 'Someone has deleted this message.']);
     }

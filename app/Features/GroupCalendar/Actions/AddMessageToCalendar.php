@@ -7,7 +7,7 @@ namespace App\Features\GroupCalendar\Actions;
 use App\Features\GroupCalendar\Data\CalendarEntryData;
 use App\Features\GroupCalendar\GroupCalendarAccess;
 use App\Features\GroupTalk\TalkReactionVersion;
-use App\Features\GroupTalk\TalkWriteLock;
+use App\Features\Post\PostLock;
 use App\Models\GroupCalendarEntry;
 use App\Models\GroupMessage;
 use App\Models\Member;
@@ -28,7 +28,7 @@ class AddMessageToCalendar
         }
 
         return DB::transaction(function () use ($author, $message, $data): ?GroupMessage {
-            if (! TalkWriteLock::hold($message)) {
+            if (! PostLock::hold($message)) {
                 return null;
             }
             $made = null;

@@ -2,9 +2,9 @@
 
 namespace Tests\Feature\Diary\Actions;
 
-use App\Features\Diary\Actions\DeleteComment;
-use App\Features\Diary\Exceptions\DiaryActionException;
-use App\Features\Diary\Exceptions\DiaryActionFailure;
+use App\Features\Post\Actions\DeletePost;
+use App\Features\Post\Exceptions\PostActionException;
+use App\Features\Post\Exceptions\PostActionFailure;
 use App\Models\Diary;
 use App\Models\DiaryComment;
 use App\Models\Member;
@@ -24,7 +24,7 @@ class DeleteCommentTest extends TestCase
             'diary_id' => $diary->getKey(), 'member_id' => $author->getKey(),
         ]);
 
-        (new DeleteComment)($author, $comment);
+        (new DeletePost)($author, $comment);
 
         $this->assertDatabaseMissing('diary_comments', ['id' => $comment->getKey()]);
     }
@@ -38,7 +38,7 @@ class DeleteCommentTest extends TestCase
             'diary_id' => $diary->getKey(), 'member_id' => $commenter->getKey(),
         ]);
 
-        (new DeleteComment)($owner, $comment);
+        (new DeletePost)($owner, $comment);
 
         $this->assertDatabaseMissing('diary_comments', ['id' => $comment->getKey()]);
     }
@@ -53,10 +53,10 @@ class DeleteCommentTest extends TestCase
         ]);
 
         try {
-            (new DeleteComment)($stranger, $comment);
-            $this->fail('Expected DiaryActionException');
-        } catch (DiaryActionException $e) {
-            $this->assertSame(DiaryActionFailure::NotAuthor, $e->reason);
+            (new DeletePost)($stranger, $comment);
+            $this->fail('Expected PostActionException');
+        } catch (PostActionException $e) {
+            $this->assertSame(PostActionFailure::CannotDelete, $e->reason);
         }
 
         $this->assertDatabaseHas('diary_comments', ['id' => $comment->getKey()]);
@@ -77,7 +77,7 @@ class DeleteCommentTest extends TestCase
             }
         });
 
-        (new DeleteComment)->purge($comment);
+        (new DeletePost)->purge($comment);
 
         $this->assertSame([$outside + 1], $sweepLevels);
         $this->assertDatabaseMissing('reactions', ['reactable_type' => 'diaryComment']);

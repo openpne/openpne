@@ -16,10 +16,9 @@ use App\Features\AiProposals\ProposalRefused;
 use App\Features\AiProposals\ProposalState;
 use App\Features\AiProposals\ProposedPost;
 use App\Features\AiProposals\Standing;
-use App\Features\Diary\Actions\DeleteDiary;
 use App\Features\GroupTopic\TopicReadAccess;
 use App\Features\Member\Actions\WithdrawMember;
-use App\Features\Timeline\Actions\DeleteTimelinePost;
+use App\Features\Post\Actions\DeletePost;
 use App\Mcp\PostKind;
 use App\Models\AiProposal;
 use App\Models\Diary;
@@ -168,7 +167,7 @@ class ProposalsTest extends TestCase
         $withdrawn = $this->diary();
         $this->propose($withdrawn);
         $stop = $this->propose($withdrawn, memberId: $withdrawn->member_id, quote: 'Buy pills');
-        app(DeleteDiary::class)($withdrawn->member, $withdrawn);
+        app(DeletePost::class)($withdrawn->member, $withdrawn);
         $this->approve($stop)->assertSessionHas('error');
         $this->assertFalse($withdrawn->member->fresh()->is_login_rejected);
 
@@ -182,7 +181,7 @@ class ProposalsTest extends TestCase
         $undone = $this->diary();
         $this->propose($undone)->update(['state' => ProposalState::Approved, 'waiting_target' => null]);
         $stop = $this->propose($undone, memberId: $undone->member_id, quote: 'Buy pills');
-        app(DeleteDiary::class)($undone->member, $undone);
+        app(DeletePost::class)($undone->member, $undone);
         $this->approve($stop)->assertSessionHas('error');
         $this->assertFalse($undone->member->fresh()->is_login_rejected);
     }
@@ -282,7 +281,7 @@ class ProposalsTest extends TestCase
     {
         $post = TimelinePost::factory()->create(['visibility' => Visibility::Members]);
         $proposal = $this->propose($post, PostKind::TimelinePost);
-        $this->mock(DeleteTimelinePost::class)->shouldReceive('__invoke')->andThrow(new RuntimeException('disk'));
+        $this->mock(DeletePost::class)->shouldReceive('purge')->andThrow(new RuntimeException('disk'));
 
         $this->approve($proposal)->assertServerError();
         $this->assertSame([ProposalState::Waiting, $proposal->target], [$proposal->refresh()->state, $proposal->waiting_target]);
@@ -293,8 +292,8 @@ class ProposalsTest extends TestCase
     {
         $diary = $this->diary();
         $proposal = $this->propose($diary);
-        $real = app(DeleteDiary::class);
-        $this->mock(DeleteDiary::class)->shouldReceive('purge')->andReturnUsing(function (Diary $diary) use ($real): never {
+        $real = app(DeletePost::class);
+        $this->mock(DeletePost::class)->shouldReceive('purge')->andReturnUsing(function (Diary $diary) use ($real): never {
             $real->purge($diary);
             throw new RuntimeException('disk');
         });
@@ -307,7 +306,7 @@ class ProposalsTest extends TestCase
     public function test_one_proposed_again_while_an_operation_fails_waits_alone(): void
     {
         $diary = $this->diary();
-        $this->mock(DeleteDiary::class)->shouldReceive('purge')->andReturnUsing(function () use ($diary): never {
+        $this->mock(DeletePost::class)->shouldReceive('purge')->andReturnUsing(function () use ($diary): never {
             $this->propose($diary);
             throw new RuntimeException('disk');
         });

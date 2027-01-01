@@ -7,11 +7,11 @@ namespace Tests\Feature\GroupEvent;
 use App\Features\Group\GroupRole;
 use App\Features\GroupEvent\Actions\CreateEvent;
 use App\Features\GroupEvent\Actions\CreateEventComment;
-use App\Features\GroupEvent\Actions\DeleteEvent;
-use App\Features\GroupEvent\Actions\DeleteEventComment;
 use App\Features\GroupEvent\Actions\UpdateEvent;
 use App\Features\GroupEvent\Exceptions\GroupEventActionFailure;
 use App\Features\GroupTopic\TopicPostAuthority;
+use App\Features\Post\Actions\DeletePost;
+use App\Features\Post\Exceptions\PostActionFailure;
 use App\Files\ImageEdit;
 use App\Models\GroupEvent;
 use App\Models\GroupEventMember;
@@ -112,8 +112,8 @@ class EventWritingTest extends GroupEventTestCase
         $comment = $this->comment($event, $author);
 
         $this->assertRefused(GroupEventActionFailure::CannotEdit, fn () => app(UpdateEvent::class)($other, $event, $this->data($event, name: 'Hijack'), ImageEdit::none()));
-        $this->assertRefused(GroupEventActionFailure::CannotDelete, fn () => (new DeleteEvent)($other, $event));
-        $this->assertRefused(GroupEventActionFailure::CannotDeleteComment, fn () => (new DeleteEventComment)($other, $comment));
+        $this->assertRefused(PostActionFailure::CannotDelete, fn () => (new DeletePost)($other, $event));
+        $this->assertRefused(PostActionFailure::CannotDelete, fn () => (new DeletePost)($other, $comment));
         $this->group->update(['topic_post_authority' => TopicPostAuthority::AdminsOnly]);
         $this->assertRefused(GroupEventActionFailure::CannotPost, fn () => app(CreateEvent::class)($author, $this->group, $this->data()));
 
@@ -152,7 +152,7 @@ class EventWritingTest extends GroupEventTestCase
         $this->assertSame([1, 2, 3], array_column($comments, 'number'));
 
         foreach (['2026-10-10 11:00:00', '2026-10-10 10:00:00', self::BEFORE] as $lastActivity) {
-            app(DeleteEventComment::class)($author, array_pop($comments));
+            app(DeletePost::class)($author, array_pop($comments));
             $this->assertSame($lastActivity, $this->times($event)[2]);
         }
     }

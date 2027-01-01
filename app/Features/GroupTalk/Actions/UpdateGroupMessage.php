@@ -8,7 +8,7 @@ use App\Features\GroupTalk\Exceptions\GroupTalkActionException;
 use App\Features\GroupTalk\Exceptions\GroupTalkActionFailure;
 use App\Features\GroupTalk\GroupTalkPermissions;
 use App\Features\GroupTalk\TalkReactionVersion;
-use App\Features\GroupTalk\TalkWriteLock;
+use App\Features\Post\PostLock;
 use App\Features\Stickers\WordSticker;
 use App\Features\Timeline\Actions\ResolveEditedMentions;
 use App\Models\GroupMessage;
@@ -41,7 +41,7 @@ class UpdateGroupMessage
 
         $edited = DB::transaction(function () use ($author, $group, $message, $body, $mentions): GroupMessage {
             $this->mentions->holdMembers($mentions);
-            if (! TalkWriteLock::hold($message)) {
+            if (! PostLock::hold($message)) {
                 throw new GroupTalkActionException(GroupTalkActionFailure::UnknownMessage);
             }
             $message = GroupMessage::findOrFail($message->getKey());

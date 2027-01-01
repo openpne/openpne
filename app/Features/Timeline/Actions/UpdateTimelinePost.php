@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Features\Timeline\Actions;
 
+use App\Features\Post\PostLock;
 use App\Features\Stickers\WordSticker;
 use App\Features\Timeline\HashtagParser;
-use App\Features\Timeline\TimelineThreadLock;
 use App\Models\Member;
 use App\Models\TimelinePost;
 use App\Support\EditedBody;
@@ -27,7 +27,7 @@ class UpdateTimelinePost
     {
         return DB::transaction(function () use ($author, $post, $body, $mentions): TimelinePost {
             $this->mentions->holdMembers($mentions);
-            if (! TimelineThreadLock::hold($post)) {
+            if (! PostLock::hold($post)) {
                 throw (new ModelNotFoundException)->setModel(TimelinePost::class, [$post->getKey()]);
             }
             $post = TimelinePost::findOrFail($post->getKey());
