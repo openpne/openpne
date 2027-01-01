@@ -24,7 +24,8 @@ this guide's own: others do as well, used throughout.
 An AI agent doing the install starts from [installing-with-an-agent.md](installing-with-an-agent.md).
 
 A server you administer is what the steps assume. A host where you cannot is covered by
-[installing-on-a-shared-host.md](installing-on-a-shared-host.md).
+[installing-on-a-shared-host.md](installing-on-a-shared-host.md), and one container that holds all of it by
+[installing-in-a-container.md](installing-in-a-container.md).
 
 ## What the server needs
 
