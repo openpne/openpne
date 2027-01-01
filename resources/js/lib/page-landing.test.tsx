@@ -1,6 +1,6 @@
 import { http, router } from '@inertiajs/react';
 import { beforeEach, expect, test, vi } from 'vitest';
-import { isPageLanding, pageLanded, trackPageLanding } from './page-landing';
+import { installReturnLanding, isPageLanding, pageLanded, trackPageLanding } from './page-landing';
 
 // Against the real router, in the vitest lane for its DOM: what is pinned here is Inertia's own
 // behaviour, so an upgrade that changes it shows up here.
@@ -50,6 +50,8 @@ http.setClient({
         headers: { 'x-inertia': 'true' },
     }),
 } as never);
+
+installReturnLanding(router);
 
 beforeEach(async () => {
     holdNext = false;
@@ -140,4 +142,87 @@ test('a page that starts landing while a write is on its way is still shown', as
     await settle();
 
     expect(shown).toBe('next');
+});
+
+/** Back, as the browser does it: the address moves, which no script is asked about, then the page hears of it. */
+function goBackTo(name: string, stored: object = { page: page(name) }): void {
+    History.prototype.pushState.call(window.history, stored, '', `/${name}`);
+    window.dispatchEvent(new PopStateEvent('popstate', { state: stored }));
+}
+
+test('what the page being left remembers does not go on the entry returned to', async () => {
+    holdNext = false;
+    router.remember({ place: 3 }, 'list');
+    goBackTo('next');
+    await until(() => expect(shown).toBe('next'));
+    await settle();
+
+    expect(window.location.pathname).toBe('/next');
+    expect((window.history.state as { page: { component: string } }).page.component).toBe('next');
+
+    router.remember({ place: 4 }, 'list');
+    await until(() => expect((window.history.state as { page: { rememberedState: object } }).page.rememberedState).toEqual({ list: { place: 4 } }));
+});
+
+test('a write made just after Back is pressed waits for the page returned to', async () => {
+    holdNext = false;
+    goBackTo('next');
+    expect(isPageLanding()).toBe(true);
+    await pageLanded().then(() => router.replaceProp('unread', 5));
+    await until(() => expect(unread).toBe(5));
+
+    expect(shown).toBe('next');
+    expect(window.location.pathname).toBe('/next');
+    await settle();
+    expect(isPageLanding()).toBe(false);
+});
+
+test('a page returned to whose module never arrives does not hold the wait once another one has', async () => {
+    goBackTo('next');
+    await untilHeld();
+    void trackPageLanding(Promise.resolve());
+    await pageLanded();
+
+    expect(isPageLanding()).toBe(false);
+});
+
+test('the page returned to may itself ask for the address just left', async () => {
+    holdNext = false;
+    goBackTo('next');
+    await until(() => expect(shown).toBe('next'));
+    await pageLanded();
+    // As the reread after a return does.
+    router.replaceProp('unread', 5);
+    await until(() => expect(unread).toBe(5));
+    router.replace({ url: '/start', preserveState: true });
+    await until(() => expect(window.location.pathname).toBe('/start'));
+});
+
+test('so may a page opened after the return', async () => {
+    holdNext = false;
+    goBackTo('next');
+    await until(() => expect(shown).toBe('next'));
+    router.visit('/third');
+    await until(() => expect(shown).toBe('third'));
+    router.replace({ url: '/start', preserveState: true });
+    await until(() => expect(window.location.pathname).toBe('/start'));
+});
+
+test('a write under an address left by Back is taken once a form has been sent', async () => {
+    holdNext = false;
+    goBackTo('next');
+    await until(() => expect(shown).toBe('next'));
+    router.post('/start', {}, { replace: true });
+    await until(() => expect(window.location.pathname).toBe('/start'));
+});
+
+test('Back to a page stored by an older release ends the wait as well', async () => {
+    holdNext = false;
+    goBackTo('next', { page: { ...page('next'), version: '0' } });
+    await pageLanded();
+    // The page is asked for anew, so it lands once more, and that ends a moment after it is shown.
+    await until(() => {
+        expect(shown).toBe('next');
+        expect(isPageLanding()).toBe(false);
+    });
 });

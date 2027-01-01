@@ -23,7 +23,7 @@ import { installKeepFocus } from '@/lib/keep-focus';
 import { installKeptWriting } from '@/lib/kept-writing';
 import { installLinkPreview } from '@/lib/link-preview';
 import { installNotificationOpen } from '@/lib/notification-open';
-import { trackPageLanding } from '@/lib/page-landing';
+import { installReturnLanding, trackPageLanding } from '@/lib/page-landing';
 import { installPageMember } from '@/lib/page-member';
 import { aFetchAheadFailed, pageModules, pagePath } from '@/lib/page-modules';
 import { preloadPlaces } from '@/lib/preload-places';
@@ -96,6 +96,7 @@ void createInertiaApp({
         // Before the app mounts, so the first `navigate` (the initial load) is counted as the
         // session's floor rather than as a step the detail bar could offer to go back from.
         installBackNav(router);
+        installReturnLanding(router);
         installPageMember(router, http, props.initialPage);
         installSendKey(router);
         installHttpExceptionHandling();

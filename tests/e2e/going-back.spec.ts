@@ -32,6 +32,90 @@ test('Back from an entry returns to the place in a list that was read on', async
     expect(Math.abs((await page.evaluate(() => window.scrollY)) - place)).toBeLessThan(50);
 });
 
+for (const [when, toWrite, toRead] of [['before', 200, 400], ['after', 600, 50]] as const) {
+    test(`Back pressed as soon as a list opens leads back, though the list notes its place ${when} the page returned to is shown`, async ({ newMember }) => {
+        const { page, id } = await newMember(`Nao ${when}`);
+        const friend = await newMember(`Rui ${when}`);
+        // The accepted friend request is a row of the notifications.
+        seed('friends-diaries', String(friend.id), String(id), '1');
+        // As on a slow phone: what the list notes is encrypted only after Back.
+        await page.addInitScript(([toWrite, toRead]) => {
+            const { encrypt, decrypt } = SubtleCrypto.prototype;
+            const after = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+            SubtleCrypto.prototype.encrypt = async function (...args) {
+                await after(toWrite);
+
+                return encrypt.apply(this, args);
+            };
+            SubtleCrypto.prototype.decrypt = async function (...args) {
+                await after(toRead);
+
+                return decrypt.apply(this, args);
+            };
+        }, [toWrite, toRead] as const);
+        await page.goto('/timeline');
+        await page.goto('/member/config');
+        const before = page.url();
+        await page.locator('a[href="/notifications"]:visible').first().click();
+        await page.waitForURL('**/notifications');
+        await expect(page.getByRole('main').getByRole('listitem').first()).toBeVisible();
+        const read = page.waitForResponse((answer) => answer.url() === before);
+        await page.goBack();
+        await read;
+        // Until the late write would have come.
+        await page.waitForTimeout(700);
+
+        await expect(page).toHaveURL(before);
+        await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
+        // The entry itself was left alone too, and no other was put on top of it.
+        await page.goBack();
+        await expect(page).toHaveURL(/\/timeline$/);
+    });
+}
+
+test('Back pressed twice leads two pages back, though the first one is still being read again', async ({ newMember }) => {
+    const { page } = await newMember('Kai');
+    // As on a slow phone: the second Back comes while the answer to the reread is being encrypted.
+    await page.addInitScript(() => {
+        const { encrypt } = SubtleCrypto.prototype;
+        SubtleCrypto.prototype.encrypt = async function (...args) {
+            await new Promise((resolve) => setTimeout(resolve, 300));
+
+            return encrypt.apply(this, args);
+        };
+    });
+    await page.goto('/member/config');
+    const first = page.url();
+    for (const place of ['/notifications', '/timeline']) {
+        await page.locator(`a[href="${place}"]:visible`).first().click();
+        await page.waitForURL(`**${place}`);
+        await page.waitForTimeout(700);
+    }
+    const read = page.waitForResponse((answer) => answer.url().endsWith('/notifications'));
+    await page.goBack();
+    await read;
+    await page.waitForTimeout(100);
+    await page.goBack();
+    await page.waitForTimeout(1000);
+
+    await expect(page).toHaveURL(first);
+    await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
+});
+
+test('Back after signing out shows the sign-in page at its own address', async ({ newMember }) => {
+    const { page } = await newMember('Ume');
+    await page.goto('/member/config');
+    await page.locator('a[href="/notifications"]:visible').first().click();
+    await page.waitForURL('**/notifications');
+    await page.getByRole('button', { name: 'Account menu' }).filter({ visible: true }).click();
+    await page.getByRole('menuitem', { name: 'Sign out' }).click();
+    await page.waitForURL('**/login');
+    await page.goBack();
+
+    await expect(page).toHaveURL(/\/login$/);
+    await expect(page.locator('#password')).toBeVisible();
+});
+
 test('Back after an entry is posted, or deleted, does not lead to the empty form or the deleted entry', async ({ newMember }) => {
     const { page } = await newMember('Jun');
     await page.goto('/diary/list');
