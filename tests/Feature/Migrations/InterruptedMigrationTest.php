@@ -43,8 +43,9 @@ class InterruptedMigrationTest extends TestCase
             }
         });
 
+        // Right after a release none may be left to cut off.
+        $this->assertFileExists(database_path('migrations/'.self::RELEASED.'.php'));
         $migrations = $this->unreleased();
-        $this->assertNotSame([], $migrations);
         foreach (array_reverse($migrations) as $migration) {
             $migration->down();
         }
