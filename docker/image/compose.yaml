@@ -1,11 +1,12 @@
-# A site in one container. Write its address and start it:
+# A site in one container. Copy this file to a folder of the site's own, with the source in `openpne` beside it
+# (docs/installing-in-a-container.md), write the address and start it:
 #   docker compose up -d
 #   docker compose logs openpne      the last lines hold the link by which you register as the administrator
 # The server gets the certificate itself: the address has to lead to this machine, and ports 80 and 443 to be free.
 services:
   openpne:
     build:
-      context: ../..
+      context: openpne
       dockerfile: docker/image/Dockerfile
     restart: unless-stopped
     init: true

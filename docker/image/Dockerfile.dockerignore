@@ -17,3 +17,10 @@
 /vendor
 /docker/*
 !/docker/image
+# What a site lays beside them, such as a compose.yaml with passwords or a backup, stays out.
+/docker/image/*
+!/docker/image/Caddyfile
+!/docker/image/database.php
+!/docker/image/develop
+!/docker/image/openpne
+!/docker/image/worker.php

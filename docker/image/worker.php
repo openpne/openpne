@@ -25,22 +25,31 @@ require $base.'/bootstrap/image-fast-path.php';
 require $base.'/bootstrap/body-length-cap.php';
 
 $client = new FrankenPhpClient;
-$factory = new ApplicationFactory($base);
-$worker = new Worker($factory, $client);
-$worker->boot();
+$start = static function () use ($base, $client): Worker {
+    $factory = new ApplicationFactory($base);
+    $worker = new Worker($factory, $client);
+    $worker->boot();
 
-// Registered here and not for every site. Its settings are given by hand: the provider adds none to a cached configuration.
-$app = $worker->application();
-$app['config']->set('octane', require $base.'/vendor/laravel/octane/config/octane.php');
-$app->register(OctaneServiceProvider::class);
-// Without them one person's session would be there for the next.
-if (! $app['events']->hasListeners(RequestReceived::class)) {
-    throw new RuntimeException('Nothing clears what a request leaves behind.');
-}
-$factory->warm($app);
+    // Registered here and not for every site. Its settings are given by hand: the provider adds none to a cached configuration.
+    $app = $worker->application();
+    $app['config']->set('octane', require $base.'/vendor/laravel/octane/config/octane.php');
+    $app->register(OctaneServiceProvider::class);
+    // Without them one person's session would be there for the next.
+    if (! $app['events']->hasListeners(RequestReceived::class)) {
+        throw new RuntimeException('Nothing clears what a request leaves behind.');
+    }
+    $factory->warm($app);
+
+    return $worker;
+};
+$settings = static fn (string $env): string => @filemtime($env).' '.@fileinode($env).' '.@filesize($env);
+
+$worker = $start();
+$env = $worker->application()->environmentFilePath();
+$read = $settings($env);
 
 $limit = (int) ini_get('max_execution_time');
-$handle = static function () use ($worker, $client, $base, $storage, $limit): void {
+$handle = static function () use (&$worker, &$read, $start, $settings, $env, $client, $base, $storage, $limit): void {
     // PHP forgets these at the end of a request, which here never comes.
     clearstatcache();
     // The application is at the root of its address, as with index.php.
@@ -59,6 +68,12 @@ $handle = static function () use ($worker, $client, $base, $storage, $limit): vo
         return;
     }
 
+    // Keys that were replaced hold from the next request on, as with index.php.
+    if ($settings($env) !== $read) {
+        $read = $settings($env);
+        $worker->terminate();
+        $worker = $start();
+    }
     $worker->handle(...$client->marshalRequest(new RequestContext));
 };
 

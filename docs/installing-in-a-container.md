@@ -18,10 +18,18 @@ The last lines it prints hold a link to register as the administrator. The site 
 
 ## For people to use
 
-[`docker/image/compose.yaml`](../docker/image/compose.yaml) is a starting point. Put the address of the site in `APP_URL`, then:
+The site has a folder of its own, with the source in it and a copy of
+[`docker/image/compose.yaml`](../docker/image/compose.yaml) beside that:
 
 ```bash
-cd docker/image
+mkdir sns && cd sns
+git clone https://github.com/openpne/openpne.git
+cp openpne/docker/image/compose.yaml .
+```
+
+Put the address of the site in `APP_URL` in the copy, then:
+
+```bash
 docker compose up -d
 docker compose logs openpne      # the link to register as the administrator
 ```
@@ -33,19 +41,22 @@ docker compose logs openpne      # the link to register as the administrator
   A site does not move from one to the other by this; that is [changing-database-engine.md](changing-database-engine.md).
 - **Other settings** of [`.env.example`](../.env.example) go under `environment`. The keys of the site are made at the first start, in
   `/data/.env`.
-- **Commands** of the other guides run as `docker compose exec openpne php artisan …`.
+- **Commands** of the other guides run as `docker compose exec openpne php artisan …`. After one that changes the keys, such as
+  `openpne:replace-keys`, `docker compose restart` gives them to all parts of the container.
 
 ## Updating
 
 ```bash
-git pull
-docker compose up -d --build
+git -C openpne pull
+docker compose build --no-cache
+docker compose up -d
 ```
 
-The new container brings the database up to date as it starts; the site is down meanwhile. On SQLite it first takes a backup into
-`/data/backups`, and keeps the last three. If the update fails, the log says so and prints the command that puts the backup back. The
-earlier image it asks for is the one built from the source as it was: `git checkout` the earlier commit, then `docker compose build`.
-On MySQL the backup is yours to take, with `mysqldump`, before the update.
+`--no-cache` also brings in the security updates of the system inside, so it is worth doing now and then without a new release. The
+site goes on while the image is built. The new container brings the database up to date as it starts; the site is down for that time.
+On SQLite it first takes a backup into `/data/backups`, and keeps the last three. If the update fails, the log says so and prints the
+command that puts the backup back. The earlier image it asks for is the one built from the source as it was: `git -C openpne checkout`
+the earlier commit, then `docker compose build`. On MySQL the backup is yours to take, with `mysqldump`, before the update.
 
 ## Backups
 
@@ -61,8 +72,8 @@ start on one.
 
 ## With changes of your own
 
-The image is built from the source as it lies there, changed or not ([changing-the-source.md](changing-the-source.md)). Given a
-version with `-site.`, the site is not started by mistake with a plain release, which lacks the changes:
+The image is built from the source in `openpne` as it is, changed or not ([changing-the-source.md](changing-the-source.md)). Given a
+version with `-site.` at each build, the site is not started by mistake with a plain release, which lacks the changes:
 
 ```bash
 docker compose build --build-arg VERSION=2027.01.01-site.1

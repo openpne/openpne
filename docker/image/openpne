@@ -66,14 +66,14 @@ place() { echo "$DB_CONNECTION ${DB_HOST:-} $DB_DATABASE"; }
 # An install that was cut off left half a site, in what was an empty database: that one is made again from the start.
 unfinished() { [ -e "$DATA/installing" ] && [ "$(cat "$DATA/installing")" = "$(place)" ]; }
 
-# Sets `tables`, how many the database has. A server started together with this container does not answer at once.
-# Before the keys are made the application does not start with imgproxy, which this has no use for.
+# Sets what the database has: `tables` and `members`, how many, and `reached`, its last migration. A server started together with
+# this container does not answer at once. Before the keys are made the application does not start with imgproxy.
 look() {
-    local _
+    local _ found
     local -x OPENPNE_IMAGE_PROCESSOR=gd
     if sqlite; then : >> "$DB"; fi
     for _ in $(seq 60); do
-        if tables=$(php artisan db:show --json 2>/dev/null | php -n -r '$all = json_decode(stream_get_contents(STDIN), true); is_array($all["tables"] ?? null) ? print(count($all["tables"])) : exit(1);'); then return; fi
+        if found=$(php docker/image/database.php 2>/dev/null); then read -r tables members reached <<< "$found"; return; fi
         ! sqlite || break
         sleep 1
     done
@@ -100,9 +100,9 @@ database() {
     [ ! -e "$DATA/updating" ] || read -r to backup < "$DATA/updating"
     local newest=${to:-$from}
     # A plain release is older than another only by its own version: what the site changed is asked about below.
-    local reached=$newest
-    [[ $VERSION == *-site.* ]] || reached=${newest%-site.*}
-    if [ "$newest" != unknown ] && older "$VERSION" "$reached"; then
+    local plain=$newest
+    [[ $VERSION == *-site.* ]] || plain=${newest%-site.*}
+    if [ "$newest" != unknown ] && older "$VERSION" "$plain"; then
         say "this image is $VERSION, and the database has been used by $newest. It cannot go back by itself."
         back "$backup"
         exit 1
@@ -110,6 +110,15 @@ database() {
     # The tables of the site's own changes stay, and nothing would use them.
     if [[ $newest == *-site.* && $VERSION != *-site.* && $VERSION != source && -z ${OPENPNE_LEAVE_CHANGES:-} ]]; then
         die "this site runs $newest, with changes of its own, and this image is the plain $VERSION. Build it from the changed source, or set OPENPNE_LEAVE_CHANGES=1 to go on without them."
+    fi
+    # Without a version, as where the source was built as it lay there, the last migration tells.
+    local last
+    last=$(find database/migrations -name '*.php' -printf '%f\n' | sort | tail -n 1)
+    if [[ $reached > ${last%.php} && -z ${OPENPNE_LEAVE_CHANGES:-} ]]; then
+        say "the database has a change that this image does not know, $reached: it was used by a later source, or by one with changes of its own."
+        say "Build the image from that source. OPENPNE_LEAVE_CHANGES=1 goes on without the change, where it was your own."
+        back "$backup"
+        exit 1
     fi
 
     if [ -n "$to" ] || ! php artisan migrate:status --pending=1 > /dev/null 2>&1; then
@@ -261,9 +270,7 @@ serve() {
     secrets
     if unfinished; then
         # An install makes no members, so these came from elsewhere, such as a copy put into the database since.
-        php artisan db:show --counts --json 2>/dev/null | php -n -r '$all = json_decode(stream_get_contents(STDIN), true);
-            exit(is_array($all) && array_filter($all["tables"], fn ($t) => preg_match("/^members?\\z/", $t["table"]) && $t["rows"] > 0) === [] ? 0 : 1);' \
-            || die "the site was not finished when it was being made, but its database has members. If it is the one you want, remove /data/installing."
+        [ "$members" = 0 ] || die "the site was not finished when it was being made, but its database has members. If it is the one you want, remove /data/installing."
         say "the site was not finished when it was being made; starting over"
         php artisan db:wipe --force >&2
         tables=0
