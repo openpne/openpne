@@ -7,13 +7,17 @@ FROM node:26.15.1-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba5
 FROM darthsim/imgproxy:v4.0.28@sha256:ad2742dd009b8b19d4056b0caa2299ca1f89151edb3a6a8060e2e59555470cae AS imgproxy
 FROM axllent/mailpit:v1.35.1@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721 AS mailpit
 FROM dunglas/frankenphp:1.14.3-php8.5-trixie@sha256:844173728f930a0d5ce86a2b75255b32966b57842f2a302c63fa2c13db687ffb AS frankenphp
+# The release of Debian that FrankenPHP's image is made on.
+FROM debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979 AS debian
 
 # The extensions docs/installing.md names that the base leaves out. pcntl is what ends a job at its timeout.
 FROM frankenphp AS extensions
 RUN apt-get update \
     && apt-get install -y --no-install-recommends libavif-dev libfreetype-dev libgmp-dev libicu-dev libjpeg-dev libpng-dev libwebp-dev libzip-dev \
     && docker-php-ext-configure gd --with-avif --with-freetype --with-jpeg --with-webp \
-    && docker-php-ext-install -j"$(nproc)" exif gd gmp intl pcntl pdo_mysql zip
+    && docker-php-ext-install -j"$(nproc)" exif gd gmp intl pcntl pdo_mysql zip \
+    # With the capability it does not start under no-new-privileges.
+    && setcap -r /usr/local/bin/frankenphp
 
 FROM extensions AS tools
 RUN apt-get install -y --no-install-recommends git unzip
@@ -65,22 +69,24 @@ RUN [ -n "$REVISION" ] || REVISION=$(find . -type f -print0 | sort -z | xargs -0
     && ln -s /tmp/openpne/cache bootstrap/cache \
     && chmod -R u=rwX,go=rX .
 
-FROM frankenphp AS production
-# `cat` leaves the file capability of the binary behind, with which it does not start under no-new-privileges.
-RUN rm -rf /app \
-    && cat /usr/local/bin/frankenphp > /tmp/frankenphp && mv /tmp/frankenphp /usr/local/bin/frankenphp && chmod 755 /usr/local/bin/frankenphp
-COPY --from=extensions /usr/local/lib/php/extensions/ /usr/local/lib/php/extensions/
-COPY --from=extensions /usr/local/etc/php/conf.d/ /usr/local/etc/php/conf.d/
+# PHP and the web server alone, as built above. Their image has a compiler and the like, which a site has no use for.
+FROM debian AS production
 RUN apt-get update \
     && apt-get upgrade -y \
     && apt-get install -y --no-install-recommends \
-       libavif16 libfreetype6 libgmp10 libicu76 libjpeg62-turbo libpng16-16t64 libwebp7 libzip5 \
+       ca-certificates libargon2-1 libavif16 libbrotli1 libcurl4t64 libfreetype6 libgmp10 libicu76 libjpeg62-turbo libonig5 \
+       libpng16-16t64 libreadline8t64 libsodium23 libsqlite3-0 libssl3t64 libstdc++6 libwebp7 libxml2 libzip5 mailcap zlib1g \
     && rm -rf /var/lib/apt/lists/* /var/cache/apt/* /var/log/apt /var/log/dpkg.log \
-    && ! ldd /usr/local/lib/php/extensions/*/*.so | grep 'not found' \
-    && cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini" \
-    && echo "memory_limit = -1" > "$PHP_INI_DIR/conf.d/openpne-command-line.ini" \
     && useradd --uid 1000 --home-dir /data --no-create-home openpne \
-    && rm -rf /data /config && install -d -o openpne -g openpne -m 700 /data
+    && install -d -o openpne -g openpne -m 700 /data
+COPY --from=extensions /usr/local/bin/php /usr/local/bin/frankenphp /usr/local/bin/
+COPY --from=extensions /usr/local/lib/libphp.so /usr/local/lib/libwatcher-c.so* /usr/local/lib/
+COPY --from=extensions /usr/local/lib/php/extensions/ /usr/local/lib/php/extensions/
+COPY --from=extensions /usr/local/etc/php/ /usr/local/etc/php/
+RUN ldconfig \
+    && ! ldd /usr/local/bin/php /usr/local/bin/frankenphp /usr/local/lib/php/extensions/*/*.so | grep 'not found' \
+    && cp /usr/local/etc/php/php.ini-production /usr/local/etc/php/php.ini \
+    && echo "memory_limit = -1" > /usr/local/etc/php/conf.d/openpne-command-line.ini
 COPY --from=imgproxy /opt/imgproxy /opt/imgproxy
 COPY docker/image/Caddyfile /etc/openpne/
 COPY --chmod=755 docker/image/openpne /usr/local/bin/openpne
@@ -88,7 +94,8 @@ COPY --from=app /src /app
 
 # What `docker exec` has to see as well as the site. The secrets are made at the first start, in /data/.env.
 # All that is derived from the code is in /tmp: a new image never meets what the last one compiled.
-ENV APP_URL=http://localhost:8080 \
+ENV GODEBUG=cgocheck=0 \
+    APP_URL=http://localhost:8080 \
     OPENPNE_ENV_PATH=/data \
     LARAVEL_STORAGE_PATH=/data/storage \
     VIEW_COMPILED_PATH=/tmp/openpne/views \
