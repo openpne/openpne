@@ -54,6 +54,8 @@ test('a message, and a reply on Classic, sent again after a lost answer are ther
     await expect(message).toHaveValue('');
     await expect(page.locator('[data-conversation-message-id]')).toHaveCount(1);
     await message.fill('Are you there?');
+    // A press is not taken while the one before is on its way.
+    await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeEnabled();
     await message.press('Control+Enter');
     await expect(page.locator('[data-conversation-message-id]')).toHaveCount(2);
 
