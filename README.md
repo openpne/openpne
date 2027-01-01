@@ -66,6 +66,7 @@ Installing and updating:
 
 - [On a shared host](docs/installing-on-a-shared-host.md), which you reach over SSH
 - [On a server you administer](docs/installing.md), and [updating it](docs/updating.md)
+- [In a container](docs/installing-in-a-container.md), with Docker
 - [Installing with an AI agent](docs/installing-with-an-agent.md)
 - [Updating with an AI agent](docs/updating-with-an-agent.md)
 - [Members' data when an AI helps with a site](docs/ai-help-without-members-data.md)

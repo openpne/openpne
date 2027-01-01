@@ -23,8 +23,9 @@ What the code of OpenPNE has to keep to, as it does for a queue worker:
 - **No listener is added while a request is answered.** The dispatcher stays, and would ask it at every later request.
   [`ToldOfCreated`](../../app/Support/ToldOfCreated.php) adds one for the process where a service needs it.
 - **No `exit`.** It ends the process, and the next request waits for a new one.
-- **What the process reads at its start stays as it was**: `.env`, the files in `config/`, the themes on the disk. Start the
-  container again after a change. What an administrator sets in the panel is in the database and shows at once.
+- **What the process reads at its start stays as it was**: the files in `config/`, the themes on the disk. Start the
+  container again after a change. Of `.env` alone a change is seen, and the application starts anew before the next request:
+  keys that were replaced are not to hold any longer. What an administrator sets in the panel is in the database and shows at once.
 
 A worker ends after 1,000 requests and a new one starts, so what a library gathers over time does not grow. With
 `OPENPNE_WORKER_MODE=false` the image answers through `public/index.php`, which tells whether a fault comes from worker mode.

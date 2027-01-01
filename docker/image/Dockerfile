@@ -58,7 +58,9 @@ COPY --from=frontend /src/public/build public/build
 # The version of a release, or a name such as 2027.01.01-site.1 for a changed source (docs/updating-with-an-agent.md).
 ARG VERSION=source
 ARG REVISION=
-RUN printf 'version=%s\nsha=%s\n' "$VERSION" "$REVISION" > RELEASE \
+# The sha tells one build from another, for what a cache keeps of the last one: a source that is no commit has that of its files.
+RUN [ -n "$REVISION" ] || REVISION=$(find . -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum | cut -c 1-40) \
+    && printf 'version=%s\nsha=%s\n' "$VERSION" "$REVISION" > RELEASE \
     && rm -rf storage bootstrap/cache \
     && ln -s /tmp/openpne/cache bootstrap/cache \
     && chmod -R u=rwX,go=rX .

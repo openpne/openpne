@@ -60,6 +60,7 @@ OpenPNE 3 のサイトからは、データを引き継いで移行できます(
 
 - [レンタルサーバーでの設置と更新](installing-on-a-shared-host.md)
 - [自分で管理するサーバーでの設置](installing.md)と、[更新](updating.md)
+- [コンテナでの設置と更新](installing-in-a-container.md)(Docker)
 - [AI エージェントによる設置](installing-with-an-agent.md)
 - [AI エージェントによる更新](updating-with-an-agent.md)
 - [AI に手伝ってもらうときの、メンバーの情報の扱い](ai-help-without-members-data.ja.md)(日本語)
