@@ -39,16 +39,16 @@ final class PrivateFile
     /** False where anything has the name, a broken link included, which PHP's fopen() x would follow. */
     public static function create(string $path, string $contents, int $mode): bool
     {
-        // A thread-safe PHP resolves the path before link(), and would make the file a broken link points to.
-        if (is_link($path)) {
-            return false;
-        }
         try {
             $temp = self::temp(dirname($path), self::CREATE_PREFIX, $contents, $mode);
         } catch (RuntimeException) {
             return false;
         }
         try {
+            // Looked at last of all: a thread-safe PHP resolves the path before link(), and would make the file a broken link points to.
+            if (is_link($path)) {
+                return false;
+            }
             if (function_exists('link') && @link($temp, $path)) {
                 return true;
             }
