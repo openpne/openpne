@@ -77,7 +77,7 @@ jobs:
           # The workflows and their scripts; imgproxy; what the archive holds; the sample of a modified site;
           # and the two guides whose commands these lanes run.
           full_re='^\.github/(workflows|scripts)/'
-          full_re+='|^docker-compose\.yml$|^app/Files/Imgproxy/|^tests/Feature/File/Imgproxy'
+          full_re+='|^docker/image/Dockerfile$|^app/Files/Imgproxy/|^tests/Feature/File/Imgproxy'
           full_re+='|^\.gitattributes$|^tests/release-archive-probe\.php$|^tests/modified-site/'
           full_re+='|^docs/(installing-on-a-shared-host|updating-with-an-agent)\.md$'
 
@@ -110,13 +110,13 @@ jobs:
           fi
           decide false false "docs-only change; skipping code lanes"
 
-      # Dependabot bumps the image in docker-compose.yml and not one named here, so the lane that tests
+      # Dependabot bumps the one in docker/image/Dockerfile and not one named here, so the lane that tests
       # it reads it from there.
-      - name: Find the imgproxy docker-compose.yml ships
+      - name: Find the imgproxy the container has
         id: imgproxy
         run: |
-          image=$(sed -nE 's/^ +image: (ghcr\.io\/imgproxy\/imgproxy:[^ ]+)$/\1/p' docker-compose.yml)
-          [ -n "$image" ] || { echo "::error::docker-compose.yml names no ghcr.io/imgproxy/imgproxy image"; exit 1; }
+          image=$(sed -nE 's/^FROM ([^ ]+) AS imgproxy$/\1/p' docker/image/Dockerfile)
+          [ -n "$image" ] || { echo "::error::docker/image/Dockerfile has no imgproxy stage"; exit 1; }
           echo "image=$image" | tee -a "$GITHUB_OUTPUT"
 
   # The sqlite lane and the mysql and mariadb aggregators (below) are standalone jobs, not

@@ -10,7 +10,7 @@ namespace App\Files;
  */
 final class ImageIntake
 {
-    /** The sidecar's shipped `IMGPROXY_MAX_SRC_RESOLUTION`, in megapixels; the compose file states it and a test pins the two together. */
+    /** The sidecar's shipped `IMGPROXY_MAX_SRC_RESOLUTION`, in megapixels; docker/image/openpne states it and a test pins the two together. */
     public const SIDECAR_MEGAPIXELS = 50;
 
     private const STILL = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/gif' => 'gif', 'image/webp' => 'webp'];

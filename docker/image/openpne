@@ -229,7 +229,7 @@ web() {
     mkdir -p /tmp/openpne/{views,cache}
     # Behind nothing that holds a certificate, the server gets one itself. A proxy is told of by TRUSTED_PROXIES.
     export OPENPNE_SITE_ADDRESS=:8080 XDG_CONFIG_HOME=/tmp/openpne XDG_DATA_HOME=/tmp/openpne OPENPNE_WORKER='' OPENPNE_THREADS=$OPENPNE_PHP_PROCESSES
-    if [[ $APP_URL == https://* && -z ${TRUSTED_PROXIES:-} ]]; then OPENPNE_SITE_ADDRESS=$APP_URL; fi
+    if [[ ${APP_URL:-} == https://* && -z ${TRUSTED_PROXIES:-} ]]; then OPENPNE_SITE_ADDRESS=$APP_URL; fi
     if [ "$OPENPNE_WORKER_MODE" = true ]; then
         # The threads beside the workers'.
         OPENPNE_THREADS=1
@@ -240,6 +240,15 @@ web() {
         }"
     fi
     exec frankenphp run --config /etc/openpne/Caddyfile --adapter caddyfile
+}
+
+# What makes the smaller pictures. It reads what the site lays in this folder for it, and nothing else.
+imgproxy() {
+    mkdir -p "$1"; chmod 755 "$1"
+    IMGPROXY_KEY=$OPENPNE_IMGPROXY_KEY IMGPROXY_SALT=$OPENPNE_IMGPROXY_SALT IMGPROXY_BIND=127.0.0.1:8081 \
+        IMGPROXY_LOCAL_FILESYSTEM_ROOT=$(realpath "$1") IMGPROXY_ALLOWED_SOURCES=local:// IMGPROXY_ALLOW_SECURITY_OPTIONS=true \
+        IMGPROXY_MAX_SRC_RESOLUTION=50 IMGPROXY_MAX_ANIMATION_FRAME_RESOLUTION=0 IMGPROXY_LOG_LEVEL=error \
+        exec /opt/imgproxy/bin/imgproxy
 }
 
 serve() {
@@ -269,12 +278,8 @@ serve() {
     trap 'say stopping; kill "${kept[@]}" 2>/dev/null; wait; exit 0' TERM INT
     keep web TERM web
     if [[ ${OPENPNE_IMGPROXY_URL:-} == http://127.0.0.1:8081 && $OPENPNE_IMAGE_PROCESSOR == imgproxy ]]; then
-        # It reads what the site lays here for it, and nothing else of /data.
-        mkdir -p "$DATA/storage/app/image-spool"; chmod 755 "$DATA/storage/app/image-spool"
-        keep imgproxy TERM env "IMGPROXY_KEY=$(from_env OPENPNE_IMGPROXY_KEY)" "IMGPROXY_SALT=$(from_env OPENPNE_IMGPROXY_SALT)" \
-            IMGPROXY_BIND=127.0.0.1:8081 IMGPROXY_LOCAL_FILESYSTEM_ROOT="$DATA/storage/app/image-spool" IMGPROXY_ALLOWED_SOURCES=local:// \
-            IMGPROXY_ALLOW_SECURITY_OPTIONS=true IMGPROXY_MAX_SRC_RESOLUTION=50 IMGPROXY_MAX_ANIMATION_FRAME_RESOLUTION=0 IMGPROXY_LOG_LEVEL=error \
-            /opt/imgproxy/bin/imgproxy
+        keep imgproxy TERM env "OPENPNE_IMGPROXY_KEY=$(from_env OPENPNE_IMGPROXY_KEY)" "OPENPNE_IMGPROXY_SALT=$(from_env OPENPNE_IMGPROXY_SALT)" \
+            openpne imgproxy "$DATA/storage/app/image-spool"
     fi
     keep worker TERM php artisan queue:work --quiet --sleep=3 --tries=3 --max-time=3600
     keep scheduler TERM schedule
@@ -300,6 +305,7 @@ case ${1:-serve} in
     serve) serve ;;
     health) health ;;
     web) web ;;
+    imgproxy) imgproxy "$2" ;;
     backup) mkdir -p /tmp/openpne/{views,cache}; write_backup ;;
     restore) mkdir -p /tmp/openpne/{views,cache}; shift; restore "$@" ;;
     *) mkdir -p /tmp/openpne/{views,cache}; exec "$@" ;;

@@ -88,10 +88,10 @@ final class KeyGenerateCommandTest extends TestCase
     #[TestWith(["APP_KEY='base64:abc='", true])]
     #[TestWith(['APP_KEY=', false])]
     #[TestWith(['APP_KEY=""', false])]
-    public function test_the_docker_stack_makes_a_key_only_where_there_is_none(string $line, bool $kept): void
+    public function test_the_development_container_makes_a_key_only_where_there_is_none(string $line, bool $kept): void
     {
         file_put_contents($this->env(), $line."\n");
-        preg_match('/^if ! (grep .*APP_KEY.*) \.env; then$/m', (string) file_get_contents(base_path('docker/entrypoint.sh')), $condition);
+        preg_match('/^if ! (grep .*APP_KEY.*) \.env; then$/m', (string) file_get_contents(base_path('docker/image/develop')), $condition);
 
         exec($condition[1].' '.escapeshellarg($this->env()), result_code: $status);
 

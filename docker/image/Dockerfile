@@ -5,7 +5,8 @@
 FROM composer:2.11.4@sha256:e9b7acaf51666397cca0df2e570b7e1bf01a3bb8154737244025b6e215baaa0e AS composer
 FROM node:26.15.1-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214 AS node
 FROM darthsim/imgproxy:v4.0.28@sha256:ad2742dd009b8b19d4056b0caa2299ca1f89151edb3a6a8060e2e59555470cae AS imgproxy
-FROM dunglas/frankenphp:1.14.3-php8.5.14-trixie@sha256:844173728f930a0d5ce86a2b75255b32966b57842f2a302c63fa2c13db687ffb AS frankenphp
+FROM axllent/mailpit:v1.35.1@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721 AS mailpit
+FROM dunglas/frankenphp:1.14.3-php8.5-trixie@sha256:844173728f930a0d5ce86a2b75255b32966b57842f2a302c63fa2c13db687ffb AS frankenphp
 
 # The extensions docs/installing.md names that the base leaves out. pcntl is what ends a job at its timeout.
 FROM frankenphp AS extensions
@@ -14,9 +15,28 @@ RUN apt-get update \
     && docker-php-ext-configure gd --with-avif --with-freetype --with-jpeg --with-webp \
     && docker-php-ext-install -j"$(nproc)" exif gd gmp intl pcntl pdo_mysql zip
 
-FROM extensions AS dependencies
+FROM extensions AS tools
 RUN apt-get install -y --no-install-recommends git unzip
 COPY --from=composer /usr/bin/composer /usr/local/bin/composer
+
+# What docker-compose.yml runs: the site with the code of the checkout, which it finds at /app, and the tools to change it.
+FROM tools AS development
+COPY --from=node /usr/local/bin/ /usr/local/bin/
+COPY --from=node /usr/local/lib/node_modules /usr/local/lib/node_modules
+COPY --from=imgproxy /opt/imgproxy /opt/imgproxy
+COPY --from=mailpit /mailpit /usr/local/bin/
+COPY docker/image/Caddyfile /etc/openpne/
+COPY --chmod=755 docker/image/openpne docker/image/develop /usr/local/bin/
+# A change of the code shows at once: no worker keeps the application, and every request looks for changed files.
+RUN echo 'opcache.revalidate_freq = 0' > "$PHP_INI_DIR/conf.d/openpne-development.ini"\
+    && mkdir -p /data/caddy && chmod 1777 /data /data/caddy
+ENV HOME=/tmp XDG_CONFIG_HOME=/tmp XDG_DATA_HOME=/tmp OPENPNE_PHP_PROCESSES=5 OPENPNE_WORKER_MODE=false
+EXPOSE 8080 5173 8025
+HEALTHCHECK --interval=1m --timeout=3s --start-period=15m --start-interval=1s CMD ["php", "-r", "exit(@fsockopen('127.0.0.1', 8080) && @fsockopen('127.0.0.1', 5173) ? 0 : 1);"]
+ENTRYPOINT []
+CMD ["develop"]
+
+FROM tools AS dependencies
 ENV COMPOSER_ALLOW_SUPERUSER=1
 WORKDIR /src
 COPY composer.json composer.lock ./

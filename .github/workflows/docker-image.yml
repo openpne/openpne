@@ -1,6 +1,7 @@
 # Builds the image of docker/image on both kinds of processor and uses it: what it promises whoever runs it
 # (tests/image/start.sh), and the browser tests against its server, in worker mode. In worker mode one started
 # application answers many people's requests, which the `php -S` of the Browser lane in ci.yml cannot show.
+# The development container (docker-compose.yml), a stage of the same file, is started as on a fresh clone.
 # Nothing is published here. It runs once a day on main and not on pull requests, which it would keep waiting; to try
 # a branch, start it there by hand.
 name: Docker image
@@ -62,3 +63,24 @@ jobs:
           include-hidden-files: true
           if-no-files-found: ignore
           retention-days: 7
+
+  development:
+    name: Development container from a clean checkout
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: bin/dev-up
+      - name: The login page, with its script from Vite
+        run: |
+          curl -fsS http://localhost:8080/login | grep -q 'http://localhost:5173/@vite/client'
+          curl -fsS -o /dev/null http://localhost:5173/resources/js/app.tsx
+      - name: imgproxy answers, for when .env chooses it
+        run: |
+          docker compose exec -T app php -r 'exit(file_get_contents("http://127.0.0.1:8081/health") === false ? 1 : 0);'
+      - name: All that was written belongs to the owner of the checkout
+        run: |
+          foreign=$(find . -path ./.git -prune -o -not -user "$(id -un)" -print)
+          [ -z "$foreign" ] || { echo "::error::files not owned by $(id -un):"; printf '%s\n' "$foreign"; exit 1; }
+      - if: failure()
+        run: docker compose logs --tail 100

@@ -226,8 +226,8 @@ class HubProcessTest extends TestCase
 
     public function test_workers_tell_one_another_come_back_and_go_with_the_first_process(): void
     {
-        if (! function_exists('pcntl_fork')) {
-            $this->markTestSkipped('pcntl is missing.');
+        if ((new Process([PHP_BINARY, '-n', '-r', 'exit(function_exists("pcntl_fork") ? 0 : 1);']))->run() !== 0) {
+            $this->markTestSkipped('pcntl is not built into this PHP.');
         }
         $this->start('--workers=3', '--sites='.$this->writeSites('https://a.example.com'));
         $pages = array_map(fn () => $this->page('room/1'), range(1, 12));

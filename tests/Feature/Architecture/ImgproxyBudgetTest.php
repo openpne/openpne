@@ -18,8 +18,7 @@ class ImgproxyBudgetTest extends TestCase
     {
         $budget = (string) ImageIntake::SIDECAR_MEGAPIXELS;
 
-        $compose = Yaml::parseFile(base_path('docker-compose.yml'));
-        $this->assertSame($budget, (string) $compose['services']['imgproxy']['environment']['IMGPROXY_MAX_SRC_RESOLUTION']);
+        $this->assertStringContainsString(" IMGPROXY_MAX_SRC_RESOLUTION={$budget} ", (string) file_get_contents(base_path('docker/image/openpne')));
 
         $ci = Yaml::parseFile(base_path('.github/workflows/ci.yml'));
         $this->assertSame($budget, (string) $ci['jobs']['test-imgproxy']['services']['imgproxy']['env']['IMGPROXY_MAX_SRC_RESOLUTION']);
