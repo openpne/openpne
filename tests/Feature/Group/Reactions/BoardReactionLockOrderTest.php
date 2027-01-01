@@ -3,7 +3,6 @@
 namespace Tests\Feature\Group\Reactions;
 
 use App\Features\Group\Actions\DeleteGroup;
-use App\Features\Group\BoardReactionSurface;
 use App\Features\Post\Actions\DeletePost;
 use App\Features\Reactions\Actions\AddReaction;
 use App\Features\Reactions\Exceptions\ReactionRefused;
@@ -186,7 +185,7 @@ class BoardReactionLockOrderTest extends TestCase
     {
         return $this->onSecondConnection(function () use ($reactor, $comment): string {
             try {
-                app(AddReaction::class)($reactor, $comment, ReactionVocabulary::all()[0], new BoardReactionSurface);
+                app(AddReaction::class)($reactor, $comment, ReactionVocabulary::all()[0]);
 
                 return 'written';
             } catch (QueryException $e) {

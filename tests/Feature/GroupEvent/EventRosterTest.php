@@ -4,9 +4,10 @@ declare(strict_types=1);
 
 namespace Tests\Feature\GroupEvent;
 
-use App\Features\GroupEvent\Actions\CreateEventComment;
 use App\Features\GroupEvent\Actions\SetParticipation;
 use App\Features\GroupEvent\Exceptions\GroupEventActionFailure;
+use App\Features\Post\Actions\CreateComment;
+use App\Features\Post\Exceptions\PostActionFailure;
 use App\Models\GroupEvent;
 use App\Models\Member;
 
@@ -92,7 +93,7 @@ class EventRosterTest extends GroupEventTestCase
         $stranger = Member::factory()->create();
 
         $this->assertRefused(GroupEventActionFailure::NotMember, fn () => $this->press('join', $event, $stranger));
-        $this->assertRefused(GroupEventActionFailure::CannotComment, fn () => app(CreateEventComment::class)($stranger, $event, 'intruding'));
+        $this->assertRefused(PostActionFailure::CannotComment, fn () => app(CreateComment::class)($stranger, $event, 'intruding'));
     }
 
     public function test_moderns_buttons_join_and_leave_without_a_comment(): void

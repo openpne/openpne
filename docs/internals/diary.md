@@ -33,7 +33,7 @@ which carries neither, takes the label.
 
 ## Comment numbering
 
-`number` is the per-diary sequence a reader cites. [`CreateComment`](../../app/Features/Diary/Actions/CreateComment.php)
+`number` is the per-diary sequence a reader cites. [`CreateComment`](../../app/Features/Post/Actions/CreateComment.php)
 takes `max(number) + 1` after locking the parent **diary** row: an empty thread has no comment row to
 serialize on, so two commenters would both claim 1.
 
@@ -47,11 +47,11 @@ not a position in a dense sequence.
 
 ## The thread pages by number
 
-[`DiaryCommentThread`](../../app/Features/Diary/DiaryCommentThread.php) pages by `number`; the boards
+[`CommentThread`](../../app/Features/Post/CommentThread.php) pages a diary by `number`; the boards
 page by `id` instead, and for their own reason
 ([group-boards.md](group-boards.md#comment-threads-page-by-id)): the two pagers are ports of two
 different OpenPNE 3 configurations, not one shape that drifted. The `read-diary` MCP tool orders the
-same thread by `(number, id)` too. A comment has no page of its own: `DiaryCommentThread::addressOf()` counts what is
+same thread by `(number, id)` too. A comment has no page of its own: `CommentThread::addressOf()` counts what is
 newer and gives the page it is on now, with the row's `#comment-ID`.
 
 Modern reuses the same pager, as the boards do, so it does not serialize an unbounded thread in one
@@ -105,7 +105,7 @@ that filter spends the `search` rate limit the search screens share. Modern's
 ## Reactions
 
 A diary and each of its comments take the emoji reactions of [reactions.md](reactions.md)
-([`DiaryReactionController`](../../app/Features/Diary/DiaryReactionController.php)). The lock is the
+([`PostReactionController`](../../app/Features/Post/PostReactionController.php)). The lock is the
 diary row, for a comment's reaction too: a diary is deleted from its row, and its comments go by FK
 cascade while their reactions go by nothing
 ([`PostLock`](../../app/Features/Post/PostLock.php)). Nothing polls the page, so no

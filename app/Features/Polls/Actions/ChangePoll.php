@@ -5,10 +5,11 @@ declare(strict_types=1);
 namespace App\Features\Polls\Actions;
 
 use App\Features\Polls\Exceptions\PollRefused;
-use App\Features\Polls\PollHost;
+use App\Features\Post\PostLock;
 use App\Features\Reactions\ReactorLock;
 use App\Models\Member;
 use App\Models\Poll;
+use App\Models\Post;
 use Closure;
 use Illuminate\Support\Facades\DB;
 
@@ -29,16 +30,15 @@ class ChangePoll
     {
         DB::transaction(function () use ($member, $poll, $change): void {
             $host = $poll->pollable;
-            $surface = $host === null ? null : PollHost::surface($host);
 
-            if ($surface === null || ! ReactorLock::hold($member) || ! $surface->hold($host)) {
+            if (! $host instanceof Post || ! ReactorLock::hold($member) || ! PostLock::hold($host)) {
                 throw new PollRefused;
             }
 
             $locked = Poll::query()->whereKey($poll->getKey())->lockForUpdate()->first() ?? throw new PollRefused;
 
             if ($change($locked)) {
-                $surface->touched($host);
+                PostLock::touched($host);
             }
         }, attempts: 3);
     }

@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Notifications;
 
-use App\Features\GroupTopic\Actions\CreateTopicComment;
 use App\Features\GroupTopic\TopicReadAccess;
+use App\Features\Post\Actions\CreateComment;
 use App\Jobs\BroadcastCommentToCoCommenters;
 use App\Jobs\BroadcastTopicCommentPosted;
 use App\Models\Group;
@@ -72,7 +72,7 @@ class BroadcastCommentToCoCommentersTest extends TestCase
 
     private function postComment(): GroupTopicComment
     {
-        return app(CreateTopicComment::class)($this->commenter, $this->topic, 'hello');
+        return app(CreateComment::class)($this->commenter, $this->topic, 'hello');
     }
 
     public function test_each_co_commenter_gets_the_channels_they_chose_for_a_related_comment(): void

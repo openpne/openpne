@@ -9,7 +9,6 @@ use App\Features\Reactions\Actions\RemoveReaction;
 use App\Features\Reactions\Exceptions\ReactionRefused;
 use App\Features\Reactions\ReactionVocabulary;
 use App\Features\Timeline\Actions\UpdateTimelinePost;
-use App\Features\Timeline\TimelineReactionSurface;
 use App\Models\Member;
 use App\Models\TimelinePost;
 use Illuminate\Database\QueryException;
@@ -188,7 +187,7 @@ class TimelineReactionLockOrderTest extends TestCase
             if ($late !== null && $slippedIn === null && $level >= 1 && str_contains($query->sql, 'coalesce(in_reply_to_id, id)')) {
                 $slippedIn = $this->onSecondConnection(function () use ($late, $replier, $reactor): int {
                     $reply = TimelinePost::factory()->replyTo($late)->create(['member_id' => $replier->getKey()]);
-                    app(AddReaction::class)($reactor, $reply, ReactionVocabulary::all()[0], new TimelineReactionSurface);
+                    app(AddReaction::class)($reactor, $reply, ReactionVocabulary::all()[0]);
 
                     return (int) $reply->getKey();
                 });
@@ -221,7 +220,7 @@ class TimelineReactionLockOrderTest extends TestCase
         return $this->onSecondConnection(function () use ($reactor, $reply, $remove): string {
             try {
                 $action = $remove ? app(RemoveReaction::class) : app(AddReaction::class);
-                $action($reactor, $reply, ReactionVocabulary::all()[0], new TimelineReactionSurface);
+                $action($reactor, $reply, ReactionVocabulary::all()[0]);
 
                 return 'written';
             } catch (QueryException $e) {

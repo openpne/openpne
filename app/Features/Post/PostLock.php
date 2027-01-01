@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Features\Post;
 
+use App\Features\GroupTalk\TalkReactionVersion;
+use App\Models\GroupMessage;
 use App\Models\Post;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
@@ -35,6 +37,14 @@ final class PostLock
 
         return self::live($held, $shared)
             && ($under === null || self::live($kind->rows()->where('id', $post->getKey())->where($kind->parentColumn(), $under), $shared));
+    }
+
+    /** Said under the hold of a change to what hangs on the post. Only an open talk polls, so only its watermark moves. */
+    public static function touched(Post $post): void
+    {
+        if ($post instanceof GroupMessage) {
+            TalkReactionVersion::bump($post);
+        }
     }
 
     private static function live(Builder $row, bool $shared): bool

@@ -81,9 +81,9 @@ class DeletePostTest extends TestCase
     private function hung(PostKind $kind, ?Post $under = null): Post
     {
         $post = $kind->model()::factory()->create($under === null ? [] : [$kind->parentColumn() => $under->getKey()]);
-        $post->images()->create(['file_id' => File::factory()->create(['related_entity_type' => $kind->alias(), 'related_entity_id' => $post->getKey()])->getKey(), 'number' => 1]);
-        DB::table('reactions')->insert(['reactable_type' => $kind->alias(), 'reactable_id' => $post->getKey(), 'member_id' => Member::factory()->create()->getKey(), 'emoji' => '👍', 'created_at' => now()]);
-        Poll::query()->create(['pollable_type' => $kind->alias(), 'pollable_id' => $post->getKey(), 'question' => 'Which way?', 'is_multiple' => false, 'shows_names' => false]);
+        $post->images()->create(['file_id' => File::factory()->create(['related_entity_type' => $kind->value, 'related_entity_id' => $post->getKey()])->getKey(), 'number' => 1]);
+        DB::table('reactions')->insert(['reactable_type' => $kind->value, 'reactable_id' => $post->getKey(), 'member_id' => Member::factory()->create()->getKey(), 'emoji' => '👍', 'created_at' => now()]);
+        Poll::query()->create(['pollable_type' => $kind->value, 'pollable_id' => $post->getKey(), 'question' => 'Which way?', 'is_multiple' => false, 'shows_names' => false]);
 
         return $post->refresh();
     }

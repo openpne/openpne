@@ -4,12 +4,12 @@ namespace Tests\Feature\GroupTopic\Actions;
 
 use App\Features\Group\GroupRole;
 use App\Features\GroupTopic\Actions\CreateTopic;
-use App\Features\GroupTopic\Actions\CreateTopicComment;
 use App\Features\GroupTopic\Actions\UpdateTopic;
 use App\Features\GroupTopic\Data\GroupTopicFormData;
 use App\Features\GroupTopic\Exceptions\GroupTopicActionException;
 use App\Features\GroupTopic\Exceptions\GroupTopicActionFailure;
 use App\Features\GroupTopic\TopicPostAuthority;
+use App\Features\Post\Actions\CreateComment;
 use App\Features\Post\Actions\DeletePost;
 use App\Features\Post\Exceptions\PostActionException;
 use App\Features\Post\Exceptions\PostActionFailure;
@@ -160,9 +160,9 @@ class TopicActionsTest extends TestCase
         $topic = GroupTopic::factory()->create(['group_id' => $group->getKey(), 'member_id' => $author->getKey()]);
         DB::table('group_topics')->where('id', $topic->getKey())->update(['updated_at' => now()->subDay(), 'bumped_at' => now()->subDay()]);
 
-        $first = app(CreateTopicComment::class)($author, $topic, 'one');
-        $second = app(CreateTopicComment::class)($author, $topic, 'two');
-        $third = app(CreateTopicComment::class)($author, $topic, 'three');
+        $first = app(CreateComment::class)($author, $topic, 'one');
+        $second = app(CreateComment::class)($author, $topic, 'two');
+        $third = app(CreateComment::class)($author, $topic, 'three');
 
         $this->assertSame([1, 2, 3], [$first->number, $second->number, $third->number]);
         // A new comment lifts the topic on the board without a model save.
@@ -194,8 +194,8 @@ class TopicActionsTest extends TestCase
         $stranger = Member::factory()->create();
 
         $this->assertFails(
-            fn () => app(CreateTopicComment::class)($stranger, $topic, 'intruding'),
-            GroupTopicActionFailure::CannotComment,
+            fn () => app(CreateComment::class)($stranger, $topic, 'intruding'),
+            PostActionFailure::CannotComment,
         );
     }
 

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Mcp\Tools;
 
-use App\Features\GroupTalk\Actions\RemoveMessageReaction;
+use App\Features\Reactions\Actions\RemoveReaction;
 use App\Features\Reactions\Queries\ReactionAggregates;
 use App\Features\Reactions\ReactionInput;
 use App\Mcp\Attributes\Spends;
@@ -28,7 +28,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 #[Spends(MemberBudget::Reaction)]
 class RemoveTalkReactionTool extends TalkReactionTool
 {
-    public function handle(Request $request, RemoveMessageReaction $remove, ReactionAggregates $reactions): Response|ResponseFactory
+    public function handle(Request $request, RemoveReaction $remove, ReactionAggregates $reactions): Response|ResponseFactory
     {
         return $this->react($request, $reactions, $remove(...), ReactionInput::removeRules()['emoji']);
     }

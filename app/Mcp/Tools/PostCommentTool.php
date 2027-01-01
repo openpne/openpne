@@ -4,10 +4,8 @@ declare(strict_types=1);
 
 namespace App\Mcp\Tools;
 
-use App\Features\GroupEvent\Actions\CreateEventComment;
-use App\Features\GroupEvent\Exceptions\GroupEventActionException;
-use App\Features\GroupTopic\Actions\CreateTopicComment;
-use App\Features\GroupTopic\Exceptions\GroupTopicActionException;
+use App\Features\Post\Actions\CreateComment;
+use App\Features\Post\Exceptions\PostActionException;
 use App\Features\Timeline\Actions\CreateReply;
 use App\Features\Timeline\Queries\ShowTimelinePost;
 use App\Features\Timeline\TimelineBody;
@@ -17,11 +15,8 @@ use App\Mcp\Attributes\Spends;
 use App\Mcp\Attributes\Writes;
 use App\Mcp\Attributes\WritesOnce;
 use App\Mcp\PostKind;
-use App\Models\GroupEvent;
-use App\Models\GroupEventComment;
-use App\Models\GroupTopic;
-use App\Models\GroupTopicComment;
 use App\Models\Member;
+use App\Models\Post;
 use App\Models\TimelinePost;
 use App\Rules\MaxBytes;
 use App\Support\MemberBudget;
@@ -74,11 +69,7 @@ class PostCommentTool extends PostKindTool
             ['body' => $timeline ? TimelineBody::rules() : ['required', 'string', MaxBytes::ofText()]],
         )->validate()['body'];
 
-        $comment = match ($kind) {
-            PostKind::TimelinePost => self::reply($member, $id, $body),
-            PostKind::Topic => self::onTopic($member, $id, $body),
-            default => self::onEvent($member, $id, $body),
-        };
+        $comment = $timeline ? self::reply($member, $id, $body) : self::comment($member, $kind, $id, $body);
 
         return $comment === null ? $this->refused() : Response::structured(['comment' => [
             'postType' => match ($kind) {
@@ -105,24 +96,13 @@ class PostCommentTool extends PostKindTool
         }
     }
 
-    private static function onTopic(Member $member, int $id, string $body): ?GroupTopicComment
+    private static function comment(Member $member, PostKind $kind, int $id, string $body): ?Post
     {
-        $topic = GroupTopic::find($id);
+        $post = $kind->stored()->model()::find($id);
 
         try {
-            return $topic?->group === null ? null : app(CreateTopicComment::class)($member, $topic, $body);
-        } catch (GroupTopicActionException|ModelNotFoundException) {
-            return null;
-        }
-    }
-
-    private static function onEvent(Member $member, int $id, string $body): ?GroupEventComment
-    {
-        $event = GroupEvent::find($id);
-
-        try {
-            return $event?->group === null ? null : app(CreateEventComment::class)($member, $event, $body);
-        } catch (GroupEventActionException|ModelNotFoundException) {
+            return $post === null ? null : app(CreateComment::class)($member, $post, $body);
+        } catch (PostActionException|ModelNotFoundException) {
             return null;
         }
     }

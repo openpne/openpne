@@ -18,18 +18,21 @@ use App\Support\Feature;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
-/** What kind of post one is, where it is stored, and what hangs on it. The AI tools name them in {@see \App\Mcp\PostKind}. */
-enum PostKind
+/**
+ * What kind of post one is, where it is stored, what hangs on it and where it is read. The value is the name stored for it in
+ * reactions, polls and files; the AI tools name them in {@see \App\Mcp\PostKind}.
+ */
+enum PostKind: string
 {
-    case Diary;
-    case DiaryComment;
-    case Topic;
-    case TopicComment;
-    case Event;
-    case EventComment;
-    case Timeline;
-    case Talk;
-    case Message;
+    case Diary = 'diary';
+    case DiaryComment = 'diaryComment';
+    case Topic = 'groupTopic';
+    case TopicComment = 'groupTopicComment';
+    case Event = 'groupEvent';
+    case EventComment = 'groupEventComment';
+    case Timeline = 'timelinePost';
+    case Talk = 'groupMessage';
+    case Message = 'directMessage';
 
     /** @return class-string<Post> */
     public function model(): string
@@ -121,10 +124,42 @@ enum PostKind
         return in_array($this, [self::DiaryComment, self::TopicComment, self::EventComment], true);
     }
 
-    /** The name stored for this kind in reactions, polls and files. */
-    public function alias(): string
+    /**
+     * The path, the start of the names and the parameter of the routes a post of this kind is reacted at; null for a message,
+     * which takes no reaction.
+     *
+     * @return array{string, string, string}|null
+     */
+    public function reactionRoutes(): ?array
     {
-        return (new ($this->model()))->getMorphClass();
+        return match ($this) {
+            self::Diary => ['/diary/{diary}', 'diary', 'diary'],
+            self::DiaryComment => ['/diary/comment/{comment}', 'diary.comment', 'comment'],
+            self::Topic => ['/topics/{topic}', 'group.topics', 'topic'],
+            self::TopicComment => ['/topics/comments/{comment}', 'group.topics.comment', 'comment'],
+            self::Event => ['/events/{event}', 'group.events', 'event'],
+            self::EventComment => ['/events/comments/{comment}', 'group.events.comment', 'comment'],
+            self::Timeline => ['/timeline/{timelinePost}', 'timeline', 'timelinePost'],
+            self::Talk => ['/groups/{group}/talk/messages/{message}', 'group.talk', 'message'],
+            self::Message => null,
+        };
+    }
+
+    /**
+     * The name of the route a post of this kind is read at, and of its parameter; a comment is read at the post it is under.
+     *
+     * @return array{string, string}
+     */
+    public function page(): array
+    {
+        return match ($this) {
+            self::Diary, self::DiaryComment => ['diary.show', 'diary'],
+            self::Topic, self::TopicComment => ['group.topics.show', 'topic'],
+            self::Event, self::EventComment => ['group.events.show', 'event'],
+            self::Timeline => ['timeline.show', 'timelinePost'],
+            self::Talk => ['group.talk.show', 'group'],
+            self::Message => ['message.show', 'message'],
+        };
     }
 
     /** The rows of this kind for a query without models. */

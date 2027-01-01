@@ -2,7 +2,7 @@
 
 namespace Tests\Feature\GroupTopic;
 
-use App\Features\GroupTopic\GroupTopicCommentThread;
+use App\Features\Post\CommentThread;
 use App\Models\GroupTopic;
 use App\Models\GroupTopicComment;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -29,7 +29,7 @@ class GroupTopicCommentThreadTest extends TestCase
     {
         $topic = $this->topicWithComments(25);
 
-        $thread = GroupTopicCommentThread::paginate($topic);
+        $thread = CommentThread::paginate($topic);
 
         // Page 1 of DESC is the newest 5 (21-25 with size 20 → first page holds 6-25), listed ascending.
         $this->assertSame(2, $thread->lastPage);
@@ -44,7 +44,7 @@ class GroupTopicCommentThreadTest extends TestCase
     {
         $topic = $this->topicWithComments(25);
 
-        $thread = GroupTopicCommentThread::paginate($topic, order: 'asc');
+        $thread = CommentThread::paginate($topic, order: 'asc');
 
         $this->assertSame(1, $thread->firstNumber());
         $this->assertSame(20, $thread->lastNumber());
@@ -64,7 +64,7 @@ class GroupTopicCommentThreadTest extends TestCase
             ]);
         }
 
-        $thread = GroupTopicCommentThread::paginate($topic, order: 'asc');
+        $thread = CommentThread::paginate($topic, order: 'asc');
 
         // Insertion (id) order, not the numeric labels sorted.
         $this->assertSame([99, 1, 50], $thread->comments->pluck('number')->all());
@@ -74,7 +74,7 @@ class GroupTopicCommentThreadTest extends TestCase
     {
         $topic = $this->topicWithComments(3);
 
-        $thread = GroupTopicCommentThread::paginate($topic);
+        $thread = CommentThread::paginate($topic);
 
         $this->assertFalse($thread->hasPages());
         $this->assertSame(3, $thread->total);

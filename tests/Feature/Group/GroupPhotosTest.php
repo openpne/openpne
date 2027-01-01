@@ -4,8 +4,8 @@ namespace Tests\Feature\Group;
 
 use App\Features\Group\GroupPhotoSource;
 use App\Features\Group\Queries\GroupPhotos;
-use App\Features\GroupTopic\GroupTopicCommentThread;
 use App\Features\GroupTopic\TopicReadAccess;
+use App\Features\Post\CommentThread;
 use App\Models\File;
 use App\Models\Group;
 use App\Models\GroupEvent;
@@ -123,7 +123,7 @@ class GroupPhotosTest extends TestCase
         $comment = $this->write(GroupTopicComment::class, '2026-08-01 11:00:00', ['group_topic_id' => $topic->getKey()]);
         $newer = fn (int $count) => GroupTopicComment::factory()->count($count)->create(['group_topic_id' => $topic->getKey(), 'member_id' => $this->member->getKey()]);
 
-        $newer(GroupTopicCommentThread::SIZE - 1);
+        $newer(CommentThread::SIZE - 1);
         $this->assertSame(["/topics/{$topic->getKey()}#comment-{$comment->getKey()}"], $this->hrefs($this->open()));
 
         $newer(1);

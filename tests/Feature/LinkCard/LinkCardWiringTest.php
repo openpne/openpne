@@ -4,20 +4,18 @@ declare(strict_types=1);
 
 namespace Tests\Feature\LinkCard;
 
-use App\Features\Diary\Actions\CreateComment;
 use App\Features\Diary\Actions\CreateDiary;
 use App\Features\Diary\Actions\UpdateDiary;
 use App\Features\Diary\Data\DiaryFormData;
 use App\Features\GroupEvent\Actions\CreateEvent;
-use App\Features\GroupEvent\Actions\CreateEventComment;
 use App\Features\GroupEvent\Actions\UpdateEvent;
 use App\Features\GroupEvent\Data\GroupEventFormData;
 use App\Features\GroupTalk\Actions\CreateGroupMessage;
 use App\Features\GroupTalk\GroupTalkCursor;
 use App\Features\GroupTopic\Actions\CreateTopic;
-use App\Features\GroupTopic\Actions\CreateTopicComment;
 use App\Features\GroupTopic\Actions\UpdateTopic;
 use App\Features\GroupTopic\Data\GroupTopicFormData;
+use App\Features\Post\Actions\CreateComment;
 use App\Features\Timeline\Actions\CreateTimelinePost;
 use App\Features\Timeline\Data\TimelinePostFormData;
 use App\Files\ImageEdit;
@@ -450,12 +448,12 @@ class LinkCardWiringTest extends TestCase
 
     private function createTopicComment(): GroupTopicComment
     {
-        return $this->app->make(CreateTopicComment::class)($this->member, $this->createTopic(), 'See https://example.com/a');
+        return $this->app->make(CreateComment::class)($this->member, $this->createTopic(), 'See https://example.com/a');
     }
 
     private function createEventComment(): GroupEventComment
     {
-        return $this->app->make(CreateEventComment::class)($this->member, $this->createEvent(), 'See https://example.com/a');
+        return $this->app->make(CreateComment::class)($this->member, $this->createEvent(), 'See https://example.com/a');
     }
 
     private function createTalkMessage(): GroupMessage

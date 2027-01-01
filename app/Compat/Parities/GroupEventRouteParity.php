@@ -101,7 +101,7 @@ class GroupEventRouteParity extends RouteParity
                 new ScreenElement('participant count row + member-list link', L::Two, S::Ported, "\$list['Count of Member'] + link_to('@communityEvent_memberList')"),
                 new ScreenElement('edit entry', L::Two, S::Ported, 'showSuccess.php div.operation > form > ul.button input Edit', 'div.operation > form (GET edit) > ul.button after the box, as showSuccess.php placed it; deletion is reached from the edit screen, and a viewer who may delete but not edit (a sub-admin, whom OpenPNE 3 never let delete, or the owner of the AI account that wrote it) gets the same block with a Delete submit to the delete confirm page'),
                 new ScreenElement('comment thread (number, author, delete)', L::One, S::Ported, "include_component('communityEventComment', 'list')"),
-                new ScreenElement('comment pagination + order toggle', L::Two, S::Ported, '_list.php op_include_pager_navigation (reversible), echoed above and below the comments', 'GroupEventCommentThread: fixed size 20, older/newer above and below + latest/oldest toggle; drawn only from two pages up, where OpenPNE 3 printed the No. line on a single page too'),
+                new ScreenElement('comment pagination + order toggle', L::Two, S::Ported, '_list.php op_include_pager_navigation (reversible), echoed above and below the comments', 'CommentThread: fixed size 20, older/newer above and below + latest/oldest toggle; drawn only from two pages up, where OpenPNE 3 printed the No. line on a single page too'),
                 new ScreenElement('comment datetime', L::Three, S::Ported, "nl2br(op_format_date(created_at, 'XDateTimeJaBr'))", 'LocalizedDate::dateTimeLines; year / date / time stacked'),
                 new ScreenElement('comment images', L::Three, S::Ported, '_list.php $comment->getImages() ul.photo'),
                 new ScreenElement('comment body line breaks + auto-link', L::Three, S::Ported, 'op_url_cmd(nl2br($comment->getBody()))', 'x-user-text (BodyText)'),
@@ -149,7 +149,7 @@ class GroupEventRouteParity extends RouteParity
                 new ScreenElement('empty-list box', L::Three, S::Ported, "memberListError.php op_include_box('noMembers', 'Nobody joins this event.')"),
                 new ScreenElement('back-to-previous line', L::Three, S::Partial, "memberListError.php op_include_line('backLink', link_to_function(history.back()))", 'a line box linking back to the event, on both the populated and the empty state; OpenPNE 3 had the JavaScript line on the empty state only'),
             ],
-            // communityEventComment/deleteConfirmSuccess.php → group-event/comment-delete.blade.php
+            // communityEventComment/deleteConfirmSuccess.php → group-topic/comment-delete.blade.php
             'communityEventComment/deleteConfirm' => [
                 new ScreenElement('delete confirmation form', L::One, S::Ported, "communityEventComment/deleteConfirmSuccess.php op_include_form('deleteConfirmForm', \$form, url_for('communityEvent_comment_delete'))", 'the same dparts#deleteConfirmForm box, posting to group.events.comment.delete; OpenPNE adds the question paragraph and a blockquote.commentPreview of the comment'),
                 new ScreenElement('box heading (the question)', L::Three, S::Partial, "deleteConfirmSuccess.php title => 'Do you really delete this comment?'", 'headed "Delete the comment", with the question moved into a paragraph inside the box'),

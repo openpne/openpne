@@ -119,8 +119,7 @@ primary key, so the sweep locks only the rows it deletes.
 
 ## Comment threads page by id
 
-[`GroupTopicCommentThread`](../../app/Features/GroupTopic/GroupTopicCommentThread.php) and
-[`GroupEventCommentThread`](../../app/Features/GroupEvent/GroupEventCommentThread.php) port
+For a topic and an event [`CommentThread`](../../app/Features/Post/CommentThread.php) ports
 OpenPNE 3's `sfReversibleDoctrinePager`, ordered by `id` (OpenPNE 3 `setSqlOrderColumn('id')`),
 never by `number`. `number` was OpenPNE 3's racy max+1 label, so migrated data may carry it out of
 order or duplicated, and paging by it would drift the page boundaries away from OpenPNE 3's; `id` is
@@ -313,8 +312,7 @@ in one topic of 100,000 comments add about 300 ms on MySQL.
 ## Reactions
 
 A topic, an event and each of their comments take the emoji reactions of [reactions.md](reactions.md)
-([`GroupTopicReactionController`](../../app/Features/GroupTopic/GroupTopicReactionController.php),
-[`GroupEventReactionController`](../../app/Features/GroupEvent/GroupEventReactionController.php)).
+([`PostReactionController`](../../app/Features/Post/PostReactionController.php)).
 Reacting is the group's write permission (`canComment`: membership), as commenting is; the reactor
 list is the board's read permission on the route, though the page offers it to members only. A
 withdrawing member's topics, events and comments stay with a null author, and so do the reactions on

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Mcp;
 
+use App\Features\Post\PostKind as Stored;
 use App\Support\Feature;
 
 /** What a tool that serves several kinds of post calls each of them, in its arguments and its answers alike. */
@@ -20,12 +21,20 @@ enum PostKind: string
 
     public function feature(): Feature
     {
+        return $this->stored()->feature();
+    }
+
+    public function stored(): Stored
+    {
         return match ($this) {
-            self::Diary, self::DiaryComment => Feature::Diary,
-            self::TimelinePost => Feature::Timeline,
-            self::TalkMessage => Feature::GroupTalk,
-            self::Topic, self::TopicComment => Feature::GroupTopic,
-            self::Event, self::EventComment => Feature::GroupEvent,
+            self::Diary => Stored::Diary,
+            self::DiaryComment => Stored::DiaryComment,
+            self::TimelinePost => Stored::Timeline,
+            self::TalkMessage => Stored::Talk,
+            self::Topic => Stored::Topic,
+            self::TopicComment => Stored::TopicComment,
+            self::Event => Stored::Event,
+            self::EventComment => Stored::EventComment,
         };
     }
 

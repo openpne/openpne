@@ -6,10 +6,10 @@ namespace Tests\Feature\GroupEvent;
 
 use App\Features\Group\GroupRole;
 use App\Features\GroupEvent\Actions\CreateEvent;
-use App\Features\GroupEvent\Actions\CreateEventComment;
 use App\Features\GroupEvent\Actions\UpdateEvent;
 use App\Features\GroupEvent\Exceptions\GroupEventActionFailure;
 use App\Features\GroupTopic\TopicPostAuthority;
+use App\Features\Post\Actions\CreateComment;
 use App\Features\Post\Actions\DeletePost;
 use App\Features\Post\Exceptions\PostActionFailure;
 use App\Files\ImageEdit;
@@ -146,7 +146,7 @@ class EventWritingTest extends GroupEventTestCase
         $comments = [];
         foreach (['2026-10-10 10:00:00', '2026-10-10 11:00:00', self::NOON] as $at) {
             $this->travelTo($at);
-            $comments[] = app(CreateEventComment::class)($author, $event, 'x');
+            $comments[] = app(CreateComment::class)($author, $event, 'x');
             $this->assertSame([null, self::BEFORE, $at], $this->times($event));
         }
         $this->assertSame([1, 2, 3], array_column($comments, 'number'));

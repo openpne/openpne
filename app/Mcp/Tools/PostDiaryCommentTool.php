@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Mcp\Tools;
 
-use App\Features\Diary\Actions\CreateComment;
 use App\Features\Diary\Queries\ShowDiary;
 use App\Features\Diary\Serializers\McpDiarySerializer;
+use App\Features\Post\Actions\CreateComment;
 use App\Mcp\Attributes\Spends;
 use App\Mcp\Attributes\Writes;
 use App\Mcp\Attributes\WritesOnce;

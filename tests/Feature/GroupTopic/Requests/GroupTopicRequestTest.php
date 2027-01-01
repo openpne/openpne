@@ -3,9 +3,10 @@
 namespace Tests\Feature\GroupTopic\Requests;
 
 use App\Features\Group\GroupRole;
-use App\Http\Requests\GroupTopic\StoreTopicCommentRequest;
+use App\Features\Post\PostKind;
 use App\Http\Requests\GroupTopic\StoreTopicRequest;
 use App\Http\Requests\GroupTopic\UpdateTopicRequest;
+use App\Http\Requests\Post\StoreCommentRequest;
 use App\Models\Group;
 use App\Models\GroupMember;
 use App\Models\GroupTopic;
@@ -29,7 +30,7 @@ class GroupTopicRequestTest extends TestCase
         Route::middleware('web')->group(function () {
             Route::post('/_t/topics/{group}', fn (Group $group, StoreTopicRequest $r) => response()->json($r->toData()))->whereNumber('group');
             Route::post('/_t/topics/{topic}/update', fn (GroupTopic $topic, UpdateTopicRequest $r) => response()->json($r->toData()))->whereNumber('topic');
-            Route::post('/_t/topics/{topic}/comment', fn (StoreTopicCommentRequest $r) => response()->json(['ok' => true]))->whereNumber('topic');
+            Route::post('/_t/topics/{topic}/comment', fn (StoreCommentRequest $r) => response()->json(['ok' => true]))->whereNumber('topic')->defaults('kind', PostKind::TopicComment->value);
         });
     }
 

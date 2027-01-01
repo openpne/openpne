@@ -135,7 +135,7 @@ final class BoardSweep
     {
         $files = [];
         foreach (array_chunk($ids, self::CHUNK) as $chunk) {
-            self::attached($kind->alias(), $chunk);
+            self::attached($kind->value, $chunk);
             array_push($files, ...$kind->files($chunk)->pluck('file_id')->filter()->all());
         }
 

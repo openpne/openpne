@@ -4,7 +4,7 @@
 
 @section('content')
     <x-classic.parts id="deleteConfirmForm" name="form" :title="__('Delete the comment')">
-        <form method="POST" action="{{ route('group.topics.comment.delete', $comment) }}">
+        <form method="POST" action="{{ $action }}">
             @csrf
             {{-- OpenPNE 3 passes no body option here (no .block); question + preview are additions. --}}
             <p>{{ __('Do you really want to delete this comment?') }}</p>
@@ -16,5 +16,5 @@
             </div>
         </form>
     </x-classic.parts>
-    <x-classic.history-back :fallback="route('group.topics.show', $comment->topic)" />
+    <x-classic.history-back :fallback="$back" />
 @endsection

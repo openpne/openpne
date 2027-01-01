@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Feature\GroupEvent;
 
-use App\Features\GroupEvent\GroupEventCommentThread;
 use App\Features\GroupEvent\Queries\EventParticipants;
 use App\Features\GroupEvent\Queries\ListGroupEvents;
 use App\Features\GroupEvent\Queries\ListJoinedGroupEvents;
@@ -12,6 +11,7 @@ use App\Features\GroupEvent\Queries\RecentGroupEvents;
 use App\Features\GroupEvent\Queries\RecentJoinedGroupEvents;
 use App\Features\GroupEvent\Queries\RecentPublicGroupEvents;
 use App\Features\GroupTopic\TopicReadAccess;
+use App\Features\Post\CommentThread;
 use App\Models\Group;
 use App\Models\GroupEvent;
 use Illuminate\Support\Facades\DB;
@@ -101,7 +101,7 @@ class EventListsTest extends GroupEventTestCase
     {
         $event = $this->thread(range(1, 25));
 
-        $newest = GroupEventCommentThread::paginate($event);
+        $newest = CommentThread::paginate($event);
         $this->assertSame(range(6, 25), $newest->comments->pluck('number')->all());
         $this->assertSame([25, 2, 6, 25], [$newest->total, $newest->lastPage, $newest->firstNumber(), $newest->lastNumber()]);
         $this->assertTrue($newest->hasPages());
@@ -109,7 +109,7 @@ class EventListsTest extends GroupEventTestCase
         $this->assertFalse($newest->hasNewer());
         $this->assertSame(2, $newest->olderPage());
 
-        $first = GroupEventCommentThread::paginate($event, order: 'asc');
+        $first = CommentThread::paginate($event, order: 'asc');
         $this->assertSame(range(1, 20), $first->comments->pluck('number')->all());
         $this->assertFalse($first->hasOlder());
         $this->assertTrue($first->hasNewer());
@@ -122,7 +122,7 @@ class EventListsTest extends GroupEventTestCase
         $event = $this->thread([99, 1, 50]);
 
         foreach (['asc', null] as $order) {
-            $thread = GroupEventCommentThread::paginate($event, order: $order);
+            $thread = CommentThread::paginate($event, order: $order);
             $this->assertSame([99, 1, 50], $thread->comments->pluck('number')->all());
             $this->assertFalse($thread->hasPages());
             $this->assertSame(3, $thread->total);

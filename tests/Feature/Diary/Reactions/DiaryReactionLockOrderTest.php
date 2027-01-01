@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Diary\Reactions;
 
-use App\Features\Diary\DiaryReactionSurface;
 use App\Features\Member\Actions\WithdrawMember;
 use App\Features\Post\Actions\DeletePost;
 use App\Features\Reactions\Actions\AddReaction;
@@ -161,7 +160,7 @@ class DiaryReactionLockOrderTest extends TestCase
             if ($late !== null && $slippedIn === null && $level >= 1 && str_contains($query->sql, 'order by')) {
                 $slippedIn = $this->onSecondConnection(function () use ($late, $commenter, $reactor): int {
                     $comment = DiaryComment::factory()->create(['diary_id' => $late->getKey(), 'member_id' => $commenter->getKey()]);
-                    app(AddReaction::class)($reactor, $comment, ReactionVocabulary::all()[0], new DiaryReactionSurface);
+                    app(AddReaction::class)($reactor, $comment, ReactionVocabulary::all()[0]);
 
                     return (int) $comment->getKey();
                 });
@@ -201,7 +200,7 @@ class DiaryReactionLockOrderTest extends TestCase
         return $this->onSecondConnection(function () use ($reactor, $comment, $remove): string {
             try {
                 $action = $remove ? app(RemoveReaction::class) : app(AddReaction::class);
-                $action($reactor, $comment, ReactionVocabulary::all()[0], new DiaryReactionSurface);
+                $action($reactor, $comment, ReactionVocabulary::all()[0]);
 
                 return 'written';
             } catch (QueryException $e) {

@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace Tests\Feature\GroupEvent;
 
 use App\Features\GroupEvent\Actions\CreateEvent;
-use App\Features\GroupEvent\Actions\CreateEventComment;
 use App\Features\GroupEvent\Actions\SubmitEventComment;
 use App\Features\GroupEvent\Actions\UpdateEvent;
 use App\Features\GroupEvent\Exceptions\GroupEventActionFailure;
 use App\Features\GroupTopic\TopicReadAccess;
+use App\Features\Post\Actions\CreateComment;
 use App\Features\Post\Actions\DeletePost;
 use App\Files\FileStorage;
 use App\Files\ImageEdit;
@@ -86,7 +86,7 @@ class EventAttachmentsTest extends GroupEventTestCase
     public function test_what_is_deleted_takes_its_bytes_along(): void
     {
         $event = $this->eventWith('t.png');
-        [$first, $second] = [app(CreateEventComment::class)($this->author, $event, 'x', [$this->picture()]), app(CreateEventComment::class)($this->author, $event, 'y', [$this->picture()])];
+        [$first, $second] = [app(CreateComment::class)($this->author, $event, 'x', [$this->picture()]), app(CreateComment::class)($this->author, $event, 'y', [$this->picture()])];
         $files = [$first->images()->sole()->file, $second->images()->sole()->file, $event->images()->sole()->file];
 
         app(DeletePost::class)($this->author, $first->fresh());

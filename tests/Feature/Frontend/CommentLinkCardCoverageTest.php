@@ -26,7 +26,6 @@ class CommentLinkCardCoverageTest extends TestCase
      */
     private const QUOTES_ONLY = [
         'diary/comment/delete.blade.php',
-        'group-event/comment-delete.blade.php',
         'group-topic/comment-delete.blade.php',
     ];
 

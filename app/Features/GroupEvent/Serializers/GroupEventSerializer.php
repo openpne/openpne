@@ -2,9 +2,9 @@
 
 namespace App\Features\GroupEvent\Serializers;
 
-use App\Features\GroupEvent\GroupEventCommentThread;
 use App\Features\GroupEvent\OwnEventParts;
 use App\Features\Member\Serializers\MemberRefSerializer;
+use App\Features\Post\CommentThread;
 use App\Features\Post\PostAccess;
 use App\Features\Stickers\SentSticker;
 use App\Files\AttachmentShape;
@@ -119,18 +119,11 @@ class GroupEventSerializer
      * @param  array<int, list<array{emoji: string, count: int, mine: bool}>>  $reactions  keyed by comment id
      * @return array{comments: list<array>, total: int, page: int, lastPage: int, ascending: bool, hasOlder: bool, hasNewer: bool, olderPage: int|null, newerPage: int|null}
      */
-    public static function thread(GroupEventCommentThread $thread, Member $viewer, array $reactions): array
+    public static function thread(CommentThread $thread, Member $viewer, array $reactions): array
     {
         return [
             'comments' => self::comments($thread->comments, $viewer, $reactions),
-            'total' => $thread->total,
-            'page' => $thread->page,
-            'lastPage' => $thread->lastPage,
-            'ascending' => $thread->ascending,
-            'hasOlder' => $thread->hasOlder(),
-            'hasNewer' => $thread->hasNewer(),
-            'olderPage' => $thread->hasOlder() ? $thread->olderPage() : null,
-            'newerPage' => $thread->hasNewer() ? $thread->newerPage() : null,
+            ...$thread->toPage(),
         ];
     }
 

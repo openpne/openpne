@@ -3,12 +3,9 @@
 namespace App\Features\Notifications\Serializers;
 
 use App\Features\AiAccount\OwnerDisclosure;
-use App\Features\Diary\DiaryCommentThread;
 use App\Features\Group\GroupMembership;
-use App\Features\GroupEvent\GroupEventCommentThread;
 use App\Features\GroupEvent\Notifications\EventParticipationNews;
 use App\Features\GroupTodo\GroupTodoAccess;
-use App\Features\GroupTopic\GroupTopicCommentThread;
 use App\Features\Member\MemberDisplayName;
 use App\Features\Member\Serializers\MemberRefSerializer;
 use App\Features\Notifications\NotificationCenterCategory;
@@ -22,6 +19,7 @@ use App\Features\Notifications\Queries\ListNotificationCenterRows;
 use App\Features\Notifications\ReactionRowActors;
 use App\Features\PasswordHelp\PasswordHelp;
 use App\Features\PasswordHelp\PasswordHelpers;
+use App\Features\Post\CommentThread;
 use App\Features\Post\PostAccess;
 use App\Features\Timeline\ReplyWindow;
 use App\Models\Diary;
@@ -357,7 +355,7 @@ class NotificationFeedSerializer
         $comment = $diary->comments()->find(NotificationPreview::id($row->data, 'comment_id'));
 
         return $viewer !== null && PostAccess::canView($viewer, $diary)
-            ? ($comment === null ? '/diary/'.$diary->getKey() : DiaryCommentThread::addressOf($comment))
+            ? ($comment === null ? '/diary/'.$diary->getKey() : CommentThread::addressOf($comment))
             : null;
     }
 
@@ -373,7 +371,7 @@ class NotificationFeedSerializer
         $comment = $topic->comments()->find(NotificationPreview::id($row->data, 'comment_id'));
 
         return $viewer !== null && PostAccess::canView($viewer, $topic)
-            ? ($comment === null ? '/topics/'.$topic->getKey() : GroupTopicCommentThread::addressOf($comment))
+            ? ($comment === null ? '/topics/'.$topic->getKey() : CommentThread::addressOf($comment))
             : null;
     }
 
@@ -388,7 +386,7 @@ class NotificationFeedSerializer
         $comment = $event->comments()->find(NotificationPreview::id($row->data, 'comment_id'));
 
         return $viewer !== null && PostAccess::canView($viewer, $event)
-            ? ($comment === null ? '/events/'.$event->getKey() : GroupEventCommentThread::addressOf($comment))
+            ? ($comment === null ? '/events/'.$event->getKey() : CommentThread::addressOf($comment))
             : null;
     }
 

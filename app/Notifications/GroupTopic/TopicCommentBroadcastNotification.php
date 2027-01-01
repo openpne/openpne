@@ -3,8 +3,8 @@
 namespace App\Notifications\GroupTopic;
 
 use App\Features\Group\GroupBoardNotificationEligibility;
-use App\Features\GroupTopic\GroupTopicCommentThread;
 use App\Features\Member\MemberDisplayName;
+use App\Features\Post\CommentThread;
 use App\Mail\Template\MailTemplate;
 use App\Models\Group;
 use App\Models\GroupTopic;
@@ -66,7 +66,7 @@ class TopicCommentBroadcastNotification extends Notification implements FeatureN
             'topic_name' => $this->topic->name,
             'nickname' => MemberDisplayName::of($this->commenter),
             'body' => $this->comment->body,
-            'url' => url(GroupTopicCommentThread::addressOf($this->comment)),
+            'url' => url(CommentThread::addressOf($this->comment)),
         ]);
     }
 

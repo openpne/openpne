@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Mcp\Tools;
 
-use App\Features\GroupTalk\Actions\AddMessageReaction;
+use App\Features\Reactions\Actions\AddReaction;
 use App\Features\Reactions\Queries\ReactionAggregates;
 use App\Features\Reactions\ReactionInput;
 use App\Mcp\Attributes\Spends;
@@ -31,7 +31,7 @@ class AddTalkReactionTool extends TalkReactionTool
 {
     use OffersEmoji;
 
-    public function handle(Request $request, AddMessageReaction $add, ReactionAggregates $reactions): Response|ResponseFactory
+    public function handle(Request $request, AddReaction $add, ReactionAggregates $reactions): Response|ResponseFactory
     {
         return $this->react($request, $reactions, $add(...), ReactionInput::rules()['emoji']);
     }

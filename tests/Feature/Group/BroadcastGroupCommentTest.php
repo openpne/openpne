@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Group;
 
 use App\Features\Group\GroupRole;
-use App\Features\GroupTopic\Actions\CreateTopicComment;
+use App\Features\Post\Actions\CreateComment;
 use App\Jobs\BroadcastTopicCommentPosted;
 use App\Models\Group;
 use App\Models\GroupTopic;
@@ -146,7 +146,7 @@ class BroadcastGroupCommentTest extends TestCase
         $commenter = $this->member($group);
         $topic = GroupTopic::factory()->create(['group_id' => $group->getKey(), 'member_id' => $author->getKey()]);
 
-        app(CreateTopicComment::class)($commenter, $topic, 'hello');
+        app(CreateComment::class)($commenter, $topic, 'hello');
 
         Notification::assertSentTo(
             $author,

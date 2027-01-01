@@ -7,7 +7,7 @@
         <div class="block">
             <p>{{ __('Do you really want to delete this comment?') }}</p>
             <blockquote class="commentPreview">@if ($comment->pictureSticker?->file)<x-classic.picture-sticker :message="$comment" />@else{{ $comment->body }}@endif</blockquote>
-            <form method="POST" action="{{ route('diary.comment.delete', $comment) }}">
+            <form method="POST" action="{{ $action }}">
                 @csrf
                 <div class="operation">
                     <ul class="moreInfo button">
@@ -17,5 +17,5 @@
             </form>
         </div>
     </x-classic.parts>
-    <x-classic.history-back :fallback="route('diary.show', $comment->diary)" />
+    <x-classic.history-back :fallback="$back" />
 @endsection

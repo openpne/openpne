@@ -3,15 +3,15 @@
 namespace App\Features\GroupEvent\Actions;
 
 use App\Features\GroupEvent\EventWaitingList;
-use App\Features\GroupEvent\Exceptions\GroupEventActionException;
-use App\Features\GroupEvent\Exceptions\GroupEventActionFailure;
 use App\Features\GroupEvent\Notifications\EventParticipationRow;
 use App\Features\Polls\PollDraft;
-use App\Features\Post\PostAccess;
+use App\Features\Post\Actions\CreateComment;
+use App\Features\Post\PostKind;
 use App\Features\Stickers\StickerLook;
 use App\Files\PostImages;
 use App\Models\GroupEvent;
 use App\Models\Member;
+use App\Models\Post;
 use App\Models\Sticker;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\ValidationException;
@@ -26,7 +26,6 @@ class SubmitEventComment
     public function __construct(
         private readonly PostImages $images,
         private readonly SetParticipation $participation,
-        private readonly CreateEventComment $comment,
         private readonly EventParticipationRow $row,
         private readonly EventWaitingList $waiting,
     ) {}
@@ -41,28 +40,25 @@ class SubmitEventComment
     public function __invoke(Member $member, GroupEvent $event, string $body, array $images, bool $toggleRoster, ?PollDraft $poll = null, StickerLook|Sticker|null $sticker = null, ?bool $asked = null): ?bool
     {
         // Commenting and RSVP share the same membership gate.
-        if (! PostAccess::canAnswer($member, $event)) {
-            throw new GroupEventActionException(GroupEventActionFailure::CannotComment);
-        }
+        CreateComment::authorize($member, $event);
 
         // Who gets a place by this press has joined by it: read as already in, they would be toggled out again.
         $seated = $toggleRoster && in_array((int) $member->getKey(), $this->waiting->fill((int) $event->getKey()), true);
-        $joined = $this->images->compensating(function (callable $store) use ($member, $event, $body, $images, $toggleRoster, $seated, $poll, $sticker, $asked): ?bool {
+        $joined = null;
+        $this->images->attach(PostKind::EventComment->value, $images, persist: function () use ($member, $event, $body, $toggleRoster, $seated, $poll, $sticker, $asked, &$joined): Post {
             $locked = GroupEvent::whereKey($event->getKey())->lockForUpdate()->firstOrFail();
 
             // Toggle before the comment persists, like OpenPNE 3: a guard failure (closed/expired/
-            // full) throws here, before any image byte is written, and aborts the whole submission.
-            $joined = null;
+            // full) throws here, before any image byte is stored, and aborts the whole submission.
             if ($toggleRoster) {
                 $joined = $asked ?? ($seated || ! $locked->isParticipant($member));
                 if ($this->participation->apply($member, $locked, $joined)) {
                     $this->row->forget($locked, $member);
                 }
             }
-            $this->comment->persist($store, $member, $locked, $body, $images, $poll, $sticker);
 
-            return $joined;
-        });
+            return CreateComment::insert($member, $locked, $body, $poll, $sticker);
+        }, relation: static fn (Post $comment) => $comment->images());
         if ($joined === false) {
             $this->waiting->fill((int) $event->getKey());
         }
