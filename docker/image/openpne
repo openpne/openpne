@@ -188,7 +188,7 @@ write_backup() {
 restore() {
     local from=${1:--}
     take_data "the site is running. Stop it first: docker compose stop openpne"
-    local work old
+    local work old=''
     work=$(mktemp -d "$DATA/.restore.XXXXXX")
     # shellcheck disable=SC2064
     trap "rm -rf '$work'" EXIT
@@ -219,19 +219,20 @@ restore() {
         old=$DATA/backups/replaced-$(date -u +%Y%m%d-%H%M%S)
         mkdir -p "$old"
         if ! sqlite && [ "$tables" != 0 ]; then dump "$old/database.sql"; fi
+    fi
+    if ! sqlite; then
+        # Until it is whole, `serve` does not start on it. The .env stays until then, as it may say where the database is.
+        : > "$DATA/restoring"
+        OPENPNE_IMAGE_PROCESSOR=gd php artisan db:wipe --force >&2
+        mysql_tool mariadb --binary-mode < "$work/database.sql" || die "the database could not be put back whole. Run restore again."
+    fi
+    if [ -n "$old" ]; then
         for f in database.sqlite database.sqlite-wal database.sqlite-shm .env version updating installing invite storage; do
             [ ! -e "$DATA/$f" ] || mv "$DATA/$f" "$old/"
         done
         say "what was here is in $old. Remove it once the site is as you want it."
     fi
-    if sqlite; then
-        mv "$work/database.sqlite" "$DB"
-    else
-        # Until it is whole, `serve` does not start on it.
-        : > "$DATA/restoring"
-        OPENPNE_IMAGE_PROCESSOR=gd php artisan db:wipe --force >&2
-        mysql_tool mariadb --binary-mode < "$work/database.sql" || die "the database could not be put back whole. Run restore again."
-    fi
+    ! sqlite || mv "$work/database.sqlite" "$DB"
     mv "$work"/{.env,version,storage} "$DATA/"
     rm -f "$DATA/restoring"
     say "restored a site of $(cat "$DATA/version"). Now: docker compose up -d"
