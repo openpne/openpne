@@ -144,10 +144,9 @@ test('a page that starts landing while a write is on its way is still shown', as
     expect(shown).toBe('next');
 });
 
-/** Back, as the browser does it: the address moves, then the page hears of it. */
-function goBackTo(name: string): void {
-    const stored = { page: page(name) };
-    window.history.pushState(stored, '', `/${name}`);
+/** Back, as the browser does it: the address moves, which no script is asked about, then the page hears of it. */
+function goBackTo(name: string, stored: object = { page: page(name) }): void {
+    History.prototype.pushState.call(window.history, stored, '', `/${name}`);
     window.dispatchEvent(new PopStateEvent('popstate', { state: stored }));
 }
 
@@ -178,11 +177,26 @@ test('a write made just after Back is pressed waits for the page returned to', a
     expect(isPageLanding()).toBe(false);
 });
 
+test('a page returned to whose module never arrives does not hold the wait once another one has', async () => {
+    goBackTo('next');
+    await untilHeld();
+    void trackPageLanding(Promise.resolve());
+    await pageLanded();
+
+    expect(isPageLanding()).toBe(false);
+});
+
+test('a write under an address left by Back is taken once a form has been sent', async () => {
+    holdNext = false;
+    goBackTo('next');
+    await until(() => expect(shown).toBe('next'));
+    router.post('/start', {}, { replace: true });
+    await until(() => expect(window.location.pathname).toBe('/start'));
+});
+
 test('Back to a page stored by an older release ends the wait as well', async () => {
     holdNext = false;
-    const stored = { page: { ...page('next'), version: '0' } };
-    window.history.pushState(stored, '', '/next');
-    window.dispatchEvent(new PopStateEvent('popstate', { state: stored }));
+    goBackTo('next', { page: { ...page('next'), version: '0' } });
     await pageLanded();
     await until(() => expect(shown).toBe('next'));
 

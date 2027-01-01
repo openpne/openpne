@@ -1,6 +1,6 @@
 import { router, usePage } from '@inertiajs/react';
 import { useEffect } from 'react';
-import { isPageLanding, pageLanded } from '@/lib/page-landing';
+import { isPageLanding, pageLanded, returnCount } from '@/lib/page-landing';
 import { clearAppBadge, reconcileSubscription, resumeRegistration, setAppBadge } from '@/lib/push';
 import { type UnreadPayload, withUnreadPayload } from '@/lib/unread-payload';
 import { UNREAD_REFRESH_EVENT } from '@/lib/unread-refresh';
@@ -84,10 +84,17 @@ export function UnreadSync() {
 
                         return;
                     }
+                    const returns = returnCount();
                     router.replace({
                         preserveScroll: true,
                         preserveState: true,
                         props: (props) => withUnreadPayload(props, payload),
+                        onFinish: () => {
+                            // Back came while this was being written, which has put the page just left on the screen again.
+                            if (returnCount() !== returns) {
+                                router.reload();
+                            }
+                        },
                     });
                     writeBadge(payload.unread.notifications);
                 })

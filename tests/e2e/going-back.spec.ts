@@ -32,38 +32,46 @@ test('Back from an entry returns to the place in a list that was read on', async
     expect(Math.abs((await page.evaluate(() => window.scrollY)) - place)).toBeLessThan(50);
 });
 
-test('Back pressed as soon as a list opens leads back, though the list is still noting its place', async ({ newMember }) => {
-    const { page, id } = await newMember('Nao');
-    const friend = await newMember('Rui');
-    // The accepted friend request is a row of the notifications.
-    seed('friends-diaries', String(friend.id), String(id), '1');
-    // As on a slow phone: what the list notes is encrypted only after Back, and the page returned to takes longer yet.
-    await page.addInitScript(() => {
-        const { encrypt, decrypt } = SubtleCrypto.prototype;
-        const after = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-        SubtleCrypto.prototype.encrypt = async function (...args) {
-            await after(200);
+for (const [when, toWrite, toRead] of [['before', 200, 400], ['after', 600, 50]] as const) {
+    test(`Back pressed as soon as a list opens leads back, though the list notes its place ${when} the page returned to is shown`, async ({ newMember }) => {
+        const { page, id } = await newMember(`Nao ${when}`);
+        const friend = await newMember(`Rui ${when}`);
+        // The accepted friend request is a row of the notifications.
+        seed('friends-diaries', String(friend.id), String(id), '1');
+        // As on a slow phone: what the list notes is encrypted only after Back.
+        await page.addInitScript(([toWrite, toRead]) => {
+            const { encrypt, decrypt } = SubtleCrypto.prototype;
+            const after = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+            SubtleCrypto.prototype.encrypt = async function (...args) {
+                await after(toWrite);
 
-            return encrypt.apply(this, args);
-        };
-        SubtleCrypto.prototype.decrypt = async function (...args) {
-            await after(400);
+                return encrypt.apply(this, args);
+            };
+            SubtleCrypto.prototype.decrypt = async function (...args) {
+                await after(toRead);
 
-            return decrypt.apply(this, args);
-        };
+                return decrypt.apply(this, args);
+            };
+        }, [toWrite, toRead] as const);
+        await page.goto('/timeline');
+        await page.goto('/member/config');
+        const before = page.url();
+        await page.locator('a[href="/notifications"]:visible').first().click();
+        await page.waitForURL('**/notifications');
+        await expect(page.getByRole('main').getByRole('listitem').first()).toBeVisible();
+        const read = page.waitForResponse((answer) => answer.url() === before);
+        await page.goBack();
+        await read;
+        // Until the late write would have come.
+        await page.waitForTimeout(700);
+
+        await expect(page).toHaveURL(before);
+        await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
+        // The entry itself was left alone too, and no other was put on top of it.
+        await page.goBack();
+        await expect(page).toHaveURL(/\/timeline$/);
     });
-    await page.goto('/member/config');
-    const before = page.url();
-    await page.locator('a[href="/notifications"]:visible').first().click();
-    await page.waitForURL('**/notifications');
-    await expect(page.getByRole('main').getByRole('listitem').first()).toBeVisible();
-    const read = page.waitForResponse((answer) => answer.url() === before);
-    await page.goBack();
-    await read;
-
-    await expect(page).toHaveURL(before);
-    await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
-});
+}
 
 test('Back after an entry is posted, or deleted, does not lead to the empty form or the deleted entry', async ({ newMember }) => {
     const { page } = await newMember('Jun');

@@ -2,12 +2,12 @@ import { act, cleanup, render } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { UnreadSync } from './unread-sync';
 import { answer, visibility, wire } from '@/lib/test-fetch';
-import { trackPageLanding } from '@/lib/page-landing';
+import { installReturnLanding, trackPageLanding } from '@/lib/page-landing';
 import { UNREAD_REFRESH_EVENT } from '@/lib/unread-refresh';
 import type { UnreadCounts } from '@/types';
 
-const inertia = vi.hoisted(() => ({ page: { props: {} as Record<string, unknown> }, replace: vi.fn() }));
-vi.mock('@inertiajs/react', () => ({ usePage: () => inertia.page, router: { replace: inertia.replace } }));
+const inertia = vi.hoisted(() => ({ page: { props: {} as Record<string, unknown> }, replace: vi.fn(), reload: vi.fn() }));
+vi.mock('@inertiajs/react', () => ({ usePage: () => inertia.page, router: { replace: inertia.replace, reload: inertia.reload } }));
 
 const pushLib = vi.hoisted(() => ({
     setAppBadge: vi.fn(),
@@ -167,6 +167,27 @@ test('counts answered while another page is landing are not written but read aga
     await net.settle(1, answer({ unread: counts(0), talkNavRooms: null }));
     expect(inertia.replace).toHaveBeenCalledTimes(1);
     expect(written(0)).toMatchObject({ unread: counts(0) });
+});
+
+test('the page is read again when Back came while the counts were being written', async () => {
+    installReturnLanding({ on: () => () => {} });
+    const net = wire();
+    arrive();
+    render(<UnreadSync />);
+    const finish = (i: number) => (inertia.replace.mock.calls[i]?.[0] as { onFinish: () => void }).onFinish();
+
+    ring();
+    await net.settle(0, answer({ unread: counts(5), talkNavRooms: null }));
+    finish(0);
+    expect(inertia.reload).not.toHaveBeenCalled();
+
+    ring();
+    await net.settle(1, answer({ unread: counts(5), talkNavRooms: null }));
+    window.dispatchEvent(new PopStateEvent('popstate', { state: { page: {} } }));
+    finish(1);
+    expect(inertia.reload).toHaveBeenCalledTimes(1);
+    // The page returned to has its module asked for, which ends the wait for it.
+    void trackPageLanding(Promise.resolve());
 });
 
 test('the worker asking for a refresh is read for even on a hidden tab and answered on its port; other messages are not', () => {

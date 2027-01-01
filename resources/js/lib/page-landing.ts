@@ -30,6 +30,9 @@ export function trackPageLanding<T>(load: Promise<T>): Promise<T> {
             }
         });
     landing = landed;
+    if (returning > 0 && --returning === 0) {
+        settleReturn();
+    }
 
     return load;
 }
@@ -45,10 +48,11 @@ export async function pageLanded(): Promise<void> {
     }
 }
 
-/** Pages that Back or Forward has asked for and that are not shown yet; a count, as several may be pressed in a row. */
+/** Pages that Back or Forward has asked for and whose module is not asked for yet; a count, as several may be pressed in a row. */
 let returning = 0;
 let returned: Promise<void> | null = null;
 let endReturning = () => {};
+let returns = 0;
 
 const settleReturn = () => {
     returning = 0;
@@ -56,10 +60,24 @@ const settleReturn = () => {
     endReturning();
 };
 
-const withoutHash = (url: string) => url.replace(/#.*$/, '');
+/** How often Back or Forward has been pressed, for a write that has to know whether one came while it was under way. */
+export const returnCount = () => returns;
+
+/** Longer than a slow phone takes to encrypt a page. */
+const LATE_MS = 3000;
+
+const withoutHash = (url: string | URL) => new URL(url, window.location.href).href.replace(/#.*$/, '');
+
+interface LandingVisit {
+    url: URL;
+    method: string;
+    async: boolean;
+    prefetch: boolean;
+    replace: boolean;
+}
 
 interface LandingRouter {
-    on(type: 'navigate' | 'before', callback: (event: { detail: { type?: string; visit?: { async: boolean; prefetch: boolean } } }) => void): () => void;
+    on(type: 'before', callback: (event: { detail: { visit: LandingVisit } }) => void): () => void;
 }
 
 let installed = false;
@@ -76,34 +94,50 @@ export function installReturnLanding(router: LandingRouter): void {
     }
     installed = true;
 
+    /** The addresses left by Back or Forward a moment ago, with the time until which a write under one is late. */
+    const left = new Map<string, number>();
+    let at = withoutHash(window.location.href);
+
     window.addEventListener('popstate', (event) => {
-        // Without Inertia's page it is a place within this one, and no `navigate` follows.
+        const from = at;
+        at = withoutHash(window.location.href);
+        // Without Inertia's page it is a place within this one.
         if ((event.state as { page?: unknown } | null)?.page === undefined) {
             return;
         }
+        left.set(from, performance.now() + LATE_MS);
+        returns += 1;
         returning += 1;
         returned ??= new Promise((resolve) => {
             endReturning = resolve;
         });
     });
-    router.on('navigate', ({ detail }) => {
-        if (detail.type === 'history' && returning > 0 && --returning === 0) {
-            settleReturn();
-        }
-    });
-    // A stored page that cannot be used is asked for anew, and a link may be pressed meanwhile: a visit, and no such `navigate`.
     router.on('before', ({ detail: { visit } }) => {
-        if (returning > 0 && visit !== undefined && !visit.async && !visit.prefetch) {
-            settleReturn();
+        if (visit.async || visit.prefetch) {
+            return;
+        }
+        // A stored page that cannot be used is asked for anew, by a visit.
+        settleReturn();
+        // Its answer may take this entry for an address left just now, as a form sent once more does.
+        if (visit.method !== 'get' || (visit.replace && withoutHash(visit.url) !== at)) {
+            left.clear();
         }
     });
 
-    const replaceState = window.history.replaceState.bind(window.history);
-    window.history.replaceState = (state: unknown, unused: string, url?: string | URL | null) => {
+    const { history } = window;
+    const pushState = history.pushState.bind(history);
+    const replaceState = history.replaceState.bind(history);
+    history.pushState = (state: unknown, unused: string, url?: string | URL | null) => {
+        pushState(state, unused, url);
+        at = withoutHash(window.location.href);
+    };
+    history.replaceState = (state: unknown, unused: string, url?: string | URL | null) => {
         // A page that writes of itself names its own address. Inertia names none when it only notes the scroll.
-        const late = returning > 0 && url != null && withoutHash(new URL(url, window.location.href).href) !== withoutHash(window.location.href);
-        if (!late) {
-            replaceState(state, unused, url);
+        const to = url == null ? at : withoutHash(url);
+        if (to !== at && performance.now() < (left.get(to) ?? 0)) {
+            return;
         }
+        replaceState(state, unused, url);
+        at = withoutHash(window.location.href);
     };
 }
