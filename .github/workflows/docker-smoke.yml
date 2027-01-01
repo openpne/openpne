@@ -35,6 +35,13 @@ jobs:
       - name: Start the stack
         run: bin/dev-up
 
+      - name: Assert the imgproxy sidecar stays off unless asked for
+        run: |
+          if docker compose ps --services | grep -qx imgproxy; then
+            echo "::error::imgproxy runs without its profile"
+            exit 1
+          fi
+
       - name: Wait for the login page
         run: |
           for _ in $(seq 1 60); do
@@ -60,11 +67,17 @@ jobs:
                 }
             }'
 
-      # The optional processor is wired even when .env leaves GD in charge, so a
-      # one-line switch works; the app container is where the sidecar's name resolves.
+      # Turned on in .env as docs/developing.md says; the app container is where the sidecar's name resolves.
       - name: Assert the imgproxy sidecar answers the app
         run: |
-          docker compose exec -T app php -r 'exit(str_contains((string) file_get_contents("http://imgproxy:8080/health"), "imgproxy") ? 0 : 1);'
+          echo 'COMPOSE_PROFILES=imgproxy' >> .env
+          bin/dev-up
+          for _ in $(seq 1 10); do
+            docker compose exec -T app php -r 'exit(str_contains((string) @file_get_contents("http://imgproxy:8080/health"), "imgproxy") ? 0 : 1);' && exit 0
+            sleep 1
+          done
+          echo "::error::imgproxy did not answer the app"
+          exit 1
 
       # The uid-mapping invariant from the compose design: nothing in the worktree
       # may end up owned by another user (root/www-data regressions).

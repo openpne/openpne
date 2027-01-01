@@ -108,9 +108,10 @@ The other tests in `tests/Feature/Architecture` hold a rule each, and say why at
   host-side install after that needs a manual `npm ci` too.
 - To rebuild frontend assets through Docker, run
   `docker compose run --rm vite npm run build`.
-- The stack runs an [imgproxy](https://imgproxy.net) sidecar; set
-  `OPENPNE_IMAGE_PROCESSOR=imgproxy` in `.env` to process pictures through it
-  instead of GD (`docs/internals/images.md`, "Processing").
+- To process pictures through an [imgproxy](https://imgproxy.net) sidecar
+  instead of GD (`docs/internals/images.md`, "Processing"), set
+  `COMPOSE_PROFILES=imgproxy` and `OPENPNE_IMAGE_PROCESSOR=imgproxy` in `.env`
+  and run `bin/dev-up`: the first starts the sidecar, the second has the app use it.
 - If port `8080` is taken, set `OPENPNE_HTTP_PORT=18080` before
   `bin/dev-up`, and give `APP_URL` in `.env` the same port if an earlier
   start has already created that file. Port `5173` is fixed (Vite always binds it
