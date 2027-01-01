@@ -80,8 +80,8 @@ docker compose run --rm -T openpne restore < site.tar.gz
 docker compose up -d
 ```
 
-What was there before is kept in `/data/backups`. A database without the `.env` of `/data` has lost its keys, and the container does not
-start on one.
+What was there before is kept in `/data/backups`. A copy from MySQL does not go into MariaDB, or the other way. A database without
+the `.env` of `/data` has lost its keys, and the container does not start on one.
 
 ## With changes of your own
 
