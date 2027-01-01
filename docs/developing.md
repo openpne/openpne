@@ -65,6 +65,9 @@ npm run build                     # again after each change to resources/js, css
 npm run e2e
 ```
 
+`OPENPNE_E2E_IMAGE` names an image built from `docker/image/Dockerfile`: its web server then answers in place of `php -S`, in
+[worker mode](internals/worker-mode.md), with the code of the checkout. It needs Docker beside PHP and Node.
+
 A failed test leaves a screenshot and a trace in `tests/e2e/.results/8123`, and the site's own log is
 under `tests/e2e/.site/8123/storage/logs`. A new main screen goes in the list in `layout.spec.ts`.
 
@@ -92,6 +95,7 @@ stands in the check with its reason. A rule only a reader can keep is the last r
 | A test of events neither waits nor reads the machine's clock | `WaitlessTestsTest` |
 | On a phone nothing scrolls at the top edge of the screen under a header that stays, where iOS blurs it in an installed app | `scrollersAtTheTop()` in `tests/e2e/layout.ts`; `app-on-iphone.spec.ts` |
 | What a member can do on a screen is decided for an AI client too | `AiReachTest` ([mcp.md](internals/mcp.md#when-a-feature-is-added)) |
+| Nothing of one request is still there for the next | `StaticPropertiesTest` ([worker-mode.md](internals/worker-mode.md)) |
 
 The other tests in `tests/Feature/Architecture` hold a rule each, and say why at the top.
 
