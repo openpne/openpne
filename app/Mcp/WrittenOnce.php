@@ -17,6 +17,7 @@ use App\Models\McpWrite;
 use App\Models\Member;
 use App\Models\TimelinePost;
 use App\Models\Todo;
+use App\Support\ToldOfCreated;
 use Closure;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Database\Eloquent\Model;
@@ -49,8 +50,6 @@ final class WrittenOnce
     /** The call has its record: what else is made while it runs, such as the line on the timeline that tells of a diary, is not its own. */
     private bool $kept = false;
 
-    private bool $listening = false;
-
     public function __construct(private readonly Dispatcher $events) {}
 
     /**
@@ -63,10 +62,7 @@ final class WrittenOnce
     public function during(Member $member, string $tool, array $arguments, Closure $handle): mixed
     {
         // The post's own event and not a transaction around the tool: a read before the Action's lock would fix what MySQL shows it.
-        if (! $this->listening) {
-            $this->events->listen(array_map(static fn (string $made): string => 'eloquent.created: '.$made, self::MADE), $this->keep(...));
-            $this->listening = true;
-        }
+        ToldOfCreated::tell($this->events, self::class, self::MADE);
 
         $outer = [$this->call, $this->repeatOf, $this->kept];
         $this->kept = false;
@@ -111,8 +107,12 @@ final class WrittenOnce
         return $before->created_at->gt(now()->subMinutes(self::MINUTES)) && $before->made_id !== $this->repeatOf && $before->made(self::MADE) !== null;
     }
 
-    /** @throws ValidationException where the call was carried out already, which rolls this one back */
-    private function keep(Model $made): void
+    /**
+     * Called by ToldOfCreated.
+     *
+     * @throws ValidationException where the call was carried out already, which rolls this one back
+     */
+    public function keep(Model $made): void
     {
         if ($this->call === null || $this->kept) {
             return;

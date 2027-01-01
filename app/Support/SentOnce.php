@@ -38,9 +38,6 @@ final class SentOnce
     /** What the same form made before and is no longer as it asks for. */
     private ?int $passedOver = null;
 
-    /** @var array<class-string<Model>, true> */
-    private array $listening = [];
-
     public function __construct(private readonly Dispatcher $events) {}
 
     /** Nothing for a guest, whose forms make no post. */
@@ -95,10 +92,7 @@ final class SentOnce
         // Judged here and not again after the write, which may have brought about what $stands asks.
         $this->passedOver = $made?->getKey();
 
-        if (! isset($this->listening[$makes])) {
-            $this->events->listen('eloquent.created: '.$makes, $this->keep(...));
-            $this->listening[$makes] = true;
-        }
+        ToldOfCreated::tell($this->events, self::class, [$makes]);
         [$this->sending, $this->makes] = [$sending, $makes];
         try {
             $write();
@@ -137,8 +131,12 @@ final class SentOnce
         return $before->created_at->gt(now()->subMinutes(self::MINUTES)) ? $before->made([$makes]) : null;
     }
 
-    /** @throws AlreadySent which rolls this one back */
-    private function keep(Model $made): void
+    /**
+     * Called by ToldOfCreated.
+     *
+     * @throws AlreadySent which rolls this one back
+     */
+    public function keep(Model $made): void
     {
         if ($this->sending === null || $made::class !== $this->makes) {
             return;
