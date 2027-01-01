@@ -69,13 +69,17 @@ RUN [ -n "$REVISION" ] || REVISION=$(find . -type f -print0 | sort -z | xargs -0
     && ln -s /tmp/openpne/cache bootstrap/cache \
     && chmod -R u=rwX,go=rX .
 
+# What copies a MySQL database and puts it back. Their package brings Perl and a hundred megabytes.
+FROM debian AS mariadb
+RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends mariadb-client
+
 # PHP and the web server alone, as built above. Their image has a compiler and the like, which a site has no use for.
 FROM debian AS production
 RUN apt-get update \
     && apt-get upgrade -y \
     && apt-get install -y --no-install-recommends \
        ca-certificates libargon2-1 libavif16 libbrotli1 libcurl4t64 libfreetype6 libgmp10 libicu76 libjpeg62-turbo libonig5 \
-       libpng16-16t64 libreadline8t64 libsodium23 libsqlite3-0 libssl3t64 libstdc++6 libwebp7 libxml2 libzip5 mailcap zlib1g \
+       libpng16-16t64 libreadline8t64 libsodium23 libsqlite3-0 libssl3t64 libstdc++6 libwebp7 libxml2 libzip5 libedit2 libmariadb3 libncurses6 mailcap zlib1g \
     && rm -rf /var/lib/apt/lists/* /var/cache/apt/* /var/log/apt /var/log/dpkg.log \
     && useradd --uid 1000 --home-dir /data --no-create-home openpne \
     && install -d -o openpne -g openpne -m 700 /data
@@ -83,8 +87,9 @@ COPY --from=extensions /usr/local/bin/php /usr/local/bin/frankenphp /usr/local/b
 COPY --from=extensions /usr/local/lib/libphp.so /usr/local/lib/libwatcher-c.so* /usr/local/lib/
 COPY --from=extensions /usr/local/lib/php/extensions/ /usr/local/lib/php/extensions/
 COPY --from=extensions /usr/local/etc/php/ /usr/local/etc/php/
+COPY --from=mariadb /usr/bin/mariadb /usr/bin/mariadb-dump /usr/local/bin/
 RUN ldconfig \
-    && ! ldd /usr/local/bin/php /usr/local/bin/frankenphp /usr/local/lib/php/extensions/*/*.so | grep 'not found' \
+    && ! ldd /usr/local/bin/mariadb /usr/local/bin/mariadb-dump /usr/local/bin/php /usr/local/bin/frankenphp /usr/local/lib/php/extensions/*/*.so | grep 'not found' \
     && cp /usr/local/etc/php/php.ini-production /usr/local/etc/php/php.ini \
     && echo "memory_limit = -1" > /usr/local/etc/php/conf.d/openpne-command-line.ini
 COPY --from=imgproxy /opt/imgproxy /opt/imgproxy

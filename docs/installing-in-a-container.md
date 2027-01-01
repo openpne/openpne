@@ -11,10 +11,15 @@ There is no published image yet: it is built from the source, which takes a few 
 git clone https://github.com/openpne/openpne.git
 cd openpne
 docker build -f docker/image/Dockerfile -t openpne .
-docker run -p 8080:8080 -v openpne:/data openpne
+docker run -p 8080:8080 -v openpne:/data -e APP_TIMEZONE=Asia/Tokyo openpne
 ```
 
 The last lines it prints hold a link to register as the administrator. The site is at <http://localhost:8080> and sends no mail.
+Where that port is taken, another one goes into the address too: `-p 3000:8080 -e APP_URL=http://localhost:3000`.
+
+To show it to a phone in the same network, `APP_URL` is the address of this machine there, such as `http://192.168.1.10:8080`. Without
+https, browsers leave out what the CAPTCHA, passkeys and push notifications need: turn the CAPTCHA off in the admin panel before you
+invite anyone.
 
 ## For people to use
 
@@ -27,7 +32,7 @@ git clone https://github.com/openpne/openpne.git
 cp openpne/docker/image/compose.yaml .
 ```
 
-Put the address of the site in `APP_URL` in the copy, then:
+Put the address of the site in `APP_URL` in the copy, and its time zone in `APP_TIMEZONE`, then:
 
 ```bash
 docker compose up -d
@@ -35,7 +40,10 @@ docker compose logs openpne      # the link to register as the administrator
 ```
 
 - **The address** has to lead to the machine, with ports 80 and 443 free: the container gets the certificate for https itself. Behind
-  a proxy that already has one, the file shows the two lines to change.
+  a proxy that already has one, the file shows the two lines to change. The proxy has to let bodies of 32 MB through (nginx:
+  `client_max_body_size 32m`).
+- **A folder in place of the volume**, as on a NAS: `./data:/data`, with the folder owned by user 1000, or with its owner as
+  `user: "1026:100"` under `openpne:`.
 - **Mail** is off until it is set up in the file. Without it, members sign in with a login ID and join by invitation links.
 - **The database** is SQLite in the volume, or a MySQL container of its own, which the file has as lines to uncomment.
   A site does not move from one to the other by this; that is [changing-database-engine.md](changing-database-engine.md).
@@ -54,20 +62,25 @@ docker compose up -d
 
 `--no-cache` also brings in the security updates of the system inside, so it is worth doing now and then without a new release. The
 site goes on while the image is built. The new container brings the database up to date as it starts; the site is down for that time.
-On SQLite it first takes a backup into `/data/backups`, and keeps the last three. If the update fails, the log says so and prints the
-command that puts the backup back. The earlier image it asks for is the one built from the source as it was: `git -C openpne checkout`
-the earlier commit, then `docker compose build`. On MySQL the backup is yours to take, with `mysqldump`, before the update.
+It first takes a backup into `/data/backups`, and keeps the last three; `OPENPNE_BACKUP_BEFORE_UPDATE: "false"` leaves that to you, for
+a large database that is copied in another way. If the update fails, the log says so and prints the command that puts the backup back.
+The earlier image it asks for is the one built from the source as it was: `git -C openpne checkout` the earlier commit, then
+`docker compose build`.
 
 ## Backups
 
-On SQLite this writes the whole site, its keys included, to one file while the site runs, and the second puts it into a stopped one:
+The first writes the whole site, its database and keys included, to one file while the site runs. The others put it back, here or on
+another machine, where MySQL has to run first if the site uses it (`docker compose up -d mysql`):
 
 ```bash
 docker compose exec -T openpne openpne backup > site.tar.gz
+
+docker compose stop openpne
 docker compose run --rm -T openpne restore < site.tar.gz
+docker compose up -d
 ```
 
-On MySQL a backup is `mysqldump` and a copy of `/data`. A database without the `.env` beside it has lost its keys, and the container does not
+What was there before is kept in `/data/backups`. A database without the `.env` of `/data` has lost its keys, and the container does not
 start on one.
 
 ## With changes of your own

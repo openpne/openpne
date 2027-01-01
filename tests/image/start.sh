@@ -39,6 +39,9 @@ link() {
 opens() { docker exec "$id-$1" php -n -r 'exit(@file_get_contents("http://127.0.0.1:8080$argv[1]", false, stream_context_create(["http" => ["header" => "Host: localhost:8080"]])) === false ? 1 : 0);' "$2" || fail "$1 does not open $2"; }
 
 docker network create --label "$id" "$id" > /dev/null
+# Both start at once, as with compose.yaml: MySQL answers only some seconds later.
+mysql=(--network "$id" -e DB_CONNECTION=mysql -e "DB_HOST=$id-mysql" -e DB_DATABASE=openpne -e DB_USERNAME=openpne -e DB_PASSWORD=openpne)
+volume my; start my my "${mysql[@]}" "$image"
 docker run -d --label "$id" --name "$id-mysql" --network "$id" --tmpfs /var/lib/mysql \
     -e MYSQL_DATABASE=openpne -e MYSQL_USER=openpne -e MYSQL_PASSWORD=openpne -e MYSQL_RANDOM_ROOT_PASSWORD=yes mysql:8.4 > /dev/null
 
@@ -69,17 +72,28 @@ version=$(docker run --rm "$image" sed -n s/^version=//p /app/RELEASE)
 docker build -q --label "$id" -t "$id-later" - > /dev/null <<DOCKERFILE
 FROM $image
 USER root
-RUN sed -i 's/^version=.*/version=2999.01.01/' /app/RELEASE && echo '<?php throw new RuntimeException("planned");' > /app/database/migrations/2999_01_01_000000_planned.php
+RUN sed -i 's/^version=.*/version=2999.01.01/' /app/RELEASE && echo '<?php return new class extends Illuminate\Database\Migrations\Migration { public function up(): void { Schema::create("half_way", fn (\$t) => \$t->id()); throw new RuntimeException("planned"); } };' > /app/database/migrations/2999_01_01_000000_planned.php
 USER 1000:1000
 DOCKERFILE
-! once data "$id-later" < /dev/null > /dev/null 2>&1 || fail "the update did not fail"
-backup=$(once data "$image" sh -c 'echo /data/backups/before-2999.01.01-*.tar' < /dev/null)
-once data "$image" restore "$backup" < /dev/null
-start back data "$image"; healthy back; opens back "$first"
-[ "$(docker exec "$id-back" cat /data/version)" = "$version" ] || fail "it is not $version again"
+there_and_back() { # there_and_back <data> <docker argument...>
+    local data=$1 backup; shift
+    ! once "$data" "$@" "$id-later" < /dev/null > /dev/null 2>&1 || fail "the update did not fail"
+    backup=$(once "$data" "$image" sh -c 'echo /data/backups/before-2999.01.01-*.tar' < /dev/null)
+    once "$data" "$@" "$image" restore "$backup" < /dev/null
+    start "back-$data" "$data" "$@" "$image"; healthy "back-$data"
+    [ "$(docker exec "$id-back-$data" cat /data/version)" = "$version" ] || fail "it is not $version again"
+}
+there_and_back data; opens back-data "$first"
+
+step "the same on MySQL, started together with the site"
+healthy my; found=$(link my)
+docker stop "$id-my" > /dev/null
+there_and_back my "${mysql[@]}"; opens back-my "$found"
+[ -z "$(docker exec "$id-mysql" mysql -uopenpne -popenpne openpne -Ne 'show tables like "half_way"' 2> /dev/null)" ] || fail "what the failed update made is still there"
+docker stop "$id-back-my" > /dev/null
 
 step "MySQL, on a place where SQLite was used before"
-mysql=(--network "$id" -e DB_CONNECTION=mysql -e "DB_HOST=$id-mysql" -e DB_DATABASE=openpne -e DB_USERNAME=openpne -e DB_PASSWORD=openpne)
+docker exec "$id-mysql" mysql -uopenpne -popenpne -e 'drop database openpne; create database openpne' 2> /dev/null
 docker stop "$id-copy" > /dev/null
 start mysql-site copy "${mysql[@]}" "$image"; healthy mysql-site; found=$(link mysql-site); opens mysql-site "$found"
 
