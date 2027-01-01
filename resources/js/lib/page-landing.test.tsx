@@ -186,6 +186,18 @@ test('a page returned to whose module never arrives does not hold the wait once 
     expect(isPageLanding()).toBe(false);
 });
 
+test('the page returned to may itself ask for the address just left', async () => {
+    holdNext = false;
+    goBackTo('next');
+    await until(() => expect(shown).toBe('next'));
+    await pageLanded();
+    // As the reread after a return does.
+    router.replaceProp('unread', 5);
+    await until(() => expect(unread).toBe(5));
+    router.replace({ url: '/start', preserveState: true });
+    await until(() => expect(window.location.pathname).toBe('/start'));
+});
+
 test('a write under an address left by Back is taken once a form has been sent', async () => {
     holdNext = false;
     goBackTo('next');

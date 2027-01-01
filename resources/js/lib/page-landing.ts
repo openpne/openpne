@@ -63,21 +63,13 @@ const settleReturn = () => {
 /** How often Back or Forward has been pressed, for a write that has to know whether one came while it was under way. */
 export const returnCount = () => returns;
 
-/** Longer than a slow phone takes to encrypt a page. */
+/** For a page returned to that writes nothing, as without a connection. Longer than a slow phone takes to encrypt a page. */
 const LATE_MS = 3000;
 
 const withoutHash = (url: string | URL) => new URL(url, window.location.href).href.replace(/#.*$/, '');
 
-interface LandingVisit {
-    url: URL;
-    method: string;
-    async: boolean;
-    prefetch: boolean;
-    replace: boolean;
-}
-
 interface LandingRouter {
-    on(type: 'before', callback: (event: { detail: { visit: LandingVisit } }) => void): () => void;
+    on(type: 'before', callback: (event: { detail: { visit: { method: string; async: boolean; prefetch: boolean; replace: boolean } } }) => void): () => void;
 }
 
 let installed = false;
@@ -87,6 +79,10 @@ let installed = false;
  * Inertia holds the old page until it has decrypted the stored one, and a page writes to the history shortly after it
  * opens or scrolls (`InfiniteScroll` remembers its place). Inertia encrypts that write first, so it may come after the
  * popstate, and would put the old page and its address on the entry just returned to.
+ *
+ * So a write that names an address just left is dropped. Inertia writes in the order it was asked: once one that names
+ * the address now open has come, as the reread after every return makes (revalidate-on-restore.ts), all the older ones
+ * are through, and from then on the page now open may itself ask for the address that was left.
  */
 export function installReturnLanding(router: LandingRouter): void {
     if (installed) {
@@ -94,7 +90,7 @@ export function installReturnLanding(router: LandingRouter): void {
     }
     installed = true;
 
-    /** The addresses left by Back or Forward a moment ago, with the time until which a write under one is late. */
+    /** The addresses left and until when a write that names one is late. */
     const left = new Map<string, number>();
     let at = withoutHash(window.location.href);
 
@@ -118,8 +114,8 @@ export function installReturnLanding(router: LandingRouter): void {
         }
         // A stored page that cannot be used is asked for anew, by a visit.
         settleReturn();
-        // Its answer may take this entry for an address left just now, as a form sent once more does.
-        if (visit.method !== 'get' || (visit.replace && withoutHash(visit.url) !== at)) {
+        // The answer to that one, or to a form, may lead to the address just left and take this entry for it.
+        if (visit.replace || visit.method !== 'get') {
             left.clear();
         }
     });
@@ -130,14 +126,21 @@ export function installReturnLanding(router: LandingRouter): void {
     history.pushState = (state: unknown, unused: string, url?: string | URL | null) => {
         pushState(state, unused, url);
         at = withoutHash(window.location.href);
+        left.clear();
     };
     history.replaceState = (state: unknown, unused: string, url?: string | URL | null) => {
-        // A page that writes of itself names its own address. Inertia names none when it only notes the scroll.
-        const to = url == null ? at : withoutHash(url);
+        // Inertia names no address when it only notes the scroll, and that is not part of the order.
+        if (url == null) {
+            replaceState(state, unused);
+
+            return;
+        }
+        const to = withoutHash(url);
         if (to !== at && performance.now() < (left.get(to) ?? 0)) {
             return;
         }
         replaceState(state, unused, url);
         at = withoutHash(window.location.href);
+        left.clear();
     };
 }

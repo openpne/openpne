@@ -73,6 +73,20 @@ for (const [when, toWrite, toRead] of [['before', 200, 400], ['after', 600, 50]]
     });
 }
 
+test('Back after signing out shows the sign-in page at its own address', async ({ newMember }) => {
+    const { page } = await newMember('Ume');
+    await page.goto('/member/config');
+    await page.locator('a[href="/notifications"]:visible').first().click();
+    await page.waitForURL('**/notifications');
+    await page.getByRole('button', { name: 'Account menu' }).filter({ visible: true }).click();
+    await page.getByRole('menuitem', { name: 'Sign out' }).click();
+    await page.waitForURL('**/login');
+    await page.goBack();
+
+    await expect(page).toHaveURL(/\/login$/);
+    await expect(page.locator('#password')).toBeVisible();
+});
+
 test('Back after an entry is posted, or deleted, does not lead to the empty form or the deleted entry', async ({ newMember }) => {
     const { page } = await newMember('Jun');
     await page.goto('/diary/list');
