@@ -27,18 +27,8 @@ RUN install-php-extensions intl bcmath gmp zip curl exif gd pdo_mysql pdo_sqlite
 # composer
 COPY --from=composer /usr/bin/composer /usr/local/bin/composer
 
-# Drop the default www pool; the compose file runs the whole container as the bind-mount
-# uid, so the replacement pool sets no user/group (a non-root master cannot setuid anyway).
-# The official php:*-fpm image inlines a [www] pool inside docker.conf, so it must be removed too.
-RUN rm -f /usr/local/etc/php-fpm.d/www.conf \
-          /usr/local/etc/php-fpm.d/www.conf.default \
-          /usr/local/etc/php-fpm.d/docker.conf \
-          /usr/local/etc/php-fpm.d/zz-docker.conf
-
 WORKDIR /var/www/html
 
-COPY php-fpm.conf /usr/local/etc/php-fpm.conf
-COPY php-fpm-pool.conf /usr/local/etc/php-fpm.d/app.conf
 COPY php-upload.ini /usr/local/etc/php/conf.d/openpne-upload.ini
 
 COPY entrypoint.sh /usr/local/bin/openpne-entrypoint
