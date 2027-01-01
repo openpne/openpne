@@ -345,7 +345,7 @@ message that does both is one mention. Whoever answers often has the other in fr
 is sent at once, and mails even so.
 `group_talk_new_message` — one per message to the room — only where asked for:
 `group_talk_notify_default` ([`GroupTalkNotifyDefault`](../../app/Features/GroupTalk/GroupTalkNotifyDefault.php))
-is its web default, `all` on a new site and mentions only where no row is stored, and its mail default
+is its web default, `all` on a new site not said to be large, and mentions only where no row is stored, and its mail default
 is off ([notifications.md](notifications.md#the-per-member-catalog)). Each message costs a job per
 member of the room, about 3 s for 1,000 members without a push, which a site with no worker spends in
 the request's process after the response. The administrator can put the setting back.

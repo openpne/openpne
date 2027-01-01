@@ -124,7 +124,11 @@ timeline and the diary, whose audience can be the whole site, is `timeline_new_p
 `diary_new_post_mail_default`. Those two are on where no row is stored, so a running site and one
 upgraded from OpenPNE 3 mail as before; `openpne:install` stores them off for a new site, and
 `group_talk_notify_default` as `all`, where no row means mentions only
-([`NewSiteSettingsSeeder`](../../database/seeders/NewSiteSettingsSeeder.php)). On such a channel
+([`NewSiteSettingsSeeder`](../../database/seeders/NewSiteSettingsSeeder.php)). A site said to be for more
+than about 100 people, by `openpne:install --large` or the answer to `openpne:setup`, starts with
+`mentions` ([`SiteSize`](../../app/Setup/SiteSize.php)): every message of every room is hundreds of
+pushes a day for a member of a busy large site. It is asked and not counted, because a new site has no
+members yet, and a default that moved by itself as they join would stop notices nobody turned off. On such a channel
 (`NotificationKind::hasSiteDefault()`) a settings save stores no row for a value the member left as
 the site has it — the exception to the rule above. Without it, a save (the Classic form posts every
 kind on every save) would freeze the site default into a row per member and the next administrator

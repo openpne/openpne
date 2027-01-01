@@ -138,7 +138,9 @@ A change there can take tens of minutes to show. Setup can be stopped while you 
 commands, run again, go on from where it stopped. Where it says that a proxy in front adds headers,
 [installing.md](installing.md#5-https-and-a-proxy-in-front) says how to tell whether the site needs
 `TRUSTED_PROXIES`; answering "Later" leaves the site working. Setup then prints a line that backs
-up the database and a line for cron: keep both. Last, it asks for your email address (a login ID where the site sends no mail) and prints a
+up the database and a line for cron: keep both. Last, it asks how many
+people will use the site, since talks on a large one start by notifying of mentions and replies only,
+and for your email address (a login ID where the site sends no mail). It prints a
 registration link for it. Open the link in a browser and register with it: you are the
 site's first member and its administrator, and land on the admin panel. Where the site sends no mail, your password reset code
 comes first, shown only this once: write it down, then open `/admin`.

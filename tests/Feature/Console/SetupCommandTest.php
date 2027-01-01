@@ -6,6 +6,8 @@ namespace Tests\Feature\Console;
 
 use App\Console\Commands\SetupCommand;
 use App\Models\Member;
+use App\Notifications\Settings\NotificationChannel;
+use App\Notifications\Settings\NotificationKind;
 use App\Setup\EnvFile;
 use App\Setup\SetupHost;
 use App\Setup\SetupLock;
@@ -988,6 +990,7 @@ class SetupCommandTest extends TestCase
             ->expectsOutputToContain($this->backupLineStart($php))
             ->expectsOutputToContain('Tried once: the copy holds the site\'s tables.')
             ->expectsOutputToContain("*/5 * * * * cd '{$this->layout->base}' && '{$php}' artisan schedule:run")
+            ->expectsChoice('How many people will use the site', 'small', $this->sizeChoices())
             ->expectsQuestion('The first administrator\'s email address', 'not an address')
             ->expectsOutputToContain('Give an email address.')
             ->expectsQuestion('The first administrator\'s email address', ' First@Example.com ')
@@ -1032,11 +1035,27 @@ class SetupCommandTest extends TestCase
         $this->runSetup()
             ->expectsOutputToContain('The initial data is in place already; running any migrations not yet run')
             ->doesntExpectOutputToContain('Creating the tables')
+            ->expectsChoice('How many people will use the site', 'small', $this->sizeChoices())
             ->expectsQuestion('The first administrator\'s email address', 'first@example.com')
             ->assertSuccessful();
 
         $this->assertNotSame($first, DB::table('registration_tokens')->value('token'));
         $this->assertSame(1, DB::table('registration_tokens')->count());
+    }
+
+    public function test_a_site_for_many_people_starts_with_talks_that_notify_of_mentions_only(): void
+    {
+        $this->withEnv();
+        $this->fakeWeb();
+        $this->fakeTools();
+
+        $this->runSetup()
+            ->expectsChoice('How many people will use the site', 'large', $this->sizeChoices())
+            ->expectsQuestion('The first administrator\'s email address', 'first@example.com')
+            ->assertSuccessful();
+
+        $this->assertSame('mentions', DB::table('sns_settings')->where('key', SnsSettingKey::GroupTalkNotifyDefault->value)->value('value'));
+        $this->assertFalse(Member::factory()->create()->wantsNotification(NotificationKind::GroupTalkNewMessage, NotificationChannel::Web));
     }
 
     public function test_a_site_updated_past_the_drop_of_admin_users_with_nobody_registered_is_given_the_link(): void
@@ -1048,6 +1067,7 @@ class SetupCommandTest extends TestCase
         $this->updatedPastTheDropOfAdminUsers();
 
         $this->runSetup()
+            ->expectsChoice('How many people will use the site', 'small', $this->sizeChoices())
             ->expectsQuestion('The first administrator\'s email address', 'first@example.com')
             ->assertSuccessful();
 
@@ -1083,7 +1103,7 @@ class SetupCommandTest extends TestCase
         $this->artisan('openpne:install')->assertSuccessful();
         $this->setSnsSetting(SnsSettingKey::MemberCapacity, 0);
 
-        $command = $this->runSetup();
+        $command = $this->runSetup()->expectsChoice('How many people will use the site', 'small', $this->sizeChoices());
         for ($i = 0; $i < 3; $i++) {
             $command->expectsQuestion('The first administrator\'s email address', "admin{$i}@example.com");
         }
@@ -1419,6 +1439,15 @@ class SetupCommandTest extends TestCase
             ->expectsQuestion('The site\'s address', self::URL)
             ->expectsQuestion('The site\'s name', 'Example SNS')
             ->expectsQuestion('Time zone', 'Asia/Tokyo');
+    }
+
+    /** @return array<string, string> */
+    private function sizeChoices(): array
+    {
+        return [
+            'small' => 'Up to about 100 (talks notify of every message)',
+            'large' => 'More (talks notify of mentions and replies only)',
+        ];
     }
 
     /** @return array<string, string> */

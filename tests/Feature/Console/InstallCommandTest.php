@@ -2,6 +2,8 @@
 
 namespace Tests\Feature\Console;
 
+use App\Models\Member;
+use App\Support\SnsSettingKey;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
@@ -52,6 +54,32 @@ class InstallCommandTest extends TestCase
         foreach (['profiles', 'navigations', 'gadgets', 'banners'] as $table) {
             $this->assertTrue(DB::table($table)->exists(), "{$table} is seeded");
         }
+    }
+
+    public function test_a_large_site_starts_with_talks_that_notify_of_mentions_only(): void
+    {
+        $this->artisan('openpne:install', ['--large' => true])->assertSuccessful();
+
+        $this->assertSame('mentions', $this->talkDefault());
+        $this->artisan('openpne:install')->assertSuccessful();
+        $this->assertSame('mentions', $this->talkDefault(), 'a later run keeps it');
+    }
+
+    public function test_large_changes_nothing_on_a_site_with_members_and_says_so(): void
+    {
+        $this->artisan('openpne:install')->assertSuccessful();
+        Member::factory()->create();
+
+        $this->artisan('openpne:install', ['--large' => true])
+            ->expectsOutputToContain('--large changed nothing')
+            ->assertSuccessful();
+
+        $this->assertSame('all', $this->talkDefault());
+    }
+
+    private function talkDefault(): ?string
+    {
+        return DB::table('sns_settings')->where('key', SnsSettingKey::GroupTalkNotifyDefault->value)->value('value');
     }
 
     public function test_a_second_run_succeeds_without_adding_rows(): void
