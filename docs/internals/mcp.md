@@ -402,7 +402,7 @@ can be handed to `add-reaction` as it stands. The tool is offered while any of i
 argument lists those that do. Each kind keeps the gate, the limits and the Action of its own screen, and every refusal
 is one sentence for all kinds.
 
-- `add-reaction`, `remove-reaction`: the gate of each reaction controller, which on a board is membership and elsewhere
+- `add-reaction`, `remove-reaction`: the gate of the reaction controller, which on a board is membership and elsewhere
   reading. The emoji is validated after it, as there.
 - `post-comment`: a topic, an event, or a reply on the timeline, only while the timeline takes posts.
   A diary keeps `post-diary-comment`, which was there first.

@@ -6,7 +6,6 @@ enum GroupEventActionFailure: string
 {
     case CannotPost = 'cannot_post';
     case CannotEdit = 'cannot_edit';
-    case CannotComment = 'cannot_comment';
     case NotMember = 'not_member';
     case EventClosed = 'event_closed';
     case EventExpired = 'event_expired';

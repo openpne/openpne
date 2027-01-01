@@ -2,13 +2,13 @@
 
 namespace Tests\Feature\GroupTalk;
 
-use App\Features\GroupTalk\Actions\AddMessageReaction;
-use App\Features\GroupTalk\Actions\RemoveMessageReaction;
-use App\Features\GroupTalk\Exceptions\GroupTalkActionException;
-use App\Features\GroupTalk\Exceptions\GroupTalkActionFailure;
 use App\Features\Post\Actions\DeletePost;
+use App\Features\Reactions\Actions\AddReaction;
+use App\Features\Reactions\Actions\RemoveReaction;
+use App\Features\Reactions\Exceptions\ReactionRefused;
 use App\Models\GroupMessage;
 use App\Models\Member;
+use App\Models\Post;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
@@ -26,7 +26,7 @@ class TalkReactionRaceTest extends TalkReactionTestCase
 
         DB::table('group_messages')->where('id', $message->getKey())->delete();
 
-        $this->assertRefused(fn () => app(AddMessageReaction::class)($member, $message, $this->emoji(0)));
+        $this->assertRefused(fn () => app(AddReaction::class)($member, $message, $this->emoji(0)));
 
         $this->assertDatabaseCount('reactions', 0);
         $this->assertSame(0, $this->seq($group), 'a write onto a deleted message moved the version');
@@ -40,7 +40,7 @@ class TalkReactionRaceTest extends TalkReactionTestCase
 
         DB::table('groups')->where('id', $group->getKey())->delete();
 
-        $this->assertRefused(fn () => app(AddMessageReaction::class)($member, $message, $this->emoji(0)));
+        $this->assertRefused(fn () => app(AddReaction::class)($member, $message, $this->emoji(0)));
 
         $this->assertDatabaseCount('reactions', 0);
     }
@@ -55,7 +55,7 @@ class TalkReactionRaceTest extends TalkReactionTestCase
         $version = $this->seq($group);
         DB::table('group_messages')->where('id', $message->getKey())->delete();
 
-        $this->assertRefused(fn () => app(RemoveMessageReaction::class)($member, $message, $this->emoji(0)));
+        $this->assertRefused(fn () => app(RemoveReaction::class)($member, $message, $this->emoji(0)));
 
         $this->assertSame($version, $this->seq($group));
     }
@@ -66,11 +66,11 @@ class TalkReactionRaceTest extends TalkReactionTestCase
         $message = $this->message($group);
         $member = $this->memberOf($group);
 
-        $this->instance(AddMessageReaction::class, new class extends AddMessageReaction
+        $this->instance(AddReaction::class, new class extends AddReaction
         {
-            public function __invoke(Member $member, GroupMessage $message, string $emoji): void
+            public function __invoke(Member $member, Post $reactable, string $emoji): bool
             {
-                throw new GroupTalkActionException(GroupTalkActionFailure::UnknownMessage);
+                throw new ReactionRefused;
             }
         });
 
@@ -121,8 +121,7 @@ class TalkReactionRaceTest extends TalkReactionTestCase
         try {
             $write();
             $this->fail('the write was not refused');
-        } catch (GroupTalkActionException $e) {
-            $this->assertSame(GroupTalkActionFailure::UnknownMessage, $e->reason);
+        } catch (ReactionRefused) {
         }
     }
 }

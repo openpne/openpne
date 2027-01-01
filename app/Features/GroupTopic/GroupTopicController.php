@@ -16,6 +16,7 @@ use App\Features\Home\Serializers\HomeSerializer;
 use App\Features\Notifications\ConsumeNotificationRows;
 use App\Features\Notifications\NotificationTarget;
 use App\Features\Post\Actions\DeletePost;
+use App\Features\Post\CommentThread;
 use App\Features\Post\Exceptions\PostActionException;
 use App\Features\Post\PostAccess;
 use App\Features\Reactions\Queries\FriendReactors;
@@ -104,7 +105,7 @@ class GroupTopicController extends Controller
             SurfaceResolver::CLASSIC => function () use ($request, $found, $viewer, $linkCards, $reactions, $friendReactors) {
                 $this->markLocalNavGroup($found->group);
 
-                $thread = GroupTopicCommentThread::paginate($found, $request->query('order'), $request->query('page'));
+                $thread = CommentThread::paginate($found, $request->query('order'), $request->query('page'));
                 // The comments this page renders, as the root was above: a comment is a body of its
                 // own, and this is the page it is read on (LinkCardSync::ensureAll).
                 $linkCards->ensureAll($thread->comments);
@@ -128,7 +129,7 @@ class GroupTopicController extends Controller
             },
             SurfaceResolver::MODERN => function () use ($request, $found, $viewer, $linkCards, $reactions) {
                 $found->loadMissing('member.avatar.file');
-                $thread = GroupTopicCommentThread::paginate($found, $request->query('order'), $request->query('page'));
+                $thread = CommentThread::paginate($found, $request->query('order'), $request->query('page'));
                 $linkCards->ensureAll($thread->comments);
                 $canComment = PostAccess::canAnswer($viewer, $found);
 

@@ -502,10 +502,8 @@ client would re-read; none of them bumps.
 
 ### One lock order
 
-Talk's [`ReactionSurface`](reactions.md#one-write-path-one-lock-per-surface) is
-[`TalkReactionSurface`](../../app/Features/GroupTalk/TalkReactionSurface.php), which holds
-[`PostLock`](../../app/Features/Post/PostLock.php): the group row exclusively, then the
-message re-read under it. The add, the remove, a message's purge and the group teardown all take the
+A [reaction's locks](reactions.md#one-write-path-one-lock-per-surface) in talk are the group row
+exclusively, then the message re-read under it ([`PostLock`](../../app/Features/Post/PostLock.php)). The add, the remove, a message's purge and the group teardown all take the
 group row first, which keeps them from deadlocking and makes the version's increment the group's
 serialization point. A single-connection test cannot show the order;
 [`TalkReactionLockOrderTest`](../../tests/Feature/GroupTalk/TalkReactionLockOrderTest.php) shows it on

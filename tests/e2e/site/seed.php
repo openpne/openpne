@@ -13,7 +13,6 @@ declare(strict_types=1);
 //   seed.php how-to                    the steps read-how-to gives on this site, for each look
 //   seed.php long-names                a member with long names on every screen, and those screens
 
-use App\Features\Diary\Actions\CreateComment;
 use App\Features\Diary\Actions\CreateDiary;
 use App\Features\Diary\Data\DiaryFormData;
 use App\Features\DirectMessage\Actions\SendDirectMessage;
@@ -27,18 +26,17 @@ use App\Features\Group\JoinPolicy;
 use App\Features\GroupCalendar\Actions\CreateCalendarEntry;
 use App\Features\GroupCalendar\Data\CalendarEntryData;
 use App\Features\GroupEvent\Actions\CreateEvent;
-use App\Features\GroupEvent\Actions\CreateEventComment;
 use App\Features\GroupEvent\Data\GroupEventFormData;
 use App\Features\GroupTalk\Actions\CreateGroupMessage;
 use App\Features\GroupTodo\Actions\CreateTodo;
 use App\Features\GroupTodo\Actions\SaveTodoList;
 use App\Features\GroupTodo\Data\TodoData;
 use App\Features\GroupTopic\Actions\CreateTopic;
-use App\Features\GroupTopic\Actions\CreateTopicComment;
 use App\Features\GroupTopic\Data\GroupTopicFormData;
 use App\Features\GroupTopic\TopicPostAuthority;
 use App\Features\GroupTopic\TopicReadAccess;
 use App\Features\Member\Actions\GrantAdministrator;
+use App\Features\Post\Actions\CreateComment;
 use App\Features\Timeline\Actions\CreateReply;
 use App\Features\Timeline\Actions\CreateTimelinePost;
 use App\Features\Timeline\Data\TimelinePostFormData;
@@ -175,8 +173,8 @@ foreach ($groups as $n => $group) {
     $topic = $run(CreateTopic::class, $friends[$n], $group, new GroupTopicFormData("次に集まる場所と持ち物についてみんなで決めるためのトピック{$n}", "意見をください。\n{$url}"));
     $event = $run(CreateEvent::class, $friends[$n], $group, new GroupEventFormData("秋の紅葉を見ながらゆっくり歩いて写真を撮る日帰りの集まり{$n}", "駅に集合です。\n{$url}", now()->addMonth()->toDateString(), '9時30分に改札の前へ', '高尾山口駅の改札を出てすぐ右の広場', null, 20));
     foreach ($friends as $friend) {
-        $run(CreateTopicComment::class, $friend, $topic, "賛成です。{$url}");
-        $run(CreateEventComment::class, $friend, $event, "参加します。{$url}");
+        $run(CreateComment::class, $friend, $topic, "賛成です。{$url}");
+        $run(CreateComment::class, $friend, $event, "参加します。{$url}");
         $run(CreateGroupMessage::class, $friend, $group, "写真を送りました。{$url}");
     }
 }

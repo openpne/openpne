@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Mcp\Tools;
 
-use App\Features\GroupEvent\GroupEventCommentThread;
 use App\Features\GroupEvent\Queries\ShowEvent;
 use App\Features\GroupEvent\Serializers\McpGroupEventSerializer;
+use App\Features\Post\CommentThread;
 use App\Features\Post\PostAccess;
 use App\Features\Reactions\Queries\ReactionAggregates;
 use App\Models\GroupEventComment;
@@ -45,15 +45,15 @@ class ReadEventTool extends GroupEventTool
             ->withCount(['pictures', 'nonPictures'])
             ->when($after !== null, fn ($query) => $query->where('id', '>', $after))
             ->orderBy('id')
-            ->limit(GroupEventCommentThread::SIZE + 1)
+            ->limit(CommentThread::SIZE + 1)
             ->get();
-        $comments = $rows->take(GroupEventCommentThread::SIZE);
+        $comments = $rows->take(CommentThread::SIZE);
 
         return Response::structured(['event' => McpGroupEventSerializer::detail(
             $event,
             $event->participants()->orderBy('group_event_members.id')->limit(McpGroupEventSerializer::MAX_PARTICIPANTS)->get(),
             $comments,
-            $rows->count() > GroupEventCommentThread::SIZE,
+            $rows->count() > CommentThread::SIZE,
             $after,
             $member,
             $reactions->of($member, $event),
@@ -65,7 +65,7 @@ class ReadEventTool extends GroupEventTool
     public function limits(): array
     {
         return [
-            'Comments per page' => GroupEventCommentThread::SIZE,
+            'Comments per page' => CommentThread::SIZE,
             'Names in participants and in waitingMembers, the count being exact' => McpGroupEventSerializer::MAX_PARTICIPANTS,
         ];
     }

@@ -4,17 +4,12 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Reactions;
 
-use App\Features\Diary\DiaryReactionSurface;
-use App\Features\Group\BoardReactionSurface;
-use App\Features\GroupTalk\TalkReactionSurface;
 use App\Features\Notifications\ReactionRowActors;
 use App\Features\Reactions\Actions\AddReaction;
 use App\Features\Reactions\Actions\RemoveReaction;
 use App\Features\Reactions\Events\ReactionAdded;
 use App\Features\Reactions\Notifications\ReactionNotificationChannel;
-use App\Features\Reactions\ReactionSurface;
 use App\Features\Reactions\ReactionVocabulary;
-use App\Features\Timeline\TimelineReactionSurface;
 use App\Models\Diary;
 use App\Models\DiaryComment;
 use App\Models\Group;
@@ -25,6 +20,7 @@ use App\Models\GroupMessage;
 use App\Models\GroupTopic;
 use App\Models\GroupTopicComment;
 use App\Models\Member;
+use App\Models\Post;
 use App\Models\TimelinePost;
 use App\Models\Vendor\DatabaseNotification;
 use App\Notifications\Diary\DiaryReactedNotification;
@@ -648,24 +644,14 @@ class ReactionNotificationTest extends TestCase
         return $reactor;
     }
 
-    private function react(Member $member, Model $content, string $emoji = ReactionVocabulary::LIKE): void
+    private function react(Member $member, Post $content, string $emoji = ReactionVocabulary::LIKE): void
     {
-        app(AddReaction::class)($member, $content, $emoji, $this->surface($content));
+        app(AddReaction::class)($member, $content, $emoji);
     }
 
-    private function unreact(Member $member, Model $content, string $emoji = ReactionVocabulary::LIKE): void
+    private function unreact(Member $member, Post $content, string $emoji = ReactionVocabulary::LIKE): void
     {
-        app(RemoveReaction::class)($member, $content, $emoji, $this->surface($content));
-    }
-
-    private function surface(Model $content): ReactionSurface
-    {
-        return match (true) {
-            $content instanceof TimelinePost => new TimelineReactionSurface,
-            $content instanceof Diary, $content instanceof DiaryComment => new DiaryReactionSurface,
-            $content instanceof GroupMessage => new TalkReactionSurface,
-            default => new BoardReactionSurface,
-        };
+        app(RemoveReaction::class)($member, $content, $emoji);
     }
 
     private function withoutReactionListener(Closure $run): void

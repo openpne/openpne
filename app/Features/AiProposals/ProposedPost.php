@@ -29,21 +29,6 @@ final readonly class ProposedPost
 {
     private function __construct(public PostKind $kind, public Post $record) {}
 
-    /** @return class-string<Post> */
-    private static function model(PostKind $kind): string
-    {
-        return match ($kind) {
-            PostKind::Diary => Diary::class,
-            PostKind::DiaryComment => DiaryComment::class,
-            PostKind::TimelinePost => TimelinePost::class,
-            PostKind::TalkMessage => GroupMessage::class,
-            PostKind::Topic => GroupTopic::class,
-            PostKind::TopicComment => GroupTopicComment::class,
-            PostKind::Event => GroupEvent::class,
-            PostKind::EventComment => GroupEventComment::class,
-        };
-    }
-
     /** Null for one that is gone and for one the reader does not see, by the checks of the screens and the reading tools. */
     public static function readableBy(Member $reader, PostKind $kind, int $id): ?self
     {
@@ -55,7 +40,7 @@ final readonly class ProposedPost
     /** For the administrator who judges a proposal: the post as it is now, whoever may see it. */
     public static function standing(PostKind $kind, int $id): ?self
     {
-        $record = self::model($kind)::query()->find($id);
+        $record = $kind->stored()->model()::query()->find($id);
 
         return $record === null ? null : new self($kind, $record);
     }

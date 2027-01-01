@@ -2,9 +2,9 @@
 
 namespace Tests\Feature\Diary;
 
-use App\Features\Diary\Actions\CreateComment;
 use App\Features\Diary\Actions\CreateDiary;
 use App\Features\Diary\Data\DiaryFormData;
+use App\Features\Post\Actions\CreateComment;
 use App\Features\Post\Actions\DeletePost;
 use App\Files\FileStorage;
 use App\Models\Diary;

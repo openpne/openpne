@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Tests\Feature\GroupTopic\Listeners;
 
-use App\Features\GroupTopic\Actions\CreateTopicComment;
 use App\Features\GroupTopic\Events\TopicCommentPosted;
 use App\Features\GroupTopic\TopicReadAccess;
+use App\Features\Post\Actions\CreateComment;
 use App\Listeners\GroupTopic\NotifyTopicCommentPosted;
 use App\Models\Group;
 use App\Models\GroupMember;
@@ -120,7 +120,7 @@ class NotifyTopicCommentPostedTest extends TestCase
         [$author, $commenter] = $this->members($group, 2);
         $topic = GroupTopic::factory()->create(['group_id' => $group->getKey(), 'member_id' => $author->getKey()]);
 
-        app(CreateTopicComment::class)($commenter, $topic, 'hello');
+        app(CreateComment::class)($commenter, $topic, 'hello');
 
         Notification::assertSentTo($author, TopicCommentedNotification::class);
     }

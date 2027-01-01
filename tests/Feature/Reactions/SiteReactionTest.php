@@ -10,7 +10,6 @@ use App\Features\Reactions\Exceptions\ReactionRefused;
 use App\Features\Reactions\ReactionEffect;
 use App\Features\Reactions\ReactionKind;
 use App\Features\Reactions\ReactionVocabulary;
-use App\Features\Timeline\TimelineReactionSurface;
 use App\Models\File;
 use App\Models\Member;
 use App\Models\Reaction;
@@ -125,7 +124,7 @@ class SiteReactionTest extends TestCase
         app(DeleteSiteReaction::class)($word);
 
         try {
-            app(AddReaction::class)($member, $post, $word->token(), new TimelineReactionSurface);
+            app(AddReaction::class)($member, $post, $word->token());
             $this->fail('A reaction that is gone was given.');
         } catch (ReactionRefused) {
             $this->assertDatabaseCount('reactions', 0);

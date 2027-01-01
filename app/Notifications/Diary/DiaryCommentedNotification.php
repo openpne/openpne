@@ -2,10 +2,10 @@
 
 namespace App\Notifications\Diary;
 
-use App\Features\Diary\DiaryCommentThread;
 use App\Features\Diary\DiaryNotificationEligibility;
 use App\Features\Diary\DiaryTitle;
 use App\Features\Member\MemberDisplayName;
+use App\Features\Post\CommentThread;
 use App\Features\Post\PostAccess;
 use App\Mail\Template\MailTemplate;
 use App\Models\Diary;
@@ -91,7 +91,7 @@ class DiaryCommentedNotification extends Notification implements CommentNotifica
             'member_name' => MemberDisplayName::of($this->commenter),
             'diary_title' => DiaryTitle::label($this->diary),
             'body' => $this->comment->body,
-            'url' => url(DiaryCommentThread::addressOf($this->comment)),
+            'url' => url(CommentThread::addressOf($this->comment)),
         ]);
     }
 

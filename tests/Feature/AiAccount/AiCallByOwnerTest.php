@@ -9,12 +9,11 @@ use App\Features\AiAccount\Calls\CallEvent;
 use App\Features\AiAccount\Calls\CallPlace;
 use App\Features\AiAccount\Calls\RecordCall;
 use App\Features\AiAccount\Serializers\AiCallSerializer;
-use App\Features\GroupEvent\Actions\CreateEventComment;
 use App\Features\GroupTalk\Actions\CreateGroupMessage;
-use App\Features\GroupTopic\Actions\CreateTopicComment;
 use App\Features\GroupTopic\TopicReadAccess;
 use App\Features\Polls\Actions\CreatePoll;
 use App\Features\Polls\PollDraft;
+use App\Features\Post\Actions\CreateComment;
 use App\Features\Reactions\ReactionVocabulary;
 use App\Models\AiCall;
 use App\Models\Group;
@@ -145,12 +144,12 @@ class AiCallByOwnerTest extends TestCase
         $this->hear();
         $this->actingAs($this->owner, 'member')->post("/groups/{$this->group->getKey()}/topics", ['name' => 'Task', 'body' => 'Do this'])->assertRedirect();
         $topic = GroupTopic::sole();
-        $comment = app(CreateTopicComment::class)($this->owner, $topic, 'And this');
-        app(CreateTopicComment::class)($this->other, $topic, 'Not for it');
+        $comment = app(CreateComment::class)($this->owner, $topic, 'And this');
+        app(CreateComment::class)($this->other, $topic, 'Not for it');
         $event = GroupEvent::factory()->create(['group_id' => $this->group->getKey(), 'member_id' => $this->other->getKey(), 'open_date' => today()->addWeek()]);
-        $onEvent = app(CreateEventComment::class)($this->owner, $event, 'Shall we?');
+        $onEvent = app(CreateComment::class)($this->owner, $event, 'Shall we?');
         $its = GroupTopic::factory()->create(['group_id' => $this->group->getKey(), 'member_id' => $this->ai->getKey()]);
-        $answer = app(CreateTopicComment::class)($this->owner, $its, 'Yes');
+        $answer = app(CreateComment::class)($this->owner, $its, 'Yes');
 
         $this->assertSame([
             ['wrote', 'topic', $topic->getKey(), null],
@@ -248,7 +247,7 @@ class AiCallByOwnerTest extends TestCase
     public function test_an_owner_who_is_not_in_the_group_ends_its_poll_there_too(): void
     {
         $topic = GroupTopic::factory()->create(['group_id' => $this->group->getKey()]);
-        CreatePoll::in(app(CreateTopicComment::class)($this->ai, $topic, 'Go on?'), new PollDraft('Go on?', ['Yes', 'No']));
+        CreatePoll::in(app(CreateComment::class)($this->ai, $topic, 'Go on?'), new PollDraft('Go on?', ['Yes', 'No']));
         GroupMember::where('member_id', $this->owner->getKey())->delete();
         $url = '/polls/'.Poll::sole()->getKey().'/close';
 

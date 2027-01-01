@@ -2,7 +2,7 @@
 
 namespace Tests\Feature\Diary\Actions;
 
-use App\Features\Diary\Actions\CreateComment;
+use App\Features\Post\Actions\CreateComment;
 use App\Models\Diary;
 use App\Models\DiaryComment;
 use App\Models\Member;

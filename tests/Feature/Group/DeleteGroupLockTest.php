@@ -4,7 +4,6 @@ namespace Tests\Feature\Group;
 
 use App\Features\Group\Actions\AcceptAdminTransfer;
 use App\Features\Group\Actions\DeleteGroup;
-use App\Features\Group\BoardReactionSurface;
 use App\Features\Group\Exceptions\GroupActionFailure;
 use App\Features\Group\GroupRole;
 use App\Features\Reactions\Actions\AddReaction;
@@ -88,7 +87,7 @@ class DeleteGroupLockTest extends TestCase
         $reactor = $this->joined($group, GroupRole::Member);
         $topic = GroupTopic::factory()->create(['group_id' => $group->getKey()]);
 
-        $outcomes = $this->afterTheRoleRead(fn (): string => $this->raced(fn () => app(AddReaction::class)($reactor, $topic, ReactionVocabulary::all()[0], new BoardReactionSurface)));
+        $outcomes = $this->afterTheRoleRead(fn (): string => $this->raced(fn () => app(AddReaction::class)($reactor, $topic, ReactionVocabulary::all()[0])));
         app(DeleteGroup::class)($admin, $group);
 
         $this->assertCount(1, $outcomes, 'the race did not run exactly once');

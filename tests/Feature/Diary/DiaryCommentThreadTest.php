@@ -2,7 +2,7 @@
 
 namespace Tests\Feature\Diary;
 
-use App\Features\Diary\DiaryCommentThread;
+use App\Features\Post\CommentThread;
 use App\Models\Diary;
 use App\Models\DiaryComment;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -17,7 +17,7 @@ class DiaryCommentThreadTest extends TestCase
     {
         $diary = $this->diaryWithComments(25);
 
-        $thread = DiaryCommentThread::paginate($diary);
+        $thread = CommentThread::paginate($diary);
 
         // Default DESC, size 20: the newest 20 (numbers 6-25), reversed to ascending for display.
         $this->assertSame(range(6, 25), $thread->comments->pluck('number')->all());
@@ -30,7 +30,7 @@ class DiaryCommentThreadTest extends TestCase
     {
         $diary = $this->diaryWithComments(25);
 
-        $thread = DiaryCommentThread::paginate($diary, page: 2);
+        $thread = CommentThread::paginate($diary, page: 2);
 
         $this->assertSame(range(1, 5), $thread->comments->pluck('number')->all());
         // On the newest-first default, page 2 is older; "Older" is exhausted, "Newer" goes back.
@@ -41,7 +41,7 @@ class DiaryCommentThreadTest extends TestCase
 
     public function test_default_order_first_page_navigates_older(): void
     {
-        $thread = DiaryCommentThread::paginate($this->diaryWithComments(25));
+        $thread = CommentThread::paginate($this->diaryWithComments(25));
 
         $this->assertTrue($thread->hasOlder());
         $this->assertFalse($thread->hasNewer());
@@ -52,7 +52,7 @@ class DiaryCommentThreadTest extends TestCase
     {
         $diary = $this->diaryWithComments(25);
 
-        $thread = DiaryCommentThread::paginate($diary, order: 'asc');
+        $thread = CommentThread::paginate($diary, order: 'asc');
 
         $this->assertSame(range(1, 20), $thread->comments->pluck('number')->all());
         $this->assertTrue($thread->ascending);
@@ -65,22 +65,22 @@ class DiaryCommentThreadTest extends TestCase
     {
         $diary = $this->diaryWithComments(5);
 
-        $this->assertSame(20, DiaryCommentThread::paginate($diary, size: 50)->size);
-        $this->assertSame(20, DiaryCommentThread::paginate($diary, size: 'x')->size);
-        $this->assertSame(100, DiaryCommentThread::paginate($diary, size: 100)->size);
+        $this->assertSame(20, CommentThread::paginate($diary, size: 50)->size);
+        $this->assertSame(20, CommentThread::paginate($diary, size: 'x')->size);
+        $this->assertSame(100, CommentThread::paginate($diary, size: 100)->size);
     }
 
     public function test_page_is_clamped_into_range(): void
     {
         $diary = $this->diaryWithComments(25);
 
-        $this->assertSame(2, DiaryCommentThread::paginate($diary, page: 99)->page);
-        $this->assertSame(1, DiaryCommentThread::paginate($diary, page: 0)->page);
+        $this->assertSame(2, CommentThread::paginate($diary, page: 99)->page);
+        $this->assertSame(1, CommentThread::paginate($diary, page: 0)->page);
     }
 
     public function test_a_short_thread_does_not_paginate(): void
     {
-        $thread = DiaryCommentThread::paginate($this->diaryWithComments(5));
+        $thread = CommentThread::paginate($this->diaryWithComments(5));
 
         $this->assertFalse($thread->hasPages());
         $this->assertFalse($thread->offersSizeSwitch());
@@ -91,20 +91,20 @@ class DiaryCommentThreadTest extends TestCase
     {
         $diary = $this->diaryWithComments(25);
 
-        $this->assertSame([100], DiaryCommentThread::paginate($diary)->otherSizes());
-        $this->assertSame([20], DiaryCommentThread::paginate($diary, size: 100)->otherSizes());
-        $this->assertTrue(DiaryCommentThread::paginate($diary)->offersSizeSwitch());
+        $this->assertSame([100], CommentThread::paginate($diary)->otherSizes());
+        $this->assertSame([20], CommentThread::paginate($diary, size: 100)->otherSizes());
+        $this->assertTrue(CommentThread::paginate($diary)->offersSizeSwitch());
     }
 
     public function test_link_drops_default_order_and_first_page(): void
     {
         $diary = $this->diaryWithComments(25);
-        $thread = DiaryCommentThread::paginate($diary);
+        $thread = CommentThread::paginate($diary);
 
         $base = route('diary.show', ['diary' => $diary, 'size' => 20]);
-        $this->assertSame($base, $thread->link(1, 20, false));                 // default: no order, no page
-        $this->assertStringContainsString('order=asc', $thread->link(1, 20, true));
-        $this->assertStringContainsString('page=2', $thread->link(2, 20, false));
+        $this->assertSame($base, $thread->link(1, false, 20));                 // default: no order, no page
+        $this->assertStringContainsString('order=asc', $thread->link(1, true, 20));
+        $this->assertStringContainsString('page=2', $thread->link(2, false, 20));
     }
 
     /** The duplicate at 5 sits on the newest-first page edge and the one at 19 on the oldest-first edge. */
@@ -117,15 +117,15 @@ class DiaryCommentThreadTest extends TestCase
         }
         [$first5, $second5, $first19, $second19] = [$ids[4], $ids[5], $ids[19], $ids[20]];
 
-        $newest = DiaryCommentThread::paginate($diary);
+        $newest = CommentThread::paginate($diary);
         $this->assertSame(array_slice($ids, 5), $newest->comments->pluck('id')->all());
         $this->assertSame($second5, $newest->comments->first()->id);
-        $this->assertSame($first5, DiaryCommentThread::paginate($diary, page: 2)->comments->last()->id);
+        $this->assertSame($first5, CommentThread::paginate($diary, page: 2)->comments->last()->id);
 
-        $oldest = DiaryCommentThread::paginate($diary, order: 'asc');
+        $oldest = CommentThread::paginate($diary, order: 'asc');
         $this->assertSame(array_slice($ids, 0, 20), $oldest->comments->pluck('id')->all());
         $this->assertSame($first19, $oldest->comments->last()->id);
-        $this->assertSame($second19, DiaryCommentThread::paginate($diary, order: 'asc', page: 2)->comments->first()->id);
+        $this->assertSame($second19, CommentThread::paginate($diary, order: 'asc', page: 2)->comments->first()->id);
     }
 
     /** An index scan on (diary_id, number) already returns a tie in id order on both engines, so only this SQL pin goes red without the clause. */
@@ -135,8 +135,8 @@ class DiaryCommentThreadTest extends TestCase
 
         DB::enableQueryLog();
         try {
-            DiaryCommentThread::paginate($diary);
-            DiaryCommentThread::paginate($diary, order: 'asc');
+            CommentThread::paginate($diary);
+            CommentThread::paginate($diary, order: 'asc');
             $orders = collect(DB::getQueryLog())->pluck('query')
                 ->filter(fn (string $sql) => preg_match('/from [`"]diary_comments[`"].* order by/', $sql) === 1)
                 ->map(fn (string $sql) => preg_replace('/[`"]/', '', substr($sql, strpos($sql, 'order by'))))

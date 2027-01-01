@@ -3,14 +3,12 @@
 namespace Tests\Feature\Group\Reactions;
 
 use App\Features\Group\Actions\DeleteGroup;
-use App\Features\Group\BoardReactionSurface;
 use App\Features\Group\BoardSweep;
 use App\Features\GroupEvent\Actions\CreateEvent;
-use App\Features\GroupEvent\Actions\CreateEventComment;
 use App\Features\GroupEvent\Data\GroupEventFormData;
 use App\Features\GroupTopic\Actions\CreateTopic;
-use App\Features\GroupTopic\Actions\CreateTopicComment;
 use App\Features\GroupTopic\Data\GroupTopicFormData;
+use App\Features\Post\Actions\CreateComment;
 use App\Features\Post\Actions\DeletePost;
 use App\Features\Reactions\Actions\AddReaction;
 use App\Features\Reactions\Exceptions\ReactionRefused;
@@ -67,7 +65,7 @@ class BoardTeardownTest extends BoardReactionTestCase
         $group = $this->group();
         $author = $this->joined($group);
         $topic = app(CreateTopic::class)($author, $group, new GroupTopicFormData('Topic', 'Body'), [UploadedFile::fake()->image('t.png', 20, 20)]);
-        $comment = app(CreateTopicComment::class)($author, $topic, 'reply', [UploadedFile::fake()->image('c.png', 20, 20)]);
+        $comment = app(CreateComment::class)($author, $topic, 'reply', [UploadedFile::fake()->image('c.png', 20, 20)]);
         $this->react($author, $comment)->assertOk();
         $this->react($author, $topic)->assertOk();
         $files = [$topic->images()->with('file')->firstOrFail()->file, $comment->images()->with('file')->firstOrFail()->file];
@@ -86,7 +84,7 @@ class BoardTeardownTest extends BoardReactionTestCase
         $group = $this->group();
         $author = $this->joined($group);
         $event = app(CreateEvent::class)($author, $group, $this->eventForm(), [UploadedFile::fake()->image('e.png', 20, 20)]);
-        $comment = app(CreateEventComment::class)($author, $event, 'reply', [UploadedFile::fake()->image('c.png', 20, 20)]);
+        $comment = app(CreateComment::class)($author, $event, 'reply', [UploadedFile::fake()->image('c.png', 20, 20)]);
         $this->react($author, $comment)->assertOk();
         $this->react($author, $event)->assertOk();
         $files = [$event->images()->with('file')->firstOrFail()->file, $comment->images()->with('file')->firstOrFail()->file];
@@ -106,9 +104,9 @@ class BoardTeardownTest extends BoardReactionTestCase
         $group = $this->group();
         $author = $this->joined($group);
         $topic = app(CreateTopic::class)($author, $group, new GroupTopicFormData('Topic', 'Body'), [UploadedFile::fake()->image('t.png', 20, 20)]);
-        $topicComment = app(CreateTopicComment::class)($author, $topic, 'reply', [UploadedFile::fake()->image('tc.png', 20, 20)]);
+        $topicComment = app(CreateComment::class)($author, $topic, 'reply', [UploadedFile::fake()->image('tc.png', 20, 20)]);
         $event = app(CreateEvent::class)($author, $group, $this->eventForm(), [UploadedFile::fake()->image('e.png', 20, 20)]);
-        $eventComment = app(CreateEventComment::class)($author, $event, 'reply', [UploadedFile::fake()->image('ec.png', 20, 20)]);
+        $eventComment = app(CreateComment::class)($author, $event, 'reply', [UploadedFile::fake()->image('ec.png', 20, 20)]);
         $this->react($author, $topicComment)->assertOk();
         $this->react($author, $eventComment)->assertOk();
         $this->react($author, $topic)->assertOk();
@@ -144,9 +142,9 @@ class BoardTeardownTest extends BoardReactionTestCase
         $topic = app(CreateTopic::class)($author, $group, new GroupTopicFormData('Topic', 'Body'), [UploadedFile::fake()->image('t.png', 20, 20)]);
         $event = app(CreateEvent::class)($author, $group, $this->eventForm(), [UploadedFile::fake()->image('e.png', 20, 20)]);
         foreach (range(1, 3) as $i) {
-            $this->react($author, app(CreateTopicComment::class)($author, $topic, "reply {$i}", []))->assertOk();
+            $this->react($author, app(CreateComment::class)($author, $topic, "reply {$i}", []))->assertOk();
         }
-        $this->react($author, app(CreateEventComment::class)($author, $event, 'reply', []))->assertOk();
+        $this->react($author, app(CreateComment::class)($author, $event, 'reply', []))->assertOk();
         $this->react($author, $topic)->assertOk();
         $this->react($author, $event)->assertOk();
         $queries = [];
@@ -331,7 +329,7 @@ class BoardTeardownTest extends BoardReactionTestCase
         $group = $this->group();
         $author = $this->joined($group);
         $topic = app(CreateTopic::class)($author, $group, new GroupTopicFormData('Topic', 'Body'), [UploadedFile::fake()->image('t.png', 20, 20)]);
-        $comment = app(CreateTopicComment::class)($author, $topic, 'reply', []);
+        $comment = app(CreateComment::class)($author, $topic, 'reply', []);
         $this->react($author, $comment)->assertOk();
         $this->react($author, $topic)->assertOk();
         $file = $topic->images()->with('file')->firstOrFail()->file;
@@ -507,7 +505,7 @@ class BoardTeardownTest extends BoardReactionTestCase
         DB::table('group_topic_comments')->where('id', $comment->getKey())->delete();
 
         try {
-            app(AddReaction::class)($this->joined($group), $comment, $this->emoji(0), new BoardReactionSurface);
+            app(AddReaction::class)($this->joined($group), $comment, $this->emoji(0));
             $this->fail('the write was not refused');
         } catch (ReactionRefused) {
             $this->addToAssertionCount(1);

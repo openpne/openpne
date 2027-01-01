@@ -6,9 +6,9 @@ namespace Tests\Feature\Admin;
 
 use App\Admin\Dashboard\Dashboard;
 use App\Admin\Dashboard\Statistics;
-use App\Features\GroupTopic\Actions\CreateTopicComment;
 use App\Features\GroupTopic\Actions\UpdateTopic;
 use App\Features\GroupTopic\Data\GroupTopicFormData;
+use App\Features\Post\Actions\CreateComment;
 use App\Files\ImageEdit;
 use App\Http\Middleware\SetLocale;
 use App\Models\Diary;
@@ -182,7 +182,7 @@ class DashboardTest extends TestCase
             'group_id' => $active->getKey(),
             'member_id' => $commenter->getKey(),
         ]);
-        app(CreateTopicComment::class)($commenter, $oldTopic, 'A fresh reply on an old thread.');
+        app(CreateComment::class)($commenter, $oldTopic, 'A fresh reply on an old thread.');
 
         // A community with only an old, untouched topic — must not count.
         $stale = Group::factory()->create();

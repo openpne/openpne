@@ -228,7 +228,7 @@ Deleting the record does not remove its line, as in OpenPNE 3 — the post carri
 ## Reactions
 
 A post or a reply takes the emoji reactions of [reactions.md](reactions.md), on its own three routes
-(`timeline.reactions.*`, [`TimelineReactionController`](../../app/Features/Timeline/TimelineReactionController.php)).
+(`timeline.reactions.*`, [`PostReactionController`](../../app/Features/Post/PostReactionController.php)).
 Two things are the timeline's own:
 
 - **Reacting takes the thread's clearance and nothing else.** A reply is judged at its root

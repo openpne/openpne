@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Mcp;
 
-use App\Features\GroupEvent\GroupEventCommentThread;
 use App\Features\GroupEvent\Queries\UpcomingGroupEvents;
 use App\Features\GroupEvent\Serializers\McpGroupEventSerializer;
 use App\Features\GroupTopic\TopicReadAccess;
 use App\Features\Polls\Actions\CreatePoll;
 use App\Features\Polls\PollDraft;
+use App\Features\Post\CommentThread;
 use App\Mcp\Servers\OpenPneServer;
 use App\Mcp\Tools\ListEventsTool;
 use App\Mcp\Tools\ReadEventTool;
@@ -165,9 +165,9 @@ class EventToolsTest extends TalkToolsTestCase
     public function test_a_long_thread_is_read_on_after_a_comment_id(): void
     {
         $event = $this->event();
-        $ids = GroupEventComment::factory()->count(GroupEventCommentThread::SIZE + 1)->create(['group_event_id' => $event->getKey()])->modelKeys();
+        $ids = GroupEventComment::factory()->count(CommentThread::SIZE + 1)->create(['group_event_id' => $event->getKey()])->modelKeys();
 
-        $last = $ids[GroupEventCommentThread::SIZE - 1];
+        $last = $ids[CommentThread::SIZE - 1];
         $this->read(ReadEventTool::class, ['event_id' => $event->getKey()])
             ->assertStructuredContent(fn ($json) => $json->where('event.hasMoreComments', true)->where('event.lastEventCommentId', $last)->etc());
         $this->read(ReadEventTool::class, ['event_id' => $event->getKey(), 'after_event_comment_id' => $last])

@@ -7,12 +7,11 @@ namespace App\Features\Group\Serializers;
 use App\Features\Group\GroupPhotoPage;
 use App\Features\Group\GroupPhotoSource;
 use App\Features\Group\Queries\GroupPhotos;
-use App\Features\GroupEvent\GroupEventCommentThread;
 use App\Features\GroupEvent\Serializers\GroupEventSerializer;
 use App\Features\GroupTalk\Serializers\GroupMessageSerializer;
-use App\Features\GroupTopic\GroupTopicCommentThread;
 use App\Features\GroupTopic\Serializers\GroupTopicSerializer;
 use App\Features\Home\Serializers\PageSections;
+use App\Features\Post\CommentThread;
 use App\Files\FileOwners;
 use App\Files\PostAttachments;
 use App\Models\Group;
@@ -76,8 +75,8 @@ final class GroupPhotoSerializer
             GroupPhotoSource::Talk => "/groups/{$post->group_id}/talk?m={$id}",
             GroupPhotoSource::Topic => "/topics/{$id}",
             GroupPhotoSource::Event => "/events/{$id}",
-            GroupPhotoSource::TopicComment => self::commentHref("/topics/{$post->group_topic_id}", $post, GroupTopicCommentThread::SIZE),
-            GroupPhotoSource::EventComment => self::commentHref("/events/{$post->group_event_id}", $post, GroupEventCommentThread::SIZE),
+            GroupPhotoSource::TopicComment => self::commentHref("/topics/{$post->group_topic_id}", $post, CommentThread::SIZE),
+            GroupPhotoSource::EventComment => self::commentHref("/events/{$post->group_event_id}", $post, CommentThread::SIZE),
         };
     }
 

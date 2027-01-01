@@ -69,13 +69,13 @@
             @if ($thread->offersSizeSwitch())
                 <div class="pagerRelative">
                     @foreach ($thread->otherSizes() as $n)
-                        <a href="{{ $thread->link(1, $n, $thread->ascending) }}">{{ __('View :count per page', ['count' => $n]) }}</a>
+                        <a href="{{ $thread->link(1, $thread->ascending, $n) }}">{{ __('View :count per page', ['count' => $n]) }}</a>
                     @endforeach
                     @if ($thread->hasPages())
                         @if ($thread->ascending)
-                            <a href="{{ $thread->link(1, $thread->size, false) }}">{{ __('View Latest') }}</a>
+                            <a href="{{ $thread->link(1, false) }}">{{ __('View Latest') }}</a>
                         @else
-                            <a href="{{ $thread->link(1, $thread->size, true) }}">{{ __('View Oldest First') }}</a>
+                            <a href="{{ $thread->link(1, true) }}">{{ __('View Oldest First') }}</a>
                         @endif
                     @endif
                 </div>
@@ -85,11 +85,11 @@
             @if ($thread->hasPages())
                 <div class="pagerRelative">
                     @if ($thread->hasOlder())
-                        <p class="prev"><a href="{{ $thread->link($thread->olderPage(), $thread->size, $thread->ascending) }}">{{ __('Older') }}</a></p>
+                        <p class="prev"><a href="{{ $thread->link($thread->olderPage(), $thread->ascending) }}">{{ __('Older') }}</a></p>
                     @endif
                     <p class="number">{{ __('No. :first - :last', ['first' => $thread->firstNumber(), 'last' => $thread->lastNumber()]) }}</p>
                     @if ($thread->hasNewer())
-                        <p class="next"><a href="{{ $thread->link($thread->newerPage(), $thread->size, $thread->ascending) }}">{{ __('Newer') }}</a></p>
+                        <p class="next"><a href="{{ $thread->link($thread->newerPage(), $thread->ascending) }}">{{ __('Newer') }}</a></p>
                     @endif
                 </div>
             @endif

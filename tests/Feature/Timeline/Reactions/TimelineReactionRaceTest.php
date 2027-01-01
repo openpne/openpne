@@ -6,7 +6,6 @@ use App\Features\Post\Actions\DeletePost;
 use App\Features\Reactions\Actions\AddReaction;
 use App\Features\Reactions\Actions\RemoveReaction;
 use App\Features\Reactions\Exceptions\ReactionRefused;
-use App\Features\Timeline\TimelineReactionSurface;
 use App\Models\Member;
 use App\Models\TimelinePost;
 use Illuminate\Support\Facades\DB;
@@ -23,7 +22,7 @@ class TimelineReactionRaceTest extends TimelineReactionTestCase
         $post = $this->rootPost();
         DB::table('timeline_posts')->where('id', $post->getKey())->delete();
 
-        $this->assertRefused(fn () => app(AddReaction::class)(Member::factory()->create(), $post, $this->emoji(0), new TimelineReactionSurface));
+        $this->assertRefused(fn () => app(AddReaction::class)(Member::factory()->create(), $post, $this->emoji(0)));
 
         $this->assertDatabaseCount('reactions', 0);
     }
@@ -36,7 +35,7 @@ class TimelineReactionRaceTest extends TimelineReactionTestCase
         DB::table('timeline_posts')->where('id', $reply->getKey())->update(['in_reply_to_id' => null]);
         DB::table('timeline_posts')->where('id', $root->getKey())->delete();
 
-        $this->assertRefused(fn () => app(AddReaction::class)(Member::factory()->create(), $reply, $this->emoji(0), new TimelineReactionSurface));
+        $this->assertRefused(fn () => app(AddReaction::class)(Member::factory()->create(), $reply, $this->emoji(0)));
 
         $this->assertDatabaseCount('reactions', 0);
     }
@@ -48,7 +47,7 @@ class TimelineReactionRaceTest extends TimelineReactionTestCase
         $this->react($member, $post)->assertOk();
         DB::table('timeline_posts')->where('id', $post->getKey())->delete();
 
-        $this->assertRefused(fn () => app(RemoveReaction::class)($member, $post, $this->emoji(0), new TimelineReactionSurface));
+        $this->assertRefused(fn () => app(RemoveReaction::class)($member, $post, $this->emoji(0)));
     }
 
     public function test_a_refused_write_answers_404(): void
@@ -56,7 +55,7 @@ class TimelineReactionRaceTest extends TimelineReactionTestCase
         $post = $this->rootPost();
         $this->instance(AddReaction::class, new class extends AddReaction
         {
-            public function __invoke(Member $member, $reactable, string $emoji, $surface): bool
+            public function __invoke(Member $member, $reactable, string $emoji): bool
             {
                 throw new ReactionRefused;
             }

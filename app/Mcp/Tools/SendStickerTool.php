@@ -8,9 +8,8 @@ use App\Features\DirectMessage\Actions\SendDirectMessage;
 use App\Features\DirectMessage\DirectMessageAccess;
 use App\Features\DirectMessage\Exceptions\DirectMessageActionException;
 use App\Features\DirectMessage\Queries\ChatReplyLineage;
-use App\Features\GroupEvent\Exceptions\GroupEventActionException;
 use App\Features\GroupTalk\Exceptions\GroupTalkActionException;
-use App\Features\GroupTopic\Exceptions\GroupTopicActionException;
+use App\Features\Post\Exceptions\PostActionException;
 use App\Features\Stickers\PictureSticker;
 use App\Features\Stickers\StickerKind;
 use App\Features\Stickers\StickerLook;
@@ -119,7 +118,7 @@ class SendStickerTool extends McpTool
 
         try {
             $sent = self::send($member, $place, (int) $validated['to_id'], $sticker, $body);
-        } catch (GroupTopicActionException|GroupEventActionException|GroupTalkActionException|DirectMessageActionException|ModelNotFoundException) {
+        } catch (PostActionException|GroupTalkActionException|DirectMessageActionException|ModelNotFoundException) {
             // Gone, or closed to the member, between the gate and the write's own check.
             return $this->refused();
         }

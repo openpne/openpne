@@ -18,6 +18,7 @@ use App\Features\Member\Serializers\MemberRefSerializer;
 use App\Features\Notifications\ConsumeNotificationRows;
 use App\Features\Notifications\NotificationTarget;
 use App\Features\Post\Actions\DeletePost;
+use App\Features\Post\CommentThread;
 use App\Features\Post\Exceptions\PostActionException;
 use App\Features\Post\PostAccess;
 use App\Features\Reactions\Queries\FriendReactors;
@@ -284,11 +285,9 @@ class DiaryController extends Controller
 
         return $this->respondWith($request, 'diary', [
             SurfaceResolver::CLASSIC => function () use ($request, $found, $viewer, $older, $newer, $linkCards, $reactions, $friendReactors) {
-                $thread = DiaryCommentThread::paginate(
-                    $found, $request->query('size'), $request->query('order'), $request->query('page'),
+                $thread = CommentThread::paginate(
+                    $found, $request->query('order'), $request->query('page'), $request->query('size'),
                 );
-                // Share the already-loaded diary so PostAccess::offersDelete() needs no per-comment query.
-                $thread->comments->each->setRelation('diary', $found);
                 // The comments too: a comment is a body of its own, and this is the page it is read on.
                 $linkCards->ensureAll($thread->comments);
 
@@ -307,10 +306,9 @@ class DiaryController extends Controller
                 ]);
             },
             SurfaceResolver::MODERN => function () use ($request, $found, $viewer, $older, $newer, $linkCards, $reactions) {
-                $thread = DiaryCommentThread::paginate(
-                    $found, $request->query('size'), $request->query('order'), $request->query('page'),
+                $thread = CommentThread::paginate(
+                    $found, $request->query('order'), $request->query('page'), $request->query('size'),
                 );
-                $thread->comments->each->setRelation('diary', $found);
                 $linkCards->ensureAll($thread->comments);
 
                 return Inertia::render('diary/show', [

@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Diary\Listeners;
 
-use App\Features\Diary\Actions\CreateComment;
 use App\Features\Diary\Events\DiaryCommentPosted;
+use App\Features\Post\Actions\CreateComment;
 use App\Listeners\Diary\NotifyDiaryCommentPosted;
 use App\Models\Diary;
 use App\Models\DiaryComment;

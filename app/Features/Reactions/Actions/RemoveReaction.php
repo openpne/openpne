@@ -2,12 +2,12 @@
 
 namespace App\Features\Reactions\Actions;
 
+use App\Features\Post\PostLock;
 use App\Features\Reactions\Exceptions\ReactionRefused;
-use App\Features\Reactions\ReactionSurface;
 use App\Features\Reactions\ReactorLock;
 use App\Models\Member;
+use App\Models\Post;
 use App\Models\Reaction;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 
 class RemoveReaction
@@ -20,10 +20,10 @@ class RemoveReaction
      *
      * @throws ReactionRefused
      */
-    public function __invoke(Member $member, Model $reactable, string $emoji, ReactionSurface $surface): bool
+    public function __invoke(Member $member, Post $reactable, string $emoji): bool
     {
-        return DB::transaction(function () use ($member, $reactable, $emoji, $surface): bool {
-            if (! ReactorLock::hold($member) || ! $surface->hold($reactable)) {
+        return DB::transaction(function () use ($member, $reactable, $emoji): bool {
+            if (! ReactorLock::hold($member) || ! PostLock::hold($reactable)) {
                 throw new ReactionRefused;
             }
 
@@ -35,7 +35,7 @@ class RemoveReaction
                 ->delete();
 
             if ($deleted > 0) {
-                $surface->touched($reactable);
+                PostLock::touched($reactable);
             }
 
             return $deleted > 0;

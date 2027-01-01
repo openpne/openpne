@@ -39,7 +39,6 @@ use App\Features\Compose\EditorPreferenceController;
 use App\Features\Compose\PreviewController;
 use App\Features\Diary\DiaryCommentController;
 use App\Features\Diary\DiaryController;
-use App\Features\Diary\DiaryReactionController;
 use App\Features\DirectMessage\ConversationController;
 use App\Features\DirectMessage\DirectMessageController;
 use App\Features\Friend\FriendController;
@@ -53,16 +52,12 @@ use App\Features\GroupEvent\GroupEventCommentController;
 use App\Features\GroupEvent\GroupEventController;
 use App\Features\GroupEvent\GroupEventNonMemberController;
 use App\Features\GroupEvent\GroupEventParticipationController;
-use App\Features\GroupEvent\GroupEventReactionController;
 use App\Features\GroupTalk\GroupTalkController;
-use App\Features\GroupTalk\GroupTalkReactionController;
 use App\Features\GroupTalk\GroupTalkSearchController;
 use App\Features\GroupTalk\SavedMessageController;
 use App\Features\GroupTodo\GroupTodoController;
 use App\Features\GroupTopic\GroupBoardSearchController;
-use App\Features\GroupTopic\GroupTopicCommentController;
 use App\Features\GroupTopic\GroupTopicController;
-use App\Features\GroupTopic\GroupTopicReactionController;
 use App\Features\Home\FirstStepsController;
 use App\Features\Home\HomeController;
 use App\Features\Home\HomeIssueController;
@@ -94,12 +89,14 @@ use App\Features\PasswordHelp\PasswordHelpController;
 use App\Features\PasswordHelp\PasswordHelpersController;
 use App\Features\PasswordHelp\PasswordHelpRequestController;
 use App\Features\Polls\PollController;
+use App\Features\Post\PostCommentController;
+use App\Features\Post\PostKind;
+use App\Features\Post\PostReactionController;
 use App\Features\Profile\ProfileController;
 use App\Features\Search\SearchController;
 use App\Features\Search\SearchKind;
 use App\Features\Stickers\GroupStickerController;
 use App\Features\Timeline\TimelineController;
-use App\Features\Timeline\TimelineReactionController;
 use App\Features\UploadFile\UploadFileController;
 use App\Files\AppIcon;
 use App\Files\SiteIcon;
@@ -743,33 +740,30 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         Route::post('/delete/{diary}', 'delete')->whereNumber('diary')->name('diary.delete');
     });
 
-    // OpenPNE 3 diaryComment.
-    Route::controller(DiaryCommentController::class)->middleware(EnsureFeatureEnabled::class.':diary')->group(function () {
-        // OpenPNE 3 @diary_comment_history: the diaries the viewer commented on, by last comment.
-        Route::get('/diary/comment/history', 'history')->name('diary.comment.history');
-        Route::post('/diary/{diary}/comment/create', 'store')->whereNumber('diary')->middleware('throttle:posting')->name('diary.comment.store');
-        Route::get('/diary/comment/deleteConfirm/{comment}', 'showDelete')->whereNumber('comment')->name('diary.comment.delete.show');
-        Route::post('/diary/comment/delete/{comment}', 'delete')->whereNumber('comment')->name('diary.comment.delete');
-    });
+    // OpenPNE 3 @diary_comment_history: the diaries the viewer commented on, by last comment.
+    Route::get('/diary/comment/history', [DiaryCommentController::class, 'history'])->middleware(EnsureFeatureEnabled::class.':diary')->name('diary.comment.history');
 
-    Route::middleware([EnsureFeatureEnabled::class.':diary', EnsureFeatureEnabled::class.':reactions'])->controller(DiaryReactionController::class)->group(function () {
-        Route::post('/diary/{diary}/reactions', 'store')
-            ->whereNumber('diary')->middleware('throttle:reaction')->name('diary.reactions.store');
-        Route::post('/diary/{diary}/reactions/delete', 'delete')
-            ->whereNumber('diary')->middleware('throttle:reaction')->name('diary.reactions.delete');
-        Route::get('/diary/{diary}/reactions', 'index')
-            ->whereNumber('diary')->middleware('throttle:reaction-read')->name('diary.reactions.index');
-        Route::post('/diary/comment/{comment}/reactions', 'storeComment')
-            ->whereNumber('comment')->middleware('throttle:reaction')->name('diary.comment.reactions.store');
-        Route::post('/diary/comment/{comment}/reactions/delete', 'deleteComment')
-            ->whereNumber('comment')->middleware('throttle:reaction')->name('diary.comment.reactions.delete');
-        Route::get('/diary/comment/{comment}/reactions', 'indexComment')
-            ->whereNumber('comment')->middleware('throttle:reaction-read')->name('diary.comment.reactions.index');
-    });
+    // OpenPNE 3 diaryComment, communityTopicComment and communityEventComment, whose post carries the merged RSVP form.
+    foreach ([
+        ['/diary/{diary}/comment/create', '/diary/comment/deleteConfirm/{comment}', '/diary/comment/delete/{comment}', PostKind::DiaryComment, [PostCommentController::class, 'store']],
+        ['/topics/{topic}/comments', '/topics/comments/{comment}/delete', '/topics/comments/{comment}/delete', PostKind::TopicComment, [PostCommentController::class, 'store']],
+        ['/events/{event}/comments', '/events/comments/{comment}/delete', '/events/comments/{comment}/delete', PostKind::EventComment, [GroupEventCommentController::class, 'store']],
+    ] as [$create, $confirm, $delete, $kind, $store]) {
+        $name = $kind->reactionRoutes()[1];
+        $gate = EnsureFeatureEnabled::class.':'.$kind->feature()->value;
+        Route::post($create, $store)->defaults('kind', $kind->value)->whereNumber(['diary', 'topic', 'event'])->middleware([$gate, 'throttle:posting'])->name($name.'.store');
+        Route::get($confirm, [PostCommentController::class, 'showDelete'])->defaults('kind', $kind->value)->whereNumber('comment')->middleware($gate)->name($name.'.delete.show');
+        Route::post($delete, [PostCommentController::class, 'delete'])->defaults('kind', $kind->value)->whereNumber('comment')->middleware($gate)->name($name.'.delete');
+    }
 
-    Route::controller(DiaryCommentController::class)->group(function () {
-        // No GET delete-confirm twin — Modern confirms delete inline (Radix AlertDialog).
-    });
+    // Two URLs rather than one toggle, so that a press retried, doubled or racing a poll settles where the member pointed.
+    foreach (PostKind::cases() as $kind) {
+        [$at, $name] = $kind->reactionRoutes() ?? [null, null];
+        foreach ($at === null ? [] : [['post', '/reactions', 'store', 'reaction'], ['post', '/reactions/delete', 'delete', 'reaction'], ['get', '/reactions', 'index', 'reaction-read']] as [$verb, $path, $method, $limit]) {
+            Route::$verb($at.$path, [PostReactionController::class, $method])->defaults('kind', $kind->value)->whereNumber(['diary', 'comment', 'topic', 'event', 'timelinePost', 'group', 'message'])
+                ->middleware([EnsureFeatureEnabled::class.':'.$kind->feature()->value, EnsureFeatureEnabled::class.':reactions', 'throttle:'.$limit])->name("{$name}.reactions.{$method}");
+        }
+    }
 
     // Which unit the post belongs to is asked in the controller.
     Route::post('/linkCardVisibility/{context}/{record}', LinkCardVisibilityController::class)
@@ -809,16 +803,6 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         // fragment, gated exactly as the thread page is.
         Route::get('/timeline/{timelinePost}/replies', 'replies')->whereNumber('timelinePost')->name('timeline.replies');
         Route::get('/timeline/{timelinePost}', 'show')->whereNumber('timelinePost')->name('timeline.show');
-    });
-
-    // Two URLs rather than one toggle, as the talk's (group.talk.reactions.*).
-    Route::middleware([EnsureFeatureEnabled::class.':timeline', EnsureFeatureEnabled::class.':reactions'])->controller(TimelineReactionController::class)->group(function () {
-        Route::post('/timeline/{timelinePost}/reactions', 'store')
-            ->whereNumber('timelinePost')->middleware('throttle:reaction')->name('timeline.reactions.store');
-        Route::post('/timeline/{timelinePost}/reactions/delete', 'delete')
-            ->whereNumber('timelinePost')->middleware('throttle:reaction')->name('timeline.reactions.delete');
-        Route::get('/timeline/{timelinePost}/reactions', 'index')
-            ->whereNumber('timelinePost')->middleware('throttle:reaction-read')->name('timeline.reactions.index');
     });
 
     Route::controller(TimelineController::class)->group(function () {
@@ -1205,28 +1189,6 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         Route::get('/topics/{topic}', 'show')->whereNumber('topic')->name('group.topics.show');
     });
 
-    // OpenPNE 3 communityTopicComment.
-    Route::controller(GroupTopicCommentController::class)->middleware(EnsureFeatureEnabled::class.':groupTopic')->group(function () {
-        Route::post('/topics/{topic}/comments', 'store')->whereNumber('topic')->middleware('throttle:posting')->name('group.topics.comment.store');
-        Route::get('/topics/comments/{comment}/delete', 'showDelete')->whereNumber('comment')->name('group.topics.comment.delete.show');
-        Route::post('/topics/comments/{comment}/delete', 'delete')->whereNumber('comment')->name('group.topics.comment.delete');
-    });
-
-    Route::middleware([EnsureFeatureEnabled::class.':groupTopic', EnsureFeatureEnabled::class.':reactions'])->controller(GroupTopicReactionController::class)->group(function () {
-        Route::post('/topics/{topic}/reactions', 'store')
-            ->whereNumber('topic')->middleware('throttle:reaction')->name('group.topics.reactions.store');
-        Route::post('/topics/{topic}/reactions/delete', 'delete')
-            ->whereNumber('topic')->middleware('throttle:reaction')->name('group.topics.reactions.delete');
-        Route::get('/topics/{topic}/reactions', 'index')
-            ->whereNumber('topic')->middleware('throttle:reaction-read')->name('group.topics.reactions.index');
-        Route::post('/topics/comments/{comment}/reactions', 'storeComment')
-            ->whereNumber('comment')->middleware('throttle:reaction')->name('group.topics.comment.reactions.store');
-        Route::post('/topics/comments/{comment}/reactions/delete', 'deleteComment')
-            ->whereNumber('comment')->middleware('throttle:reaction')->name('group.topics.comment.reactions.delete');
-        Route::get('/topics/comments/{comment}/reactions', 'indexComment')
-            ->whereNumber('comment')->middleware('throttle:reaction-read')->name('group.topics.comment.reactions.index');
-    });
-
     // OpenPNE 3 /communityTopic/* redirects, GET only; the query rides along so a ?page=N bookmark
     // does not reset to page 1.
     Route::prefix('communityTopic')->middleware(EnsureFeatureEnabled::class.':groupTopic')->group(function () {
@@ -1291,17 +1253,6 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
             Route::post('/groups/{group}/talk/messages/{message}/save/delete', 'delete')
                 ->whereNumber(['group', 'message'])->middleware('throttle:reaction')->name('delete');
         });
-    });
-
-    // Add and remove are two URLs rather than one toggle, so a retry or a double tap settles at the
-    // state asked for.
-    Route::middleware([EnsureFeatureEnabled::class.':groupTalk', EnsureFeatureEnabled::class.':reactions'])->controller(GroupTalkReactionController::class)->group(function () {
-        Route::post('/groups/{group}/talk/messages/{message}/reactions', 'store')
-            ->whereNumber(['group', 'message'])->middleware('throttle:reaction')->name('group.talk.reactions.store');
-        Route::post('/groups/{group}/talk/messages/{message}/reactions/delete', 'delete')
-            ->whereNumber(['group', 'message'])->middleware('throttle:reaction')->name('group.talk.reactions.delete');
-        Route::get('/groups/{group}/talk/messages/{message}/reactions', 'index')
-            ->whereNumber(['group', 'message'])->middleware('throttle:reaction-read')->name('group.talk.reactions.index');
     });
 
     Route::middleware(EnsureFeatureEnabled::class.':groupCalendar')->controller(GroupCalendarController::class)->group(function () {
@@ -1377,28 +1328,6 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
     Route::middleware(EnsureFeatureEnabled::class.':groupEvent')->controller(GroupEventNonMemberController::class)->group(function () {
         Route::post('/events/{event}/non-members', 'store')->whereNumber('event')->middleware('throttle:posting')->name('group.events.non_members.store');
         Route::post('/events/{event}/non-members/{person}/delete', 'delete')->whereNumber(['event', 'person'])->middleware('throttle:posting')->name('group.events.non_members.delete');
-    });
-
-    // OpenPNE 3 communityEventComment; the post carries the merged RSVP form.
-    Route::controller(GroupEventCommentController::class)->middleware(EnsureFeatureEnabled::class.':groupEvent')->group(function () {
-        Route::post('/events/{event}/comments', 'store')->whereNumber('event')->middleware('throttle:posting')->name('group.events.comment.store');
-        Route::get('/events/comments/{comment}/delete', 'showDelete')->whereNumber('comment')->name('group.events.comment.delete.show');
-        Route::post('/events/comments/{comment}/delete', 'delete')->whereNumber('comment')->name('group.events.comment.delete');
-    });
-
-    Route::middleware([EnsureFeatureEnabled::class.':groupEvent', EnsureFeatureEnabled::class.':reactions'])->controller(GroupEventReactionController::class)->group(function () {
-        Route::post('/events/{event}/reactions', 'store')
-            ->whereNumber('event')->middleware('throttle:reaction')->name('group.events.reactions.store');
-        Route::post('/events/{event}/reactions/delete', 'delete')
-            ->whereNumber('event')->middleware('throttle:reaction')->name('group.events.reactions.delete');
-        Route::get('/events/{event}/reactions', 'index')
-            ->whereNumber('event')->middleware('throttle:reaction-read')->name('group.events.reactions.index');
-        Route::post('/events/comments/{comment}/reactions', 'storeComment')
-            ->whereNumber('comment')->middleware('throttle:reaction')->name('group.events.comment.reactions.store');
-        Route::post('/events/comments/{comment}/reactions/delete', 'deleteComment')
-            ->whereNumber('comment')->middleware('throttle:reaction')->name('group.events.comment.reactions.delete');
-        Route::get('/events/comments/{comment}/reactions', 'indexComment')
-            ->whereNumber('comment')->middleware('throttle:reaction-read')->name('group.events.comment.reactions.index');
     });
 
     // OpenPNE 3 /communityEvent/* redirects, GET only; the query rides along so a ?page=N bookmark

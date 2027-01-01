@@ -35,7 +35,7 @@ class DeletePostRetryTest extends TestCase
                 continue;
             }
             $post = $kind->model()::factory()->create()->fresh();
-            DB::table('reactions')->insert(['reactable_type' => $kind->alias(), 'reactable_id' => $post->getKey(), 'member_id' => Member::factory()->create()->getKey(), 'emoji' => '👍', 'created_at' => now()]);
+            DB::table('reactions')->insert(['reactable_type' => $kind->value, 'reactable_id' => $post->getKey(), 'member_id' => Member::factory()->create()->getKey(), 'emoji' => '👍', 'created_at' => now()]);
 
             $deadlocks = 1;
             $this->assertTrue((new DeletePost)->purge($post));
