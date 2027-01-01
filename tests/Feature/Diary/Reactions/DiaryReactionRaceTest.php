@@ -2,9 +2,8 @@
 
 namespace Tests\Feature\Diary\Reactions;
 
-use App\Features\Diary\Actions\DeleteComment;
-use App\Features\Diary\Actions\DeleteDiary;
 use App\Features\Diary\DiaryReactionSurface;
+use App\Features\Post\Actions\DeletePost;
 use App\Features\Reactions\Actions\AddReaction;
 use App\Features\Reactions\Actions\RemoveReaction;
 use App\Features\Reactions\Exceptions\ReactionRefused;
@@ -98,7 +97,7 @@ class DiaryReactionRaceTest extends DiaryReactionTestCase
         });
 
         try {
-            (new DeleteDiary)->purge($diary);
+            (new DeletePost)->purge($diary);
             $this->fail('the delete did not fail');
         } catch (RuntimeException) {
             // The rollback is what is under test.
@@ -118,7 +117,7 @@ class DiaryReactionRaceTest extends DiaryReactionTestCase
         });
 
         try {
-            (new DeleteComment)->purge($comment);
+            (new DeletePost)->purge($comment);
             $this->fail('the delete did not fail');
         } catch (RuntimeException) {
             // The rollback is what is under test.
@@ -135,7 +134,7 @@ class DiaryReactionRaceTest extends DiaryReactionTestCase
         $this->react(Member::factory()->create(), $kept)->assertOk();
         DB::table('diaries')->where('id', $diary->getKey())->delete();
 
-        (new DeleteDiary)->purge($diary);
+        (new DeletePost)->purge($diary);
 
         $this->assertDatabaseCount('reactions', 1);
         $this->assertDatabaseCount('diaries', 1);

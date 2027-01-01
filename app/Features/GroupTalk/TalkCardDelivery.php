@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\GroupTalk;
 
+use App\Features\Post\PostLock;
 use App\Models\GroupMessage;
 use App\Models\LinkCard;
 use Illuminate\Support\Facades\DB;
@@ -31,7 +32,7 @@ final class TalkCardDelivery
     public static function attached(GroupMessage $message): void
     {
         DB::transaction(function () use ($message): void {
-            if (TalkWriteLock::hold($message)) {
+            if (PostLock::hold($message)) {
                 TalkReactionVersion::bump($message);
             }
         }, attempts: 3);

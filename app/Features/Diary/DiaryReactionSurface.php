@@ -2,6 +2,7 @@
 
 namespace App\Features\Diary;
 
+use App\Features\Post\PostLock;
 use App\Features\Reactions\ReactionSurface;
 use App\Models\Diary;
 use App\Models\DiaryComment;
@@ -12,7 +13,7 @@ final class DiaryReactionSurface implements ReactionSurface
     /** @param  Diary|DiaryComment  $reactable */
     public function hold(Model $reactable): bool
     {
-        return DiaryThreadLock::hold($reactable);
+        return PostLock::hold($reactable);
     }
 
     /** Nothing polls the page, so no watermark moves. */

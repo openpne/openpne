@@ -3,8 +3,8 @@
 namespace Tests\Feature\Diary;
 
 use App\Features\Diary\Actions\CreateDiary;
-use App\Features\Diary\Actions\DeleteDiary;
 use App\Features\Diary\Data\DiaryFormData;
+use App\Features\Post\Actions\DeletePost;
 use App\Features\Post\PostAccess;
 use App\Files\FileStorage;
 use App\Models\Diary;
@@ -122,7 +122,7 @@ class DiaryImagesTest extends TestCase
         $diary = $this->diaryWith($owner, [$this->fake('a.png'), $this->fake('b.png')]);
         $files = $diary->images()->with('file')->get()->pluck('file');
 
-        app(DeleteDiary::class)($owner, $diary->fresh());
+        app(DeletePost::class)($owner, $diary->fresh());
 
         foreach ($files as $file) {
             $this->assertNull(File::find($file->getKey()));

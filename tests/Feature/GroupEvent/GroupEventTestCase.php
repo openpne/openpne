@@ -8,6 +8,8 @@ use App\Features\Group\GroupRole;
 use App\Features\GroupEvent\Data\GroupEventFormData;
 use App\Features\GroupEvent\Exceptions\GroupEventActionException;
 use App\Features\GroupEvent\Exceptions\GroupEventActionFailure;
+use App\Features\Post\Exceptions\PostActionException;
+use App\Features\Post\Exceptions\PostActionFailure;
 use App\Files\FileStorage;
 use App\Models\File;
 use App\Models\Group;
@@ -123,11 +125,11 @@ abstract class GroupEventTestCase extends TestCase
         return $response->viewData('page')['props'];
     }
 
-    protected function assertRefused(GroupEventActionFailure $reason, callable $run): void
+    protected function assertRefused(GroupEventActionFailure|PostActionFailure $reason, callable $run): void
     {
         try {
             $run();
-        } catch (GroupEventActionException $e) {
+        } catch (GroupEventActionException|PostActionException $e) {
             $this->assertSame($reason, $e->reason);
 
             return;

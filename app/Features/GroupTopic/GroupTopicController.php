@@ -6,7 +6,6 @@ use App\Features\Group\GroupMembership;
 use App\Features\Group\GroupPlace;
 use App\Features\Group\Serializers\GroupSerializer;
 use App\Features\GroupTopic\Actions\CreateTopic;
-use App\Features\GroupTopic\Actions\DeleteTopic;
 use App\Features\GroupTopic\Actions\UpdateTopic;
 use App\Features\GroupTopic\Exceptions\GroupTopicActionException;
 use App\Features\GroupTopic\Queries\ListGroupTopics;
@@ -16,6 +15,8 @@ use App\Features\GroupTopic\Serializers\GroupTopicSerializer;
 use App\Features\Home\Serializers\HomeSerializer;
 use App\Features\Notifications\ConsumeNotificationRows;
 use App\Features\Notifications\NotificationTarget;
+use App\Features\Post\Actions\DeletePost;
+use App\Features\Post\Exceptions\PostActionException;
 use App\Features\Post\PostAccess;
 use App\Features\Reactions\Queries\FriendReactors;
 use App\Features\Reactions\Queries\ReactionAggregates;
@@ -218,13 +219,13 @@ class GroupTopicController extends Controller
         return $this->classic('group-topic.delete', ['topic' => $topic]);
     }
 
-    public function delete(Request $request, GroupTopic $topic, DeleteTopic $action): RedirectResponse
+    public function delete(Request $request, GroupTopic $topic, DeletePost $action): RedirectResponse
     {
         $group = $topic->group;
 
         try {
             $action($this->viewer(), $topic);
-        } catch (GroupTopicActionException) {
+        } catch (PostActionException) {
             abort(404);
         }
 

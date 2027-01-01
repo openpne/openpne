@@ -3,13 +3,13 @@
 namespace App\Features\GroupTopic\Actions;
 
 use App\Features\GroupTalk\TalkReactionVersion;
-use App\Features\GroupTalk\TalkWriteLock;
 use App\Features\GroupTopic\Data\GroupTopicFormData;
 use App\Features\GroupTopic\Exceptions\GroupTopicActionException;
 use App\Features\GroupTopic\Exceptions\GroupTopicActionFailure;
 use App\Features\Polls\Actions\CreatePoll;
 use App\Features\Polls\PollDraft;
 use App\Features\Post\PostAccess;
+use App\Features\Post\PostLock;
 use App\Files\ImageEdit;
 use App\Files\PostImages;
 use App\Jobs\SyncLinkCard;
@@ -40,7 +40,7 @@ class UpdateTopic
 
         $removedFiles = $this->images->compensating(function (callable $store) use ($topic, $data, $images, $poll, $said): array {
             // Before the topic's own lock, as the deletion of a message goes on to the topics made of it.
-            $shown = $said !== null && TalkWriteLock::hold($said);
+            $shown = $said !== null && PostLock::hold($said);
             // Serialize concurrent edits of this topic: the free-slot read below and the inserts must
             // not interleave with another edit, or both could claim the same slot (number is not
             // unique) or push past the image cap.

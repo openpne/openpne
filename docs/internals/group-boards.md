@@ -111,7 +111,7 @@ The group row alone does not stabilise the boards: a new topic or event waits on
 foreign key, but a comment or reaction writer takes the topic or event row and never the group's.
 Without the board locks, a reaction arriving between the sweep and the cascade would take a free
 topic and outlive its comment, or the topic itself. A single topic or event goes the same way on its
-own (`DeleteTopic::purge`, `DeleteEvent::purge`): its row locked, its own and its comments' reactions
+own ([`DeletePost::purge`](../../app/Features/Post/Actions/DeletePost.php), as every kind of post does): its row locked, its own and its comments' reactions
 swept under it, its Files purged after the commit.
 
 The teardown's reactions are found a page at a time, so no statement grows with the group, and deleted by

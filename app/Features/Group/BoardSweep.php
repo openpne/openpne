@@ -3,6 +3,7 @@
 namespace App\Features\Group;
 
 use App\Features\Polls\PollSweep;
+use App\Features\Post\PostKind;
 use App\Models\File;
 use App\Models\Reaction;
 use Illuminate\Database\Query\Builder;
@@ -122,6 +123,23 @@ final class BoardSweep
             self::attached($alias, $page->pluck('id')->all());
             [$at, $id, $first] = [$page->last()->created_at === null ? null : (string) $page->last()->created_at, (int) $page->last()->id, false];
         } while ($page->count() === self::CHUNK);
+    }
+
+    /**
+     * What hangs on these posts and no foreign key takes away; the posts themselves are the caller's to delete.
+     *
+     * @param  list<int>  $ids
+     * @return list<int> the ids of their files, for {@see files()} once the transaction has committed
+     */
+    public static function rowsOf(PostKind $kind, array $ids): array
+    {
+        $files = [];
+        foreach (array_chunk($ids, self::CHUNK) as $chunk) {
+            self::attached($kind->alias(), $chunk);
+            array_push($files, ...$kind->files($chunk)->pluck('file_id')->filter()->all());
+        }
+
+        return $files;
     }
 
     /**

@@ -2,9 +2,9 @@
 
 namespace Tests\Feature\Diary\Reactions;
 
-use App\Features\Diary\Actions\DeleteDiary;
 use App\Features\Diary\DiaryReactionSurface;
 use App\Features\Member\Actions\WithdrawMember;
+use App\Features\Post\Actions\DeletePost;
 use App\Features\Reactions\Actions\AddReaction;
 use App\Features\Reactions\Actions\RemoveReaction;
 use App\Features\Reactions\Exceptions\ReactionRefused;
@@ -62,7 +62,7 @@ class DiaryReactionLockOrderTest extends TestCase
             $outcome = $this->raceReaction($reactor, $comment);
         });
 
-        (new DeleteDiary)->purge($diary);
+        (new DeletePost)->purge($diary);
 
         $this->assertWaitedOnTheEntry($outcome);
         $this->assertSame('refused', $this->raceReaction($reactor, $comment));

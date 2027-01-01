@@ -4,8 +4,9 @@ namespace App\Features\GroupTopic;
 
 use App\Compat\RouteParityRegistry;
 use App\Features\GroupTopic\Actions\CreateTopicComment;
-use App\Features\GroupTopic\Actions\DeleteTopicComment;
 use App\Features\GroupTopic\Exceptions\GroupTopicActionException;
+use App\Features\Post\Actions\DeletePost;
+use App\Features\Post\Exceptions\PostActionException;
 use App\Features\Post\PostAccess;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\GroupTopic\StoreTopicCommentRequest;
@@ -51,13 +52,13 @@ class GroupTopicCommentController extends Controller
         ]);
     }
 
-    public function delete(Request $request, GroupTopicComment $comment, DeleteTopicComment $action): RedirectResponse
+    public function delete(Request $request, GroupTopicComment $comment, DeletePost $action): RedirectResponse
     {
         $topic = $comment->topic;
 
         try {
             $action($this->viewer(), $comment);
-        } catch (GroupTopicActionException) {
+        } catch (PostActionException) {
             abort(404);
         }
 

@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace Tests\Feature\GroupTodo;
 
 use App\Features\GroupTalk\Actions\CreateGroupMessage;
-use App\Features\GroupTalk\Actions\DeleteGroupMessage;
 use App\Features\GroupTodo\Actions\MarkTodoDone;
 use App\Features\GroupTopic\TopicReadAccess;
+use App\Features\Post\Actions\DeletePost;
 use App\Models\Group;
 use App\Models\GroupMember;
 use App\Models\GroupMessage;
@@ -130,7 +130,7 @@ class TodoFromTalkTest extends TestCase
         $this->rows($this->member)->assertJsonPath('touched.0.todo', null);
         $this->setSnsSetting(SnsSettingKey::FeatureGroupTodoEnabled, true);
 
-        app(DeleteGroupMessage::class)($this->other, $this->message);
+        app(DeletePost::class)($this->other, $this->message);
         $this->assertNull($led());
         $this->add()->assertJsonValidationErrors('title');
     }

@@ -2,9 +2,9 @@
 
 namespace Tests\Feature\Diary\Actions;
 
-use App\Features\Diary\Actions\DeleteDiary;
-use App\Features\Diary\Exceptions\DiaryActionException;
-use App\Features\Diary\Exceptions\DiaryActionFailure;
+use App\Features\Post\Actions\DeletePost;
+use App\Features\Post\Exceptions\PostActionException;
+use App\Features\Post\Exceptions\PostActionFailure;
 use App\Models\Diary;
 use App\Models\DiaryComment;
 use App\Models\Member;
@@ -21,7 +21,7 @@ class DeleteDiaryTest extends TestCase
         $owner = Member::factory()->create();
         $diary = Diary::factory()->create(['member_id' => $owner->getKey()]);
 
-        (new DeleteDiary)($owner, $diary);
+        (new DeletePost)($owner, $diary);
 
         $this->assertDatabaseMissing('diaries', ['id' => $diary->getKey()]);
     }
@@ -32,10 +32,10 @@ class DeleteDiaryTest extends TestCase
         $diary = Diary::factory()->create(['member_id' => $owner->getKey()]);
 
         try {
-            (new DeleteDiary)($other, $diary);
-            $this->fail('Expected DiaryActionException');
-        } catch (DiaryActionException $e) {
-            $this->assertSame(DiaryActionFailure::NotAuthor, $e->reason);
+            (new DeletePost)($other, $diary);
+            $this->fail('Expected PostActionException');
+        } catch (PostActionException $e) {
+            $this->assertSame(PostActionFailure::CannotDelete, $e->reason);
         }
 
         $this->assertDatabaseHas('diaries', ['id' => $diary->getKey()]);
@@ -59,7 +59,7 @@ class DeleteDiaryTest extends TestCase
             }
         });
 
-        (new DeleteDiary)->purge($diary);
+        (new DeletePost)->purge($diary);
 
         $this->assertSame([$outside + 1, $outside + 1], $sweepLevels);
         $this->assertDatabaseMissing('reactions', ['reactable_id' => $diary->getKey(), 'reactable_type' => 'diary']);

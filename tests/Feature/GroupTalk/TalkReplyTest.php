@@ -2,8 +2,8 @@
 
 namespace Tests\Feature\GroupTalk;
 
-use App\Features\GroupTalk\Actions\DeleteGroupMessage;
 use App\Features\GroupTopic\TopicReadAccess;
+use App\Features\Post\Actions\DeletePost;
 use App\Features\Reactions\ReactionVocabulary;
 use App\Models\File;
 use App\Models\Group;
@@ -131,7 +131,7 @@ class TalkReplyTest extends TalkTestCase
         $answer = $this->say($group, $viewer, 'rain, probably', inReplyTo: $question);
         $questionId = $question->getKey();
 
-        app(DeleteGroupMessage::class)($asker, $question);
+        app(DeletePost::class)($asker, $question);
 
         $this->assertSame($questionId, (int) $answer->fresh()->in_reply_to_id);
 

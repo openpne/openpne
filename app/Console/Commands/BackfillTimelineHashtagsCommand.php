@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
+use App\Features\Post\PostLock;
 use App\Features\Timeline\HashtagParser;
-use App\Features\Timeline\TimelineThreadLock;
 use App\Models\TimelinePost;
 use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\Builder;
@@ -50,7 +50,7 @@ class BackfillTimelineHashtagsCommand extends Command
     {
         return DB::transaction(function () use ($post): int {
             // Its author may be editing it: the body and its mentions are read under the lock an edit takes.
-            if (! TimelineThreadLock::hold($post)) {
+            if (! PostLock::hold($post)) {
                 return 0;
             }
             $post = TimelinePost::findOrFail($post->getKey());

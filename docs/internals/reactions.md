@@ -78,11 +78,8 @@ and a content found gone (`ReactionRefused`) becomes the surface's usual 404.
 
 The order is **member → container → content**: the reactor's own member row, shared
 ([`ReactorLock`](../../app/Features/Reactions/ReactorLock.php)), then the surface's container row,
-then the content re-read under it. Each surface's lock class names its container
-([`TalkWriteLock`](../../app/Features/GroupTalk/TalkWriteLock.php),
-[`TimelineThreadLock`](../../app/Features/Timeline/TimelineThreadLock.php),
-[`DiaryThreadLock`](../../app/Features/Diary/DiaryThreadLock.php),
-[`BoardLock`](../../app/Features/Group/BoardLock.php)). A surface's own delete and teardown keep to
+then the content re-read under it. The container is the post a comment or a reply is under, and for talk the group
+([`PostLock`](../../app/Features/Post/PostLock.php)). A surface's own delete and teardown keep to
 the same order before they sweep (a withdrawal takes its author's member row first, a delete only
 the container), which is what keeps the paths from deadlocking as well as from racing. The member
 cascade (which locks the rows it deletes and sweeps nothing) and the OpenPNE 3 transfer write outside

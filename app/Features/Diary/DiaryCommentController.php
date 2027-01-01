@@ -4,11 +4,11 @@ namespace App\Features\Diary;
 
 use App\Compat\RouteParityRegistry;
 use App\Features\Diary\Actions\CreateComment;
-use App\Features\Diary\Actions\DeleteComment;
-use App\Features\Diary\Exceptions\DiaryActionException;
 use App\Features\Diary\Queries\DiaryCommentHistory;
 use App\Features\Diary\Queries\ShowDiary;
 use App\Features\Diary\Serializers\DiarySerializer;
+use App\Features\Post\Actions\DeletePost;
+use App\Features\Post\Exceptions\PostActionException;
 use App\Features\Post\PostAccess;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Diary\StoreCommentRequest;
@@ -79,13 +79,13 @@ class DiaryCommentController extends Controller
         ]);
     }
 
-    public function delete(Request $request, DiaryComment $comment, DeleteComment $action): RedirectResponse
+    public function delete(Request $request, DiaryComment $comment, DeletePost $action): RedirectResponse
     {
         $diary = $comment->diary;
 
         try {
             $action($this->viewer(), $comment);
-        } catch (DiaryActionException) {
+        } catch (PostActionException) {
             abort(404);
         }
 

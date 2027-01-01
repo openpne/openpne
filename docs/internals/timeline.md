@@ -239,7 +239,7 @@ Two things are the timeline's own:
   cascade while their reactions go by nothing — so a reaction onto a reply that took only the reply's
   lock could commit after the root's sweep and outlive the reply. Every reaction write, the post's
   delete and the withdrawal sweep therefore take
-  [`TimelineThreadLock`](../../app/Features/Timeline/TimelineThreadLock.php): the root row
+  [`PostLock`](../../app/Features/Post/PostLock.php): the root row
   exclusively, then the reply re-read under it. A withdrawing member's posts and replies go with
   the member row's cascade, so every row they wrote is re-enumerated under the member row's lock
   and swept inside that same transaction, root first: a root takes its replies with it, a reply

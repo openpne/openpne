@@ -47,7 +47,7 @@ class CreateTopic
             ])->forceFill(['created_at' => $now = now(), 'bumped_at' => $now]), function (GroupTopic $topic) use ($group, $data, $poll): void {
                 $last = $this->keptFrom($group, $data, $topic);
                 $topic->save();
-                // Deleted while the form was open: as after a deletion later on (DeleteGroupMessage).
+                // Deleted while the form was open: as after a deletion later on (DeletePost).
                 if (array_filter([$data->talkFromId, $data->talkToId]) !== [] && ($topic->talk_from_id === null || $topic->talk_to_id === null)) {
                     LookBackOmissions::add(SourceRef::of($topic));
                 }

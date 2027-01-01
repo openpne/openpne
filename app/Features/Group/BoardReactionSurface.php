@@ -2,6 +2,7 @@
 
 namespace App\Features\Group;
 
+use App\Features\Post\PostLock;
 use App\Features\Reactions\ReactionSurface;
 use App\Models\GroupEvent;
 use App\Models\GroupEventComment;
@@ -14,7 +15,7 @@ final class BoardReactionSurface implements ReactionSurface
     /** @param  GroupTopic|GroupEvent|GroupTopicComment|GroupEventComment  $reactable */
     public function hold(Model $reactable): bool
     {
-        return BoardLock::hold($reactable);
+        return PostLock::hold($reactable);
     }
 
     /** Nothing polls a board, so no watermark moves. */
