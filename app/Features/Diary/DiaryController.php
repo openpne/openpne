@@ -4,7 +4,6 @@ namespace App\Features\Diary;
 
 use App\Features\Diary\Actions\CreateDiary;
 use App\Features\Diary\Actions\UpdateDiary;
-use App\Features\Diary\Exceptions\DiaryActionException;
 use App\Features\Diary\Queries\AdjacentDiaries;
 use App\Features\Diary\Queries\HasWebPublicDiary;
 use App\Features\Diary\Queries\ListDiaries;
@@ -388,7 +387,7 @@ class DiaryController extends Controller
                 ImageEdit::fromRequest($request),
                 $request->pollDraft(),
             );
-        } catch (DiaryActionException) {
+        } catch (PostActionException) {
             abort(404);
         }
 

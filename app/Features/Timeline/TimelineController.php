@@ -9,13 +9,14 @@ use App\Features\Member\Serializers\MemberRefSerializer;
 use App\Features\Notifications\ConsumeNotificationRows;
 use App\Features\Notifications\NotificationTarget;
 use App\Features\Post\Actions\DeletePost;
+use App\Features\Post\Actions\EditWords;
+use App\Features\Post\Exceptions\PostActionException;
 use App\Features\Post\PostAccess;
 use App\Features\Reactions\Queries\ReactionAggregates;
 use App\Features\Reactions\ReactionVocabulary;
 use App\Features\Stickers\WordSticker;
 use App\Features\Timeline\Actions\CreateReply;
 use App\Features\Timeline\Actions\CreateTimelinePost;
-use App\Features\Timeline\Actions\UpdateTimelinePost;
 use App\Features\Timeline\Queries\ClassicRowReactions;
 use App\Features\Timeline\Queries\FriendFeed;
 use App\Features\Timeline\Queries\HomeFeed;
@@ -43,6 +44,7 @@ use App\Support\Stream\StreamRequest;
 use App\Support\SurfaceResolver;
 use App\Support\Visibility;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -444,10 +446,14 @@ class TimelineController extends Controller
         return $this->classicPage('timeline.edit', ['post' => $timelinePost]);
     }
 
-    public function update(UpdateTimelinePostRequest $request, TimelinePost $timelinePost, UpdateTimelinePost $action): JsonResponse|RedirectResponse
+    public function update(UpdateTimelinePostRequest $request, TimelinePost $timelinePost, EditWords $action): JsonResponse|RedirectResponse
     {
         $viewer = $this->viewer();
-        $post = $action($viewer, $timelinePost, $request->validated('body'), $request->toMentions());
+        try {
+            $post = $action($viewer, $timelinePost, $request->validated('body'), $request->toMentions());
+        } catch (PostActionException|ModelNotFoundException) {
+            abort(404);
+        }
 
         if ($request->wantsJson()) {
             $post->load(['member.avatar.file', 'images.file', 'mentions', 'tags', 'linkCard.image']);

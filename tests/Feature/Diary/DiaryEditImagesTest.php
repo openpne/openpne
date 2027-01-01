@@ -5,7 +5,7 @@ namespace Tests\Feature\Diary;
 use App\Features\Diary\Actions\CreateDiary;
 use App\Features\Diary\Actions\UpdateDiary;
 use App\Features\Diary\Data\DiaryFormData;
-use App\Features\Diary\Exceptions\DiaryActionException;
+use App\Features\Post\Exceptions\PostActionException;
 use App\Files\FileStorage;
 use App\Files\ImageEdit;
 use App\Models\Diary;
@@ -140,7 +140,7 @@ class DiaryEditImagesTest extends TestCase
 
         // Concurrency-race backstop: more uploads than free slots fails cleanly rather than indexing
         // past the free-slot list.
-        $this->expectException(DiaryActionException::class);
+        $this->expectException(PostActionException::class);
         app(UpdateDiary::class)($author, $diary, new DiaryFormData('Title', 'Body', Visibility::Members), ImageEdit::of([$this->fake('c.png'), $this->fake('d.png')]));
     }
 

@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Mcp;
 
-use App\Features\GroupTalk\Actions\UpdateGroupMessage;
 use App\Features\GroupTalk\Queries\GroupTalkMessages;
 use App\Features\GroupTopic\TopicReadAccess;
+use App\Features\Post\Actions\EditWords;
 use App\Mcp\Servers\OpenPneServer;
 use App\Mcp\Tools\ReadTalkMessagesTool;
 use App\Models\File;
@@ -267,7 +267,7 @@ class TalkReadToolTest extends TalkToolsTestCase
         $message = $this->say($group, $author, 'first words');
         $this->say($group, $author, 'left alone');
 
-        app(UpdateGroupMessage::class)($author, $message, 'second words');
+        app(EditWords::class)($author, $message, 'second words');
 
         $this->acting($this->memberOf($group));
         OpenPneServer::tool(ReadTalkMessagesTool::class, ['group_id' => $group->getKey()])

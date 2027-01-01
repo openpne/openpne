@@ -445,7 +445,7 @@ the conversation, it applies no per-row filter.
 The author may change the words of a message at any time, on the timeline's terms
 ([timeline.md](timeline.md#editing)): the author alone, a mark and no earlier words, no notification,
 attachments and the reply reference untouched. What is talk's own
-([`UpdateGroupMessage`](../../app/Features/GroupTalk/Actions/UpdateGroupMessage.php)):
+([`EditWords`](../../app/Features/Post/Actions/EditWords.php)):
 
 - **The author must still be a member**, as for posting. One who left may still delete what they wrote.
 - **The words may be emptied only beside an attachment**, as [when posting](#a-picture-is-a-message).

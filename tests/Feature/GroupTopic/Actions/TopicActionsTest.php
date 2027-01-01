@@ -6,8 +6,6 @@ use App\Features\Group\GroupRole;
 use App\Features\GroupTopic\Actions\CreateTopic;
 use App\Features\GroupTopic\Actions\UpdateTopic;
 use App\Features\GroupTopic\Data\GroupTopicFormData;
-use App\Features\GroupTopic\Exceptions\GroupTopicActionException;
-use App\Features\GroupTopic\Exceptions\GroupTopicActionFailure;
 use App\Features\GroupTopic\TopicPostAuthority;
 use App\Features\Post\Actions\CreateComment;
 use App\Features\Post\Actions\DeletePost;
@@ -40,12 +38,12 @@ class TopicActionsTest extends TestCase
         return $member;
     }
 
-    private function assertFails(callable $run, GroupTopicActionFailure|PostActionFailure $reason): void
+    private function assertFails(callable $run, PostActionFailure $reason): void
     {
         try {
             $run();
             $this->fail("expected a refusal [{$reason->value}]");
-        } catch (GroupTopicActionException|PostActionException $e) {
+        } catch (PostActionException $e) {
             $this->assertSame($reason, $e->reason);
         }
     }
@@ -70,7 +68,7 @@ class TopicActionsTest extends TestCase
 
         $this->assertFails(
             fn () => app(CreateTopic::class)($member, $group, new GroupTopicFormData('No', 'Nope.')),
-            GroupTopicActionFailure::CannotPost,
+            PostActionFailure::CannotPost,
         );
     }
 
@@ -136,7 +134,7 @@ class TopicActionsTest extends TestCase
 
         $this->assertFails(
             fn () => app(UpdateTopic::class)($other, $topic, new GroupTopicFormData('Hijack', 'No.'), ImageEdit::none()),
-            GroupTopicActionFailure::CannotEdit,
+            PostActionFailure::CannotEdit,
         );
     }
 
@@ -235,7 +233,7 @@ class TopicActionsTest extends TestCase
 
         $this->assertFails(
             fn () => app(UpdateTopic::class)($subAdmin, $topic, new GroupTopicFormData('Hijack', 'No.'), ImageEdit::none()),
-            GroupTopicActionFailure::CannotEdit,
+            PostActionFailure::CannotEdit,
         );
 
         (new DeletePost)($subAdmin, $comment);

@@ -7,7 +7,6 @@ use App\Features\Group\GroupPlace;
 use App\Features\Group\Serializers\GroupSerializer;
 use App\Features\GroupEvent\Actions\CreateEvent;
 use App\Features\GroupEvent\Actions\UpdateEvent;
-use App\Features\GroupEvent\Exceptions\GroupEventActionException;
 use App\Features\GroupEvent\Queries\EventParticipants;
 use App\Features\GroupEvent\Queries\ListGroupEvents;
 use App\Features\GroupEvent\Queries\ListJoinedGroupEvents;
@@ -217,7 +216,7 @@ class GroupEventController extends Controller
     {
         try {
             $event = $once->write($request, GroupEvent::class, fn (): GroupEvent => $action($this->viewer(), $group, $request->toData(), $request->attachments(), $request->pollDraft()));
-        } catch (GroupEventActionException) {
+        } catch (PostActionException) {
             abort(404);
         }
 
@@ -248,7 +247,7 @@ class GroupEventController extends Controller
     {
         try {
             $action($this->viewer(), $event, $request->toData(), ImageEdit::fromRequest($request), $request->pollDraft());
-        } catch (GroupEventActionException) {
+        } catch (PostActionException) {
             abort(404);
         }
 

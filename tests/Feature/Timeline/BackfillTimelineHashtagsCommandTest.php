@@ -2,7 +2,7 @@
 
 namespace Tests\Feature\Timeline;
 
-use App\Features\Timeline\Actions\UpdateTimelinePost;
+use App\Features\Post\Actions\EditWords;
 use App\Models\Member;
 use App\Models\TimelinePost;
 use App\Models\TimelinePostMention;
@@ -109,7 +109,7 @@ class BackfillTimelineHashtagsCommandTest extends TestCase
         TimelinePost::retrieved(function () use (&$edited, $post): void {
             if (! $edited) {
                 $edited = true;
-                app(UpdateTimelinePost::class)($post->member, $post, 'now #new');
+                app(EditWords::class)($post->member, $post, 'now #new');
             }
         });
 

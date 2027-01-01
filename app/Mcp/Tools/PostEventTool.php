@@ -6,8 +6,8 @@ namespace App\Mcp\Tools;
 
 use App\Features\GroupEvent\Actions\CreateEvent;
 use App\Features\GroupEvent\EventInput;
-use App\Features\GroupEvent\Exceptions\GroupEventActionException;
 use App\Features\GroupEvent\Serializers\McpGroupEventSerializer;
+use App\Features\Post\Exceptions\PostActionException;
 use App\Mcp\Attributes\AsMember;
 use App\Mcp\Attributes\Spends;
 use App\Mcp\Attributes\Writes;
@@ -59,7 +59,7 @@ class PostEventTool extends GroupEventTool
 
         try {
             $event = $group === null ? null : $create($member, $group, EventInput::data($form));
-        } catch (GroupEventActionException|QueryException $e) {
+        } catch (PostActionException|QueryException $e) {
             // The group may go between the check and the write, which its foreign key then refuses.
             if ($e instanceof QueryException && Group::whereKey($groupId)->exists()) {
                 throw $e;
