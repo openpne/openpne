@@ -10,11 +10,15 @@ use App\Features\Post\PostAccess;
 use App\Features\Post\PostKind;
 use App\Features\Post\PostScope;
 use App\Models\Diary;
+use App\Models\DiaryComment;
+use App\Models\DirectMessage;
 use App\Models\Group;
 use App\Models\GroupEvent;
+use App\Models\GroupEventComment;
 use App\Models\GroupMember;
 use App\Models\GroupMessage;
 use App\Models\GroupTopic;
+use App\Models\GroupTopicComment;
 use App\Models\Member;
 use App\Models\Post;
 use App\Models\TimelinePost;
@@ -109,5 +113,35 @@ class PostAccessTest extends TestCase
         $this->assertSame($admitted->pluck('group_id')->all(), Group::query()->tap(static fn ($query) => PostScope::boards($query, $viewer))->orderBy('id')->pluck('id')->all());
         $this->assertFalse(PostAccess::canView(null, $all->first()));
         $this->assertSame(Audience::Group, $model::KIND->audience());
+    }
+
+    /**
+     * Another request may delete the post between the comment's loading and the question.
+     *
+     * @param  class-string<DiaryComment|GroupTopicComment|GroupEventComment>  $model
+     */
+    #[TestWith([DiaryComment::class])]
+    #[TestWith([GroupTopicComment::class])]
+    #[TestWith([GroupEventComment::class])]
+    public function test_a_comment_whose_post_is_gone_is_nobodys_to_delete(string $model): void
+    {
+        $comment = $model::query()->findOrFail($model::factory()->create()->getKey());
+        $writer = $comment->member;
+        $comment->newInstance()->{$model::KIND->up()}()->getRelated()->newQuery()->whereKey($comment->under())->delete();
+
+        $this->assertFalse(PostAccess::canDelete($writer, $comment));
+        $this->assertFalse(PostAccess::canDelete(Member::factory()->create(), $comment));
+    }
+
+    public function test_a_direct_message_is_never_deleted_for_both(): void
+    {
+        $owner = Member::factory()->create();
+        $account = Member::factory()->aiAccount($owner)->create();
+        $message = DirectMessage::factory()->for($account, 'sender')->create();
+        $message->recipients()->create(['recipient_id' => $owner->getKey()]);
+
+        $this->assertTrue(PostAccess::canView($owner, $message));
+        $this->assertFalse(PostAccess::canDelete($account, $message));
+        $this->assertFalse(PostAccess::canDelete($owner, $message));
     }
 }

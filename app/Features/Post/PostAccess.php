@@ -107,18 +107,23 @@ final class PostAccess
             return GroupTalkPermissions::for($post->group, $member)->canDelete($post);
         }
 
+        // The post a comment is under may be deleted while the request runs. A direct message is taken off one side's list, never deleted for both.
+        $root = $post->root();
+        if ($root === null || $root::KIND === PostKind::Message) {
+            return false;
+        }
+
         return ($member->isOwnerOf($post->member) && self::canView($member, $post)) || match ($post::KIND) {
             PostKind::Diary => self::wrote($member, $post),
-            PostKind::DiaryComment => self::wrote($member, $post) || self::wrote($member, $post->root()),
+            PostKind::DiaryComment => self::wrote($member, $post) || self::wrote($member, $root),
             // OpenPNE 3 let only the admin, not a sub-admin, delete another member's topic (docs/internals/group-boards.md, "Roles").
             PostKind::Topic, PostKind::Event => GroupMembership::isMember($post->group, $member)
                 && (self::wrote($member, $post) || GroupMembership::canManage($post->group, $member)),
             PostKind::TopicComment, PostKind::EventComment => self::wrote($member, $post)
-                || (GroupMembership::isMember($post->root()->group, $member)
-                    && (self::wrote($member, $post->root()) || GroupMembership::canManage($post->root()->group, $member))),
+                || (GroupMembership::isMember($root->group, $member)
+                    && (self::wrote($member, $root) || GroupMembership::canManage($root->group, $member))),
             // An administrator deletes only what they can read, so the role opens no post closed to them.
             PostKind::Timeline => self::wrote($member, $post) || ($member->canAccessAdmin() && self::canView($member, $post)),
-            // Taken off one side's list, never deleted for both.
             PostKind::Talk, PostKind::Message => false,
         };
     }
