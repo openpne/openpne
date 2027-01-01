@@ -77,6 +77,8 @@ then copy the fix from `main` onto the renamed branch as well (the checks ask fo
    the release: run the check again. The ruleset on `v*` tags refuses their deletion: set its
    enforcement status to Disabled to delete the tag, then back to Active.
 3. Delete the branch.
+4. On `main`, move `RELEASED` in `tests/Feature/Migrations/InterruptedMigrationTest.php` up to the last migration the
+   release has. Without it every pull request goes on cutting off migrations that can no longer change.
 
 ## After publishing
 

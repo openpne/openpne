@@ -25,11 +25,8 @@ class InterruptedMigrationTest extends TestCase
     // Not RefreshDatabase: the DDL commits on MySQL.
     use MigratesFromACopy;
 
-    /** Those up to this one were released before the test was written, and a released migration is not edited. It may move up at a release, which only saves time. */
-    private const RELEASED = '2026_12_24_000006_create_polls_tables';
-
-    /** Cut off in TimesToUtcTest, with rows to move: it runs a statement a table and changes no schema. */
-    private const CUT_OFF_ELSEWHERE = '2026_12_27_000001_store_times_in_utc';
+    /** The last migration of 2027.01.01. One that was released is not edited, so this moves up at each release, to save time (docs/releasing.md). */
+    private const RELEASED = '2027_01_15_000001_widen_the_session_time';
 
     private int $statements = 0;
 
@@ -60,9 +57,6 @@ class InterruptedMigrationTest extends TestCase
                 // Its down() leaves what up() makes.
                 $failures[] = "{$name}, run again over itself: {$e->getMessage()}";
                 break;
-            }
-            if ($name === self::CUT_OFF_ELSEWHERE) {
-                continue;
             }
             $statements = $this->statements;
             $whole = $this->schema();
