@@ -277,6 +277,17 @@ class ProposalsTest extends TestCase
         $this->assertSame(Visibility::Members, ProposedPost::standing(PostKind::TimelinePost, $post->getKey())?->visibility());
     }
 
+    public function test_a_post_that_goes_while_it_is_approved_is_not_said_to_be_deleted(): void
+    {
+        $diary = $this->diary();
+        $proposal = $this->propose($diary);
+        $this->mock(DeletePost::class)->shouldReceive('purge')->andReturnFalse();
+
+        $this->approve($proposal)->assertSessionHas('error')->assertSessionMissing('status');
+        $this->assertSame(ProposalState::Waiting, $proposal->refresh()->state);
+        $this->assertDatabaseCount('admin_operations', 0);
+    }
+
     public function test_an_operation_that_fails_leaves_the_proposal_waiting(): void
     {
         $post = TimelinePost::factory()->create(['visibility' => Visibility::Members]);

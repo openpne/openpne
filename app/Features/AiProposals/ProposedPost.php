@@ -22,6 +22,7 @@ use App\Models\Poll;
 use App\Models\Post;
 use App\Models\TimelinePost;
 use App\Support\Visibility;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 
 /** One post a proposal is about, of any kind (docs/internals/ai-proposals.md). */
 final readonly class ProposedPost
@@ -148,9 +149,15 @@ final readonly class ProposedPost
         };
     }
 
-    /** No authorization: the caller has decided. */
+    /**
+     * No authorization: the caller has decided.
+     *
+     * @throws ModelNotFoundException when it has gone meanwhile
+     */
     public function delete(): void
     {
-        app(DeletePost::class)->purge($this->record);
+        if (! app(DeletePost::class)->purge($this->record)) {
+            throw (new ModelNotFoundException)->setModel($this->record::class, [$this->record->getKey()]);
+        }
     }
 }

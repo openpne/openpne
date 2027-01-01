@@ -482,9 +482,9 @@ class TimelineController extends Controller
         // deleting a top-level post returns to the author's timeline.
         $parentId = $timelinePost->in_reply_to_id;
         $authorId = $timelinePost->member_id;
-        $action->purge($timelinePost);
+        $deleted = $action->purge($timelinePost);
 
-        if (PostAccess::deletesAsAdministrator($this->viewer(), $timelinePost)) {
+        if ($deleted && PostAccess::deletesAsAdministrator($this->viewer(), $timelinePost)) {
             app(RecordAdminOperation::class)(
                 AdminOperationType::ContentDeleted,
                 $this->viewer(),

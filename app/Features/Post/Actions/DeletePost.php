@@ -67,6 +67,8 @@ class DeletePost
             if ($post instanceof GroupMessage) {
                 $this->forgetWhereTopicsCameFrom($post);
             }
+            // A deadlock after this rolls the row back and not the model, which would then delete nothing on the next attempt.
+            $post->exists = true;
             $post->delete();
 
             if ($post::KIND->isComment() && $post::KIND->audience() === Audience::Group) {
