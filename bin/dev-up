@@ -1,9 +1,7 @@
 #!/bin/sh
-# Canonical dev-stack start. `--build --remove-orphans` reconciles running
-# containers with the compose file (image pins, removed services) instead of
-# leaving stale ones behind after a compose change. `--wait` returns once the
-# app has installed and migrated and Vite is serving, so the next command can
-# follow at once.
+# Starts the development site. `--build --remove-orphans` brings a running one in line with the files as they are
+# now, and removes the containers of an earlier form. `--wait` returns once the site has installed and migrated and
+# Vite is serving, so the next command can follow at once.
 cd "$(dirname "$0")/.." || exit 1
 
 # Default the container uid/gid to the invoking user so uid != 1000 hosts work

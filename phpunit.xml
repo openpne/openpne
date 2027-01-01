@@ -43,6 +43,8 @@
         <env name="MAIL_MAILER" value="array"/>
         <!-- The Docker stack exports MAIL_MAILER, and Laravel reads $_SERVER before what an env element sets. -->
         <server name="MAIL_MAILER" value="array"/>
+        <!-- With a Vite dev server running, Inertia would ask it to draw each page. -->
+        <env name="INERTIA_SSR_ENABLED" value="false"/>
         <env name="OPENPNE_SURFACE_MODE" value="classic_default"/>
         <env name="OPENPNE_IMAGE_MAX_UPLOAD_KB" value="5120"/>
         <env name="OPENPNE_IMAGE_FAST_PATH" value="false"/>

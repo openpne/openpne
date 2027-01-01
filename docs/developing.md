@@ -1,17 +1,17 @@
 # Developing
 
 `bin/dev-up`, which [the README](../README.md#try-it-on-your-own-machine)
-starts a site with, is the development stack. On first start the `app` container runs
-`composer install`, creates `.env` with `APP_URL` set to the stack's address, generates `APP_KEY`,
-and runs migrations; the `vite` sidecar runs `npm ci` and starts the Vite dev server on `:5173`.
-Source is bind-mounted so code changes are reflected without a rebuild.
+starts a site with, is the development stack. It is one container, `app`, a stage of the image a site runs in
+([`docker/image/Dockerfile`](../docker/image/Dockerfile)). On first start it runs `composer install` and `npm ci`, creates `.env`
+with `APP_URL` set to its address, generates `APP_KEY` and runs migrations; then the web server, Vite on `:5173` and Mailpit run.
+Source is bind-mounted, and the application starts anew for each request, so a change of the code shows at once.
 
-Day-to-day commands run inside the containers:
+Day-to-day commands run inside the container:
 
 ```bash
 docker compose exec app php artisan test --parallel
 docker compose exec app vendor/bin/pint --test    # drop --test to auto-format
-docker compose exec vite npm run type-check
+docker compose exec app npm run type-check
 ```
 
 A change under `resources/js` is checked by the frontend lane, by `i18n:check`
@@ -102,20 +102,20 @@ The other tests in `tests/Feature/Architecture` hold a rule each, and say why at
 
 ## Notes
 
-- Containers that write to the source tree run as `OPENPNE_UID:OPENPNE_GID`
+- The container runs as `OPENPNE_UID:OPENPNE_GID`
   (`bin/dev-up` defaults both to your uid/gid; plain `docker compose` falls
-  back to `1000:1000`), so everything they create — `vendor/`,
+  back to `1000:1000`), so everything it creates — `vendor/`,
   `node_modules/`, `storage/`, the SQLite file — stays owned by the host
   user.
 - `node_modules/` contains platform-specific binaries, so on macOS avoid
-  mixing host `npm` and the Docker path in one checkout: the `vite`
+  mixing host `npm` and the Docker path in one checkout: the
   container reinstalls automatically when the platform changed, but a
   host-side install after that needs a manual `npm ci` too.
 - To rebuild frontend assets through Docker, run
-  `docker compose run --rm vite npm run build`.
-- The stack runs an [imgproxy](https://imgproxy.net) sidecar; set
-  `OPENPNE_IMAGE_PROCESSOR=imgproxy` in `.env` to process pictures through it
-  instead of GD (`docs/internals/images.md`, "Processing").
+  `docker compose exec app npm run build`.
+- To process pictures through [imgproxy](https://imgproxy.net) instead of GD
+  (`docs/internals/images.md`, "Processing"), as a site in the image does, set
+  `OPENPNE_IMAGE_PROCESSOR=imgproxy` in `.env`.
 - If port `8080` is taken, set `OPENPNE_HTTP_PORT=18080` before
   `bin/dev-up`, and give `APP_URL` in `.env` the same port if an earlier
   start has already created that file. Port `5173` is fixed (Vite always binds it

@@ -190,7 +190,7 @@ a member is told, the largest PNG the browser sends without re-encoding (other f
 `upload_max_filesize` as read inside the web request (`PhpUploadLimit`), the limit where PHP itself
 receives the upload body; a re-encoded picture is written smaller until it is under both, and
 `post_max_size` is not read. Those limits, and the reverse proxy's, are prerequisites the operator sets alongside the cap, and the
-shipped `docker/` stack sizes them for the default only. `upload_max_filesize` must be at least the
+shipped containers size them for the default only. `upload_max_filesize` must be at least the
 cap: above it PHP discards the file before validation runs, and the form reports a failed upload
 rather than the size. `post_max_size` bounds the whole request, and a compose form carries up to
 `PostImages::MAX_IMAGES` files plus its fields, so it must hold the cap times that count with room

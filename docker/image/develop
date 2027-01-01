@@ -1,0 +1,36 @@
+#!/bin/bash
+# The development container (docker-compose.yml): installs what the checkout at /app asks for, then runs the site with its code as
+# it is now, Vite and Mailpit. It runs as the owner of the checkout, so all it writes there is theirs.
+set -euo pipefail
+cd /app
+
+# Near no-op where vendor/ matches composer.lock, which a pull or another branch changes.
+composer install --no-interaction --prefer-dist
+
+# Kept where there is one. A command has no request to take the address from, so a link it prints needs the published port here.
+[ -f .env ] || sed "s|^APP_URL=.*|APP_URL=http://localhost:${OPENPNE_HTTP_PORT:-8080}|" .env.example > .env
+if ! grep -Eq "^APP_KEY=[\"']?base64:" .env; then
+    php artisan key:generate --ansi
+fi
+if grep -q '^DB_CONNECTION=sqlite' .env; then
+    touch database/database.sqlite
+    php artisan migrate --force --ansi
+else
+    php artisan migrate --force --ansi || echo "WARN: the database did not take the migrations: check DB_* in .env. The server starts all the same."
+fi
+
+# npm ci always installs anew, so a note beside the packages says for what machine and which lock file they are.
+want="$(uname -s)-$(uname -m) $(sha256sum package-lock.json | cut -d' ' -f1)"
+if [ "$(cat node_modules/.openpne-stamp 2>/dev/null)" != "$want" ]; then
+    npm ci
+    printf '%s' "$want" > node_modules/.openpne-stamp
+fi
+
+keep() { while :; do "$@" || echo "$1 ended with $?; starting it again" >&2; sleep 2; done; }
+trap 'trap "" TERM; kill 0; wait; exit 0' TERM INT
+keep openpne web &
+keep npm run dev &
+keep mailpit --quiet &
+# Used when .env says OPENPNE_IMAGE_PROCESSOR=imgproxy, which the next request already reads.
+keep openpne imgproxy storage/app/image-spool &
+wait
