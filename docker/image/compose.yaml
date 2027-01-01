@@ -19,11 +19,13 @@ services:
     volumes: ["openpne:/data"]
     environment:
       APP_URL: https://sns.example.com
+      # The clock the whole site shows.
+      APP_TIMEZONE: Asia/Tokyo
 
       # Behind a proxy that holds the certificate: the address it comes from, and  ports: ["127.0.0.1:8080:8080"]  above.
       # TRUSTED_PROXIES: 172.16.0.0/12
 
-      # Mail (docs/installing.md). Without it members are invited by links.
+      # Mail (docs/installing.md). Without it members are invited by links. In this file a $ of a password is written $$.
       # OPENPNE_MAIL_ENABLED: "true"
       # MAIL_MAILER: smtp
       # MAIL_HOST: smtp.example.com

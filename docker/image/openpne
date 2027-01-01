@@ -53,11 +53,12 @@ secrets() {
 # older A B: whether A comes before B. 4.0.0-alpha.6 < 2027.01.01 < 2027.01.01.1. What was built with no version is none.
 older() { [ "$1" != source ] && [ "$2" != source ] && [ "$1" != "$2" ] && [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | head -n 1)" = "$1" ]; }
 
+# back <backup>: the one the update made, or nothing. back found: the last one made before `newest`.
 back() {
     local backup=$1
-    if [ -z "$backup" ] && sqlite; then backup=$(cd "$DATA/backups" && find . -maxdepth 1 -name "before-$newest-*.tar" -printf '%f\n' | sort | tail -n 1); fi
+    if [ "$backup" = found ]; then backup=$(cd "$DATA/backups" && find . -maxdepth 1 -name "before-$newest-*.tar" -printf '%f\n' | sort | tail -n 1); fi
     if [ -n "$backup" ]; then say "To go back: put the earlier image in compose.yaml, then  docker compose run --rm openpne restore /data/backups/$backup  and start it."
-    else say "To go back: put the earlier image in compose.yaml and the copy of the database back."; fi
+    else say "To go back: put the earlier image in compose.yaml and the copy of the database back, then  docker compose run --rm openpne rm -f /data/version /data/updating  and start it."; fi
 }
 
 # Which database it is, so that an install cut off in one is never taken for one in another.
@@ -73,7 +74,7 @@ look() {
     local -x OPENPNE_IMAGE_PROCESSOR=gd
     if sqlite; then : >> "$DB"; fi
     for _ in $(seq 60); do
-        if found=$(php docker/image/database.php 2>/dev/null); then read -r tables members reached <<< "$found"; return; fi
+        if found=$(php docker/image/database.php 2>/dev/null) && [[ $found =~ ^[0-9]+\ [0-9]+\ [^[:space:]]+$ ]]; then read -r tables members reached <<< "$found"; return; fi
         ! sqlite || break
         sleep 1
     done
@@ -104,7 +105,7 @@ database() {
     [[ $VERSION == *-site.* ]] || plain=${newest%-site.*}
     if [ "$newest" != unknown ] && older "$VERSION" "$plain"; then
         say "this image is $VERSION, and the database has been used by $newest. It cannot go back by itself."
-        back "$backup"
+        back "${backup:-found}"
         exit 1
     fi
     # The tables of the site's own changes stay, and nothing would use them.
@@ -117,19 +118,20 @@ database() {
     if [[ $reached > ${last%.php} && -z ${OPENPNE_LEAVE_CHANGES:-} ]]; then
         say "the database has a change that this image does not know, $reached: it was used by a later source, or by one with changes of its own."
         say "Build the image from that source. OPENPNE_LEAVE_CHANGES=1 goes on without the change, where it was your own."
-        back "$backup"
+        back "${backup:-found}"
         exit 1
     fi
 
     if [ -n "$to" ] || ! php artisan migrate:status --pending=1 > /dev/null 2>&1; then
-        if [ -z "$backup" ] && sqlite; then
+        # After an update that was cut off without one, it would be a copy of half an update.
+        if [ -z "$to" ] && [ "${OPENPNE_BACKUP_BEFORE_UPDATE:-true}" != false ]; then
             backup=before-$VERSION-$(date -u +%Y%m%d-%H%M%S).tar
             say "updating from $from to $VERSION; first a backup, /data/backups/$backup"
             write_backup cat > "$DATA/backups/$backup.new"
             mv "$DATA/backups/$backup.new" "$DATA/backups/$backup"
             # The pictures are in it, so each is as large as the site.
             find "$DATA/backups" -maxdepth 1 -name 'before-*.tar' -printf '%T@ %p\n' | sort -rn | tail -n +4 | cut -d' ' -f2- | xargs -r rm -f
-        elif ! sqlite; then
+        elif [ -z "$backup" ]; then
             say "updating from $from to $VERSION. Only a copy you made of the database leads back."
         fi
         echo "$VERSION $backup" > "$DATA/updating"
@@ -143,31 +145,50 @@ database() {
     rm -f "$DATA/updating"
 }
 
+database_php() { OPENPNE_IMAGE_PROCESSOR=gd php docker/image/database.php "$@"; }
+
+# mysql_tool <command> <argument...>: MariaDB's tool, signed in to the database of the site, which may be MySQL's as well.
+mysql_tool() {
+    local options name code=0 tool=$1; shift
+    name=$(database_php name) || return 1
+    options=$(mktemp /tmp/openpne/client.XXXXXX)
+    database_php options > "$options"
+    "$tool" --defaults-extra-file="$options" --default-character-set=utf8mb4 --max-allowed-packet=1G "$@" "$name" || code=$?
+    rm -f "$options"
+    return "$code"
+}
+
+dump() { mysql_tool mariadb-dump --single-transaction --no-tablespaces > "$1" || die "the database could not be copied."; }
+
 # To stdout, all that makes the site: the database with every picture in it, and the keys. Pictures hardly get smaller, so the
 # copy before an update, made while the site is down, is not compressed (`write_backup cat`).
 write_backup() {
-    sqlite || die "only a site on SQLite is backed up from here. Dump the database with its own tool, and keep /data/.env and /data/storage/oauth-*.key with it."
-    [ -s "$DB" ] || die "there is no site in /data."
-    local work
+    if [ ! -s "$ENV_FILE" ] || { sqlite && [ ! -s "$DB" ]; }; then die "there is no site in /data."; fi
+    local work copy=database.sql
     work=$(mktemp -d "$DATA/.backup.XXXXXX")
     # shellcheck disable=SC2064
     trap "rm -rf '$work'" EXIT
-    php artisan openpne:backup-sqlite "$work/database.sqlite" >&2
-    rm -f "$work/database.sqlite.lock"
+    if sqlite; then
+        copy=database.sqlite
+        php artisan openpne:backup-sqlite "$work/$copy" >&2
+        rm -f "$work/$copy.lock"
+    else
+        dump "$work/$copy"
+        database_php server > "$work/server"
+    fi
     cp "$ENV_FILE" "$work/.env"
     cp "$DATA/version" "$work/version" 2>/dev/null || echo unknown > "$work/version"
     mkdir "$work/storage"
     cp "$DATA"/storage/oauth-*.key "$work/storage/" 2>/dev/null || true
-    tar -C "$work" -cf - .env version database.sqlite storage | ${1:-gzip -1}
+    tar -C "$work" -cf - . | ${1:-gzip -1}
     rm -rf "$work"
     trap - EXIT
 }
 
 restore() {
     local from=${1:--}
-    sqlite || die "only a site on SQLite is restored from here, and this one uses $DB_CONNECTION. Nothing was changed."
-    take_data "the site is running. Stop it first: docker compose stop"
-    local work old
+    take_data "the site is running. Stop it first: docker compose stop openpne"
+    local work old=''
     work=$(mktemp -d "$DATA/.restore.XXXXXX")
     # shellcheck disable=SC2064
     trap "rm -rf '$work'" EXIT
@@ -177,21 +198,43 @@ restore() {
     else
         tar -C "$work" -xf "$from" --no-same-owner
     fi
-    if [ ! -s "$work/database.sqlite" ] || ! grep -q '^APP_KEY=.' "$work/.env"; then die "this is not a whole backup of a site. Nothing was changed."; fi
-    php -r '$db = new SQLite3($argv[1], SQLITE3_OPEN_READONLY); exit($db->querySingle("PRAGMA quick_check") === "ok" ? 0 : 1);' "$work/database.sqlite" \
-        || die "the database in this backup is damaged. Nothing was changed."
+    if ! grep -q '^APP_KEY=.' "$work/.env" 2>/dev/null; then die "this is not a whole backup of a site. Nothing was changed."; fi
+    if sqlite; then
+        [ -s "$work/database.sqlite" ] || die "this is no backup of a site on SQLite, which this one uses. Nothing was changed."
+        php -r '$db = new SQLite3($argv[1], SQLITE3_OPEN_READONLY); exit($db->querySingle("PRAGMA quick_check") === "ok" ? 0 : 1);' "$work/database.sqlite" \
+            || die "the database in this backup is damaged. Nothing was changed."
+    else
+        [ -s "$work/database.sql" ] || die "this is no backup of a site on $DB_CONNECTION, which this one uses. Nothing was changed."
+        [[ $(tail -n 1 "$work/database.sql") == "-- Dump completed"* ]] || die "the database in this backup is not whole. Nothing was changed."
+        look
+        local server theirs
+        server=$(database_php server)
+        theirs=$(cat "$work/server")
+        [ "$theirs" = "$server" ] || die "this backup is of a site on $theirs, and the server here is $server. Nothing was changed."
+        database_php fits "$work/database.sql" || die "this backup has a file larger than the server here takes. Raise its max_allowed_packet. Nothing was changed."
+    fi
 
     # storage/ goes as well: the pictures drawn there are named by numbers that mean others in another database.
-    if [ -e "$DB" ] || [ -e "$ENV_FILE" ]; then
+    if [ -e "$DB" ] || [ -e "$ENV_FILE" ] || [ "${tables:-0}" != 0 ]; then
         old=$DATA/backups/replaced-$(date -u +%Y%m%d-%H%M%S)
         mkdir -p "$old"
+        if ! sqlite && [ "$tables" != 0 ]; then dump "$old/database.sql"; fi
+    fi
+    if ! sqlite; then
+        # Until it is whole, `serve` does not start on it. The .env stays until then, as it may say where the database is.
+        : > "$DATA/restoring"
+        OPENPNE_IMAGE_PROCESSOR=gd php artisan db:wipe --force >&2
+        mysql_tool mariadb --binary-mode < "$work/database.sql" || die "the database could not be put back whole. Run restore again."
+    fi
+    if [ -n "$old" ]; then
         for f in database.sqlite database.sqlite-wal database.sqlite-shm .env version updating installing invite storage; do
             [ ! -e "$DATA/$f" ] || mv "$DATA/$f" "$old/"
         done
         say "what was here is in $old. Remove it once the site is as you want it."
     fi
+    ! sqlite || mv "$work/database.sqlite" "$DB"
     mv "$work"/{.env,version,storage} "$DATA/"
-    mv "$work/database.sqlite" "$DB"
+    rm -f "$DATA/restoring"
     say "restored a site of $(cat "$DATA/version"). Now: docker compose up -d"
 }
 
@@ -264,6 +307,7 @@ serve() {
     [ -n "${APP_URL:-}" ] || die "set APP_URL in compose.yaml to the address members open, such as https://sns.example.com"
     APP_URL=${APP_URL%/}
     take_data "another container is running on this /data."
+    [ ! -e "$DATA/restoring" ] || die "a restore was cut off, and the database is not whole. Run it again."
     rm -rf "$DATA"/.backup.* "$DATA"/.restore.* "$DATA"/backups/*.tar.new
     directories
     look
