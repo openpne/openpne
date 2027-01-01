@@ -1,0 +1,17 @@
+# What is made here again, what belongs to one site, and what a running site never reads.
+/.git
+/.github
+/.agents
+/.env
+/auth.json
+/bootstrap/cache/*
+/docs
+/node_modules
+/public/build
+/public/hot
+/public/storage
+/storage
+/tests
+/vendor
+/docker/*
+!/docker/image

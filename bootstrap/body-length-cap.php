@@ -95,13 +95,18 @@ function openpne_body_length_exceeded(array $server, mixed $body = null): bool
     return $exceeds;
 }
 
-function openpne_refuse_body_length(): never
+function openpne_send_body_too_large(): void
 {
     http_response_code(413);
     foreach (OPENPNE_BODY_TOO_LARGE_HEADERS as $name => $value) {
         header("{$name}: {$value}");
     }
     echo OPENPNE_BODY_TOO_LARGE_BODY;
+}
+
+function openpne_refuse_body_length(): never
+{
+    openpne_send_body_too_large();
 
     exit;
 }

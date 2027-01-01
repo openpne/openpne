@@ -1,0 +1,99 @@
+# syntax=docker/dockerfile:1
+# OpenPNE in one container: the web server with PHP inside, image conversion, queue, scheduler and live updates.
+#   docker build -f docker/image/Dockerfile -t openpne .     from the top of the repository, changed or not
+# The digest is what is fetched; the tag says its version.
+FROM composer:2.11.4@sha256:e9b7acaf51666397cca0df2e570b7e1bf01a3bb8154737244025b6e215baaa0e AS composer
+FROM node:26.15.1-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214 AS node
+FROM darthsim/imgproxy:v4.0.28@sha256:ad2742dd009b8b19d4056b0caa2299ca1f89151edb3a6a8060e2e59555470cae AS imgproxy
+FROM dunglas/frankenphp:1.14.3-php8.5.14-trixie@sha256:844173728f930a0d5ce86a2b75255b32966b57842f2a302c63fa2c13db687ffb AS frankenphp
+
+# The extensions docs/installing.md names that the base leaves out. pcntl is what ends a job at its timeout.
+FROM frankenphp AS extensions
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libavif-dev libfreetype-dev libgmp-dev libicu-dev libjpeg-dev libpng-dev libwebp-dev libzip-dev \
+    && docker-php-ext-configure gd --with-avif --with-freetype --with-jpeg --with-webp \
+    && docker-php-ext-install -j"$(nproc)" exif gd gmp intl pcntl pdo_mysql zip
+
+FROM extensions AS dependencies
+RUN apt-get install -y --no-install-recommends git unzip
+COPY --from=composer /usr/bin/composer /usr/local/bin/composer
+ENV COMPOSER_ALLOW_SUPERUSER=1
+WORKDIR /src
+COPY composer.json composer.lock ./
+RUN composer install --no-dev --no-scripts --no-autoloader --no-interaction --no-progress
+COPY . .
+RUN mkdir -p bootstrap/cache storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs \
+    && composer dump-autoload --no-dev --optimize --no-scripts \
+    && php artisan package:discover
+
+FROM node AS frontend
+WORKDIR /src
+COPY package.json package-lock.json .npmrc ./
+RUN npm ci --no-audit --no-fund
+COPY --from=dependencies /src ./
+RUN npm run build
+
+FROM dependencies AS app
+COPY --from=frontend /src/public/build public/build
+# The version of a release, or a name such as 2027.01.01-site.1 for a changed source (docs/updating-with-an-agent.md).
+ARG VERSION=source
+ARG REVISION=
+RUN printf 'version=%s\nsha=%s\n' "$VERSION" "$REVISION" > RELEASE \
+    && rm -rf storage bootstrap/cache \
+    && ln -s /tmp/openpne/cache bootstrap/cache \
+    && chmod -R u=rwX,go=rX .
+
+FROM frankenphp AS production
+# `cat` leaves the file capability of the binary behind, with which it does not start under no-new-privileges.
+RUN rm -rf /app \
+    && cat /usr/local/bin/frankenphp > /tmp/frankenphp && mv /tmp/frankenphp /usr/local/bin/frankenphp && chmod 755 /usr/local/bin/frankenphp
+COPY --from=extensions /usr/local/lib/php/extensions/ /usr/local/lib/php/extensions/
+COPY --from=extensions /usr/local/etc/php/conf.d/ /usr/local/etc/php/conf.d/
+RUN apt-get update \
+    && apt-get upgrade -y \
+    && apt-get install -y --no-install-recommends \
+       libavif16 libfreetype6 libgmp10 libicu76 libjpeg62-turbo libpng16-16t64 libwebp7 libzip5 \
+    && rm -rf /var/lib/apt/lists/* /var/cache/apt/* /var/log/apt /var/log/dpkg.log \
+    && ! ldd /usr/local/lib/php/extensions/*/*.so | grep 'not found' \
+    && cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini" \
+    && echo "memory_limit = -1" > "$PHP_INI_DIR/conf.d/openpne-command-line.ini" \
+    && useradd --uid 1000 --home-dir /data --no-create-home openpne \
+    && rm -rf /data /config && install -d -o openpne -g openpne -m 700 /data
+COPY --from=imgproxy /opt/imgproxy /opt/imgproxy
+COPY docker/image/Caddyfile /etc/openpne/
+COPY --chmod=755 docker/image/openpne /usr/local/bin/openpne
+COPY --from=app /src /app
+
+# What `docker exec` has to see as well as the site. The secrets are made at the first start, in /data/.env.
+# All that is derived from the code is in /tmp: a new image never meets what the last one compiled.
+ENV APP_URL=http://localhost:8080 \
+    OPENPNE_ENV_PATH=/data \
+    LARAVEL_STORAGE_PATH=/data/storage \
+    VIEW_COMPILED_PATH=/tmp/openpne/views \
+    APP_ENV=production \
+    APP_DEBUG=false \
+    APP_NAME=OpenPNE \
+    LOG_CHANNEL=stack \
+    LOG_STACK=daily,stderr \
+    LOG_LEVEL=warning \
+    LOG_DEPRECATIONS_CHANNEL=null \
+    DB_CONNECTION=sqlite \
+    DB_DATABASE=/data/database.sqlite \
+    DB_JOURNAL_MODE=WAL \
+    DB_SYNCHRONOUS=NORMAL \
+    QUEUE_CONNECTION=database \
+    OPENPNE_MAIL_ENABLED=false \
+    OPENPNE_IMAGE_PROCESSOR=imgproxy \
+    OPENPNE_IMGPROXY_URL=http://127.0.0.1:8081 \
+    OPENPNE_LIVE_URL=http://127.0.0.1:7070 \
+    OPENPNE_PHP_PROCESSES=5 \
+    OPENPNE_WORKER_MODE=true
+
+WORKDIR /app
+USER 1000:1000
+VOLUME /data
+EXPOSE 8080 80 443
+STOPSIGNAL SIGTERM
+HEALTHCHECK --interval=30s --timeout=10s --start-period=10m --start-interval=2s CMD ["openpne", "health"]
+ENTRYPOINT ["openpne"]
+CMD ["serve"]
