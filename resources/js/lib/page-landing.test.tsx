@@ -220,7 +220,9 @@ test('Back to a page stored by an older release ends the wait as well', async ()
     holdNext = false;
     goBackTo('next', { page: { ...page('next'), version: '0' } });
     await pageLanded();
-    await until(() => expect(shown).toBe('next'));
-
-    expect(isPageLanding()).toBe(false);
+    // The page is asked for anew, so it lands once more, and that ends a moment after it is shown.
+    await until(() => {
+        expect(shown).toBe('next');
+        expect(isPageLanding()).toBe(false);
+    });
 });
