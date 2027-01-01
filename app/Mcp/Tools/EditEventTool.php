@@ -7,8 +7,8 @@ namespace App\Mcp\Tools;
 use App\Features\GroupEvent\Actions\UpdateEvent;
 use App\Features\GroupEvent\Data\GroupEventFormData;
 use App\Features\GroupEvent\EventInput;
-use App\Features\GroupEvent\Exceptions\GroupEventActionException;
 use App\Features\GroupEvent\Serializers\McpGroupEventSerializer;
+use App\Features\Post\Exceptions\PostActionException;
 use App\Features\Post\PostAccess;
 use App\Files\ImageEdit;
 use App\Mcp\Attributes\AsMember;
@@ -74,7 +74,7 @@ class EditEventTool extends GroupEventTool
 
         try {
             $update($member, $event, $whole, ImageEdit::none());
-        } catch (GroupEventActionException|ModelNotFoundException) {
+        } catch (PostActionException|ModelNotFoundException) {
             return $this->refused();
         }
 

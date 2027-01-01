@@ -4,8 +4,8 @@ namespace Tests\Feature\Diary\Actions;
 
 use App\Features\Diary\Actions\UpdateDiary;
 use App\Features\Diary\Data\DiaryFormData;
-use App\Features\Diary\Exceptions\DiaryActionException;
-use App\Features\Diary\Exceptions\DiaryActionFailure;
+use App\Features\Post\Exceptions\PostActionException;
+use App\Features\Post\Exceptions\PostActionFailure;
 use App\Files\ImageEdit;
 use App\Models\Diary;
 use App\Models\Member;
@@ -77,9 +77,9 @@ class UpdateDiaryTest extends TestCase
 
         try {
             app(UpdateDiary::class)($other, $diary, $data, ImageEdit::none());
-            $this->fail('Expected DiaryActionException');
-        } catch (DiaryActionException $e) {
-            $this->assertSame(DiaryActionFailure::NotAuthor, $e->reason);
+            $this->fail('Expected PostActionException');
+        } catch (PostActionException $e) {
+            $this->assertSame(PostActionFailure::CannotEdit, $e->reason);
         }
 
         $this->assertDatabaseHas('diaries', ['id' => $diary->getKey(), 'title' => 'Original']);

@@ -6,7 +6,7 @@ use App\Features\Group\GroupRole;
 use App\Features\GroupTopic\Actions\CreateTopic;
 use App\Features\GroupTopic\Actions\UpdateTopic;
 use App\Features\GroupTopic\Data\GroupTopicFormData;
-use App\Features\GroupTopic\Exceptions\GroupTopicActionException;
+use App\Features\Post\Exceptions\PostActionException;
 use App\Files\FileStorage;
 use App\Files\ImageEdit;
 use App\Models\File;
@@ -169,7 +169,7 @@ class GroupTopicEditImagesTest extends TestCase
 
         // Backstop against a lost concurrency race: more uploads than free slots fails cleanly
         // instead of indexing past the free-slot list.
-        $this->expectException(GroupTopicActionException::class);
+        $this->expectException(PostActionException::class);
         app(UpdateTopic::class)($author, $topic, $this->form(), ImageEdit::of([$this->fake('c.png'), $this->fake('d.png')]));
     }
 

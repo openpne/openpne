@@ -6,18 +6,14 @@ namespace App\Mcp\Tools;
 
 use App\Features\Diary\Actions\UpdateDiary;
 use App\Features\Diary\Data\DiaryFormData;
-use App\Features\Diary\Exceptions\DiaryActionException;
 use App\Features\GroupEvent\Actions\UpdateEvent;
 use App\Features\GroupEvent\Data\GroupEventFormData;
 use App\Features\GroupEvent\EventInput;
-use App\Features\GroupEvent\Exceptions\GroupEventActionException;
-use App\Features\GroupTalk\Actions\UpdateGroupMessage;
-use App\Features\GroupTalk\Exceptions\GroupTalkActionException;
 use App\Features\GroupTalk\TalkBody;
 use App\Features\GroupTopic\Actions\UpdateTopic;
 use App\Features\GroupTopic\Data\GroupTopicFormData;
-use App\Features\GroupTopic\Exceptions\GroupTopicActionException;
-use App\Features\Timeline\Actions\UpdateTimelinePost;
+use App\Features\Post\Actions\EditWords;
+use App\Features\Post\Exceptions\PostActionException;
 use App\Features\Timeline\TimelineBody;
 use App\Files\ImageEdit;
 use App\Mcp\Attributes\AsMember;
@@ -81,7 +77,7 @@ class EditPostTool extends OwnPostTool
                 $post instanceof TimelinePost => self::timelinePost($member, $post, $words),
                 $post instanceof GroupMessage => self::talkMessage($member, $post, $words),
             };
-        } catch (DiaryActionException|GroupTopicActionException|GroupEventActionException|GroupTalkActionException|ModelNotFoundException) {
+        } catch (PostActionException|ModelNotFoundException) {
             // Gone, or no longer the caller's to edit, between the read above and the write's own check.
             return $this->refused();
         }
@@ -149,7 +145,7 @@ class EditPostTool extends OwnPostTool
     {
         $body = self::body($words, TimelineBody::rules());
 
-        return app(UpdateTimelinePost::class)($member, $post, $body, KeptMentions::in($post, $body));
+        return app(EditWords::class)($member, $post, $body, KeptMentions::in($post, $body));
     }
 
     /** @param  array<string, mixed>  $words */
@@ -158,7 +154,7 @@ class EditPostTool extends OwnPostTool
         // An attachment stands on its own, so its words may be taken away.
         $body = self::body($words, [$message->images()->doesntExist() ? 'required' : 'present', 'string', 'max:'.TalkBody::MAX]);
 
-        return app(UpdateGroupMessage::class)($member, $message, $body, KeptMentions::in($message, $body));
+        return app(EditWords::class)($member, $message, $body, KeptMentions::in($message, $body));
     }
 
     /**

@@ -4,11 +4,11 @@ namespace Tests\Feature\Timeline\Reactions;
 
 use App\Features\Member\Actions\WithdrawMember;
 use App\Features\Post\Actions\DeletePost;
+use App\Features\Post\Actions\EditWords;
 use App\Features\Reactions\Actions\AddReaction;
 use App\Features\Reactions\Actions\RemoveReaction;
 use App\Features\Reactions\Exceptions\ReactionRefused;
 use App\Features\Reactions\ReactionVocabulary;
-use App\Features\Timeline\Actions\UpdateTimelinePost;
 use App\Models\Member;
 use App\Models\TimelinePost;
 use Illuminate\Database\QueryException;
@@ -148,7 +148,7 @@ class TimelineReactionLockOrderTest extends TestCase
             if ($member->is($leaving)) {
                 $outcome = $this->onSecondConnection(function () use ($leaving, $root): string {
                     try {
-                        app(UpdateTimelinePost::class)($root->member, $root, 'hi @Alice', [['member_id' => (int) $leaving->getKey(), 'offset' => 3, 'length' => 6]]);
+                        app(EditWords::class)($root->member, $root, 'hi @Alice', [['member_id' => (int) $leaving->getKey(), 'offset' => 3, 'length' => 6]]);
 
                         return 'written';
                     } catch (QueryException $e) {

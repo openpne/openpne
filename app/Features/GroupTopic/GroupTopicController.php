@@ -7,7 +7,6 @@ use App\Features\Group\GroupPlace;
 use App\Features\Group\Serializers\GroupSerializer;
 use App\Features\GroupTopic\Actions\CreateTopic;
 use App\Features\GroupTopic\Actions\UpdateTopic;
-use App\Features\GroupTopic\Exceptions\GroupTopicActionException;
 use App\Features\GroupTopic\Queries\ListGroupTopics;
 use App\Features\GroupTopic\Queries\ListJoinedGroupTopics;
 use App\Features\GroupTopic\Queries\ShowTopic;
@@ -172,7 +171,7 @@ class GroupTopicController extends Controller
     {
         try {
             $topic = $once->write($request, GroupTopic::class, fn (): GroupTopic => $action($this->viewer(), $group, $request->toData(), $request->file('images', []), $request->pollDraft()));
-        } catch (GroupTopicActionException) {
+        } catch (PostActionException) {
             abort(404);
         }
 
@@ -202,7 +201,7 @@ class GroupTopicController extends Controller
     {
         try {
             $action($this->viewer(), $topic, $request->toData(), ImageEdit::fromRequest($request), $request->pollDraft());
-        } catch (GroupTopicActionException) {
+        } catch (PostActionException) {
             abort(404);
         }
 

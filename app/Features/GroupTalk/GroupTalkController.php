@@ -10,7 +10,6 @@ use App\Features\GroupCalendar\GroupCalendarAccess;
 use App\Features\GroupTalk\Actions\CreateGroupMessage;
 use App\Features\GroupTalk\Actions\MarkTalkRead;
 use App\Features\GroupTalk\Actions\SetTalkNotifyLevel;
-use App\Features\GroupTalk\Actions\UpdateGroupMessage;
 use App\Features\GroupTalk\Exceptions\GroupTalkActionException;
 use App\Features\GroupTalk\Queries\GroupTalkMentionCandidates;
 use App\Features\GroupTalk\Queries\GroupTalkMessages;
@@ -23,6 +22,7 @@ use App\Features\GroupTodo\GroupTodoAccess;
 use App\Features\GroupTopic\TopicReadAccess;
 use App\Features\Member\Serializers\MemberRefSerializer;
 use App\Features\Post\Actions\DeletePost;
+use App\Features\Post\Actions\EditWords;
 use App\Features\Post\Exceptions\PostActionException;
 use App\Features\Post\PostAccess;
 use App\Features\Reactions\Queries\FriendReactors;
@@ -51,6 +51,7 @@ use App\Support\SentOnce;
 use App\Support\SurfaceResolver;
 use App\Support\ViewerRelations;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -482,13 +483,13 @@ class GroupTalkController extends Controller
         return view('group-talk.edit', ['group' => $group, 'message' => $message->load('mentions', 'images.file')]);
     }
 
-    public function update(UpdateGroupMessageRequest $request, Group $group, GroupMessage $message, UpdateGroupMessage $action, ReplyReferences $replies): JsonResponse|RedirectResponse
+    public function update(UpdateGroupMessageRequest $request, Group $group, GroupMessage $message, EditWords $action, ReplyReferences $replies): JsonResponse|RedirectResponse
     {
         $viewer = $this->viewer();
 
         try {
             $message = $action($viewer, $message, $request->validated('body'), $request->mentions());
-        } catch (GroupTalkActionException) {
+        } catch (PostActionException|ModelNotFoundException) {
             abort(404);
         }
 

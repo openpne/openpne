@@ -4,7 +4,6 @@ namespace App\Features\GroupEvent\Exceptions;
 
 enum GroupEventActionFailure: string
 {
-    case CannotPost = 'cannot_post';
     case CannotEdit = 'cannot_edit';
     case NotMember = 'not_member';
     case EventClosed = 'event_closed';
@@ -13,7 +12,6 @@ enum GroupEventActionFailure: string
     case SlotAtCapacity = 'slot_at_capacity';
     case NoSuchSlot = 'no_such_slot';
     case TooManyNonMembers = 'too_many_non_members';
-    case TooManyImages = 'too_many_images';
 
     /** What the member is told when the roster refuses them; null for every other failure. */
     public function rosterMessage(): ?string

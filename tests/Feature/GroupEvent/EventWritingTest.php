@@ -7,7 +7,6 @@ namespace Tests\Feature\GroupEvent;
 use App\Features\Group\GroupRole;
 use App\Features\GroupEvent\Actions\CreateEvent;
 use App\Features\GroupEvent\Actions\UpdateEvent;
-use App\Features\GroupEvent\Exceptions\GroupEventActionFailure;
 use App\Features\GroupTopic\TopicPostAuthority;
 use App\Features\Post\Actions\CreateComment;
 use App\Features\Post\Actions\DeletePost;
@@ -111,11 +110,11 @@ class EventWritingTest extends GroupEventTestCase
         $event = $this->event(['member_id' => $author->getKey()]);
         $comment = $this->comment($event, $author);
 
-        $this->assertRefused(GroupEventActionFailure::CannotEdit, fn () => app(UpdateEvent::class)($other, $event, $this->data($event, name: 'Hijack'), ImageEdit::none()));
+        $this->assertRefused(PostActionFailure::CannotEdit, fn () => app(UpdateEvent::class)($other, $event, $this->data($event, name: 'Hijack'), ImageEdit::none()));
         $this->assertRefused(PostActionFailure::CannotDelete, fn () => (new DeletePost)($other, $event));
         $this->assertRefused(PostActionFailure::CannotDelete, fn () => (new DeletePost)($other, $comment));
         $this->group->update(['topic_post_authority' => TopicPostAuthority::AdminsOnly]);
-        $this->assertRefused(GroupEventActionFailure::CannotPost, fn () => app(CreateEvent::class)($author, $this->group, $this->data()));
+        $this->assertRefused(PostActionFailure::CannotPost, fn () => app(CreateEvent::class)($author, $this->group, $this->data()));
 
         $this->assertModelExists($event);
         $this->assertModelExists($comment);

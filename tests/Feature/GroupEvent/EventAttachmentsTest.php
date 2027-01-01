@@ -7,10 +7,10 @@ namespace Tests\Feature\GroupEvent;
 use App\Features\GroupEvent\Actions\CreateEvent;
 use App\Features\GroupEvent\Actions\SubmitEventComment;
 use App\Features\GroupEvent\Actions\UpdateEvent;
-use App\Features\GroupEvent\Exceptions\GroupEventActionFailure;
 use App\Features\GroupTopic\TopicReadAccess;
 use App\Features\Post\Actions\CreateComment;
 use App\Features\Post\Actions\DeletePost;
+use App\Features\Post\Exceptions\PostActionFailure;
 use App\Files\FileStorage;
 use App\Files\ImageEdit;
 use App\Models\File;
@@ -138,7 +138,7 @@ class EventAttachmentsTest extends GroupEventTestCase
         $this->assertSame([1 => '1.png', 2 => '2.png', 3 => '3.png'], $this->slots($full));
 
         // Two edits at once can both pass the form; the action counts again.
-        $this->assertRefused(GroupEventActionFailure::TooManyImages, fn () => app(UpdateEvent::class)($this->author, $full, $this->data(), ImageEdit::of([$this->picture()])));
+        $this->assertRefused(PostActionFailure::TooManyImages, fn () => app(UpdateEvent::class)($this->author, $full, $this->data(), ImageEdit::of([$this->picture()])));
     }
 
     public function test_a_write_that_fails_midway_leaves_everything_as_it_was(): void

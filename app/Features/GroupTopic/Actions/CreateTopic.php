@@ -4,16 +4,13 @@ namespace App\Features\GroupTopic\Actions;
 
 use App\Features\GroupTalk\TalkReactionVersion;
 use App\Features\GroupTopic\Data\GroupTopicFormData;
-use App\Features\GroupTopic\Events\TopicPosted;
-use App\Features\GroupTopic\Exceptions\GroupTopicActionException;
-use App\Features\GroupTopic\Exceptions\GroupTopicActionFailure;
 use App\Features\Home\Data\SourceRef;
 use App\Features\Home\LookBackOmissions;
-use App\Features\Polls\Actions\CreatePoll;
 use App\Features\Polls\PollDraft;
+use App\Features\Post\Actions\WritePost;
+use App\Features\Post\Exceptions\PostActionException;
+use App\Features\Post\Exceptions\PostActionFailure;
 use App\Features\Post\PostAccess;
-use App\Files\PostImages;
-use App\Jobs\SyncLinkCard;
 use App\Models\Group;
 use App\Models\GroupMessage;
 use App\Models\GroupTopic;
@@ -24,7 +21,7 @@ use Illuminate\Support\Facades\DB;
 
 class CreateTopic
 {
-    public function __construct(private readonly PostImages $images) {}
+    public function __construct(private readonly WritePost $write) {}
 
     /**
      * @param  array<int, UploadedFile>  $images  attached images (slot 1..N), at most the upload cap
@@ -32,37 +29,25 @@ class CreateTopic
     public function __invoke(Member $author, Group $group, GroupTopicFormData $data, array $images = [], ?PollDraft $poll = null): GroupTopic
     {
         if (! PostAccess::canPost($group, $author)) {
-            throw new GroupTopicActionException(GroupTopicActionFailure::CannotPost);
+            throw new PostActionException(PostActionFailure::CannotPost);
         }
 
-        $topic = $this->images->attach(
-            'groupTopic',
-            $images,
-            // One instant for created_at and bumped_at: created_at is not fillable, so it is forced.
-            persist: fn (): GroupTopic => tap($group->topics()->make([
-                'member_id' => $author->getKey(),
-                'name' => $data->name,
-                'body' => $data->body,
-                'format' => $data->format ?? BodyFormat::Plain,
-            ])->forceFill(['created_at' => $now = now(), 'bumped_at' => $now]), function (GroupTopic $topic) use ($group, $data, $poll): void {
-                $last = $this->keptFrom($group, $data, $topic);
-                $topic->save();
-                // Deleted while the form was open: as after a deletion later on (DeletePost).
-                if (array_filter([$data->talkFromId, $data->talkToId]) !== [] && ($topic->talk_from_id === null || $topic->talk_to_id === null)) {
-                    LookBackOmissions::add(SourceRef::of($topic));
-                }
-                CreatePoll::in($topic, $poll);
-                if ($last !== null) {
-                    TalkReactionVersion::bump($last);
-                }
-            }),
-            relation: fn (GroupTopic $topic) => $topic->images(),
-        );
-
-        TopicPosted::dispatch($topic, $author);
-        SyncLinkCard::for($topic);
-
-        return $topic;
+        return $this->write->create($author, $group->topics()->make([
+            'member_id' => $author->getKey(),
+            'name' => $data->name,
+            'body' => $data->body,
+            'format' => $data->format ?? BodyFormat::Plain,
+        ]), $images, $poll, function (GroupTopic $topic) use ($group, $data): void {
+            $last = $this->keptFrom($group, $data, $topic);
+            $topic->save();
+            // Deleted while the form was open: as after a deletion later on (DeletePost).
+            if (array_filter([$data->talkFromId, $data->talkToId]) !== [] && ($topic->talk_from_id === null || $topic->talk_to_id === null)) {
+                LookBackOmissions::add(SourceRef::of($topic));
+            }
+            if ($last !== null) {
+                TalkReactionVersion::bump($last);
+            }
+        });
     }
 
     /**

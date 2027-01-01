@@ -168,7 +168,7 @@ drawn has passed.
 ## Editing
 
 The author may change the words of a post or a reply at any time
-([`UpdateTimelinePost`](../../app/Features/Timeline/Actions/UpdateTimelinePost.php)). The image, the
+([`EditWords`](../../app/Features/Post/Actions/EditWords.php)). The image, the
 visibility and the thread stay as they are.
 
 - **Who:** the author alone, while the [posting switch](#posting-switch) is on and they can still read

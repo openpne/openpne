@@ -6,8 +6,8 @@ namespace App\Mcp\Tools;
 
 use App\Features\Group\GroupPlace;
 use App\Features\GroupTopic\Actions\CreateTopic;
-use App\Features\GroupTopic\Exceptions\GroupTopicActionException;
 use App\Features\GroupTopic\TopicInput;
+use App\Features\Post\Exceptions\PostActionException;
 use App\Mcp\Attributes\AsMember;
 use App\Mcp\Attributes\Spends;
 use App\Mcp\Attributes\Writes;
@@ -84,7 +84,7 @@ class PostTopicTool extends GroupTopicTool
                 $talk['first_talk_message_id'] ?? null,
                 $talk['last_talk_message_id'] ?? null,
             ));
-        } catch (GroupTopicActionException|QueryException $e) {
+        } catch (PostActionException|QueryException $e) {
             // The group may go between the check and the write, which its foreign key then refuses.
             if ($e instanceof QueryException && Group::whereKey($validated['group_id'])->exists()) {
                 throw $e;
