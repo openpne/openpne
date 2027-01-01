@@ -70,6 +70,9 @@ const withoutHash = (url: string | URL) => new URL(url, window.location.href).hr
 
 interface LandingRouter {
     on(type: 'before', callback: (event: { detail: { visit: { method: string; async: boolean; prefetch: boolean; replace: boolean } } }) => void): () => void;
+    on(type: 'success', callback: (event: { detail: { page: { url: string } } }) => void): () => void;
+    on(type: 'networkError' | 'httpException', callback: () => void): () => void;
+    reload(): void;
 }
 
 let installed = false;
@@ -93,6 +96,7 @@ export function installReturnLanding(router: LandingRouter): void {
     /** The addresses left and until when a write that names one is late. */
     const left = new Map<string, number>();
     let at = withoutHash(window.location.href);
+    let dropped = false;
 
     window.addEventListener('popstate', (event) => {
         const from = at;
@@ -120,6 +124,18 @@ export function installReturnLanding(router: LandingRouter): void {
         }
     });
 
+    // With no answer to the reread there is no write to wait for. By the time that is known, the older ones are through.
+    const unanswered = () => left.clear();
+    router.on('networkError', unanswered);
+    router.on('httpException', unanswered);
+    // Inertia is not told that a write was dropped: where it was part of an answer, the page just left is on the screen again.
+    router.on('success', ({ detail: { page } }) => {
+        if (dropped && withoutHash(page.url) !== at) {
+            router.reload();
+        }
+        dropped = false;
+    });
+
     const { history } = window;
     const pushState = history.pushState.bind(history);
     const replaceState = history.replaceState.bind(history);
@@ -137,6 +153,8 @@ export function installReturnLanding(router: LandingRouter): void {
         }
         const to = withoutHash(url);
         if (to !== at && performance.now() < (left.get(to) ?? 0)) {
+            dropped = true;
+
             return;
         }
         replaceState(state, unused, url);

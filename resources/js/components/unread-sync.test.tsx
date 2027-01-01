@@ -170,7 +170,7 @@ test('counts answered while another page is landing are not written but read aga
 });
 
 test('the page is read again when Back came while the counts were being written', async () => {
-    installReturnLanding({ on: () => () => {} });
+    installReturnLanding({ on: () => () => {}, reload: () => {} });
     const net = wire();
     arrive();
     render(<UnreadSync />);

@@ -198,6 +198,16 @@ test('the page returned to may itself ask for the address just left', async () =
     await until(() => expect(window.location.pathname).toBe('/start'));
 });
 
+test('so may a page opened after the return', async () => {
+    holdNext = false;
+    goBackTo('next');
+    await until(() => expect(shown).toBe('next'));
+    router.visit('/third');
+    await until(() => expect(shown).toBe('third'));
+    router.replace({ url: '/start', preserveState: true });
+    await until(() => expect(window.location.pathname).toBe('/start'));
+});
+
 test('a write under an address left by Back is taken once a form has been sent', async () => {
     holdNext = false;
     goBackTo('next');

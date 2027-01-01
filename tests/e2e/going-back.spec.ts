@@ -73,6 +73,35 @@ for (const [when, toWrite, toRead] of [['before', 200, 400], ['after', 600, 50]]
     });
 }
 
+test('Back pressed twice leads two pages back, though the first one is still being read again', async ({ newMember }) => {
+    const { page } = await newMember('Kai');
+    // As on a slow phone: the second Back comes while the answer to the reread is being encrypted.
+    await page.addInitScript(() => {
+        const { encrypt } = SubtleCrypto.prototype;
+        SubtleCrypto.prototype.encrypt = async function (...args) {
+            await new Promise((resolve) => setTimeout(resolve, 300));
+
+            return encrypt.apply(this, args);
+        };
+    });
+    await page.goto('/member/config');
+    const first = page.url();
+    for (const place of ['/notifications', '/timeline']) {
+        await page.locator(`a[href="${place}"]:visible`).first().click();
+        await page.waitForURL(`**${place}`);
+        await page.waitForTimeout(700);
+    }
+    const read = page.waitForResponse((answer) => answer.url().endsWith('/notifications'));
+    await page.goBack();
+    await read;
+    await page.waitForTimeout(100);
+    await page.goBack();
+    await page.waitForTimeout(1000);
+
+    await expect(page).toHaveURL(first);
+    await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
+});
+
 test('Back after signing out shows the sign-in page at its own address', async ({ newMember }) => {
     const { page } = await newMember('Ume');
     await page.goto('/member/config');
